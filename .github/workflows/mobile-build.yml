@@ -36,7 +36,7 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.9
           ./gradlew assembleDebug assembleRelease bundleRelease
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: avatype-android
           path: |

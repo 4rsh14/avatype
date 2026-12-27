@@ -66,7 +66,7 @@ jobs:
             cp "$f" "release-artifacts/AvaType-${VERSION}-${{ matrix.label }}.${ext}"
           done
           ls -la release-artifacts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.label }}
           path: release-artifacts/*
@@ -109,7 +109,7 @@ jobs:
           find apps/android/app/build/outputs -name "*.aab" -exec \
             cp {} "release-artifacts/AvaType-${VERSION}-android.aab" \;
           ls -la release-artifacts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: release-artifacts/*

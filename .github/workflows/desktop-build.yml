@@ -54,7 +54,7 @@ jobs:
                -o -name "*.exe" -o -name "*.dmg" -o -name "*.tar.gz" \) \
             -exec cp {} dist-artifacts/ \; || true
           ls -la dist-artifacts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: avatype-${{ matrix.label }}
           path: dist-artifacts/*
