@@ -34,24 +34,35 @@ fn string_to_c(s: String) -> *mut c_char {
         .unwrap_or(std::ptr::null_mut())
 }
 
-/// Download (if needed) and install the default model pack into `dir`.
-/// `progress(done_bytes, total_bytes, ctx)` may be null.
-/// Returns 0 on success, -1 on failure (see avatype_last_error).
+fn manager_and_pack(
+    dir: &str,
+    pack_id: Option<&str>,
+) -> Option<(ModelManager, avatype_core::manifest::Pack)> {
+    let manifest = avatype_core::manifest::Manifest::embedded().ok()?;
+    let mm = ModelManager::new(PathBuf::from(dir), manifest);
+    let pack = match pack_id {
+        Some(id) if !id.is_empty() => mm.manifest.pack(id).cloned()?,
+        _ => mm.manifest.default_pack().cloned()?,
+    };
+    Some((mm, pack))
+}
+
+/// Download (if needed) and install a model pack into `dir`.
+/// `pack_id` null/empty = default pack (en-fa); any of the 38 manifest
+/// pack ids works. `progress(done_bytes, total_bytes, ctx)` may be null.
+/// Returns 0 on success, -1 on failure.
 #[no_mangle]
-pub extern "C" fn avatype_ensure_model(
+pub extern "C" fn avatype_ensure_model_pack(
     dir: *const c_char,
+    pack_id: *const c_char,
     progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
     ctx: *mut c_void,
 ) -> i32 {
     let Some(dir) = cstr_to_string(dir) else {
         return -1;
     };
-    let manifest = match avatype_core::manifest::Manifest::embedded() {
-        Ok(m) => m,
-        Err(_) => return -1,
-    };
-    let mm = ModelManager::new(PathBuf::from(dir), manifest);
-    let Some(pack) = mm.manifest.default_pack().cloned() else {
+    let pack_id = cstr_to_string(pack_id);
+    let Some((mm, pack)) = manager_and_pack(&dir, pack_id.as_deref()) else {
         return -1;
     };
     let total = pack.total_bytes();
@@ -80,39 +91,61 @@ pub extern "C" fn avatype_ensure_model(
     }
 }
 
-/// 1 if the default pack is fully installed in `dir`, else 0.
+/// Default-pack convenience wrapper around avatype_ensure_model_pack.
 #[no_mangle]
-pub extern "C" fn avatype_model_installed(dir: *const c_char) -> i32 {
+pub extern "C" fn avatype_ensure_model(
+    dir: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+) -> i32 {
+    avatype_ensure_model_pack(dir, std::ptr::null(), progress, ctx)
+}
+
+/// 1 if the pack is fully installed in `dir`, else 0.
+/// `pack_id` null/empty = default pack.
+#[no_mangle]
+pub extern "C" fn avatype_model_installed_pack(dir: *const c_char, pack_id: *const c_char) -> i32 {
     let Some(dir) = cstr_to_string(dir) else {
         return 0;
     };
-    let Ok(manifest) = avatype_core::manifest::Manifest::embedded() else {
-        return 0;
-    };
-    let mm = ModelManager::new(PathBuf::from(dir), manifest);
-    match mm.manifest.default_pack() {
-        Some(pack) => mm.is_installed(pack) as i32,
+    let pack_id = cstr_to_string(pack_id);
+    match manager_and_pack(&dir, pack_id.as_deref()) {
+        Some((mm, pack)) => mm.is_installed(&pack) as i32,
         None => 0,
     }
 }
 
-/// Load the engine from an installed model directory. Null on failure.
+/// Default-pack convenience wrapper.
 #[no_mangle]
-pub extern "C" fn avatype_engine_create(dir: *const c_char, threads: i32) -> *mut Engine {
+pub extern "C" fn avatype_model_installed(dir: *const c_char) -> i32 {
+    avatype_model_installed_pack(dir, std::ptr::null())
+}
+
+/// Load the engine for a pack from an installed model directory.
+/// `pack_id` null/empty = default pack. Null on failure.
+#[no_mangle]
+pub extern "C" fn avatype_engine_create_pack(
+    dir: *const c_char,
+    pack_id: *const c_char,
+    threads: i32,
+) -> *mut Engine {
     let Some(dir) = cstr_to_string(dir) else {
         return std::ptr::null_mut();
     };
-    let Ok(manifest) = avatype_core::manifest::Manifest::embedded() else {
-        return std::ptr::null_mut();
-    };
-    let mm = ModelManager::new(PathBuf::from(dir), manifest);
-    let Some(pack) = mm.manifest.default_pack().cloned() else {
+    let pack_id = cstr_to_string(pack_id);
+    let Some((mm, pack)) = manager_and_pack(&dir, pack_id.as_deref()) else {
         return std::ptr::null_mut();
     };
     match TinyAsrEngine::load(&mm, &pack, threads.max(1) as usize) {
         Ok(inner) => Box::into_raw(Box::new(Engine { inner })),
         Err(_) => std::ptr::null_mut(),
     }
+}
+
+/// Default-pack convenience wrapper.
+#[no_mangle]
+pub extern "C" fn avatype_engine_create(dir: *const c_char, threads: i32) -> *mut Engine {
+    avatype_engine_create_pack(dir, std::ptr::null(), threads)
 }
 
 #[no_mangle]
@@ -122,7 +155,8 @@ pub extern "C" fn avatype_engine_free(engine: *mut Engine) {
     }
 }
 
-/// Detect language: writes "fa"/"en" (or empty) into a new C string.
+/// Detect language among the loaded pack languages; writes the code
+/// (or empty) into a new C string.
 #[no_mangle]
 pub extern "C" fn avatype_detect_language(
     engine: *mut Engine,
@@ -142,7 +176,8 @@ pub extern "C" fn avatype_detect_language(
     string_to_c(lang)
 }
 
-/// Transcribe a finished recording. `lang` is "fa", "en" or "auto".
+/// Transcribe a finished recording. `lang` is a language code of the
+/// loaded pack (any of the 73 TinyASR languages) or "auto".
 #[no_mangle]
 pub extern "C" fn avatype_transcribe(
     engine: *mut Engine,
@@ -205,11 +240,19 @@ mod jni_bindings {
         mut env: EnvUnowned<'caller>,
         _class: JClass<'caller>,
         dir: JString<'caller>,
+        pack: JString<'caller>,
     ) -> jint {
         env.with_env(|env| -> JniResult<jint> {
             let dir = jstring_to_string(env, &dir);
+            let pack = jstring_to_string(env, &pack);
             let c = CString::new(dir).unwrap();
-            Ok(avatype_ensure_model(c.as_ptr(), None, std::ptr::null_mut()))
+            let pc = CString::new(pack).unwrap();
+            Ok(avatype_ensure_model_pack(
+                c.as_ptr(),
+                pc.as_ptr(),
+                None,
+                std::ptr::null_mut(),
+            ))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
     }
@@ -219,11 +262,14 @@ mod jni_bindings {
         mut env: EnvUnowned<'caller>,
         _class: JClass<'caller>,
         dir: JString<'caller>,
+        pack: JString<'caller>,
     ) -> jint {
         env.with_env(|env| -> JniResult<jint> {
             let dir = jstring_to_string(env, &dir);
+            let pack = jstring_to_string(env, &pack);
             let c = CString::new(dir).unwrap();
-            Ok(avatype_model_installed(c.as_ptr()))
+            let pc = CString::new(pack).unwrap();
+            Ok(avatype_model_installed_pack(c.as_ptr(), pc.as_ptr()))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
     }
@@ -233,12 +279,15 @@ mod jni_bindings {
         mut env: EnvUnowned<'caller>,
         _class: JClass<'caller>,
         dir: JString<'caller>,
+        pack: JString<'caller>,
         threads: jint,
     ) -> jlong {
         env.with_env(|env| -> JniResult<jlong> {
             let dir = jstring_to_string(env, &dir);
+            let pack = jstring_to_string(env, &pack);
             let c = CString::new(dir).unwrap();
-            Ok(avatype_engine_create(c.as_ptr(), threads) as jlong)
+            let pc = CString::new(pack).unwrap();
+            Ok(avatype_engine_create_pack(c.as_ptr(), pc.as_ptr(), threads) as jlong)
         })
         .resolve::<ThrowRuntimeExAndDefault>()
     }

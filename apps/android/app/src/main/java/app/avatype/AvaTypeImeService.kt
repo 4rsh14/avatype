@@ -9,13 +9,13 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * AvaType voice keyboard: tap the mic, speak Persian or English, tap
- * again and the text is committed into the focused field. Recognition
- * runs fully on-device through the Rust core.
+ * AvaType voice keyboard: tap the mic, speak any of the 73 supported
+ * languages, tap again and the text is committed into the focused
+ * field. Recognition runs fully on-device through the Rust core.
  */
 class AvaTypeImeService : InputMethodService() {
     private val recorder = Recorder()
-    private var lang = "auto"
+    private var lang = "fa"
     private lateinit var status: TextView
     private lateinit var micButton: Button
 
@@ -35,13 +35,25 @@ class AvaTypeImeService : InputMethodService() {
         }
         root.addView(status)
 
+        lang = EngineHolder.language(this)
         val langRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        for ((label, code) in listOf("خودکار" to "auto", "فارسی" to "fa", "EN" to "en")) {
-            langRow.addView(Button(this).apply {
-                text = label
-                setOnClickListener { lang = code }
-            })
+        // Cycle through the languages of the installed pack; choosing a
+        // language from another pack happens in the main app (it needs a
+        // one-time model download).
+        val packLanguages = Languages.all.filter {
+            it.pack == EngineHolder.packFor(this@AvaTypeImeService)
         }
+        val langButton = Button(this).apply {
+            text = Languages.byCode(lang)?.native ?: lang
+            setOnClickListener {
+                val idx = packLanguages.indexOfFirst { it.code == lang }
+                val next = packLanguages[(idx + 1) % packLanguages.size]
+                lang = next.code
+                EngineHolder.setLanguage(this@AvaTypeImeService, lang)
+                text = next.native
+            }
+        }
+        langRow.addView(langButton)
         langRow.addView(Button(this).apply {
             text = "⌫"
             setOnClickListener {

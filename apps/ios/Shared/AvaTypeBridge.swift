@@ -15,20 +15,37 @@ enum AvaTypeBridge {
         return dir.path
     }
 
+    /// Selected dictation language (any of the 73), persisted in the
+    /// App Group so app and keyboard agree.
+    static var language: String {
+        get { sharedDefaults?.string(forKey: "language") ?? "fa" }
+        set { sharedDefaults?.set(newValue, forKey: "language") }
+    }
+
+    static var pack: String {
+        allLanguages.first { $0.code == language }?.pack ?? "en-fa"
+    }
+
     static var isModelInstalled: Bool {
-        avatype_model_installed(modelDir) == 1
+        avatype_model_installed_pack(modelDir, pack) == 1
     }
 
     /// Blocking download; call off the main thread.
     static func ensureModel() -> Bool {
-        avatype_ensure_model(modelDir, nil, nil) == 0
+        avatype_ensure_model_pack(modelDir, pack, nil, nil) == 0
     }
 
     private static var engine: OpaquePointer?
+    private static var loadedPack = ""
 
     static func transcribe(samples: [Float], lang: String) -> String {
+        if engine != nil && loadedPack != pack {
+            avatype_engine_free(engine)
+            engine = nil
+        }
         if engine == nil {
-            engine = avatype_engine_create(modelDir, 4)
+            engine = avatype_engine_create_pack(modelDir, pack, 4)
+            loadedPack = pack
         }
         guard let engine else { return "" }
         let out = samples.withUnsafeBufferPointer { buf in

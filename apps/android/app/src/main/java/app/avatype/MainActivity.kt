@@ -8,6 +8,10 @@ import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -19,7 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var result: TextView
     private lateinit var micButton: Button
-    private var lang = "auto"
+    private var lang = "fa"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,20 +39,35 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         })
         root.addView(TextView(this).apply {
-            text = "تایپ صوتی آفلاین فارسی و انگلیسی\nOffline Persian/English voice typing"
+            text = "تایپ صوتی آفلاین — ۷۳ زبان\nOffline voice typing — 73 languages"
             gravity = Gravity.CENTER
         })
         status = TextView(this).apply { gravity = Gravity.CENTER }
         root.addView(status)
 
-        val langRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        for ((label, code) in listOf("خودکار" to "auto", "فارسی" to "fa", "English" to "en")) {
-            langRow.addView(Button(this).apply {
-                text = label
-                setOnClickListener { lang = code; status.text = "زبان: $label" }
-            })
+        lang = EngineHolder.language(this)
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            Languages.all.map { "${it.native} (${it.english})" },
+        )
+        spinner.setSelection(Languages.all.indexOfFirst { it.code == lang }.coerceAtLeast(0))
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?, view: View?, position: Int, id: Long,
+            ) {
+                val selected = Languages.all[position]
+                if (selected.code != lang) {
+                    lang = selected.code
+                    EngineHolder.setLanguage(this@MainActivity, lang)
+                    ensureModelAsync()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-        root.addView(langRow)
+        root.addView(spinner)
 
         micButton = Button(this).apply {
             text = "🎙 شروع گفتن"
@@ -82,7 +101,7 @@ class MainActivity : AppCompatActivity() {
             status.text = "مدل آماده است — آفلاین کار می‌کند"
             return
         }
-        status.text = "در حال دانلود مدل (۳۶٫۶ مگابایت)…"
+        status.text = "در حال دانلود مدل زبان انتخاب‌شده…"
         micButton.isEnabled = false
         thread {
             val ok = EngineHolder.ensureModel(this)

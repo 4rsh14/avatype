@@ -8,20 +8,42 @@ object EngineHolder {
     @Volatile
     private var handle: Long = 0
 
+    @Volatile
+    private var loadedPack: String = ""
+
     fun modelDir(context: Context): String =
         File(context.filesDir, "models").apply { mkdirs() }.absolutePath
 
+    /** Selected dictation language code, persisted across activity/IME. */
+    fun language(context: Context): String =
+        context.getSharedPreferences("avatype", Context.MODE_PRIVATE)
+            .getString("language", "fa") ?: "fa"
+
+    fun setLanguage(context: Context, code: String) {
+        context.getSharedPreferences("avatype", Context.MODE_PRIVATE)
+            .edit().putString("language", code).apply()
+    }
+
+    fun packFor(context: Context): String =
+        Languages.byCode(language(context))?.pack ?: "en-fa"
+
     fun isModelInstalled(context: Context): Boolean =
-        Native.modelInstalled(modelDir(context)) == 1
+        Native.modelInstalled(modelDir(context), packFor(context)) == 1
 
     /** Blocking download; call from a background thread. */
     fun ensureModel(context: Context): Boolean =
-        Native.ensureModel(modelDir(context)) == 0
+        Native.ensureModel(modelDir(context), packFor(context)) == 0
 
     @Synchronized
     fun engine(context: Context): Long {
+        val pack = packFor(context)
+        if (handle != 0L && loadedPack != pack) {
+            Native.freeEngine(handle)
+            handle = 0
+        }
         if (handle == 0L) {
-            handle = Native.createEngine(modelDir(context), 4)
+            handle = Native.createEngine(modelDir(context), pack, 4)
+            loadedPack = pack
         }
         return handle
     }

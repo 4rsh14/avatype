@@ -9,7 +9,7 @@ struct ContentView: View {
     @State private var status = "در حال بررسی مدل…"
     @State private var text = ""
     @State private var recording = false
-    @State private var lang = "auto"
+    @State private var lang = AvaTypeBridge.language
 
     private let recorder = AudioRecorder()
 
@@ -17,18 +17,21 @@ struct ContentView: View {
         VStack(spacing: 20) {
             Text("آواتایپ — AvaType")
                 .font(.title.bold())
-            Text("تایپ صوتی آفلاین فارسی و انگلیسی")
+            Text("تایپ صوتی آفلاین — ۷۳ زبان")
                 .foregroundStyle(.secondary)
             Text(status)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
             Picker("زبان", selection: $lang) {
-                Text("خودکار").tag("auto")
-                Text("فارسی").tag("fa")
-                Text("English").tag("en")
+                ForEach(allLanguages) { language in
+                    Text("\(language.native) (\(language.english))").tag(language.code)
+                }
             }
-            .pickerStyle(.segmented)
+            .onChange(of: lang) { _, newLang in
+                AvaTypeBridge.language = newLang
+                Task { await ensureModel() }
+            }
 
             Button(recording ? "⏹ توقف" : "🎙 شروع گفتن") {
                 toggleRecording()
@@ -72,7 +75,7 @@ struct ContentView: View {
             status = "مدل آماده است — آفلاین کار می‌کند"
             return
         }
-        status = "در حال دانلود مدل (۳۶٫۶ مگابایت)…"
+        status = "در حال دانلود مدل زبان انتخاب‌شده…"
         let ok = await Task.detached { AvaTypeBridge.ensureModel() }.value
         status = ok ? "مدل آماده است" : "دانلود مدل ناموفق بود؛ اینترنت را بررسی کنید"
     }
