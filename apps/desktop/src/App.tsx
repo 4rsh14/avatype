@@ -2,11 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { strings, UiLang } from "./i18n";
+import { DICTATION_LANGUAGES } from "./languages";
 
 interface Status {
   model_installed: boolean;
   model_dir: string;
   dictating: boolean;
+}
+
+interface PackInfo {
+  id: string;
+  languages: string[];
+  total_bytes: number;
+  installed: boolean;
+  default: boolean;
 }
 
 interface HistoryEntry {
@@ -24,7 +33,9 @@ export default function App() {
   const [liveText, setLiveText] = useState("");
   const [finalText, setFinalText] = useState("");
   const [level, setLevel] = useState(0);
-  const [lang, setLang] = useState<"auto" | "fa" | "en">("auto");
+  const [lang, setLang] = useState<string>("auto");
+  const [packId, setPackId] = useState<string>("en-fa");
+  const [packs, setPacks] = useState<PackInfo[]>([]);
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -32,12 +43,13 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      setStatus(await invoke<Status>("get_status"));
+      setStatus(await invoke<Status>("get_status", { packId }));
+      setPacks(await invoke<PackInfo[]>("list_packs"));
       setHistory(await invoke<HistoryEntry[]>("get_history"));
     } catch (e) {
       setError(String(e));
     }
-  }, []);
+  }, [packId]);
 
   useEffect(() => {
     document.documentElement.lang = uiLang;
@@ -85,7 +97,7 @@ export default function App() {
       } else {
         committed.current = "";
         setLiveText("");
-        await invoke("start_dictation", { lang });
+        await invoke("start_dictation", { lang, packId });
         setDictating(true);
       }
     } catch (e) {
@@ -97,7 +109,7 @@ export default function App() {
     setError(null);
     setDownloadPct(0);
     try {
-      await invoke("download_model");
+      await invoke("download_model", { packId });
       setDownloadPct(null);
       refresh();
     } catch (e) {
@@ -137,11 +149,34 @@ export default function App() {
       <section className="card">
         <div className="row">
           <label>
+            {t.modelPack}
+            <select
+              value={packId}
+              onChange={(e) => {
+                setPackId(e.target.value);
+                setLang("auto");
+              }}
+            >
+              {packs.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.id} · {(p.total_bytes / 1e6).toFixed(0)} MB{p.installed ? " ✓" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="row">
+          <label>
             {t.language}
-            <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)}>
+            <select value={lang} onChange={(e) => setLang(e.target.value)}>
               <option value="auto">{t.auto}</option>
-              <option value="fa">{t.persian}</option>
-              <option value="en">{t.english}</option>
+              {DICTATION_LANGUAGES.filter((l) =>
+                (packs.find((p) => p.id === packId)?.languages ?? ["en", "fa"]).includes(l.code),
+              ).map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.native} ({l.english})
+                </option>
+              ))}
             </select>
           </label>
           <span className={dictating ? "badge live" : "badge"}>

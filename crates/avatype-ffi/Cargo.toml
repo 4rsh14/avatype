@@ -11,7 +11,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 avatype-core = { path = "../avatype-core" }
-jni = { version = "0.21", optional = true }
+jni = { version = "0.22", optional = true }
 
 [features]
 default = []

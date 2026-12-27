@@ -11,7 +11,8 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let cmd = args.get(1).map(|s| s.as_str()).unwrap_or("help");
     let result = match cmd {
-        "download-model" => download_model(),
+        "download-model" => download_model(args.get(2).map(|s| s.as_str())),
+        "languages" => languages(),
         "transcribe" => transcribe(&args),
         "doctor" => doctor(),
         _ => {
@@ -25,9 +26,50 @@ fn main() {
     }
 }
 
-fn download_model() -> avatype_core::Result<()> {
+fn resolve_pack(
+    mm: &ModelManager,
+    pack_id: Option<&str>,
+) -> avatype_core::Result<avatype_core::manifest::Pack> {
+    match pack_id {
+        Some(id) => mm
+            .manifest
+            .pack(id)
+            .cloned()
+            .ok_or_else(|| format!("unknown pack {id}; run: avatype languages").into()),
+        None => mm
+            .manifest
+            .default_pack()
+            .cloned()
+            .ok_or_else(|| "no default pack".into()),
+    }
+}
+
+fn languages() -> avatype_core::Result<()> {
     let mm = ModelManager::with_default_dir()?;
-    let pack = mm.manifest.default_pack().ok_or("no default pack")?.clone();
+    for lang in avatype_core::languages::LANGUAGES {
+        let packs: Vec<&str> = avatype_core::languages::packs_for_language(&mm.manifest, lang.code)
+            .iter()
+            .map(|p| p.id.as_str())
+            .collect();
+        println!(
+            "{:4} {:24} {:24} packs: {}",
+            lang.code,
+            lang.english_name,
+            lang.native_name,
+            packs.join(", ")
+        );
+    }
+    println!(
+        "\n{} languages, {} packs",
+        avatype_core::languages::LANGUAGES.len(),
+        mm.manifest.packs.len()
+    );
+    Ok(())
+}
+
+fn download_model(pack_id: Option<&str>) -> avatype_core::Result<()> {
+    let mm = ModelManager::with_default_dir()?;
+    let pack = resolve_pack(&mm, pack_id)?;
     println!(
         "pack {} ({}) — {:.1} MB total -> {}",
         pack.id,
@@ -63,9 +105,25 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
     let audio16k = audio::resample(&mono, rate, audio::TARGET_RATE);
 
     let mm = ModelManager::with_default_dir()?;
-    let pack = mm.manifest.default_pack().ok_or("no default pack")?.clone();
+    // Pick the smallest installed pack that covers the language, or the
+    // explicitly requested / default pack.
+    let pack = match args.get(4) {
+        Some(id) => resolve_pack(&mm, Some(id))?,
+        None if lang_arg != "auto" => {
+            avatype_core::languages::packs_for_language(&mm.manifest, lang_arg)
+                .into_iter()
+                .find(|p| mm.is_installed(p))
+                .cloned()
+                .unwrap_or(resolve_pack(&mm, None)?)
+        }
+        None => resolve_pack(&mm, None)?,
+    };
     if !mm.is_installed(&pack) {
-        return Err("model not installed; run: avatype download-model".into());
+        return Err(format!(
+            "model pack {} not installed; run: avatype download-model {}",
+            pack.id, pack.id
+        )
+        .into());
     }
     let mut engine = avatype_core::engine::TinyAsrEngine::load(&mm, &pack, 4)?;
     let lang = if lang_arg == "auto" {

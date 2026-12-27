@@ -161,7 +161,11 @@ pub fn sha256_file(path: &Path) -> Result<String> {
         }
         hasher.update(&buf[..n]);
     }
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
 }
 
 fn install_gz_atomically(gz_path: &Path, dest: &Path) -> Result<()> {
@@ -315,7 +319,10 @@ mod tests {
         let gz = gz_bytes(b"hello model");
         let gz_path = dir.join("m.tzf.gz");
         std::fs::write(&gz_path, &gz).unwrap();
-        let sha = format!("{:x}", Sha256::digest(&gz));
+        let sha: String = Sha256::digest(&gz)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         let file = PackFile {
             path: "models/m.tzf.gz".into(),
             bytes: gz.len() as u64,

@@ -13,6 +13,7 @@ pub mod text;
 
 #[cfg(feature = "tinyasr")]
 pub mod engine;
+pub mod languages;
 
 use serde::{Deserialize, Serialize};
 

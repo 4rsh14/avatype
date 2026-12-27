@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, dev]
     paths: ["apps/desktop/**", "crates/**", ".github/workflows/desktop-build.yml"]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -21,7 +22,7 @@ jobs:
             label: macos-x86_64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -54,7 +55,7 @@ jobs:
                -o -name "*.exe" -o -name "*.dmg" -o -name "*.tar.gz" \) \
             -exec cp {} dist-artifacts/ \; || true
           ls -la dist-artifacts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: avatype-${{ matrix.label }}
           path: dist-artifacts/*

@@ -26,6 +26,43 @@ struct Status {
     dictating: bool,
 }
 
+#[derive(Serialize)]
+struct PackInfo {
+    id: String,
+    languages: Vec<String>,
+    total_bytes: u64,
+    installed: bool,
+    default: bool,
+}
+
+#[tauri::command]
+fn list_packs() -> Result<Vec<PackInfo>, String> {
+    let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
+    Ok(mm
+        .manifest
+        .packs
+        .iter()
+        .map(|pack| PackInfo {
+            id: pack.id.clone(),
+            languages: pack.languages.clone(),
+            total_bytes: pack.total_bytes(),
+            installed: mm.is_installed(pack),
+            default: pack.default,
+        })
+        .collect())
+}
+
+fn resolve_pack(mm: &ModelManager, pack_id: &str) -> Result<avatype_core::manifest::Pack, String> {
+    if pack_id.is_empty() {
+        mm.manifest.default_pack().cloned().ok_or_else(|| "no default pack".to_string())
+    } else {
+        mm.manifest
+            .pack(pack_id)
+            .cloned()
+            .ok_or_else(|| format!("unknown pack {pack_id}"))
+    }
+}
+
 fn storage() -> Storage {
     let dir = avatype_core::model_manager::default_model_dir()
         .parent()
@@ -35,21 +72,21 @@ fn storage() -> Storage {
 }
 
 #[tauri::command]
-fn get_status(state: State<'_, AppState>) -> Result<Status, String> {
+fn get_status(state: State<'_, AppState>, pack_id: String) -> Result<Status, String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-    let pack = mm.manifest.default_pack().ok_or("no default pack")?;
+    let pack = resolve_pack(&mm, &pack_id)?;
     Ok(Status {
-        model_installed: mm.is_installed(pack),
+        model_installed: mm.is_installed(&pack),
         model_dir: mm.dir.display().to_string(),
         dictating: state.dictating.load(Ordering::Relaxed),
     })
 }
 
 #[tauri::command]
-async fn download_model(app: AppHandle) -> Result<(), String> {
+async fn download_model(app: AppHandle, pack_id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-        let pack = mm.manifest.default_pack().ok_or("no default pack")?.clone();
+        let pack = resolve_pack(&mm, &pack_id)?;
         let total = pack.total_bytes();
         let mut base = 0u64;
         let cancel = AtomicBool::new(false);
@@ -90,7 +127,12 @@ fn clear_history() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn start_dictation(app: AppHandle, state: State<'_, AppState>, lang: String) -> Result<(), String> {
+fn start_dictation(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lang: String,
+    pack_id: String,
+) -> Result<(), String> {
     if state.dictating.swap(true, Ordering::Relaxed) {
         return Ok(());
     }
@@ -99,7 +141,7 @@ fn start_dictation(app: AppHandle, state: State<'_, AppState>, lang: String) -> 
     let dictating = state.dictating.clone();
     let stop_flag = state.stop_flag.clone();
     std::thread::spawn(move || {
-        if let Err(e) = run_dictation(&app, &lang, &stop_flag) {
+        if let Err(e) = run_dictation(&app, &lang, &pack_id, &stop_flag) {
             let _ = app.emit("dictation-error", e);
         }
         dictating.store(false, Ordering::Relaxed);
@@ -112,9 +154,14 @@ fn stop_dictation(state: State<'_, AppState>) {
     state.stop_flag.store(true, Ordering::Relaxed);
 }
 
-fn run_dictation(app: &AppHandle, lang_arg: &str, stop_flag: &AtomicBool) -> Result<(), String> {
+fn run_dictation(
+    app: &AppHandle,
+    lang_arg: &str,
+    pack_id: &str,
+    stop_flag: &AtomicBool,
+) -> Result<(), String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-    let pack = mm.manifest.default_pack().ok_or("no default pack")?.clone();
+    let pack = resolve_pack(&mm, pack_id)?;
     if !mm.is_installed(&pack) {
         return Err("model not installed".into());
     }
@@ -310,7 +357,7 @@ fn toggle_dictation(app: &AppHandle) {
         state.stop_flag.store(true, Ordering::Relaxed);
     } else {
         let lang = state.lang.lock().unwrap().clone();
-        let _ = start_dictation(app.clone(), state, lang);
+        let _ = start_dictation(app.clone(), state, lang, String::new());
     }
 }
 
@@ -344,6 +391,7 @@ pub fn run() {
             lang: Mutex::new("auto".into()),
         })
         .invoke_handler(tauri::generate_handler![
+            list_packs,
             get_status,
             download_model,
             get_history,
