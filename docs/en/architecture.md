@@ -1,0 +1,56 @@
+# Architecture (decision record, 2026-12-28)
+
+## Decision
+
+- **Shared Rust core** (`crates/`): ASR abstraction over TinyASR, model
+  manager, audio pipeline (resample/mono/ring buffer), VAD/end-of-utterance,
+  text post-processing (dictionary, fa/en punctuation spacing), storage
+  (settings/history, local only), platform traits.
+- **Desktop + mobile shell: Tauri 2** with one React + TypeScript UI
+  (fa/en, RTL). Tauri gives small installers (system WebView), tray,
+  global-shortcut, autostart and clipboard plugins on desktop, and
+  Android/iOS targets from the same codebase.
+- **Native bridges where Tauri cannot go**:
+  - Android: Kotlin `InputMethodService` keyboard + foreground service,
+    calling the Rust core through JNI/UniFFI-style bindings.
+  - iOS: Swift containing app records (microphone), keyboard extension only
+    inserts text shared through an App Group. No attempt to bypass the
+    documented lack of microphone access in keyboard extensions.
+  - Linux Wayland: global shortcuts cannot be registered by apps; the app
+    exposes CLI remote control (`--toggle`, `--cancel`, Handy-style) so
+    users bind a compositor shortcut (Hyprland/KDE/GNOME) to it. X11 uses
+    the global-shortcut plugin. Text insertion: clipboard + synthetic paste
+    where permitted, clipboard-only fallback, always documented per session.
+- **Model manager**: versioned manifest (`models/manifest.json`) with pinned
+  Hugging Face revision, per-pack size and SHA-256, resumable download,
+  atomic install (download → verify → rename), cancellation, manual/offline
+  install. Default pack: `en-fa`. Only `.tzf.gz` runtime packs, never
+  float32 checkpoints.
+- **Licence**: GPL-3.0-or-later for the whole product (TinyASR code+models).
+  NOTICE carries TinyASR, Silero VAD (MIT) and YODAS v3 (CC BY 3.0)
+  attribution.
+
+## Why not the alternatives
+
+- Electron (OpenWhispr): footprint contradicts the lightweight goal.
+- Separate native apps per platform: five codebases, no shared core.
+- Whisper.cpp: model sizes (≥148 MB) and weaker Persian story than a
+  dedicated 34 MiB fa pack; kept possible behind the ASR abstraction.
+
+## Platform honesty rules
+
+- "Supported" means: real entry point + tested integration, labelled as
+  compiled / unit-tested / integration-tested / emulator / physical device.
+- iOS IPA only with signing credentials; otherwise simulator/unsigned
+  archive, labelled as such.
+- Wayland insertion and hotkey limits are documented, not hidden.
+
+## Build order
+
+1. Validate TinyASR: build on Linux x86_64, transcribe fa+en samples,
+   measure RAM/latency/RTF.
+2. Rust core + model manager + CLI dictation proof.
+3. Tauri desktop (Linux first: Arch is the maintainer's system).
+4. Android app + IME.
+5. iOS app + keyboard extension.
+6. CI matrix, packaging, release automation, docs fa/en throughout.
