@@ -1,29 +1,99 @@
-# AvaType
+# AvaType — آواتایپ
 
 **English** | [فارسی](README.fa.md)
 
-Free, open-source, offline-first voice typing for Linux, Windows, macOS,
-Android and iOS — powered by Telegram's TinyASR INT4 models
-(~35 MiB for Persian + English), with no account, no cloud and no telemetry.
+Free, open-source, **offline-first voice typing** for Linux, Windows,
+macOS, Android and iOS. Persian and English are first-class. Powered by
+Telegram's TinyASR INT4 models: the whole Persian + English pack —
+recognizer, voice activity detection, language identification and
+paragraphing — is a **36.6 MB** one-time download. After that,
+everything works offline.
 
-> Status: early development. Research and architecture are done
-> ([docs/en/research.md](docs/en/research.md),
-> [docs/en/architecture.md](docs/en/architecture.md)); the TinyASR engine
-> validation is the next step. Nothing here is a release yet, and platform
-> support will only be claimed with test evidence.
->
+No account. No cloud. No API key. No subscription. No telemetry.
+Your voice never leaves your device.
 
-## Goals
+## Status
 
-- System-wide dictation on desktop (hotkey, overlay, text insertion with
-  clipboard fallback; Wayland via compositor-bound CLI toggle).
-- Native Android app with a real voice keyboard (IME).
-- iOS app with a compliant keyboard extension (recording in the app,
-  insertion from the keyboard — iOS extensions have no microphone access).
-- Automatic, verified model downloads; fully offline afterwards.
-- Persian and English first-class, RTL included.
+Early development (0.1.0, unreleased). What exists today, with test
+evidence labelled honestly:
+
+| Piece | State |
+|---|---|
+| TinyASR engine validation (fa/en) | ✅ measured on Linux x86_64 — [report](docs/en/tinyasr-validation.md) |
+| Rust core (model manager, audio, text, storage) | ✅ unit + integration tests |
+| CLI (`download-model`, `transcribe`, `doctor`) | ✅ end-to-end on Linux |
+| Desktop app (Tauri 2, fa/en RTL) | ✅ frontend builds, Rust compiles, Linux release binary built; real mic/insertion testing pending |
+| Android app + voice IME keyboard | 🟡 code complete, compile gate is CI (no SDK in dev env yet) |
+| iOS app + keyboard extension | 🟡 code complete, unsigned simulator build in CI |
+| CI/CD (tests, bundles, APK/AAB, releases) | ✅ workflows written |
+
+Nothing is published to Google Play or the App Store.
+
+## How it works
+
+- **Engine:** TinyASR (vendored, GPL-3.0-or-later), streaming sessions
+  with live partial text, end-of-turn detection, punctuation,
+  capitalization and word timestamps. Exactly one language per
+  recognition; "auto" runs tinylid language identification first.
+- **Models:** downloaded once from Hugging Face
+  (`TelegramMessenger/TinyASR`), pinned in `models/manifest.json`,
+  SHA-256 verified, resumable, atomically installed. Manual/offline
+  install from local `.gz` files is supported.
+- **Desktop:** global hotkey (Alt+Space) where the platform allows it,
+  tray, text insertion with clipboard fallback. On **Wayland** global
+  shortcuts and synthetic input are compositor-controlled, so bind a
+  compositor shortcut to `avatype --toggle` instead.
+- **Android:** native app plus a real voice keyboard (IME) you can
+  select in system settings; dictated text commits into any field.
+- **iOS:** keyboard extensions cannot access the microphone (Apple
+  restriction, not bypassed). You record in the AvaType app; the
+  keyboard extension inserts the text via the shared App Group.
+  Copy/share fallback included.
+
+## Measured performance (Linux x86_64, synthetic clean speech)
+
+- Persian 8.2 s clip: transcribed word-perfectly in 318 ms
+  (RTF 0.039, ~25× real time), language ID p = 0.955.
+- English 6.8 s clip: word-perfect, 383 ms (RTF 0.056).
+- Model load 0.3–0.9 s; peak RSS 80–95 MB including VAD + LID.
+- CLI binary 4.1 MB; desktop binary 21 MB.
+
+Real-microphone accuracy and phone performance are still to be
+measured; synthetic speech is easier than real speech. Upstream
+TinyASR benchmarks (not ours): Persian FLEURS WER 5.5.
+
+## Build from source
+
+```sh
+# Core + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- download-model
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
+
+# Desktop (needs WebKitGTK on Linux, see docs)
+cd apps/desktop && npm ci && npm run tauri dev
+```
+
+Android needs the NDK and `cargo-ndk`; iOS needs Xcode and XcodeGen.
+See [architecture](docs/en/architecture.md) and
+[platform notes](docs/en/platforms.md).
+
+## Documentation
+
+- [Research: comparable projects](docs/en/research.md)
+- [Architecture](docs/en/architecture.md)
+- [TinyASR validation](docs/en/tinyasr-validation.md)
+- [Platform notes and limitations](docs/en/platforms.md)
+- [Privacy](docs/en/privacy.md)
+- [Troubleshooting](docs/en/troubleshooting.md)
 
 ## Licence
 
-GPL-3.0-or-later. TinyASR (code and models) is GPL-3.0-or-later; see
-NOTICE for third-party attribution (Silero VAD MIT, YODAS v3 CC BY 3.0).
+GPL-3.0-or-later (see [LICENSE](LICENSE)). TinyASR code and models are
+GPL-3.0-or-later; Silero VAD is MIT; TinyASR training data (YODAS v3)
+is CC BY 3.0. Full attribution in [NOTICE](NOTICE).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Documentation ships in English
+and Persian together; platform claims need labelled test evidence.
