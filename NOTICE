@@ -1,0 +1,14 @@
+AvaType
+Copyright (C) 2026 Arshia Sadat and contributors
+Licensed under GPL-3.0-or-later (see LICENSE).
+
+Third-party components:
+- TinyASR (crates/tinyasr, vendored unmodified from
+  https://github.com/dkaraush/tinyasr @ 39021c5) — GPL-3.0-or-later.
+  Its INT4 models (downloaded at runtime, not bundled) are also
+  GPL-3.0-or-later, published by TelegramMessenger on Hugging Face.
+- Silero VAD model (downloaded at runtime) — MIT,
+  https://github.com/snakers4/silero-vad
+- TinyASR models were trained primarily on YODAS v3 (ESPnet) — CC BY 3.0.
+- Rust dependencies retain their own licences (MIT/Apache-2.0 etc.);
+  see Cargo.lock and each crate's licence files.

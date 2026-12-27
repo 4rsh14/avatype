@@ -1,0 +1,13 @@
+[package]
+name = "avatype-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AvaType command line: model download, transcription, diagnostics"
+
+[[bin]]
+name = "avatype"
+path = "src/main.rs"
+
+[dependencies]
+avatype-core = { path = "../avatype-core" }

@@ -1,5 +1,2 @@
 .work/
 target/
-*.tzf
-*.onnx
-*.bin
