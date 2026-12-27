@@ -1,0 +1,25 @@
+name: Code quality
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format (our crates; vendored TinyASR is unmodified)
+        run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -- --check
+      - name: Clippy
+        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi --all-targets
+      - name: Frontend typecheck and build
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run build

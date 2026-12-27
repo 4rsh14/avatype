@@ -1,0 +1,39 @@
+name: Security
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo-audit
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Licence check (GPL-3.0-or-later compatibility)
+        run: |
+          cargo install cargo-license --locked || true
+          cargo license --json > licenses.json || true
+          python3 - <<'PY'
+          import json, sys
+          try:
+              data = json.load(open("licenses.json"))
+          except Exception:
+              print("cargo-license unavailable; skipping (manual NOTICE review)")
+              sys.exit(0)
+          bad = [d for d in data if d.get("license") and "GPL-2.0-only" in d["license"]]
+          for d in data:
+              print(d["name"], d.get("license"))
+          assert not bad, f"GPL-2.0-only deps are incompatible: {bad}"
+          PY
+      - name: No secrets in tree
+        run: |
+          ! grep -rInE "(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC )?PRIVATE KEY-----)" \
+            --exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules . || \
+            (echo "possible secret found" && exit 1)

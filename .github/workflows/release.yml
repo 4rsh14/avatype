@@ -1,0 +1,140 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify tag matches version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check semver tag
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
+          echo "tag=$TAG workspace=$VERSION"
+          test "$TAG" = "$VERSION"
+
+  desktop:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x86_64
+          - os: windows-latest
+            label: windows-x86_64
+          - os: macos-latest
+            label: macos-arm64
+          - os: macos-13
+            label: macos-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+            libayatana-appindicator3-dev librsvg2-dev libasound2-dev libxdo-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Build bundles
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          python3 ../../scripts/generate-icon.py
+          npx tauri build
+      - name: Rename artifacts with version
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          VERSION="${GITHUB_REF_NAME#v}"
+          find apps/desktop/src-tauri/target/release/bundle -type f \
+            \( -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" -o -name "*.msi" \
+               -o -name "*.exe" -o -name "*.dmg" \) | while read -r f; do
+            ext="${f##*.}"
+            cp "$f" "release-artifacts/AvaType-${VERSION}-${{ matrix.label }}.${ext}"
+          done
+          ls -la release-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.label }}
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "ndk;26.3.11579264"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - run: cargo install cargo-ndk --locked
+      - name: Build Rust FFI
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+            -o apps/android/app/src/main/jniLibs \
+            build --release -p avatype-ffi --features jni
+      - name: Build APK/AAB (unsigned release unless signing secrets exist)
+        working-directory: apps/android
+        run: |
+          gradle wrapper --gradle-version 8.9
+          ./gradlew assembleRelease bundleRelease
+      - name: Rename artifacts with version
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          VERSION="${GITHUB_REF_NAME#v}"
+          find apps/android/app/build/outputs -name "*.apk" -exec \
+            cp {} "release-artifacts/AvaType-${VERSION}-android.apk" \;
+          find apps/android/app/build/outputs -name "*.aab" -exec \
+            cp {} "release-artifacts/AvaType-${VERSION}-android.aab" \;
+          ls -la release-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        working-directory: artifacts
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          body: |
+            AvaType ${{ github.ref_name }} — offline Persian/English voice typing.
+
+            First launch downloads the 36.6 MB fa/en model pack; after that
+            everything works offline. Android/iOS store publication is not
+            part of this release.
