@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/avatype-core", "crates/avatype-cli", "crates/tinyasr"]
+members = ["crates/avatype-core", "crates/avatype-cli", "crates/tinyasr", "crates/avatype-ffi"]
 exclude = ["apps/desktop/src-tauri"]
 
 [workspace.package]

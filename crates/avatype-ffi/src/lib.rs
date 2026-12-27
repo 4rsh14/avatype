@@ -1,0 +1,242 @@
+//! C ABI over avatype-core for the Android (JNI) and iOS (Swift) shells.
+//! All strings are UTF-8; returned strings must be freed with
+//! `avatype_string_free`. Audio is 16 kHz mono f32.
+
+use std::ffi::{c_char, c_float, c_void, CStr, CString};
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+
+use avatype_core::engine::TinyAsrEngine;
+use avatype_core::model_manager::{ModelManager, Progress};
+use avatype_core::{words_to_text, AsrEngine};
+
+pub struct Engine {
+    inner: TinyAsrEngine,
+}
+
+fn cstr_to_string(ptr: *const c_char) -> Option<String> {
+    if ptr.is_null() {
+        return None;
+    }
+    unsafe { CStr::from_ptr(ptr) }.to_str().ok().map(|s| s.to_string())
+}
+
+fn string_to_c(s: String) -> *mut c_char {
+    CString::new(s.replace('\0', ""))
+        .map(|c| c.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
+/// Download (if needed) and install the default model pack into `dir`.
+/// `progress(done_bytes, total_bytes, ctx)` may be null.
+/// Returns 0 on success, -1 on failure (see avatype_last_error).
+#[no_mangle]
+pub extern "C" fn avatype_ensure_model(
+    dir: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+) -> i32 {
+    let Some(dir) = cstr_to_string(dir) else { return -1 };
+    let manifest = match avatype_core::manifest::Manifest::embedded() {
+        Ok(m) => m,
+        Err(_) => return -1,
+    };
+    let mm = ModelManager::new(PathBuf::from(dir), manifest);
+    let Some(pack) = mm.manifest.default_pack().cloned() else { return -1 };
+    let total = pack.total_bytes();
+    let mut base = 0u64;
+    let cancel = AtomicBool::new(false);
+    let result = mm.ensure_pack(&pack, &cancel, &mut |p| match p {
+        Progress::Downloading { done, .. } => {
+            if let Some(cb) = progress {
+                cb(base + done, total, ctx);
+            }
+        }
+        Progress::Done { file } | Progress::AlreadyInstalled { file } => {
+            if let Some(f) = pack.files.iter().find(|f| f.install_as == file) {
+                base += f.bytes;
+            }
+            if let Some(cb) = progress {
+                cb(base, total, ctx);
+            }
+        }
+        _ => {}
+    });
+    if result.is_ok() { 0 } else { -1 }
+}
+
+/// 1 if the default pack is fully installed in `dir`, else 0.
+#[no_mangle]
+pub extern "C" fn avatype_model_installed(dir: *const c_char) -> i32 {
+    let Some(dir) = cstr_to_string(dir) else { return 0 };
+    let Ok(manifest) = avatype_core::manifest::Manifest::embedded() else { return 0 };
+    let mm = ModelManager::new(PathBuf::from(dir), manifest);
+    match mm.manifest.default_pack() {
+        Some(pack) => mm.is_installed(pack) as i32,
+        None => 0,
+    }
+}
+
+/// Load the engine from an installed model directory. Null on failure.
+#[no_mangle]
+pub extern "C" fn avatype_engine_create(dir: *const c_char, threads: i32) -> *mut Engine {
+    let Some(dir) = cstr_to_string(dir) else {
+        return std::ptr::null_mut()
+    };
+    let Ok(manifest) = avatype_core::manifest::Manifest::embedded() else {
+        return std::ptr::null_mut()
+    };
+    let mm = ModelManager::new(PathBuf::from(dir), manifest);
+    let Some(pack) = mm.manifest.default_pack().cloned() else {
+        return std::ptr::null_mut()
+    };
+    match TinyAsrEngine::load(&mm, &pack, threads.max(1) as usize) {
+        Ok(inner) => Box::into_raw(Box::new(Engine { inner })),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn avatype_engine_free(engine: *mut Engine) {
+    if !engine.is_null() {
+        unsafe { drop(Box::from_raw(engine)) };
+    }
+}
+
+/// Detect language: writes "fa"/"en" (or empty) into a new C string.
+#[no_mangle]
+pub extern "C" fn avatype_detect_language(
+    engine: *mut Engine,
+    audio: *const c_float,
+    len: usize,
+) -> *mut c_char {
+    if engine.is_null() || audio.is_null() {
+        return string_to_c(String::new());
+    }
+    let engine = unsafe { &mut *engine };
+    let samples = unsafe { std::slice::from_raw_parts(audio, len) };
+    let lang = engine
+        .inner
+        .detect_language(samples)
+        .map(|(l, _)| l)
+        .unwrap_or_default();
+    string_to_c(lang)
+}
+
+/// Transcribe a finished recording. `lang` is "fa", "en" or "auto".
+#[no_mangle]
+pub extern "C" fn avatype_transcribe(
+    engine: *mut Engine,
+    audio: *const c_float,
+    len: usize,
+    lang: *const c_char,
+) -> *mut c_char {
+    if engine.is_null() || audio.is_null() {
+        return string_to_c(String::new());
+    }
+    let engine = unsafe { &mut *engine };
+    let samples = unsafe { std::slice::from_raw_parts(audio, len) };
+    let mut lang = cstr_to_string(lang).unwrap_or_else(|| "auto".into());
+    if lang == "auto" || lang.is_empty() {
+        lang = engine
+            .inner
+            .detect_language(samples)
+            .map(|(l, _)| l)
+            .unwrap_or_else(|| "fa".into());
+    }
+    match engine.inner.transcribe(samples, &lang) {
+        Ok(words) => string_to_c(avatype_core::text::normalize_spacing(&words_to_text(&words))),
+        Err(_) => string_to_c(String::new()),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn avatype_string_free(s: *mut c_char) {
+    if !s.is_null() {
+        unsafe { drop(CString::from_raw(s)) };
+    }
+}
+
+#[cfg(feature = "jni")]
+mod jni_bindings {
+    use super::*;
+    use jni::objects::{JClass, JFloatArray, JString};
+    use jni::sys::{jint, jlong, jstring};
+    use jni::JNIEnv;
+
+    fn jstring_to_string(env: &mut JNIEnv, s: &JString) -> String {
+        env.get_string(s).map(|v| v.into()).unwrap_or_default()
+    }
+
+    fn samples(env: &JNIEnv, arr: &JFloatArray) -> Vec<f32> {
+        let len = env.get_array_length(arr).unwrap_or(0) as usize;
+        let mut buf = vec![0f32; len];
+        let _ = env.get_float_array_region(arr, 0, &mut buf);
+        buf
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_ensureModel(
+        mut env: JNIEnv,
+        _class: JClass,
+        dir: JString,
+    ) -> jint {
+        let dir = jstring_to_string(&mut env, &dir);
+        let c = CString::new(dir).unwrap();
+        avatype_ensure_model(c.as_ptr(), None, std::ptr::null_mut())
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_modelInstalled(
+        mut env: JNIEnv,
+        _class: JClass,
+        dir: JString,
+    ) -> jint {
+        let dir = jstring_to_string(&mut env, &dir);
+        let c = CString::new(dir).unwrap();
+        avatype_model_installed(c.as_ptr())
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_createEngine(
+        mut env: JNIEnv,
+        _class: JClass,
+        dir: JString,
+        threads: jint,
+    ) -> jlong {
+        let dir = jstring_to_string(&mut env, &dir);
+        let c = CString::new(dir).unwrap();
+        avatype_engine_create(c.as_ptr(), threads) as jlong
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_freeEngine(
+        _env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) {
+        avatype_engine_free(handle as *mut Engine);
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_transcribe(
+        mut env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+        audio: JFloatArray,
+        lang: JString,
+    ) -> jstring {
+        let buf = samples(&env, &audio);
+        let lang = jstring_to_string(&mut env, &lang);
+        let c = CString::new(lang).unwrap();
+        let out = avatype_transcribe(handle as *mut Engine, buf.as_ptr(), buf.len(), c.as_ptr());
+        let text = if out.is_null() {
+            String::new()
+        } else {
+            let s = unsafe { CStr::from_ptr(out) }.to_string_lossy().into_owned();
+            avatype_string_free(out);
+            s
+        };
+        env.new_string(text).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }
+}

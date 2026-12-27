@@ -1,0 +1,18 @@
+[package]
+name = "avatype-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "C/JNI bindings over avatype-core for Android and iOS shells"
+
+[lib]
+name = "avatype_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+avatype-core = { path = "../avatype-core" }
+jni = { version = "0.21", optional = true }
+
+[features]
+default = []
+jni = ["dep:jni"]
