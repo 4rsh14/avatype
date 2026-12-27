@@ -36,9 +36,13 @@ fn download_model() -> avatype_core::Result<()> {
         mm.dir.display()
     );
     let cancel = AtomicBool::new(false);
-    mm.ensure_pack(&pack, &cancel, &|p| match p {
+    mm.ensure_pack(&pack, &cancel, &mut |p| match p {
         Progress::Downloading { file, done, total } => {
-            eprint!("\r{file}: {:.1}/{:.1} MB", done as f64 / 1e6, total as f64 / 1e6)
+            eprint!(
+                "\r{file}: {:.1}/{:.1} MB",
+                done as f64 / 1e6,
+                total as f64 / 1e6
+            )
         }
         Progress::Verifying { file } => eprintln!("\nverifying {file}"),
         Progress::Installing { file } => eprintln!("installing {file}"),
@@ -50,7 +54,9 @@ fn download_model() -> avatype_core::Result<()> {
 }
 
 fn transcribe(args: &[String]) -> avatype_core::Result<()> {
-    let wav = args.get(2).ok_or("usage: avatype transcribe <file.wav> [fa|en|auto]")?;
+    let wav = args
+        .get(2)
+        .ok_or("usage: avatype transcribe <file.wav> [fa|en|auto]")?;
     let lang_arg = args.get(3).map(|s| s.as_str()).unwrap_or("auto");
     let bytes = std::fs::read(wav)?;
     let (mono, rate) = audio::read_wav_pcm16(&bytes)?;
@@ -87,7 +93,11 @@ fn doctor() -> avatype_core::Result<()> {
         let p = mm.installed_path(f);
         println!(
             "  {} {}",
-            if p.is_file() { "installed" } else { "MISSING  " },
+            if p.is_file() {
+                "installed"
+            } else {
+                "MISSING  "
+            },
             p.display()
         );
     }

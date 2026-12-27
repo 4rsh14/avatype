@@ -60,7 +60,10 @@ impl Manifest {
                 if f.sha256.len() != 64 || !f.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
                     return Err(Error::Msg(format!("bad sha256 for {}", f.path)));
                 }
-                if f.install_as.contains('/') || f.install_as.contains('\\') || f.install_as.contains("..") {
+                if f.install_as.contains('/')
+                    || f.install_as.contains('\\')
+                    || f.install_as.contains("..")
+                {
                     return Err(Error::Msg(format!("unsafe install_as {}", f.install_as)));
                 }
             }
@@ -73,14 +76,20 @@ impl Manifest {
     }
 
     pub fn default_pack(&self) -> Option<&Pack> {
-        self.packs.iter().find(|p| p.default).or_else(|| self.packs.first())
+        self.packs
+            .iter()
+            .find(|p| p.default)
+            .or_else(|| self.packs.first())
     }
 
     /// Download URL for a pack file. Only Hugging Face is supported;
     /// the revision is pinned in the manifest.
     pub fn file_url(&self, file: &PackFile) -> Result<String> {
         if self.source.provider != "huggingface" {
-            return Err(Error::Msg(format!("unknown provider {}", self.source.provider)));
+            return Err(Error::Msg(format!(
+                "unknown provider {}",
+                self.source.provider
+            )));
         }
         Ok(format!(
             "https://huggingface.co/{}/resolve/{}/{}",

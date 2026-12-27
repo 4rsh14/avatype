@@ -50,7 +50,10 @@ pub fn normalize_spacing(text: &str) -> String {
 
 /// True if the text is predominantly right-to-left (Persian/Arabic).
 pub fn is_rtl(text: &str) -> bool {
-    let rtl = text.chars().filter(|c| ('\u{0600}'..='\u{06FF}').contains(c)).count();
+    let rtl = text
+        .chars()
+        .filter(|c| ('\u{0600}'..='\u{06FF}').contains(c))
+        .count();
     let ltr = text.chars().filter(|c| c.is_ascii_alphabetic()).count();
     rtl > ltr
 }

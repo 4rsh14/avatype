@@ -119,13 +119,23 @@ mod tests {
         st.save_settings(&s).unwrap();
         assert_eq!(st.settings().ui_language, "en");
         st.add_history(
-            HistoryEntry { at: 1, language: "fa".into(), text: "سلام".into(), duration_s: 1.0 },
+            HistoryEntry {
+                at: 1,
+                language: "fa".into(),
+                text: "سلام".into(),
+                duration_s: 1.0,
+            },
             true,
         )
         .unwrap();
         assert_eq!(st.history().len(), 1);
         st.add_history(
-            HistoryEntry { at: 2, language: "fa".into(), text: "x".into(), duration_s: 1.0 },
+            HistoryEntry {
+                at: 2,
+                language: "fa".into(),
+                text: "x".into(),
+                duration_s: 1.0,
+            },
             false,
         )
         .unwrap();

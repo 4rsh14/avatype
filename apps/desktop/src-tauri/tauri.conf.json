@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AvaType",
+  "version": "0.1.0",
+  "identifier": "app.avatype.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "AvaType — آواتایپ",
+        "width": 600,
+        "height": 760,
+        "minWidth": 420,
+        "minHeight": 560
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Offline voice typing, Persian and English",
+    "longDescription": "AvaType is a free, open-source, offline-first voice typing app powered by TinyASR. Persian and English first-class. No account, no cloud, no tracking.",
+    "icon": ["icons/icon.png"],
+    "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"] } }
+  }
+}

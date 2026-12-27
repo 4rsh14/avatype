@@ -42,8 +42,7 @@ pub fn default_model_dir() -> PathBuf {
     #[cfg(target_os = "macos")]
     {
         if let Ok(home) = std::env::var("HOME") {
-            return PathBuf::from(home)
-                .join("Library/Application Support/AvaType/models");
+            return PathBuf::from(home).join("Library/Application Support/AvaType/models");
         }
     }
     if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
@@ -81,12 +80,14 @@ impl ModelManager {
         &self,
         pack: &Pack,
         cancel: &AtomicBool,
-        on_progress: &dyn Fn(Progress),
+        on_progress: &mut dyn FnMut(Progress),
     ) -> Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         for file in &pack.files {
             if self.installed_path(file).is_file() {
-                on_progress(Progress::AlreadyInstalled { file: file.install_as.clone() });
+                on_progress(Progress::AlreadyInstalled {
+                    file: file.install_as.clone(),
+                });
                 continue;
             }
             self.install_file(file, cancel, on_progress)?;
@@ -98,7 +99,7 @@ impl ModelManager {
         &self,
         file: &PackFile,
         cancel: &AtomicBool,
-        on_progress: &dyn Fn(Progress),
+        on_progress: &mut dyn FnMut(Progress),
     ) -> Result<()> {
         let part = self.dir.join(format!("{}.gz.part", file.install_as));
         let url = self.manifest.file_url(file)?;
@@ -110,7 +111,9 @@ impl ModelManager {
             })
         })?;
 
-        on_progress(Progress::Verifying { file: file.install_as.clone() });
+        on_progress(Progress::Verifying {
+            file: file.install_as.clone(),
+        });
         let actual = sha256_file(&part)?;
         if actual != file.sha256.to_lowercase() {
             // Never keep a corrupt download around to be resumed into.
@@ -121,10 +124,14 @@ impl ModelManager {
             )));
         }
 
-        on_progress(Progress::Installing { file: file.install_as.clone() });
+        on_progress(Progress::Installing {
+            file: file.install_as.clone(),
+        });
         install_gz_atomically(&part, &self.installed_path(file))?;
         let _ = std::fs::remove_file(&part);
-        on_progress(Progress::Done { file: file.install_as.clone() });
+        on_progress(Progress::Done {
+            file: file.install_as.clone(),
+        });
         Ok(())
     }
 
@@ -149,7 +156,9 @@ pub fn sha256_file(path: &Path) -> Result<String> {
     let mut buf = [0u8; 64 * 1024];
     loop {
         let n = f.read(&mut buf)?;
-        if n == 0 { break; }
+        if n == 0 {
+            break;
+        }
         hasher.update(&buf[..n]);
     }
     Ok(format!("{:x}", hasher.finalize()))
@@ -213,7 +222,9 @@ fn download_resumable(
             }
         }
     }
-    Err(Error::Msg(format!("download failed after retries: {last_err}")))
+    Err(Error::Msg(format!(
+        "download failed after retries: {last_err}"
+    )))
 }
 
 fn host_in_no_proxy(url: &str) -> bool {
@@ -258,9 +269,7 @@ fn download_once(
     if have > 0 {
         req = req.set("Range", &format!("bytes={have}-"));
     }
-    let resp = req
-        .call()
-        .map_err(|e| Error::Msg(format!("http: {e}")))?;
+    let resp = req.call().map_err(|e| Error::Msg(format!("http: {e}")))?;
     let resumed = resp.status() == 206;
     let mut out = if resumed && have > 0 {
         std::fs::OpenOptions::new().append(true).open(part)?
@@ -276,7 +285,9 @@ fn download_once(
             return Err(Error::Msg("download cancelled".into()));
         }
         let n = reader.read(&mut buf)?;
-        if n == 0 { break; }
+        if n == 0 {
+            break;
+        }
         out.write_all(&buf[..n])?;
         done += n as u64;
         on_done(done);
@@ -289,7 +300,6 @@ fn download_once(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write as _;
 
     fn gz_bytes(data: &[u8]) -> Vec<u8> {
         let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -315,10 +325,17 @@ mod tests {
         };
         let mm = ModelManager::new(dir.join("models"), Manifest::embedded().unwrap());
         mm.install_local_gz(&file, &gz_path).unwrap();
-        assert_eq!(std::fs::read(mm.installed_path(&file)).unwrap(), b"hello model");
+        assert_eq!(
+            std::fs::read(mm.installed_path(&file)).unwrap(),
+            b"hello model"
+        );
 
         // Corrupt file must be rejected and not installed.
-        let bad = PackFile { sha256: "0".repeat(64), install_as: "bad.tzf".into(), ..file.clone() };
+        let bad = PackFile {
+            sha256: "0".repeat(64),
+            install_as: "bad.tzf".into(),
+            ..file.clone()
+        };
         assert!(mm.install_local_gz(&bad, &gz_path).is_err());
         assert!(!mm.installed_path(&bad).exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -348,7 +365,12 @@ mod tests {
                     sock.write_all(body).unwrap();
                 } else {
                     // First attempt: send half, then drop (simulated failure).
-                    write!(sock, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", server_payload.len()).unwrap();
+                    write!(
+                        sock,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        server_payload.len()
+                    )
+                    .unwrap();
                     sock.write_all(&server_payload[..50_000]).unwrap();
                 }
             }

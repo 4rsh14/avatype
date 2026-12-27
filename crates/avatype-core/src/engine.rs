@@ -17,7 +17,12 @@ pub struct TinyAsrEngine {
 fn map_words(words: Vec<tinyasr::Word>) -> Vec<Word> {
     words
         .into_iter()
-        .map(|w| Word { text: w.text, start: w.start, end: w.end, join: w.join })
+        .map(|w| Word {
+            text: w.text,
+            start: w.start,
+            end: w.end,
+            join: w.join,
+        })
         .collect()
 }
 
@@ -33,8 +38,12 @@ impl TinyAsrEngine {
         Self::load_files(
             &mm.installed_path(asr),
             &mm.installed_path(vad),
-            pack.file_by_suffix("tinylid.bin").map(|f| mm.installed_path(f)).as_deref(),
-            pack.file_by_suffix(".tpar").map(|f| mm.installed_path(f)).as_deref(),
+            pack.file_by_suffix("tinylid.bin")
+                .map(|f| mm.installed_path(f))
+                .as_deref(),
+            pack.file_by_suffix(".tpar")
+                .map(|f| mm.installed_path(f))
+                .as_deref(),
             threads,
         )
     }
@@ -66,7 +75,11 @@ impl TinyAsrEngine {
             }
             _ => None,
         };
-        Ok(Self { models, lid, context_phrases: Vec::new() })
+        Ok(Self {
+            models,
+            lid,
+            context_phrases: Vec::new(),
+        })
     }
 
     pub fn set_dictionary_phrases(&mut self, phrases: Vec<String>) {
@@ -75,9 +88,12 @@ impl TinyAsrEngine {
 
     /// Start a streaming session in one language.
     pub fn session(&self, lang: &str, low_cpu: bool) -> Result<StreamingSession<'_>> {
-        let opt = tinyasr::Options { low_cpu, ..Default::default() };
-        let mut inner = tinyasr::Session::new(&self.models, lang, opt)
-            .map_err(crate::Error::Msg)?;
+        let opt = tinyasr::Options {
+            low_cpu,
+            ..Default::default()
+        };
+        let mut inner =
+            tinyasr::Session::new(&self.models, lang, opt).map_err(crate::Error::Msg)?;
         if !self.context_phrases.is_empty() {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();
             inner.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);
@@ -116,7 +132,11 @@ fn map_events(events: Vec<tinyasr::Event>) -> Vec<Event> {
 
 impl AsrEngine for TinyAsrEngine {
     fn languages(&self) -> Vec<String> {
-        self.models.langs().into_iter().map(|s| s.to_string()).collect()
+        self.models
+            .langs()
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect()
     }
 
     fn detect_language(&mut self, audio_16k_mono: &[f32]) -> Option<(String, f32)> {
@@ -124,7 +144,11 @@ impl AsrEngine for TinyAsrEngine {
         self.lid.as_mut()?.detect(audio_16k_mono, &langs)
     }
 
-    fn transcribe(&self, audio_16k_mono: &[f32], lang: &str) -> std::result::Result<Vec<Word>, String> {
+    fn transcribe(
+        &self,
+        audio_16k_mono: &[f32],
+        lang: &str,
+    ) -> std::result::Result<Vec<Word>, String> {
         let mut tr = tinyasr::Transcription::new(&self.models, lang, tinyasr::DEFAULT_BEAM)?;
         if !self.context_phrases.is_empty() {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();

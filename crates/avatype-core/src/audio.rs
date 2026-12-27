@@ -50,7 +50,10 @@ pub struct RingBuffer {
 
 impl RingBuffer {
     pub fn new(capacity_samples: usize) -> Self {
-        Self { buf: Vec::new(), capacity: capacity_samples }
+        Self {
+            buf: Vec::new(),
+            capacity: capacity_samples,
+        }
     }
     pub fn push(&mut self, samples: &[f32]) {
         self.buf.extend_from_slice(samples);
@@ -63,9 +66,15 @@ impl RingBuffer {
         let n = n.min(self.buf.len());
         self.buf.drain(..n).collect()
     }
-    pub fn len(&self) -> usize { self.buf.len() }
-    pub fn is_empty(&self) -> bool { self.buf.is_empty() }
-    pub fn clear(&mut self) { self.buf.clear(); }
+    pub fn len(&self) -> usize {
+        self.buf.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.buf.is_empty()
+    }
+    pub fn clear(&mut self) {
+        self.buf.clear();
+    }
 }
 
 /// Simple energy gate used for UI level + end-of-utterance hints.
@@ -78,13 +87,16 @@ pub struct SilenceDetector {
 
 impl SilenceDetector {
     pub fn new(threshold_rms: f32, hangover_ms: u32) -> Self {
-        Self { threshold_rms, hangover_ms, silent_ms: 0 }
+        Self {
+            threshold_rms,
+            hangover_ms,
+            silent_ms: 0,
+        }
     }
     /// Feed a chunk; returns true once silence has lasted past hangover.
     pub fn push(&mut self, chunk_16k: &[f32]) -> bool {
-        let rms = (chunk_16k.iter().map(|s| s * s).sum::<f32>()
-            / chunk_16k.len().max(1) as f32)
-            .sqrt();
+        let rms =
+            (chunk_16k.iter().map(|s| s * s).sum::<f32>() / chunk_16k.len().max(1) as f32).sqrt();
         if rms < self.threshold_rms {
             self.silent_ms += (chunk_16k.len() as u32 * 1000) / TARGET_RATE;
         } else {
@@ -92,7 +104,9 @@ impl SilenceDetector {
         }
         self.silent_ms >= self.hangover_ms
     }
-    pub fn reset(&mut self) { self.silent_ms = 0; }
+    pub fn reset(&mut self) {
+        self.silent_ms = 0;
+    }
 }
 
 pub fn rms_level(chunk: &[f32]) -> f32 {
@@ -117,6 +131,7 @@ pub fn read_wav_pcm16(bytes: &[u8]) -> crate::Result<(Vec<f32>, u32)> {
                 rate = u32::from_le_bytes(body[4..8].try_into().unwrap());
             }
             b"data" => {
+                #[allow(clippy::chunks_exact_to_as_chunks)]
                 let samples: Vec<f32> = body
                     .chunks_exact(2)
                     .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0)
@@ -156,7 +171,9 @@ mod tests {
         let mut sd = SilenceDetector::new(0.01, 500);
         assert!(!sd.push(&vec![0.5; 1600])); // loud
         assert!(!sd.push(&vec![0.0; 1600])); // 100ms silence
-        for _ in 0..4 { sd.push(&vec![0.0; 1600]); }
+        for _ in 0..4 {
+            sd.push(&vec![0.0; 1600]);
+        }
         assert!(sd.push(&vec![0.0; 1600])); // >=500ms
     }
 }

@@ -19,3 +19,9 @@ c-api = []
 
 [dependencies]
 
+
+[lints.rust]
+warnings = "allow"
+
+[lints.clippy]
+all = "allow"

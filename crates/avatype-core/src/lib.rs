@@ -59,7 +59,11 @@ pub trait AsrEngine {
     /// Detect the spoken language among the model's languages.
     fn detect_language(&mut self, audio_16k_mono: &[f32]) -> Option<(String, f32)>;
     /// Transcribe a finished recording in exactly one language.
-    fn transcribe(&self, audio_16k_mono: &[f32], lang: &str) -> std::result::Result<Vec<Word>, String>;
+    fn transcribe(
+        &self,
+        audio_16k_mono: &[f32],
+        lang: &str,
+    ) -> std::result::Result<Vec<Word>, String>;
 }
 
 #[derive(Debug)]
@@ -80,16 +84,24 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self { Error::Io(e) }
+    fn from(e: std::io::Error) -> Self {
+        Error::Io(e)
+    }
 }
 impl From<serde_json::Error> for Error {
-    fn from(e: serde_json::Error) -> Self { Error::Json(e) }
+    fn from(e: serde_json::Error) -> Self {
+        Error::Json(e)
+    }
 }
 impl From<String> for Error {
-    fn from(m: String) -> Self { Error::Msg(m) }
+    fn from(m: String) -> Self {
+        Error::Msg(m)
+    }
 }
 impl From<&str> for Error {
-    fn from(m: &str) -> Self { Error::Msg(m.to_string()) }
+    fn from(m: &str) -> Self {
+        Error::Msg(m.to_string())
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
