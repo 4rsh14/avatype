@@ -1,0 +1,42 @@
+# XcodeGen spec — run `xcodegen generate` to create AvaType.xcodeproj.
+# CI does this automatically; the generated project is not committed.
+name: AvaType
+options:
+  bundleIdPrefix: app.avatype
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  AvaType:
+    type: application
+    platform: iOS
+    sources:
+      - AvaType
+      - Shared
+    dependencies:
+      - target: AvaTypeKeyboard
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.avatype.ios
+        INFOPLIST_FILE: AvaType/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AvaType/AvaType.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Shared/avatype_ffi.h
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../../target/aarch64-apple-ios/release $(SRCROOT)/../../target/aarch64-apple-ios-sim/release
+        OTHER_LDFLAGS: -lavatype_ffi
+        TARGETED_DEVICE_FAMILY: "1,2"
+  AvaTypeKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - AvaTypeKeyboard
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.avatype.ios.keyboard
+        INFOPLIST_FILE: AvaTypeKeyboard/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AvaTypeKeyboard/AvaTypeKeyboard.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Shared/avatype_ffi.h
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../../target/aarch64-apple-ios/release $(SRCROOT)/../../target/aarch64-apple-ios-sim/release
+        OTHER_LDFLAGS: -lavatype_ffi
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
