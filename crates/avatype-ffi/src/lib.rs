@@ -2,6 +2,10 @@
 //! All strings are UTF-8; returned strings must be freed with
 //! `avatype_string_free`. Audio is 16 kHz mono f32.
 
+// The C ABI contract (documented per function) requires callers to pass
+// valid pointers; nulls are checked before every dereference.
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
+
 use std::ffi::{c_char, c_float, c_void, CStr, CString};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
