@@ -57,8 +57,8 @@ structure and workflow lists. No third-party code was executed or copied.
 - iOS keyboard extension memory limits vs ~46 MB model RAM: the model
   likely cannot live in the extension; it must live in the containing app.
 
-## Name collision
+## Name
 
-"VoxType" is already used by at least three public voice-typing projects
-(zkwi/VoxType, melody0709/VoxType, prskid1000/voxtype). A rename is required
-before creating the public repository. Working name only until then.
+The original working name "VoxType" collides with at least three public
+voice-typing projects (zkwi/VoxType, melody0709/VoxType, prskid1000/voxtype).
+The project was renamed to **AvaType** (آواتایپ) on 2026-12-28.

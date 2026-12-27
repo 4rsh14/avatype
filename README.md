@@ -1,4 +1,4 @@
-# VoxType (working name)
+# AvaType
 
 **English** | [فارسی](README.fa.md)
 
@@ -12,8 +12,6 @@ Android and iOS — powered by Telegram's TinyASR INT4 models
 > validation is the next step. Nothing here is a release yet, and platform
 > support will only be claimed with test evidence.
 >
-> Note: "VoxType" collides with existing projects and will be renamed
-> before the first public release.
 
 ## Goals
 
