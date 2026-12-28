@@ -24,15 +24,8 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          # Narrow, documented exception: RUSTSEC-2025-0134 is an
-          # unmaintained-crate warning for rustls-pemfile, pulled in
-          # transitively via ureq/rustls-native-certs; there is no
-          # fixed rustls-pemfile release to upgrade to. This ignores
-          # ONLY that advisory; every other advisory still fails.
-          # Follow-up (core team): replace the ureq TLS stack or the
-          # rustls-pemfile dependency path, then remove this ignore.
-          # Re-review at every release until then.
-          ignore: RUSTSEC-2025-0134
+          # RUSTSEC-2025-0134 (rustls-pemfile) was resolved in 0.2.0 by
+          # dropping ureq native-certs; no advisory ignores remain.
       # Fail-closed: if cargo-license cannot be installed or run, or a
       # dependency licence is unknown/incompatible, this job FAILS.
       # There is deliberately no `|| true` or skip path here.

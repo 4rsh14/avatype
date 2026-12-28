@@ -16,9 +16,8 @@ actually contain the language; manifest integrity (SHA-256 shape,
 no path traversal, no float32 checkpoints, positive sizes); RTL flags
 in the Rust registry match the known RTL set.
 
-Known structural gaps are reported as warnings, not failures, until
-the owning code adds the fields: the TypeScript registry carries no
-pack or RTL field, and Kotlin/Swift carry no RTL field.
+Every registry carries code/english/native/pack/rtl; pack assignments
+and RTL flags are validated against the manifest and languages.rs.
 
 Exits non-zero on any mismatch.
 """
@@ -60,46 +59,42 @@ def parse_rust():
 def parse_ts():
     text = read("apps/desktop/src/languages.ts")
     entries = {}
-    for code, en, native in re.findall(
-            r'\{\s*code:\s*"([^"]+)",\s*english:\s*"([^"]+)",\s*native:\s*"([^"]+)"',
+    for code, en, native, pack, rtl in re.findall(
+            r'\{\s*code:\s*"([^"]+)",\s*english:\s*"([^"]+)",\s*native:\s*"([^"]+)",'
+            r'\s*pack:\s*"([^"]+)",\s*rtl:\s*(true|false)\s*\}',
             text):
         if code in entries:
             errors.append(f"languages.ts: duplicate code {code}")
-        entries[code] = {"english": en, "native": native}
-    if entries and "rtl" not in text:
-        warnings.append("languages.ts: no rtl field (desktop must derive "
-                        "RTL elsewhere; add the field for parity)")
-    if entries and "pack" not in text:
-        warnings.append("languages.ts: no pack field (language->pack "
-                        "mapping not validated for desktop)")
+        entries[code] = {"english": en, "native": native, "pack": pack,
+                         "rtl": rtl == "true"}
     return entries
 
 
 def parse_kotlin():
     text = read("apps/android/app/src/main/java/app/avatype/Languages.kt")
     entries = {}
-    for code, en, native, pack in re.findall(
-            r'DictationLanguage\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\)',
+    for code, en, native, pack, rtl in re.findall(
+            r'DictationLanguage\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",'
+            r'\s*(true|false)\)',
             text):
         if code in entries:
             errors.append(f"Languages.kt: duplicate code {code}")
-        entries[code] = {"english": en, "native": native, "pack": pack}
-    if entries and "rtl" not in text.lower():
-        warnings.append("Languages.kt: no rtl field")
+        entries[code] = {"english": en, "native": native, "pack": pack,
+                         "rtl": rtl == "true"}
     return entries
 
 
 def parse_swift():
     text = read("apps/ios/Shared/Languages.swift")
     entries = {}
-    for code, en, native, pack in re.findall(
+    for code, en, native, pack, rtl in re.findall(
             r'DictationLanguage\(code:\s*"([^"]+)",\s*english:\s*"([^"]+)",'
-            r'\s*native:\s*"([^"]+)",\s*pack:\s*"([^"]+)"\)', text):
+            r'\s*native:\s*"([^"]+)",\s*pack:\s*"([^"]+)",\s*rtl:\s*(true|false)\)',
+            text):
         if code in entries:
             errors.append(f"Languages.swift: duplicate code {code}")
-        entries[code] = {"english": en, "native": native, "pack": pack}
-    if entries and "rtl" not in text.lower():
-        warnings.append("Languages.swift: no rtl field")
+        entries[code] = {"english": en, "native": native, "pack": pack,
+                         "rtl": rtl == "true"}
     return entries
 
 
@@ -171,6 +166,10 @@ def main():
                     errors.append(
                         f"{name}: {code} {field} {entry[field]!r} != "
                         f"languages.rs {reference[code][field]!r}")
+            if entry.get("rtl") != reference[code]["rtl"]:
+                errors.append(
+                    f"{name}: {code} rtl {entry.get('rtl')!r} != "
+                    f"languages.rs {reference[code]['rtl']!r}")
             pack = entry.get("pack")
             if pack is not None:
                 if pack not in pack_languages:
