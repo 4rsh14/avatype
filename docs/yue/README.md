@@ -28,7 +28,7 @@
 AvaType 係一個免費、開源、**離線優先嘅語音輸入**程式，適用於
 Linux、Windows、macOS、Android 同 iOS，由 Telegram 嘅
 [TinyASR](https://github.com/dkaraush/tinyasr) INT4 模型驅動。揀你嘅
-語言，一次過下載佢嘅模型包（**大約 36 MB**，經 SHA-256 驗證），
+語言，一次過下載佢嘅模型包（**大36.6–46.3 MB**，經 SHA-256 驗證），
 跟住就可以喺任何地方聽寫——唔使上網、唔使帳戶、冇追蹤。
 波斯文同英文會以一個合併包形式提供，係一等公民，
 有完整嘅 RTL（由右至左）支援。
@@ -68,7 +68,7 @@ Linux x86_64，合成嘅乾淨語音（真實咪高峰嘅準確度仲
 
 ## 🖥️ 平台同狀態
 
-早期開發階段（0.1.0，未發布）。測試證據會老實
+早期開發階段（0.2.0，未發布）。測試證據會老實
 標示——編譯到唔等於喺真機上面試過。
 
 | 部分 | 狀態 |
@@ -92,7 +92,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>串流 + 最後一遍"]
     ASR --> Text["標點 · 時間戳<br/>詞典 · 規範化"]
     Text --> Out["⌨️ 插入去任何程式"]
-    Models["📦 模型包大約 36 MB<br/>已固定 + SHA-256"] -.-> ASR
+    Models["📦 模型包大36.6–46.3 MB<br/>已固定 + SHA-256"] -.-> ASR
 ```
 
 - **引擎：** TinyASR（內置 vendored，GPL-3.0-or-later）。每次
@@ -163,3 +163,20 @@ GPL-3.0-or-later（睇 [LICENSE](../../LICENSE)）。TinyASR 嘅程式碼同模�
 physical，即已編譯／單元／整合／模擬器／真機）。
 
 _呢篇係初步／機器翻譯，歡迎改善。_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

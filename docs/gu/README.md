@@ -28,7 +28,7 @@
 AvaType એ Linux, Windows, macOS, Android અને iOS માટે મફત, ઓપન-સોર્સ,
 **ઑફલાઇન-પ્રથમ વૉઇસ ટાઇપિંગ** એપ છે, જે Telegram ના
 [TinyASR](https://github.com/dkaraush/tinyasr) INT4 મૉડેલો દ્વારા સંચાલિત છે.
-તમારી ભાષા પસંદ કરો, તેનું મૉડેલ પેક એકવાર ડાઉનલોડ કરો (**~36 MB**,
+તમારી ભાષા પસંદ કરો, તેનું મૉડેલ પેક એકવાર ડાઉનલોડ કરો (**36.6–46.3 MB**,
 SHA-256 ચકાસાયેલ), અને ગમે ત્યાં ડિક્ટેશન આપો — ઇન્ટરનેટ વિના, એકાઉન્ટ
 વિના અને ટ્રેકિંગ વિના. ફારસી અને અંગ્રેજી એક સંયુક્ત પેકમાં આવે છે અને
 સંપૂર્ણ RTL સપોર્ટ સાથે પ્રથમ-શ્રેણી છે.
@@ -68,7 +68,7 @@ Linux x86_64, સિન્થેટિક સ્વચ્છ વાણી (ખ�
 
 ## 🖥️ પ્લેટફોર્મ અને સ્થિતિ
 
-પ્રારંભિક વિકાસ (0.1.0, હજુ પ્રકાશિત થયું નથી). ટેસ્ટ પુરાવા પ્રામાણિકપણે
+પ્રારંભિક વિકાસ (0.2.0, હજુ પ્રકાશિત થયું નથી). ટેસ્ટ પુરાવા પ્રામાણિકપણે
 લેબલ કરેલ છે — કમ્પાઇલ થવું એ ભૌતિક રીતે ટેસ્ટ થવા જેવું નથી.
 
 | ભાગ | સ્થિતિ |
@@ -92,7 +92,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>સ્ટ્રીમિંગ + અંતિમ પાસ"]
     ASR --> Text["વિરામચિહ્નો · ટાઇમસ્ટેમ્પ<br/>શબ્દકોશ · સામાન્યીકરણ"]
     Text --> Out["⌨️ કોઈપણ એપમાં દાખલ કરો"]
-    Models["📦 મૉડેલ પેક ~36 MB<br/>પિન કરેલ + SHA-256"] -.-> ASR
+    Models["📦 મૉડેલ પેક 36.6–46.3 MB<br/>પિન કરેલ + SHA-256"] -.-> ASR
 ```
 
 - **એન્જિન:** TinyASR (વેન્ડર કરેલ, GPL-3.0-or-later). દરેક ઓળખ દીઠ બરાબર
@@ -160,3 +160,20 @@ GPL-3.0-or-later; Silero VAD એ MIT છે; TinyASR તાલીમ ડેટ�
 (કમ્પાઇલ કરેલ / યુનિટ / ઇન્ટિગ્રેશન / એમ્યુલેટર / ભૌતિક).
 
 _આ અનુવાદ પ્રારંભિક/મશીન-અનુવાદિત છે; તેને સુધારવા માટેના યોગદાનનું સ્વાગત છે._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

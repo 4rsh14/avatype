@@ -28,7 +28,7 @@
 AvaType היא אפליקציית **הקלדה קולית חינמית, בקוד פתוח ובעדיפות לעבודה ללא חיבור (offline-first)**
 עבור Linux, Windows, macOS, Android ו־iOS, המופעלת על ידי מודלי
 [TinyASR](https://github.com/dkaraush/tinyasr) INT4 של Telegram. בחרו את
-השפה שלכם, הורידו את חבילת המודל שלה פעם אחת (**כ־36 MB**, מאומתת ב־SHA-256),
+השפה שלכם, הורידו את חבילת המודל שלה פעם אחת (**36.6–46.3 MB**, מאומתת ב־SHA-256),
 והכתיבו בכל מקום — בלי אינטרנט, בלי חשבון ובלי מעקב.
 פרסית ואנגלית מגיעות בחבילה משולבת אחת ומקבלות יחס ממדרגה ראשונה,
 עם תמיכה מלאה ב־RTL.
@@ -69,7 +69,7 @@ Linux x86_64, דיבור סינתטי נקי (דיוק עם מיקרופון א�
 
 ## 🖥️ פלטפורמות ומצב
 
-פיתוח מוקדם (0.1.0, טרם שוחרר). ראיות הבדיקה מסומנות
+פיתוח מוקדם (0.2.0, טרם שוחרר). ראיות הבדיקה מסומנות
 בכנות — קומפילציה אינה אותו דבר כמו בדיקה פיזית.
 
 | חלק | מצב |
@@ -93,7 +93,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>streaming + final pass"]
     ASR --> Text["Punctuation · timestamps<br/>dictionary · normalization"]
     Text --> Out["⌨️ Insert into any app"]
-    Models["📦 Model pack ~36 MB<br/>pinned + SHA-256"] -.-> ASR
+    Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
 - **מנוע:** TinyASR (מוטמע, GPL-3.0-or-later). בדיוק שפה
@@ -166,3 +166,20 @@ physical).
 ---
 
 _הערה: זהו תרגום ראשוני/מכונה; שיפורים יתקבלו בברכה._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

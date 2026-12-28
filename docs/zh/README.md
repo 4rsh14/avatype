@@ -68,7 +68,7 @@ Linux x86_64，合成的干净语音（真实麦克风的准确率仍
 
 ## 🖥️ 平台与状态
 
-早期开发阶段（0.1.0，尚未发布）。测试证据会被诚实地
+早期开发阶段（0.2.0，尚未发布）。测试证据会被诚实地
 标注——能编译不等于在真机上测试过。
 
 | 部分 | 状态 |
@@ -163,3 +163,20 @@ GPL-3.0-or-later（见 [LICENSE](../../LICENSE)）。TinyASR 的代码和模型
 physical，即已编译 / 单元 / 集成 / 模拟器 / 真机）。
 
 _本文为初步/机器翻译，欢迎改进。_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

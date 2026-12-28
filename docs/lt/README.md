@@ -25,7 +25,7 @@ Jūsų balsas niekada nepalieka jūsų įrenginio.
 
 ---
 
-AvaType yra nemokama, atvirojo kodo, **pirmiausia neprisijungus veikianti balso rašymo** programėlė, skirta Linux, Windows, macOS, Android ir iOS sistemoms, naudojanti Telegram [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modelius. Pasirinkite savo kalbą, vieną kartą atsisiųskite jos modelio paketą (**~36 MB**, patikrintą SHA-256) ir diktuokite bet kur — be interneto, be paskyros ir be sekimo. Persų ir anglų kalbos pateikiamos viename bendrame pakete ir yra pirmailės, su visapusišku RTL palaikymu.
+AvaType yra nemokama, atvirojo kodo, **pirmiausia neprisijungus veikianti balso rašymo** programėlė, skirta Linux, Windows, macOS, Android ir iOS sistemoms, naudojanti Telegram [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modelius. Pasirinkite savo kalbą, vieną kartą atsisiųskite jos modelio paketą (**36.6–46.3 MB**, patikrintą SHA-256) ir diktuokite bet kur — be interneto, be paskyros ir be sekimo. Persų ir anglų kalbos pateikiamos viename bendrame pakete ir yra pirmailės, su visapusišku RTL palaikymu.
 
 ## ✨ Svarbiausios savybės
 
@@ -52,7 +52,7 @@ TinyASR kūrėjų testai (ne mūsų): persų FLEURS WER 5.5, anglų FLEURS WER 7
 
 ## 🖥️ Platformos ir būsena
 
-Ankstyvas kūrimas (0.1.0, dar neišleista). Testų įrodymai žymimi sąžiningai — sukompiliuota nėra tas pats, kas fiziškai išbandyta.
+Ankstyvas kūrimas (0.2.0, dar neišleista). Testų įrodymai žymimi sąžiningai — sukompiliuota nėra tas pats, kas fiziškai išbandyta.
 
 | Dalis | Būsena |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>srautinis + galutinis apdorojimas"]
     ASR --> Text["Skyryba · laiko žymos<br/>žodynas · normalizavimas"]
     Text --> Out["⌨️ Įterpti į bet kurią programėlę"]
-    Models["📦 Modelio paketas ~36 MB<br/>užfiksuotas + SHA-256"] -.-> ASR
+    Models["📦 Modelio paketas 36.6–46.3 MB<br/>užfiksuotas + SHA-256"] -.-> ASR
 ```
 
 - **Variklis:** TinyASR (įtrauktas į repozitoriją, GPL-3.0-or-later). Vienam atpažinimui — lygiai viena kalba; režimas „auto“ pirmiausia atlieka kalbos identifikavimą.
@@ -127,3 +127,20 @@ GPL-3.0-or-later (žr. [LICENSE](../../LICENSE)). TinyASR kodas ir modeliai plat
 ---
 
 _Tai preliminarus / mašininis vertimas; patobulinimai labai laukiami._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

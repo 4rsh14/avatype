@@ -1,6 +1,6 @@
 # Informe de ingeniería — 2026-12-28
 
-Estado honesto de AvaType 0.1.0 (sin publicar). Etiquetas de evidencia: compilado / unitario / integración / emulador / físico.
+Estado honesto de AvaType 0.2.0 (sin publicar). Etiquetas de evidencia: compilado / unitario / integración / emulador / físico.
 
 ## Implementado
 
@@ -58,3 +58,20 @@ Advertencia: habla TTS sintética limpia. La precisión con micrófono real, ent
 - NOTICE lleva la atribución de Silero VAD (MIT) y YODAS v3 (CC BY 3.0). Las licencias de dependencias se comprueban en el workflow de seguridad; la salida de `cargo license` debería revisarse por release.
 
 _Esta traducción es una traducción inicial/automática; las mejoras son bienvenidas._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

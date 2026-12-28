@@ -28,7 +28,7 @@ Vaš glas nikada ne napušta vaš uređaj.
 AvaType je besplatna aplikacija otvorenog koda za **glasovno tipkanje prvenstveno bez interneta (offline-first)** za
 Linux, Windows, macOS, Android i iOS, koju pokreću Telegramovi
 [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modeli. Odaberite svoj
-jezik, jednom preuzmite njegov paket modela (**~36 MB**, provjeren SHA-256 kontrolnim zbrojem),
+jezik, jednom preuzmite njegov paket modela (**36.6–46.3 MB**, provjeren SHA-256 kontrolnim zbrojem),
 i diktirajte bilo gdje — bez interneta, bez računa i bez praćenja.
 Perzijski i engleski dolaze u jednom kombiniranom paketu i imaju punu podršku,
 uz potpunu podršku za RTL (pisanje zdesna nalijevo).
@@ -69,7 +69,7 @@ engleski FLEURS WER 7.8. Detalji:
 
 ## 🖥️ Platforme i status
 
-Rani razvoj (0.1.0, još neobjavljeno). Dokazi iz testiranja označeni su
+Rani razvoj (0.2.0, još neobjavljeno). Dokazi iz testiranja označeni su
 pošteno — kompilirano nije isto što i fizički testirano.
 
 | Dio | Stanje |
@@ -93,7 +93,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>streaming + završni prolaz"]
     ASR --> Text["Interpunkcija · vremenske oznake<br/>rječnik · normalizacija"]
     Text --> Out["⌨️ Umetni u bilo koju aplikaciju"]
-    Models["📦 Paket modela ~36 MB<br/>fiksiran + SHA-256"] -.-> ASR
+    Models["📦 Paket modela 36.6–46.3 MB<br/>fiksiran + SHA-256"] -.-> ASR
 ```
 
 - **Engine:** TinyASR (uključen u repozitorij, GPL-3.0-or-later). Tačno jedan
@@ -164,3 +164,20 @@ označene dokaze iz testiranja (kompilirano / jedinično / integraciono / emulat
 fizičko).
 
 _Ovo je početni/strojni prijevod; poboljšanja su dobrodošla._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.
