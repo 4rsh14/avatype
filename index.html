@@ -81,16 +81,16 @@
     73 languages in 38 downloadable model packs — Persian and English first-class.
     No account, no cloud, no tracking. Your voice never leaves your device.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/4rsh14/avatype/releases/tag/v0.2.0">Download v0.2.0</a>
+      <a class="btn primary" href="https://github.com/4rsh14/avatype/releases/tag/v0.2.1">Download v0.2.1</a>
       <a class="btn" href="https://github.com/4rsh14/avatype">Source code</a>
     </div>
     <p class="sub" style="margin:0 auto">GPL-3.0-or-later · Rust core + Tauri 2 desktop · Android &amp; iOS voice keyboards</p>
   </div>
 
   <section id="download">
-    <h2>Download v0.2.0</h2>
+    <h2>Download v0.2.1</h2>
     <p class="sub">Installers from the official GitHub Release, with SHA-256 checksums
-    (<a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/SHA256SUMS.txt">SHA256SUMS.txt</a>).
+    (<a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/SHA256SUMS.txt">SHA256SUMS.txt</a>).
     Model packs (36.6–46.3 MB each) download once inside the app, then everything works offline.</p>
     <div class="grid">
       <div class="card featured">
@@ -98,9 +98,9 @@
         <h3>Linux</h3>
         <p>Streaming dictation with global hotkey, tray, and text insertion into any app.</p>
         <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-linux-x86_64.AppImage">AppImage</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-linux-x86_64.deb">.deb</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-linux-x86_64.rpm">.rpm</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-linux-x86_64.AppImage">AppImage</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-linux-x86_64.deb">.deb</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-linux-x86_64.rpm">.rpm</a>
         </div>
       </div>
       <div class="card">
@@ -108,29 +108,33 @@
         <h3>Windows</h3>
         <p>Streaming dictation with global hotkey, tray, and text insertion into any app. Unsigned build — Windows may warn on first run.</p>
         <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-windows-x86_64-setup.exe">Setup (.exe)</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-windows-x86_64.msi">MSI</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-windows-x86_64-setup.exe">Setup (.exe)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-windows-x86_64.msi">MSI</a>
         </div>
       </div>
       <div class="card">
         <div class="badge">Desktop · macOS</div>
         <h3>macOS</h3>
-        <p>Apple Silicon and Intel builds. Unsigned and unnotarized — right-click → Open on first launch.</p>
+        <p>Apple Silicon and Intel builds, ad-hoc signed so they run on Apple Silicon; unnotarized — right-click → Open on first launch.</p>
         <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-macos-arm64.dmg">Apple Silicon (.dmg)</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-macos-x86_64.dmg">Intel (.dmg)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-macos-arm64.dmg">Apple Silicon (.dmg)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-macos-x86_64.dmg">Intel (.dmg)</a>
         </div>
       </div>
       <div class="card">
         <div class="badge">Mobile · Android</div>
         <h3>Android</h3>
-        <p>Voice-dictation keyboard (not a full QWERTY keyboard): record, then the text is inserted.
-        Batch transcription, fully offline after the model pack downloads.
-        The release APK is <strong>unsigned</strong> in v0.2.0; the debug APK is installable for testing.</p>
+        <p>Voice-dictation keyboard (not a full QWERTY keyboard) with <strong>live streaming</strong>:
+        partial text updates as you speak, final text is inserted on stop (batch fallback).
+        Fully offline after the model pack downloads. The release APK below is
+        <strong>signed (self-signed, installable)</strong> — certificate SHA-256
+        <code>77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50</code>,
+        APK SHA-256 <code>54066b751061c3111b5d38ce555c67bffe72711f7d3dcd7b17fa4669f13c5ba1</code>.
+        Not Play-signed; nothing is on Google Play.</p>
         <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-android-debug.apk">Debug APK (installable)</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-android-release-unsigned.apk">Release APK (unsigned)</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-android-release-unsigned.aab">AAB (unsigned)</a>
+          <a href="AvaType-0.2.1-android.apk">Signed release APK (install this)</a>
+          <a href="AvaType-0.2.1-android.aab">Signed AAB</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-android-debug-installable-for-testing.apk">Debug APK (testing)</a>
         </div>
       </div>
       <div class="card">
@@ -138,9 +142,9 @@
         <h3>iOS</h3>
         <p>Voice-dictation keyboard: the containing app records (Apple does not allow microphone
         access in keyboard extensions), the keyboard inserts the pending text.
-        v0.2.0 ships a <strong>simulator build only</strong> — there is no signed IPA or App Store release yet.</p>
+        v0.2.1 ships a <strong>simulator build only</strong> — there is no signed IPA or App Store release yet.</p>
         <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-ios-simulator.zip">Simulator .app (.zip)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.1/AvaType-0.2.1-ios-simulator.zip">Simulator .app (.zip)</a>
         </div>
       </div>
     </div>
@@ -168,12 +172,15 @@
   <section id="limitations">
     <h2>Honest limitations</h2>
     <div class="note">
-      <p><strong>Signing:</strong> v0.2.0 desktop builds are unsigned (macOS also unnotarized),
-      the Android release APK/AAB are unsigned, and iOS is a simulator build only.
+      <p><strong>Signing:</strong> the Android release APK/AAB above are self-signed and
+      installable (not Play-signed); macOS builds are ad-hoc signed and unnotarized,
+      Windows builds are unsigned (SmartScreen warning; verify SHA256SUMS), and iOS is a
+      simulator build only (device route: AltStore/SideStore with a free Apple ID).
       Nothing is published to Google Play or the App Store yet.</p>
-      <p><strong>Mobile is batch mode:</strong> on Android and iOS you record first, then the
-      transcript is inserted — there is no live streaming transcription on mobile.
-      The mobile keyboards are voice-dictation keyboards, not full QWERTY keyboards.</p>
+      <p><strong>Streaming:</strong> desktop and Android stream live partials (Android falls
+      back to batch if streaming cannot open); iOS is batch mode. The mobile keyboards are
+      voice-dictation keyboards, not full QWERTY keyboards. On Linux/Wayland, text
+      insertion uses wl-copy/wtype/ydotool when present, otherwise clipboard + Ctrl+V notice.</p>
       <p><strong>Evidence:</strong> CI builds and unit/integration tests pass on all platforms;
       physical-device testing is still limited. The app icon is a placeholder.</p>
     </div>
@@ -184,7 +191,7 @@
   <span>AvaType · GPL-3.0-or-later · by <a href="https://4rsh14.github.io/">Arshia (4rsh14)</a></span>
   <nav>
     <a href="https://github.com/4rsh14/avatype">GitHub</a>
-    <a href="https://github.com/4rsh14/avatype/releases/tag/v0.2.0">Release v0.2.0</a>
+    <a href="https://github.com/4rsh14/avatype/releases/tag/v0.2.1">Release v0.2.1</a>
   </nav>
 </div></footer>
 </body>
