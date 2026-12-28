@@ -5,6 +5,12 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+### Fixed
+- Desktop paste shortcut: the Ctrl/Cmd modifier is now always
+  released, even if the paste key click fails (previously it could
+  stay stuck down and corrupt subsequent typing). Found in review
+  of PR #20 after v0.2.1 was tagged; ships in the next patch.
+
 ## [0.2.1] - 2026-12-28
 
 Installability and signing fix release. 0.2.0 shipped an unsigned

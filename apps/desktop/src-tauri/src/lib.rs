@@ -1911,6 +1911,27 @@ fn inject_paste(via: PasteVia) -> Result<(), String> {
     }
 }
 
+/// Press modifier, click the paste key, ALWAYS release the
+/// modifier if the press succeeded — including when the click
+/// fails. Returns true only if all three steps succeeded.
+/// Factored out with closures so the release-on-error behavior is
+/// unit-testable without a real keyboard.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PasteStep {
+    Press,
+    Click,
+    Release,
+}
+
+fn paste_shortcut(mut step: impl FnMut(PasteStep) -> bool) -> bool {
+    if !step(PasteStep::Press) {
+        return false;
+    }
+    let clicked = step(PasteStep::Click);
+    let released = step(PasteStep::Release);
+    clicked && released
+}
+
 /// enigo typing, then (if allowed) clipboard + paste shortcut.
 /// X11/macOS/Windows only — never called on Wayland, where enigo
 /// reports success while the compositor drops the input.
@@ -1937,9 +1958,18 @@ fn insert_via_enigo(text: &str, clipboard_fallback: bool) -> InsertOutcome {
     let pasted = match Enigo::new(&Settings::default()) {
         Ok(mut enigo) => {
             let modifier = paste_modifier();
-            enigo.key(modifier, Direction::Press).is_ok()
-                && enigo.key(Key::Unicode('v'), Direction::Click).is_ok()
-                && enigo.key(modifier, Direction::Release).is_ok()
+            // The modifier must be released on EVERY path: a failed
+            // 'v' click after a successful press would otherwise
+            // leave Ctrl/Cmd stuck down and corrupt the user's
+            // subsequent typing (Codex review, PR #20).
+            paste_shortcut(|step| {
+                let (key, direction) = match step {
+                    PasteStep::Press => (modifier, Direction::Press),
+                    PasteStep::Click => (Key::Unicode('v'), Direction::Click),
+                    PasteStep::Release => (modifier, Direction::Release),
+                };
+                enigo.key(key, direction).is_ok()
+            })
         }
         Err(_) => false,
     };
@@ -2341,6 +2371,34 @@ mod tests {
         assert!(parse_hotkey("Alt").is_err());
         assert!(parse_hotkey("Alt+Banana").is_err());
         assert!(parse_hotkey("A+B").is_err());
+    }
+
+    #[test]
+    fn paste_shortcut_releases_modifier_even_when_click_fails() {
+        use std::cell::RefCell;
+        // Click fails: release must still run, result false.
+        let steps = RefCell::new(Vec::new());
+        let ok = paste_shortcut(|step| {
+            steps.borrow_mut().push(step);
+            step != PasteStep::Click
+        });
+        assert!(!ok);
+        assert_eq!(
+            *steps.borrow(),
+            vec![PasteStep::Press, PasteStep::Click, PasteStep::Release],
+            "modifier must be released after failed click"
+        );
+        // Press fails: click and release must not run.
+        let steps = RefCell::new(Vec::new());
+        let ok = paste_shortcut(|step| {
+            steps.borrow_mut().push(step);
+            false
+        });
+        assert!(!ok);
+        assert_eq!(*steps.borrow(), vec![PasteStep::Press]);
+        // All succeed; release failure means never claim pasted.
+        assert!(paste_shortcut(|_| true));
+        assert!(!paste_shortcut(|step| step != PasteStep::Release));
     }
 
     #[test]
