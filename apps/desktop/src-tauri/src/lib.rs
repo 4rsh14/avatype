@@ -1386,6 +1386,16 @@ fn run_dictation(
     if failure.is_none() {
         if let Some(sess) = session.as_mut() {
             while !stop_flag.load(Ordering::Relaxed) {
+                // 30-minute cap, matching the FFI stream bound: stop
+                // gracefully and transcribe what we have instead of
+                // recording (and buffering events) forever.
+                if started.elapsed() > std::time::Duration::from_secs(30 * 60) {
+                    let _ = app.emit(
+                        "dictation-warning",
+                        "30-minute dictation limit reached; transcribing now",
+                    );
+                    break;
+                }
                 if let Some(e) = capture_error.lock().unwrap().clone() {
                     failure = Some(e);
                     break;
@@ -1485,7 +1495,7 @@ fn run_dictation(
                 set_overlay(app, overlay);
             }
         }
-        let _ = storage().add_history(
+        if let Err(e) = storage().add_history(
             HistoryEntry {
                 at: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -1496,7 +1506,14 @@ fn run_dictation(
                 duration_s: started.elapsed().as_secs_f32(),
             },
             settings.keep_history,
-        );
+        ) {
+            // History is best-effort, but never silently: the user
+            // may rely on it to recover the text.
+            let _ = app.emit(
+                "dictation-warning",
+                format!("could not save transcription to history: {e}"),
+            );
+        }
     }
     let _ = app.emit(
         "dictation-text",
