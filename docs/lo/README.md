@@ -1,29 +1,127 @@
-# AvaType — ລາວ
+<div align="center">
 
-AvaType ແມ່ນ**ການພິມດ້ວຍສຽງແບບຟຣີ, ເປີດແຫຼ່ງທີ່ມາ ແລະ ອອບລາຍ** ສຳລັບ Linux, Windows, macOS, Android ແລະ iOS. ມັນໃຊ້ໂມເດລ TinyASR INT4 ຂອງ Telegram: ດາວໂຫລດຄັ້ງດຽວປະມານ 36 MB, ຫຼັງຈາກນັ້ນທຸກຢ່າງເຮັດວຽກໂດຍບໍ່ມີອິນເຕີເນັດ. ບໍ່ມີບັນຊີ, ບໍ່ມີຄລາວ, ບໍ່ມີການຕິດຕາມ — ສຽງຂອງທ່ານບໍ່ເຄີຍອອກຈາກອຸປະກອນຂອງທ່ານ.
+# 🎙️ AvaType
 
-## ສະຖານະ
+### ການພິມດ້ວຍສຽງແບບອອບລາຍສຳລັບ 73 ພາສາ — ຟຣີ, ເປີດແຫຼ່ງທີ່ມາ, ເປັນສ່ວນຕົວໂດຍການອອກແບບ
 
-ການພັດທະນາເບື້ອງຕົ້ນ (0.1.0, ຍັງບໍ່ທັນເປີດຕົວ). ເບິ່ງ README ພາສາອັງກິດສຳລັບສະຖານະເຕັມ.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## ສ້າງຈາກແຫຼ່ງທີ່ມາ
+**ບໍ່ມີບັນຊີ · ບໍ່ມີຄລາວ · ບໍ່ມີ API key · ບໍ່ມີການສະໝັກສະມາຊິກ · ບໍ່ມີການຕິດຕາມຂໍ້ມູນ (telemetry)**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+ສຽງຂອງທ່ານບໍ່ເຄີຍອອກຈາກອຸປະກອນຂອງທ່ານ.
+
+</div>
+
+<details>
+<summary>🌍 ອ່ານໜ້ານີ້ໃນພາສາຂອງທ່ານ (73 ພາສາ)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType ແມ່ນແອັບ**ການພິມດ້ວຍສຽງແບບອອບລາຍເປັນຫຼັກ**ທີ່ຟຣີ ແລະ ເປີດແຫຼ່ງທີ່ມາ ສຳລັບ Linux, Windows, macOS, Android ແລະ iOS, ຂັບເຄື່ອນໂດຍໂມເດລ [TinyASR](https://github.com/dkaraush/tinyasr) INT4 ຂອງ Telegram. ເລືອກພາສາຂອງທ່ານ, ດາວໂຫລດຊຸດໂມເດລຂອງມັນຄັ້ງດຽວ (**~36 MB**, ກວດສອບດ້ວຍ SHA-256), ແລ້ວເວົ້າເພື່ອພິມໄດ້ທຸກບ່ອນ — ໂດຍບໍ່ມີອິນເຕີເນັດ, ບໍ່ມີບັນຊີ ແລະ ບໍ່ມີການຕິດຕາມ. ພາສາເປີເຊຍ ແລະ ພາສາອັງກິດມາໃນຊຸດລວມດຽວກັນ ແລະ ເປັນພາສາຫຼັກ, ພ້ອມການຮອງຮັບ RTL ຢ່າງເຕັມຮູບແບບ.
+
+## ✨ ຈຸດເດັ່ນ
+
+- **73 ພາສາ, 38 ຊຸດໂມເດລ** — ຕັ້ງແຕ່ພາສາເປີເຊຍ ແລະ ອາຣັບ ໄປຈົນເຖິງພາສາຍີ່ປຸ່ນ, ຮິນດີ, ຢູເຄຣນ ແລະ ກວາງຕຸ້ງ. ມີພຽງຊຸດທີ່ທ່ານເລືອກເທົ່ານັ້ນທີ່ຖືກດາວໂຫລດ.
+- **ອອບລາຍຢ່າງແທ້ຈິງ** — ການຮັບຮູ້ສຽງ, ການກວດຈັບກິດຈະກຳສຽງ (voice activity detection), ການລະບຸພາສາ ແລະ ການແບ່ງວັກ ລ້ວນເຮັດວຽກຢູ່ໃນອຸປະກອນໃນ CPU.
+- **ໄວ ແລະ ນ້ອຍ** — ວັດແທກໄດ້ ~25× ເວລາຈິງໃນ CPU ຂອງແລັບທັອບ, RAM 80–95 MB, CLI 4 MB, ໄຟລ໌ປະຕິບັດການເດສທັອບ 21 MB.
+- **ການພິມດ້ວຍສຽງທົ່ວລະບົບ** — ປຸ່ມລັດທົ່ວໄປ (global hotkey) ແລະ ການແຊກຂໍ້ຄວາມໃນເດສທັອບ, ແປ້ນພິມສຽງທີ່ແທ້ຈິງ (IME) ໃນ Android, ແລະ ຂະບວນການແອັບ + ສ່ວນຂະຫຍາຍແປ້ນພິມທີ່ຖືກຕ້ອງຕາມກົດໃນ iOS.
+- **ຂໍ້ຄວາມສົດ** — ຜົນໄດ້ຮັບບາງສ່ວນແບບສະຕຣີມພ້ອມເຄື່ອງໝາຍວັກຕອນ, ການໃສ່ຕົວພິມໃຫຍ່, ເວລາຂອງຄຳ ແລະ ການກວດຈັບຈົບຮອບການເວົ້າ.
+- **ເປັນສ່ວນຕົວໂດຍສະຖາປັດຕະຍະກຳ** — ບໍ່ມີ telemetry, ບໍ່ມີການວິເຄາະ, ບໍ່ມີການອັບໂຫລດສຽງ, ບໍ່ມີການບັນທຶກທີ່ເກັບໄວ້ຖາວອນຕາມຄ່າເລີ່ມຕົ້ນ.
+
+## 📊 ປະສິດທິພາບທີ່ວັດແທກໄດ້
+
+Linux x86_64, ສຽງເວົ້າສັງເຄາະທີ່ສະອາດ (ຄວາມຖືກຕ້ອງກັບໄມໂຄຣໂຟນແທ້ຍັງຕ້ອງໄດ້ວັດແທກ — ສຽງສັງເຄາະງ່າຍກວ່າ):
+
+| ການທົດສອບ | ຜົນໄດ້ຮັບ |
+|---|---|
+| ພາສາເປີເຊຍ, ຄລິບ 8.2 s | ຖືກຕ້ອງທຸກຄຳໃນ 318 ms (RTF 0.039), ການລະບຸພາສາ p = 0.955 |
+| ພາສາອັງກິດ, ຄລິບ 6.8 s | ຖືກຕ້ອງທຸກຄຳໃນ 383 ms (RTF 0.056) |
+| ການໂຫລດໂມເດລ | 0.3–0.9 s |
+| RAM ສູງສຸດ (ລວມ VAD + LID) | 80–95 MB |
+| ການດາວໂຫລດຊຸດພາສາເປີເຊຍ + ອັງກິດ | ທັງໝົດ 36.6 MB |
+
+ເກນມາດຕະຖານ TinyASR ຕົ້ນນ້ຳ (ບໍ່ແມ່ນຂອງພວກເຮົາ): ພາສາເປີເຊຍ FLEURS WER 5.5, ພາສາອັງກິດ FLEURS WER 7.8. ລາຍລະອຽດ: [ການກວດສອບ TinyASR](tinyasr-validation.md).
+
+## 🖥️ ແພລດຟອມ ແລະ ສະຖານະ
+
+ການພັດທະນາເບື້ອງຕົ້ນ (0.1.0, ຍັງບໍ່ທັນເປີດຕົວ). ຫຼັກຖານການທົດສອບຖືກຕິດປ້າຍຢ່າງຊື່ສັດ — ການຄອມໄພລ໌ຜ່ານ ບໍ່ໄດ້ໝາຍຄວາມວ່າທົດສອບທາງກາຍະພາບແລ້ວ.
+
+| ສ່ວນປະກອບ | ສະຖານະ |
+|---|---|
+| ການກວດສອບເຄື່ອງຈັກ TinyASR (fa/en) | ✅ ວັດແທກໃນ Linux x86_64 |
+| ແກນຫຼັກ Rust (ຕົວຈັດການໂມເດລ, ສຽງ, ຂໍ້ຄວາມ, ການເກັບຂໍ້ມູນ) | ✅ ການທົດສອບໜ່ວຍ + ການເຊື່ອມໂຍງ |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ ຄົບວົງຈອນໃນ Linux |
+| ແອັບເດສທັອບ (Tauri 2, UI ມືດ fa/en RTL, ຕົວເລືອກທຸກພາສາ) | ✅ ສ້າງໃນ CI; ການທົດສອບໄມກ໌/ການແຊກຂໍ້ຄວາມແທ້ຍັງລໍຖ້າ |
+| ແອັບ Android + ແປ້ນພິມສຽງ IME | 🟡 ໂຄ້ດຄົບຖ້ວນ, ປະຕູການຄອມໄພລ໌ CI |
+| ແອັບ iOS + ສ່ວນຂະຫຍາຍແປ້ນພິມ | 🟡 ໂຄ້ດຄົບຖ້ວນ, ການສ້າງແບບຈຳລອງທີ່ບໍ່ໄດ້ເຊັນໃນ CI |
+| CI/CD (ການທົດສອບ, ຊຸດຕິດຕັ້ງ, APK/AAB, ການເປີດຕົວທີ່ມີແທັກ) | ✅ ຂະບວນການເຮັດວຽກເປີດໃຊ້ແລ້ວ |
+
+ບໍ່ມີຫຍັງຖືກເຜີຍແຜ່ໃນ Google Play ຫຼື App Store.
+
+## 🏗️ ມັນເຮັດວຽກແນວໃດ
+
+```mermaid
+flowchart LR
+    Mic["🎤 Microphone<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>language ID"]
+    LID --> ASR["TinyASR INT4<br/>streaming + final pass"]
+    ASR --> Text["Punctuation · timestamps<br/>dictionary · normalization"]
+    Text --> Out["⌨️ Insert into any app"]
+    Models["📦 Model pack ~36 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
-## ໃບອະນຸຍາດ
+- **ເຄື່ອງຈັກ:** TinyASR (vendored, GPL-3.0-or-later). ໜຶ່ງພາສາຕໍ່ການຮັບຮູ້ໜຶ່ງຄັ້ງເທົ່ານັ້ນ; "auto" ຈະແລ່ນການລະບຸພາສາກ່ອນ.
+- **ໂມເດລ:** ດາວໂຫລດຄັ້ງດຽວຈາກ Hugging Face (`TelegramMessenger/TinyASR`), ຕຶງໄວ້ກັບຄອມມິດໃນ [`models/manifest.json`](../../models/manifest.json), ສືບຕໍ່ໄດ້, ກວດສອບດ້ວຍ checksum, ຕິດຕັ້ງແບບອະຕອມມິກ (atomic). ການຕິດຕັ້ງດ້ວຍຕົນເອງ/ອອບລາຍຈາກໄຟລ໌ໃນທ້ອງຖິ່ນໄດ້ຮັບການຮອງຮັບ.
+- **ເດສທັອບ:** ປຸ່ມລັດທົ່ວໄປ (Alt+Space) ໃນບ່ອນທີ່ແພລດຟອມອະນຸຍາດ, ຖາດລະບົບ (tray), ການແຊກຂໍ້ຄວາມພ້ອມທາງສຳຮອງ clipboard. ໃນ **Wayland** ປຸ່ມລັດທົ່ວໄປຖືກຄວບຄຸມໂດຍ compositor — ໃຫ້ຜູກປຸ່ມລັດຂອງ compositor ກັບ `avatype --toggle` ແທນ.
+- **Android:** ແອັບພື້ນເມືອງພ້ອມແປ້ນພິມສຽງທີ່ແທ້ຈິງທີ່ທ່ານເລືອກໃນການຕັ້ງຄ່າລະບົບ; ຂໍ້ຄວາມທີ່ເວົ້າຈະຖືກສົ່ງເຂົ້າໄປໃນທຸກຊ່ອງ.
+- **iOS:** ສ່ວນຂະຫຍາຍແປ້ນພິມບໍ່ສາມາດເຂົ້າເຖິງໄມໂຄຣໂຟນໄດ້ (ຂໍ້ຈຳກັດຂອງ Apple, ບໍ່ເຄີຍຫຼີກລ່ຽງ). ບັນທຶກໃນແອັບ AvaType; ສ່ວນຂະຫຍາຍແປ້ນພິມຈະແຊກຂໍ້ຄວາມຜ່ານ App Group ທີ່ໃຊ້ຮ່ວມກັນ.
 
-AvaType ຖືກແຈກຢາຍພາຍໃຕ້ GNU General Public License v3.0 ຫຼືໃໝ່ກວ່າ (GPL-3.0-or-later), ເຊັ່ນດຽວກັບ TinyASR ແລະໂມເດລຂອງມັນ.
+## 🚀 ສ້າງຈາກແຫຼ່ງທີ່ມາ
 
-## ລິ້ງ
+```sh
+# Core + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en pack
+cargo run --release -p avatype-cli -- download-model de     # any of 38 packs
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Desktop (WebKitGTK needed on Linux, see platform notes)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_ການແປນີ້ແມ່ນແປໂດຍເຄື່ອງ ແລະ ເບື້ອງຕົ້ນ; ການປະກອບສ່ວນເພື່ອປັບປຸງມັນແມ່ນຍິນດີຕ້ອນຮັບ._
+Android ຕ້ອງການ NDK ແລະ `cargo-ndk`; iOS ຕ້ອງການ Xcode ແລະ XcodeGen. ເບິ່ງ [ສະຖາປັດຕະຍະກຳ](architecture.md) ແລະ [ບັນທຶກແພລດຟອມ](platforms.md).
+
+## 📚 ເອກະສານ
+
+ເອກະສານຄົບຖ້ວນໃນ**ທັງ 73 ພາສາ** — ເປີດພາສາຂອງທ່ານຂ້າງເທິງ, ຫຼືເລີ່ມຕົ້ນດ້ວຍພາສາອັງກິດ:
+
+- [ການຄົ້ນຄວ້າ: ໂຄງການທີ່ຄ້າຍຄືກັນ](research.md)
+- [ສະຖາປັດຕະຍະກຳ](architecture.md)
+- [ການກວດສອບ TinyASR](tinyasr-validation.md)
+- [ບັນທຶກແພລດຟອມ ແລະ ຂໍ້ຈຳກັດ](platforms.md)
+- [ຄວາມເປັນສ່ວນຕົວ](privacy.md)
+- [ການແກ້ໄຂບັນຫາ](troubleshooting.md)
+- [ລາຍງານວິສະວະກຳ](engineering-report.md)
+
+## 🔒 ຄວາມເປັນສ່ວນຕົວ
+
+ບໍ່ມີບັນຊີ, ບໍ່ມີຄລາວ, ບໍ່ມີ API keys, ບໍ່ມີ telemetry ຫຼື ການວິເຄາະ, ບໍ່ມີການອັບໂຫລດສຽງ, ບໍ່ມີການເຊື່ອມຕໍ່ເຄືອຂ່າຍໃນພື້ນຫຼັງ. ກິດຈະກຳເຄືອຂ່າຍດຽວຄືການດາວໂຫລດໂມເດລຄັ້ງດຽວທີ່ທ່ານເລີ່ມຕົ້ນ. ເບິ່ງ [ຄວາມເປັນສ່ວນຕົວ](privacy.md).
+
+## 📄 ໃບອະນຸຍາດ
+
+GPL-3.0-or-later (ເບິ່ງ [LICENSE](../../LICENSE)). ໂຄ້ດ ແລະ ໂມເດລ TinyASR ແມ່ນ GPL-3.0-or-later; Silero VAD ແມ່ນ MIT; ຂໍ້ມູນການຝຶກ TinyASR (YODAS v3) ແມ່ນ CC BY 3.0. ການໃຫ້ເຄຣດິດເຕັມຮູບແບບໃນ [NOTICE](../../NOTICE).
+
+## 🤝 ການປະກອບສ່ວນ
+
+ເບິ່ງ [CONTRIBUTING.md](../../CONTRIBUTING.md). ການປັບປຸງການແປສຳລັບພາສາໃດໜຶ່ງໃນທັງ 73 ພາສາແມ່ນຍິນດີຕ້ອນຮັບຫຼາຍ; ການອ້າງກ່ຽວກັບແພລດຟອມຕ້ອງການຫຼັກຖານການທົດສອບທີ່ຕິດປ້າຍ (compiled / unit / integration / emulator / physical).
+
+_ການແປນີ້ແມ່ນແປເບື້ອງຕົ້ນ/ໂດຍເຄື່ອງ ແລະ ການປັບປຸງມັນແມ່ນຍິນດີຕ້ອນຮັບ_

@@ -1,29 +1,129 @@
-# AvaType — Bahasa Indonesia
+<div align="center">
 
-AvaType adalah **pengetikan suara gratis, sumber terbuka, dan offline** untuk Linux, Windows, macOS, Android, dan iOS. Aplikasi ini menggunakan model TinyASR INT4 dari Telegram: unduhan sekali sekitar 36 MB, setelah itu semuanya bekerja tanpa internet. Tanpa akun, tanpa cloud, tanpa pelacakan — suara Anda tidak pernah meninggalkan perangkat Anda.
+# 🎙️ AvaType
 
-## Status
+### Pengetikan suara offline untuk 73 bahasa — gratis, sumber terbuka, privasi sejak desain
 
-Pengembangan awal (0.1.0, belum dirilis). Lihat README bahasa Inggris untuk status lengkap.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Membangun dari kode sumber
+**Tanpa akun · Tanpa cloud · Tanpa kunci API · Tanpa langganan · Tanpa telemetri**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Suara Anda tidak pernah meninggalkan perangkat Anda.
+
+</div>
+
+<details>
+<summary>🌍 Baca halaman ini dalam bahasa Anda (73 bahasa)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType adalah aplikasi **pengetikan suara offline-first** gratis dan sumber terbuka untuk Linux, Windows, macOS, Android, dan iOS, didukung model INT4 [TinyASR](https://github.com/dkaraush/tinyasr) dari Telegram. Pilih bahasa Anda, unduh paket modelnya sekali (**~36 MB**, terverifikasi SHA-256), lalu dikte di mana saja — tanpa internet, tanpa akun, tanpa pelacakan. Bahasa Persia dan Inggris hadir dalam satu paket gabungan dan menjadi kelas utama, dengan dukungan RTL penuh.
+
+## ✨ Sorotan
+
+- **73 bahasa, 38 paket model** — dari Persia dan Arab hingga Jepang, Hindi, Ukraina, dan Kanton. Hanya paket yang Anda pilih yang diunduh.
+- **Benar-benar offline** — pengenalan, deteksi aktivitas suara, identifikasi bahasa, dan pembagian paragraf semuanya berjalan di perangkat pada CPU.
+- **Cepat dan kecil** — terukur ~25× waktu nyata pada CPU laptop, RAM 80–95 MB, CLI 4 MB, biner desktop 21 MB.
+- **Dikte di seluruh sistem** — hotkey global dan penyisipan teks di desktop, keyboard suara asli (IME) di Android, dan alur aplikasi + ekstensi keyboard yang patuh di iOS.
+- **Teks langsung** — hasil parsial streaming dengan tanda baca, kapitalisasi, cap waktu kata, dan deteksi akhir giliran.
+- **Privat sejak arsitektur** — tanpa telemetri, tanpa analitik, tanpa unggahan audio, tanpa rekaman persisten secara bawaan.
+
+## 📊 Kinerja terukur
+
+Linux x86_64, ucapan bersih sintetis (akurasi mikrofon asli masih harus diukur — ucapan sintetis lebih mudah):
+
+| Tes | Hasil |
+|---|---|
+| Persia, klip 8,2 dtk | sempurna per kata dalam 318 ms (RTF 0,039), ID bahasa p = 0,955 |
+| Inggris, klip 6,8 dtk | sempurna per kata, 383 ms (RTF 0,056) |
+| Pemuatan model | 0,3–0,9 dtk |
+| RAM puncak (termasuk VAD + LID) | 80–95 MB |
+| Unduhan paket Persia + Inggris | total 36,6 MB |
+
+Benchmark TinyASR hulu (bukan milik kami): Persia FLEURS WER 5,5, Inggris FLEURS WER 7,8. Detail: [validasi TinyASR](tinyasr-validation.md).
+
+## 🖥️ Platform & status
+
+Pengembangan awal (0.1.0, belum dirilis). Bukti tes diberi label dengan jujur — terkompilasi tidak sama dengan teruji secara fisik.
+
+| Bagian | Keadaan |
+|---|---|
+| Validasi mesin TinyASR (fa/en) | ✅ terukur di Linux x86_64 |
+| Inti Rust (manajer model, audio, teks, penyimpanan) | ✅ tes unit + integrasi |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ ujung-ke-ujung di Linux |
+| Aplikasi desktop (Tauri 2, UI RTL fa/en gelap, pemilih semua bahasa) | ✅ dibangun di CI; tes mikrofon/penyisipan asli menunggu |
+| Aplikasi Android + keyboard IME suara | 🟡 kode lengkap, gerbang kompilasi CI |
+| Aplikasi iOS + ekstensi keyboard | 🟡 kode lengkap, build simulator tanpa tanda tangan di CI |
+| CI/CD (tes, bundel, APK/AAB, rilis bertanda) | ✅ workflow aktif |
+
+Tidak ada yang diterbitkan ke Google Play atau App Store.
+
+## 🏗️ Cara kerjanya
+
+```mermaid
+flowchart LR
+    Mic["🎤 Mikrofon<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>ID bahasa"]
+    LID --> ASR["TinyASR INT4<br/>streaming + putaran akhir"]
+    ASR --> Text["Tanda baca · cap waktu<br/>kamus · normalisasi"]
+    Text --> Out["⌨️ Sisipkan ke aplikasi apa pun"]
+    Models["📦 Paket model ~36 MB<br/>terpin + SHA-256"] -.-> ASR
 ```
 
-## Lisensi
+- **Mesin:** TinyASR (tervendor, GPL-3.0-or-later). Tepat satu bahasa per pengenalan; "auto" menjalankan identifikasi bahasa terlebih dahulu.
+- **Model:** diunduh sekali dari Hugging Face (`TelegramMessenger/TinyASR`), dipin ke commit di [`models/manifest.json`](../../models/manifest.json), dapat dilanjutkan, terverifikasi checksum, terpasang secara atomik. Instalasi manual/offline dari berkas lokal didukung.
+- **Desktop:** hotkey global (Alt+Space) di tempat platform mengizinkannya, tray, penyisipan dengan fallback clipboard. Di **Wayland** pintasan global dikendalikan compositor — ikat pintasan compositor ke `avatype --toggle` sebagai gantinya.
+- **Android:** aplikasi native plus keyboard suara asli yang Anda pilih di pengaturan sistem; teks dikte masuk ke bidang apa pun.
+- **iOS:** ekstensi keyboard tidak dapat mengakses mikrofon (batasan Apple, tidak pernah dilewati). Rekam di aplikasi AvaType; ekstensi keyboard menyisipkan teks melalui App Group bersama.
 
-AvaType didistribusikan di bawah GNU General Public License v3.0 atau lebih baru (GPL-3.0-or-later), lisensi yang sama dengan TinyASR dan modelnya.
+## 🚀 Bangun dari sumber
 
-## Tautan
+```sh
+# Inti + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # paket fa+en
+cargo run --release -p avatype-cli -- download-model de     # salah satu dari 38 paket
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Desktop (WebKitGTK diperlukan di Linux, lihat catatan platform)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Terjemahan ini adalah terjemahan mesin dan masih awal; kontribusi untuk memperbaikinya sangat diterima._
+Android membutuhkan NDK dan `cargo-ndk`; iOS membutuhkan Xcode dan XcodeGen. Lihat [arsitektur](architecture.md) dan [catatan platform](platforms.md).
+
+## 📚 Dokumentasi
+
+Dokumentasi lengkap dalam **seluruh 73 bahasa** — buka bahasa Anda di atas, atau mulai dengan Bahasa Indonesia:
+
+- [Riset: proyek sebanding](research.md)
+- [Arsitektur](architecture.md)
+- [Validasi TinyASR](tinyasr-validation.md)
+- [Catatan platform dan batasan](platforms.md)
+- [Privasi](privacy.md)
+- [Pemecahan masalah](troubleshooting.md)
+- [Laporan rekayasa](engineering-report.md)
+
+## 🔒 Privasi
+
+Tanpa akun, tanpa cloud, tanpa kunci API, tanpa telemetri atau analitik, tanpa unggahan audio, tanpa jaringan latar belakang. Satu-satunya aktivitas jaringan adalah unduhan model sekali yang Anda mulai. Lihat [privasi](privacy.md).
+
+## 📄 Lisensi
+
+GPL-3.0-or-later (lihat [LICENSE](../../LICENSE)). Kode dan model TinyASR adalah GPL-3.0-or-later; Silero VAD adalah MIT; data pelatihan TinyASR (YODAS v3) adalah CC BY 3.0. Atribusi lengkap di [NOTICE](../../NOTICE).
+
+## 🤝 Berkontribusi
+
+Lihat [CONTRIBUTING.md](../../CONTRIBUTING.md). Perbaikan terjemahan untuk 73 bahasa mana pun sangat diterima; klaim platform memerlukan bukti tes berlabel (terkompilasi / unit / integrasi / emulator / fisik).
+
+_Terjemahan ini adalah terjemahan awal/mesin; kontribusi untuk memperbaikinya sangat diterima._
+
+_Terjemahan ini adalah terjemahan awal/mesin; kontribusi untuk memperbaikinya sangat diterima._

@@ -1,29 +1,171 @@
-# AvaType — Magyar
+<div align="center">
 
-Az AvaType ingyenes, nyílt forráskódú, **offline hangalapú gépelés** Linuxra, Windowsra, macOS-re, Androidra és iOS-re. A Telegram TinyASR INT4 modelljeit használja: egyszeri, körülbelül 36 MB-os letöltés, utána minden internet nélkül működik. Nincs fiók, nincs felhő, nincs követés — a hangod soha nem hagyja el az eszközödet.
+# 🎙️ AvaType
 
-## Állapot
+### Offline hangalapú gépelés 73 nyelven — ingyenes, nyílt forráskódú, alapból magánjellegű
 
-Korai fejlesztés (0.1.0, még nem jelent meg). A teljes állapotért lásd az angol README-t.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Fordítás forráskódból
+**Nincs fiók · Nincs felhő · Nincs API-kulcs · Nincs előfizetés · Nincs telemetria**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+A hangod soha nem hagyja el az eszközödet.
+
+</div>
+
+<details>
+<summary>🌍 Olvasd el ezt az oldalt a saját nyelveden (73 nyelv)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+Az AvaType ingyenes, nyílt forráskódú, **offline-first hangalapú gépelő**
+alkalmazás Linuxra, Windowsra, macOS-re, Androidra és iOS-re, amelyet a
+Telegram [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modelljei
+hajtanak. Válaszd ki a nyelvedet, töltsd le egyszer a modellcsomagját
+(**~36 MB**, SHA-256-tal ellenőrizve), és diktálj bárhol — internet,
+fiók és követés nélkül. A perzsa és az angol egyetlen közös csomagban
+érkezik, és elsőrangú támogatást kap, teljes RTL-támogatással.
+
+## ✨ Főbb jellemzők
+
+- **73 nyelv, 38 modellcsomag** — a perzsától és az arabtól a japánon,
+  a hindin és az ukránon át a kantoniig. Csak az általad választott
+  csomag töltődik le.
+- **Valóban offline** — a felismerés, a hangaktivitás-érzékelés, a
+  nyelvfelismerés és a bekezdésekre tagolás mind az eszközön, CPU-n fut.
+- **Gyors és kicsi** — mért ~25×-ös valós idő egy laptop CPU-ján,
+  80–95 MB RAM, 4 MB-os CLI, 21 MB-os asztali bináris.
+- **Rendszerszintű diktálás** — globális gyorsbillentyű és szövegbeillesztés
+  asztali gépen, valódi hangbillentyűzet (IME) Androidon, valamint
+  szabályos alkalmazás- és billentyűzetbővítmény-folyamat iOS-en.
+- **Élő szöveg** — folyamatos részeredmények írásjelekkel,
+  nagybetűsítéssel, szószintű időbélyegekkel és fordulózárás-érzékeléssel.
+- **Architektúrájában magánjellegű** — nincs telemetria, nincs analitika,
+  nincs hangfeltöltés, alapértelmezés szerint nincsenek tartós felvételek.
+
+## 📊 Mért teljesítmény
+
+Linux x86_64, szintetikus tiszta beszéd (a valódi mikrofonos pontosság
+még mérendő — a szintetikus beszéd könnyebb):
+
+| Teszt | Eredmény |
+|---|---|
+| Perzsa, 8.2 s-os klip | szóra pontos 318 ms alatt (RTF 0.039), nyelvfelismerés p = 0.955 |
+| Angol, 6.8 s-os klip | szóra pontos 383 ms alatt (RTF 0.056) |
+| Modell betöltése | 0.3–0.9 s |
+| Csúcs-RAM (VAD + LID is) | 80–95 MB |
+| Perzsa + angol csomag letöltése | összesen 36.6 MB |
+
+Felső szintű TinyASR-benchmarkok (nem a mieink): perzsa FLEURS WER 5.5,
+angol FLEURS WER 7.8. Részletek:
+[TinyASR-validáció](tinyasr-validation.md).
+
+## 🖥️ Platformok és állapot
+
+Korai fejlesztés (0.1.0, még nem jelent meg). A tesztbizonyítékok
+őszintén fel vannak címkézve — a lefordítás nem ugyanaz, mint a
+fizikai tesztelés.
+
+| Rész | Állapot |
+|---|---|
+| TinyASR-motor validációja (fa/en) | ✅ mérve Linux x86_64-en |
+| Rust-mag (modellkezelő, hang, szöveg, tárolás) | ✅ egység- és integrációs tesztek |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ végponttól végpontig Linuxon |
+| Asztali alkalmazás (Tauri 2, sötét fa/en RTL-felület, minden nyelvet tartalmazó választó) | ✅ CI-ban fordul; a valódi mikrofon/beillesztés tesztelése még hátravan |
+| Android-alkalmazás + hangos IME-billentyűzet | 🟡 a kód kész, CI fordítási kapu |
+| iOS-alkalmazás + billentyűzetbővítmény | 🟡 a kód kész, aláíratlan szimulátoros fordítás CI-ban |
+| CI/CD (tesztek, csomagok, APK/AAB, címkézett kiadások) | ✅ a workflow-k élnek |
+
+Semmi sincs közzétéve a Google Playen vagy az App Store-ban.
+
+## 🏗️ Hogyan működik
+
+```mermaid
+flowchart LR
+    Mic["🎤 Mikrofon<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>nyelvfelismerés"]
+    LID --> ASR["TinyASR INT4<br/>streaming + végső átfutás"]
+    ASR --> Text["Írásjelek · időbélyegek<br/>szótár · normalizálás"]
+    Text --> Out["⌨️ Beillesztés bármely alkalmazásba"]
+    Models["📦 Modellcsomag ~36 MB<br/>rögzítve + SHA-256"] -.-> ASR
 ```
 
-## Licenc
+- **Motor:** TinyASR (vendored, GPL-3.0-or-later). Felismerésenként
+  pontosan egy nyelv; az „auto” először nyelvfelismerést futtat.
+- **Modellek:** egyszer töltődnek le a Hugging Face-ről
+  (`TelegramMessenger/TinyASR`), egy commitra rögzítve a
+  [`models/manifest.json`](../../models/manifest.json) fájlban,
+  folytathatóan, ellenőrzőösszeggel ellenőrizve, atomikusan telepítve.
+  A kézi/offline telepítés helyi fájlokból támogatott.
+- **Asztali:** globális gyorsbillentyű (Alt+Space), ahol a platform
+  megengedi, tálca, beillesztés vágólapos tartalékkal. **Waylanden** a
+  globális gyorsbillentyűket a compositor vezérli — ehelyett köss egy
+  compositor-gyorsbillentyűt az `avatype --toggle` parancshoz.
+- **Android:** natív alkalmazás és egy valódi hangbillentyűzet, amelyet
+  a rendszerbeállításokban választasz ki; a diktált szöveg bármely
+  mezőbe beíródik.
+- **iOS:** a billentyűzetbővítmények nem férnek hozzá a mikrofonhoz
+  (Apple-korlátozás, soha nem kerüljük meg). Vegyél fel az AvaType
+  alkalmazásban; a billentyűzetbővítmény a megosztott App Groupon
+  keresztül illeszti be a szöveget.
 
-Az AvaType a GNU General Public License v3.0 vagy újabb (GPL-3.0-or-later) licenc alatt terjeszthető, ugyanazzal, mint a TinyASR és modelljei.
+## 🚀 Fordítás forráskódból
 
-## Hivatkozások
+```sh
+# Mag + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en csomag
+cargo run --release -p avatype-cli -- download-model de     # a 38 csomag bármelyike
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Asztali (Linuxon WebKitGTK kell, lásd a platformjegyzeteket)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Ez a fordítás gépi és előzetes; a javítására tett hozzájárulásokat szívesen fogadjuk._
+Az Androidhoz az NDK és a `cargo-ndk` kell; az iOS-hez Xcode és
+XcodeGen. Lásd az [architektúrát](architecture.md) és a
+[platformjegyzeteket](platforms.md).
+
+## 📚 Dokumentáció
+
+Teljes dokumentáció **mind a 73 nyelven** — nyisd meg fent a nyelvedet,
+vagy kezdd az angollal: [English README](../../README.md).
+
+- [Kutatás: összehasonlítható projektek](research.md)
+- [Architektúra](architecture.md)
+- [TinyASR-validáció](tinyasr-validation.md)
+- [Platformjegyzetek és korlátozások](platforms.md)
+- [Adatvédelem](privacy.md)
+- [Hibaelhárítás](troubleshooting.md)
+- [Mérnöki jelentés](engineering-report.md)
+
+## 🔒 Adatvédelem
+
+Nincs fiók, nincs felhő, nincsenek API-kulcsok, nincs telemetria vagy
+analitika, nincs hangfeltöltés, nincs háttérhálózati forgalom. Az
+egyetlen hálózati tevékenység az általad elindított egyszeri
+modellletöltés. Lásd az [adatvédelmet](privacy.md).
+
+## 📄 Licenc
+
+GPL-3.0-or-later (lásd [LICENSE](../../LICENSE)). A TinyASR kódja és
+modelljei GPL-3.0-or-later licencűek; a Silero VAD MIT licencű; a
+TinyASR tanítóadatai (YODAS v3) CC BY 3.0 licencűek. A teljes
+attribúció a [NOTICE](../../NOTICE) fájlban található.
+
+## 🤝 Közreműködés
+
+Lásd a [CONTRIBUTING.md](../../CONTRIBUTING.md) fájlt. A 73 nyelv
+bármelyikének fordítási javításait nagyon szívesen fogadjuk; a
+platformokra vonatkozó állításokhoz felcímkézett tesztbizonyíték kell
+(lefordítva / egység / integráció / emulátor / fizikai).
+
+_Ez egy kezdeti/gépi fordítás; a javítására tett hozzájárulásokat szívesen fogadjuk._

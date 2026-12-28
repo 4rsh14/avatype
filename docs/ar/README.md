@@ -1,29 +1,127 @@
-# AvaType — العربية
+<div align="center">
 
-AvaType هو تطبيق **كتابة صوتية مجاني ومفتوح المصدر يعمل دون اتصال** على Linux وWindows وmacOS وAndroid وiOS. يستخدم نماذج TinyASR INT4 من Telegram: تنزيل لمرة واحدة بحوالي 36 ميغابايت، وبعد ذلك يعمل كل شيء دون إنترنت. لا حساب، لا سحابة، لا تتبّع — صوتك لا يغادر جهازك أبدًا.
+# 🎙️ AvaType
 
-## الحالة
+### كتابة صوتية دون اتصال بـ73 لغة — مجانية، مفتوحة المصدر، وخصوصية بالتصميم
 
-تطوير مبكر (0.1.0، لم يُصدر بعد). راجع ملف README بالإنجليزية لمعرفة الحالة الكاملة لكل منصة.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## البناء من المصدر
+**لا حساب · لا سحابة · لا مفتاح API · لا اشتراك · لا تتبّع**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+صوتك لا يغادر جهازك أبدًا.
+
+</div>
+
+<details>
+<summary>🌍 اقرأ هذه الصفحة بلغتك (73 لغة)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType تطبيق **كتابة صوتية مجاني ومفتوح المصدر يعمل دون اتصال أولًا** لأنظمة Linux وWindows وmacOS وAndroid وiOS، يعمل بنماذج TinyASR INT4 من Telegram. اختر لغتك، ونزّل حزمة نموذجها مرة واحدة (**~36 MB**، مُتحقق منها بـSHA-256)، وأملِ في أي مكان — دون إنترنت ودون حساب ودون تتبّع. الفارسية والإنجليزية تأتيان في حزمة واحدة مجمّعة وهما من الدرجة الأولى، مع دعم كامل للكتابة من اليمين إلى اليسار.
+
+## ✨ أبرز المزايا
+
+- **73 لغة، 38 حزمة نماذج** — من الفارسية والعربية إلى اليابانية والهندية والأوكرانية والكانتونية. لا تُنزَّل إلا الحزمة التي تختارها.
+- **دون اتصال حقًا** — التعرف على الكلام، وكشف النشاط الصوتي، وتحديد اللغة، والتقسيم إلى فقرات، كلها تعمل على الجهاز على وحدة المعالجة المركزية.
+- **سريع وصغير** — قِيس بنحو 25 ضعف الزمن الحقيقي على معالج حاسوب محمول، و80–95 MB من الذاكرة، وCLI بحجم 4 MB، وملف سطح مكتب تنفيذي بحجم 21 MB.
+- **إملاء على مستوى النظام** — اختصار عام وإدراج نص على سطح المكتب، ولوحة مفاتيح صوتية حقيقية (IME) على Android، وتدفق متوافق بين التطبيق وامتداد لوحة المفاتيح على iOS.
+- **نص مباشر** — نتائج جزئية متدفقة مع علامات الترقيم والأحرف الكبيرة والطوابع الزمنية للكلمات وكشف نهاية الدور.
+- **خصوصية بالمعمارية** — لا تتبّع، لا تحليلات، لا رفع للصوت، ولا تسجيلات محفوظة افتراضيًا.
+
+## 📊 الأداء المقاس
+
+Linux x86_64، كلام اصطناعي نظيف (دقة الميكروفون الحقيقي لم تُقَس بعد — الكلام الاصطناعي أسهل):
+
+| الاختبار | النتيجة |
+|---|---|
+| الفارسية، مقطع 8.2 ثانية | كامل الكلمات في 318 ms (RTF 0.039)، تحديد اللغة p = 0.955 |
+| الإنجليزية، مقطع 6.8 ثانية | كامل الكلمات في 383 ms (RTF 0.056) |
+| تحميل النموذج | 0.3–0.9 s |
+| ذروة الذاكرة (مع VAD + LID) | 80–95 MB |
+| تنزيل حزمة الفارسية + الإنجليزية | 36.6 MB إجمالًا |
+
+معايير TinyASR الأولية (ليست قياساتنا): الفارسية FLEURS WER 5.5، والإنجليزية FLEURS WER 7.8. التفاصيل: [التحقق من TinyASR](tinyasr-validation.md).
+
+## 🖥️ المنصات والحالة
+
+تطوير مبكر (0.1.0، غير مُصدر). أدلة الاختبار مُوسومة بصدق — التجميع ليس كالاختبار الفعلي.
+
+| الجزء | الحالة |
+|---|---|
+| التحقق من محرك TinyASR (fa/en) | ✅ قِيس على Linux x86_64 |
+| نواة Rust (مدير النماذج، الصوت، النص، التخزين) | ✅ اختبارات وحدة وتكامل |
+| CLI (`download-model`، `languages`، `transcribe`، `doctor`) | ✅ من الطرف إلى الطرف على Linux |
+| تطبيق سطح المكتب (Tauri 2، واجهة داكنة fa/en RTL، منتقي كل اللغات) | ✅ يُبنى في CI؛ اختبار الميكروفون/الإدراج الحقيقي معلّق |
+| تطبيق Android + لوحة مفاتيح صوتية IME | 🟡 الكود كامل، بوابة التجميع هي CI |
+| تطبيق iOS + امتداد لوحة المفاتيح | 🟡 الكود كامل، بناء محاكاة غير موقّع في CI |
+| CI/CD (اختبارات، حزم، APK/AAB، إصدارات موسومة) | ✅ سير العمل حي |
+
+لا شيء منشور على Google Play أو App Store.
+
+## 🏗️ كيف يعمل
+
+```mermaid
+flowchart LR
+    Mic["🎤 الميكروفون<br/>16 kHz أحادي"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>تحديد اللغة"]
+    LID --> ASR["TinyASR INT4<br/>تدفق + تمرير أخير"]
+    ASR --> Text["ترقيم · طوابع زمنية<br/>قاموس · تطبيع"]
+    Text --> Out["⌨️ إدراج في أي تطبيق"]
+    Models["📦 حزمة نموذج ~36 MB<br/>مثبّتة + SHA-256"] -.-> ASR
 ```
 
-## الترخيص
+- **المحرك:** TinyASR (مضمّن، GPL-3.0-or-later). لغة واحدة بالضبط لكل تعرّف؛ و"auto" يشغّل تحديد اللغة أولًا.
+- **النماذج:** تُنزَّل مرة واحدة من Hugging Face (`TelegramMessenger/TinyASR`)، مثبّتة على إصدار في [`models/manifest.json`](../../models/manifest.json)، قابلة للاستئناف، مُتحقق من مجموعها الاختباري، ومثبّتة ذريًا. التثبيت اليدوي/دون اتصال من ملفات محلية مدعوم.
+- **سطح المكتب:** اختصار عام (Alt+Space) حيث تسمح المنصة، صينية نظام، إدراج مع بديل الحافظة. على **Wayland** الاختصارات العامة يتحكم بها المؤلّف — اربط اختصار مؤلّف بـ`avatype --toggle` بدلًا من ذلك.
+- **Android:** تطبيق أصلي إضافة إلى لوحة مفاتيح صوتية حقيقية تختارها في إعدادات النظام؛ النص المُملى يُدخَل في أي حقل.
+- **iOS:** امتدادات لوحة المفاتيح لا تستطيع الوصول إلى الميكروفون (قيد من Apple، لا يُتجاوز أبدًا). سجّل في تطبيق AvaType؛ وامتداد لوحة المفاتيح يُدرج النص عبر App Group المشتركة.
 
-يُوزَّع AvaType بموجب رخصة GNU العامة الإصدار 3.0 أو أحدث (GPL-3.0-or-later)، وهي نفس رخصة TinyASR ونماذجه.
+## 🚀 البناء من المصدر
 
-## روابط
+```sh
+# النواة + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # حزمة fa+en
+cargo run --release -p avatype-cli -- download-model de     # أي من 38 حزمة
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# سطح المكتب (WebKitGTK لازم على Linux، انظر ملاحظات المنصات)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_هذه الترجمة آلية وأولية؛ مساهماتكم لتحسينها مرحّب بها جدًا._
+Android يحتاج NDK و`cargo-ndk`؛ وiOS يحتاج Xcode وXcodeGen. انظر [المعمارية](architecture.md) و[ملاحظات المنصات](platforms.md).
+
+## 📚 المستندات
+
+مستندات كاملة بـ**كل اللغات الـ73** — افتح لغتك في الأعلى، أو ابدأ بالإنجليزية من [../../README.md](../../README.md):
+
+- [البحث: مشاريع مشابهة](research.md)
+- [المعمارية](architecture.md)
+- [التحقق من TinyASR](tinyasr-validation.md)
+- [ملاحظات المنصات والقيود](platforms.md)
+- [الخصوصية](privacy.md)
+- [استكشاف الأخطاء](troubleshooting.md)
+- [التقرير الهندسي](engineering-report.md)
+
+## 🔒 الخصوصية
+
+لا حساب، لا سحابة، لا مفاتيح API، لا تتبّع أو تحليلات، لا رفع للصوت، ولا شبكة في الخلفية. النشاط الشبكي الوحيد هو تنزيل النموذج مرة واحدة الذي تبدأه أنت. انظر [الخصوصية](privacy.md).
+
+## 📄 الترخيص
+
+GPL-3.0-or-later (انظر [LICENSE](../../LICENSE)). كود TinyASR ونماذجه GPL-3.0-or-later؛ وSilero VAD بترخيص MIT؛ وبيانات تدريب TinyASR ‏(YODAS v3) بترخيص CC BY 3.0. الإسناد الكامل في [NOTICE](../../NOTICE).
+
+## 🤝 المساهمة
+
+انظر [CONTRIBUTING.md](../../CONTRIBUTING.md). تحسينات الترجمة لأي من اللغات الـ73 مرحّب بها جدًا؛ وادعاءات المنصات تحتاج أدلة اختبار موسومة (مُجمّع / وحدة / تكامل / محاكاة / فعلي).
+
+_هذه ترجمة أولية/آلية؛ تحسينها مرحّب به._

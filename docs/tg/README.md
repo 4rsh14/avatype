@@ -1,29 +1,171 @@
-# AvaType — Тоҷикӣ
+<div align="center">
 
-AvaType **навиштани овозӣ ройгон, кушода ва офлайн** барои Linux, Windows, macOS, Android ва iOS мебошад. Он моделҳои TinyASR INT4-и Telegram-ро истифода мебарад: як бор зеркашии тақрибан 36 МБ, баъд ҳама чиз бе интернет кор мекунад. Ҳисоб нест, абр нест, пайгирӣ нест — овози шумо ҳеҷ гоҳ дастгоҳи шуморо тарк намекунад.
+# 🎙️ AvaType
 
-## Ҳолат
+### Навиштани овозӣ офлайн барои 73 забон — ройгон, кушодакод, махфӣ аз рӯи тарҳ
 
-Рушди аввал (0.1.0, ҳанӯз нашр нашудааст). Барои ҳолати пурра README-и англисиро бинед.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Сохтан аз коди сарчашма
+**Ҳисоб нест · Абр нест · Калиди API нест · Обуна нест · Телеметрия нест**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Овози шумо ҳеҷ гоҳ дастгоҳи шуморо тарк намекунад.
+
+</div>
+
+<details>
+<summary>🌍 Ин саҳифаро ба забони худ хонед (73 забон)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType барномаи ройгон ва кушодакоди **навиштани овозӣ бо афзалияти офлайн**
+барои Linux, Windows, macOS, Android ва iOS мебошад, ки аз моделҳои INT4-и
+[TinyASR](https://github.com/dkaraush/tinyasr)-и Telegram қувват мегирад.
+Забони худро интихоб кунед, бастаҳои модели онро як бор зеркашӣ кунед
+(**~36 MB**, бо SHA-256 тасдиқшуда) ва дар ҳар ҷо дикта кунед — бе интернет,
+бе ҳисоб ва бе пайгирӣ. Форсӣ ва англисӣ дар як бастаҳои якҷоя пешниҳод
+мешаванд ва дараҷаи аввал доранд, бо дастгирии пурраи RTL.
+
+## ✨ Афзалиятҳо
+
+- **73 забон, 38 бастаҳои модел** — аз форсӣ ва арабӣ то ҷопонӣ, ҳиндӣ,
+  украинӣ ва кантонӣ. Танҳо бастаҳое, ки шумо интихоб мекунед, зеркашӣ
+  мешавад.
+- **Ҳақиқатан офлайн** — шинохтан, муайян кардани фаъолияти овоз, муайян
+  кардани забон ва ба абзацҳо тақсим кардан ҳама дар дастгоҳ, дар CPU
+  кор мекунанд.
+- **Тез ва хурд** — чен карда шуд: тақрибан 25× вақти воқеӣ дар CPU-и
+  ноутбук, 80–95 MB RAM, CLI-и 4 MB, бинарии мизикории 21 MB.
+- **Дикта дар тамоми система** — тугмаи гарми умумӣ ва гузоштани матн дар
+  компютер, клавиатураи воқеии овозӣ (IME) дар Android ва ҷараёни мутобиқи
+  барнома + васеъкунии клавиатура дар iOS.
+- **Матни зинда** — натиҷаҳои қисмии ҷорӣ бо аломатҳои китобат, ҳарфи калон,
+  тамғаҳои вақти калимаҳо ва муайян кардани охири навбат.
+- **Махфӣ аз рӯи меъморӣ** — телеметрия нест, таҳлил нест, боркунии садо
+  нест, сабтҳои доимӣ аз рӯи пешфарз нест.
+
+## 📊 Самаранокии ченшуда
+
+Linux x86_64, нутқи тозаи синтетикӣ (дақиқии микрофони воқеӣ ҳанӯз бояд
+чен карда шавад — нутқи синтетикӣ осонтар аст):
+
+| Санҷиш | Натиҷа |
+|---|---|
+| Форсӣ, клипи 8.2 s | бехато дар 318 ms (RTF 0.039), муайянкунии забон p = 0.955 |
+| Англисӣ, клипи 6.8 s | бехато дар 383 ms (RTF 0.056) |
+| Боркунии модел | 0.3–0.9 s |
+| RAM-и ҳадди аксар (бо VAD + LID) | 80–95 MB |
+| Зеркашии бастаҳои форсӣ + англисӣ | ҷамъ 36.6 MB |
+
+Бенчмаркҳои болоии TinyASR (на аз мо): форсӣ FLEURS WER 5.5,
+англисӣ FLEURS WER 7.8. Тафсилот:
+[Тасдиқи TinyASR](tinyasr-validation.md).
+
+## 🖥️ Платформаҳо ва ҳолат
+
+Рушди аввал (0.1.0, нашр нашудааст). Далели санҷиш содиқона тамғагузорӣ
+шудааст — компилятсияшуда маънои дар дастгоҳи воқеӣ санҷидашударо надорад.
+
+| Қисм | Ҳолат |
+|---|---|
+| Тасдиқи муҳаррики TinyASR (fa/en) | ✅ дар Linux x86_64 чен карда шуд |
+| Ҳастаи Rust (менеҷери модел, садо, матн, захира) | ✅ санҷишҳои воҳидӣ + ҳамгироӣ |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ сар то сар дар Linux |
+| Барномаи мизикорӣ (Tauri 2, UI-и торики fa/en RTL, интихобкунандаи ҳамаи забонҳо) | ✅ дар CI сохта мешавад; санҷиши микрофони воқеӣ/гузоштан дар интизорӣ |
+| Барномаи Android + клавиатураи овозӣ IME | 🟡 код пурра, дарвозаи компилятсияи CI |
+| Барномаи iOS + васеъкунии клавиатура | 🟡 код пурра, сохти симулятори имзонашуда дар CI |
+| CI/CD (санҷишҳо, бастаҳо, APK/AAB, нашрҳои тамғагузорӣ) | ✅ ҷараёнҳо фаъоланд |
+
+Ҳеҷ чиз дар Google Play ё App Store нашр нашудааст.
+
+## 🏗️ Чӣ тавр кор мекунад
+
+```mermaid
+flowchart LR
+    Mic["🎤 Микрофон<br/>16 kHz моно"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>муайянкунии забон"]
+    LID --> ASR["TinyASR INT4<br/>ҷорӣ + гузариши ниҳоӣ"]
+    ASR --> Text["Аломатҳои китобат · тамғаҳои вақт<br/>луғат · нормализатсия"]
+    Text --> Out["⌨️ Гузоштан ба ҳар барнома"]
+    Models["📦 Бастаҳои модел ~36 MB<br/>собит + SHA-256"] -.-> ASR
 ```
 
-## Иҷозатнома
+- **Муҳаррик:** TinyASR (ҷойгиршуда, GPL-3.0-or-later). Дақиқан як забон
+  барои ҳар шинохтан; «auto» аввал муайянкунии забонро иҷро мекунад.
+- **Моделҳо:** як бор аз Hugging Face
+  (`TelegramMessenger/TinyASR`) зеркашӣ мешаванд, ба коммит дар
+  [`models/manifest.json`](../../models/manifest.json) собит карда шудаанд,
+  идомапазир, бо чексумма тасдиқшуда, атомӣ насб мешаванд. Насби дастӣ/офлайн
+  аз файлҳои маҳаллӣ дастгирӣ мешавад.
+- **Мизикорӣ:** тугмаи гарми умумӣ (Alt+Space) дар ҷое, ки платформа иҷозат
+  медиҳад, трей, гузоштан бо захираи буфери мубодила. Дар **Wayland**
+  миёнбурҳои умумӣ аз ҷониби композитор идора карда мешаванд — ба ҷои он
+  миёнбури композиторро ба `avatype --toggle` пайваст кунед.
+- **Android:** барномаи нативӣ ва клавиатураи воқеии овозӣ, ки шумо дар
+  танзимоти система интихоб мекунед; матни дикташуда ба ҳар майдон ворид
+  мешавад.
+- **iOS:** васеъкуниҳои клавиатура ба микрофон дастрасӣ надоранд (маҳдудияти
+  Apple, ҳеҷ гоҳ канор гузошта намешавад). Дар барномаи AvaType сабт кунед;
+  васеъкунии клавиатура матнро тавассути App Group-и муштарак мегузорад.
 
-AvaType таҳти GNU General Public License v3.0 ё навтар (GPL-3.0-or-later) паҳн мешавад, ҳамон иҷозатномае, ки TinyASR ва моделҳои он доранд.
+## 🚀 Сохтан аз коди сарчашма
 
-## Пайвандҳо
+```sh
+# Ҳаста + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # бастаҳои fa+en
+cargo run --release -p avatype-cli -- download-model de     # ҳар яке аз 38 баста
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Мизикорӣ (дар Linux WebKitGTK лозим аст, ба қайдҳои платформа нигаред)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Ин тарҷума мошинӣ ва пешакӣ аст; саҳмгузорӣ барои беҳтар кардани он қабул карда мешавад._
+Android ба NDK ва `cargo-ndk` ниёз дорад; iOS ба Xcode ва XcodeGen ниёз
+дорад. Ба [меъморӣ](architecture.md) ва
+[қайдҳои платформа](platforms.md) нигаред.
+
+## 📚 Ҳуҷҷатҳо
+
+Ҳуҷҷатҳои пурра ба **ҳамаи 73 забон** — забони худро дар боло кушоед, ё
+аз англисӣ оғоз кунед:
+
+- [Таҳқиқот: лоиҳаҳои муқоисашаванда](research.md)
+- [Меъморӣ](architecture.md)
+- [Тасдиқи TinyASR](tinyasr-validation.md)
+- [Қайдҳои платформа ва маҳдудиятҳо](platforms.md)
+- [Махфият](privacy.md)
+- [Ҳалли мушкилот](troubleshooting.md)
+- [Ҳисоботи муҳандисӣ](engineering-report.md)
+
+## 🔒 Махфият
+
+Ҳисоб нест, абр нест, калидҳои API нест, телеметрия ё таҳлил нест,
+боркунии садо нест, шабакаи пасзамина нест. Танҳо фаъолияти шабака
+зеркашии яквақтаи модел аст, ки шумо оғоз мекунед. Ба [махфият](privacy.md)
+нигаред.
+
+## 📄 Иҷозатнома
+
+GPL-3.0-or-later (ба [LICENSE](../../LICENSE) нигаред). Коди TinyASR ва
+моделҳо GPL-3.0-or-later мебошанд; Silero VAD MIT аст; маълумоти омӯзишии
+TinyASR (YODAS v3) CC BY 3.0 аст. Ишораи пурра дар [NOTICE](../../NOTICE).
+
+## 🤝 Саҳмгузорӣ
+
+Ба [CONTRIBUTING.md](../../CONTRIBUTING.md) нигаред. Беҳтар кардани тарҷума
+барои ҳар яке аз 73 забон хеле хуш омадед; даъвоҳои платформа ба далели
+санҷиши тамғагузорӣ ниёз доранд (компилятсияшуда / воҳидӣ / ҳамгироӣ /
+эмулятор / воқеӣ).
+
+---
+
+_Ин тарҷумаи аввалӣ/мошинӣ аст; беҳтар кардани он хуш омадед._

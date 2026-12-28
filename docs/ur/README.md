@@ -1,29 +1,127 @@
-# AvaType — اردو
+<div align="center">
 
-AvaType لینکس، ونڈوز، میک او ایس، اینڈرائیڈ اور آئی او ایس کے لیے مفت، اوپن سورس، **آف لائن وائس ٹائپنگ** ہے۔ یہ ٹیلیگرام کے TinyASR INT4 ماڈلز استعمال کرتا ہے: تقریباً 36 MB کی ایک بار کی ڈاؤن لوڈ، اس کے بعد سب کچھ انٹرنیٹ کے بغیر کام کرتا ہے۔ کوئی اکاؤنٹ نہیں، کوئی کلاؤڈ نہیں، کوئی ٹریکنگ نہیں — آپ کی آواز کبھی آپ کے آلے سے باہر نہیں جاتی۔
+# 🎙️ AvaType
 
-## حیثیت
+### 73 زبانوں کے لیے آف لائن آواز ٹائپنگ — مفت، اوپن سورس، ڈیزائن کے لحاظ سے نجی
 
-ابتدائی ترقی (0.1.0، ابھی جاری نہیں ہوا)۔ مکمل حیثیت کے لیے انگریزی README دیکھیں۔
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## سورس سے بنائیں
+**کوئی اکاؤنٹ نہیں · کوئی کلاؤڈ نہیں · کوئی API کلید نہیں · کوئی رکنیت نہیں · کوئی ٹیلی میٹری نہیں**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+آپ کی آواز کبھی آپ کے آلے سے باہر نہیں جاتی۔
+
+</div>
+
+<details>
+<summary>🌍 یہ صفحہ اپنی زبان میں پڑھیں (73 زبانیں)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType Linux، Windows، macOS، Android اور iOS کے لیے ایک مفت، اوپن سورس، **آف لائن اول آواز ٹائپنگ** ایپ ہے، جو Telegram کے [TinyASR](https://github.com/dkaraush/tinyasr) INT4 ماڈلز سے چلتی ہے۔ اپنی زبان منتخب کریں، اس کا ماڈل پیک ایک بار ڈاؤن لوڈ کریں (**~36 MB**، SHA-256 سے تصدیق شدہ)، اور کہیں بھی املا کریں — بغیر انٹرنیٹ، بغیر اکاؤنٹ اور بغیر ٹریکنگ کے۔ فارسی اور انگریزی ایک مشترکہ پیک میں آتی ہیں اور درجہ اول ہیں، مکمل RTL معاونت کے ساتھ۔
+
+## ✨ نمایاں خصوصیات
+
+- **73 زبانیں، 38 ماڈل پیک** — فارسی اور عربی سے جاپانی، ہندی، یوکرینی اور کینٹونیز تک۔ صرف منتخب پیک ڈاؤن لوڈ ہوتا ہے۔
+- **واقعی آف لائن** — شناخت، آواز کی سرگرمی کی نشاندہی، زبان کی شناخت اور پیراگراف بندی سب آلے پر CPU پر چلتے ہیں۔
+- **تیز اور چھوٹا** — لیپ ٹاپ CPU پر تقریباً 25 گنا حقیقی وقت ناپا گیا، 80–95 MB RAM، 4 MB CLI، 21 MB ڈیسک ٹاپ بائنری۔
+- **نظام گیر املا** — ڈیسک ٹاپ پر عالمی شارٹ کٹ اور متن داخل کرنا، Android پر حقیقی آواز کی بورڈ (IME)، اور iOS پر مطابقت پذیر ایپ + کی بورڈ توسیع کا بہاؤ۔
+- **براہ راست متن** — اوقاف، بڑے حروف، لفظی ٹائم اسٹیمپ اور باری کے اختتام کی نشاندہی کے ساتھ اسٹریمنگ جزوی نتائج۔
+- **معماری کے لحاظ سے نجی** — کوئی ٹیلی میٹری نہیں، کوئی تجزیات نہیں، کوئی آڈیو اپ لوڈ نہیں، بطور ڈیفالٹ کوئی محفوظ ریکارڈنگ نہیں۔
+
+## 📊 ناپی گئی کارکردگی
+
+Linux x86_64، مصنوعی صاف گفتگو (حقیقی مائیکروفون کی درستگی ابھی ناپنی ہے — مصنوعی گفتگو آسان ہے):
+
+| ٹیسٹ | نتیجہ |
+|---|---|
+| فارسی، 8.2 s کلپ | 318 ms میں لفظ بہ لفظ کامل (RTF 0.039)، زبان شناخت p = 0.955 |
+| انگریزی، 6.8 s کلپ | 383 ms میں لفظ بہ لفظ کامل (RTF 0.056) |
+| ماڈل لوڈ | 0.3–0.9 s |
+| زیادہ سے زیادہ RAM (VAD + LID سمیت) | 80–95 MB |
+| فارسی + انگریزی پیک ڈاؤن لوڈ | کل 36.6 MB |
+
+اپ اسٹریم TinyASR بینچ مارک (ہمارے نہیں): فارسی FLEURS WER 5.5، انگریزی FLEURS WER 7.8۔ تفصیلات: [TinyASR توثیق](tinyasr-validation.md)۔
+
+## 🖥️ پلیٹ فارم اور حالت
+
+ابتدائی ترقی (0.1.0، غیر جاری شدہ)۔ ٹیسٹ ثبوت ایمانداری سے لیبل شدہ ہے — کمپائل ہونا جسمانی ٹیسٹ جیسا نہیں۔
+
+| حصہ | حالت |
+|---|---|
+| TinyASR انجن توثیق (fa/en) | ✅ Linux x86_64 پر ناپا گیا |
+| Rust کور (ماڈل مینیجر، آڈیو، متن، اسٹوریج) | ✅ یونٹ + انضمام ٹیسٹ |
+| CLI (`download-model`، `languages`، `transcribe`، `doctor`) | ✅ Linux پر سرے سے سرے تک |
+| ڈیسک ٹاپ ایپ (Tauri 2، گہری fa/en RTL UI، تمام زبان منتخب کنندہ) | ✅ CI میں بنتی ہے؛ حقیقی مائیک/داخل ٹیسٹ زیر التوا |
+| Android ایپ + آواز IME کی بورڈ | 🟡 کوڈ مکمل، CI کمپائل گیٹ |
+| iOS ایپ + کی بورڈ توسیع | 🟡 کوڈ مکمل، CI میں غیر دستخط شدہ سمیلیٹر بلڈ |
+| CI/CD (ٹیسٹ، بنڈل، APK/AAB، ٹیگ شدہ ریلیز) | ✅ ورک فلو زندہ |
+
+Google Play یا App Store پر کچھ شائع نہیں۔
+
+## 🏗️ یہ کیسے کام کرتا ہے
+
+```mermaid
+flowchart LR
+    Mic["🎤 مائیکروفون<br/>16 kHz مونو"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>زبان شناخت"]
+    LID --> ASR["TinyASR INT4<br/>اسٹریمنگ + حتمی پاس"]
+    ASR --> Text["اوقاف · ٹائم اسٹیمپ<br/>لغت · معمول سازی"]
+    Text --> Out["⌨️ کسی بھی ایپ میں داخل کریں"]
+    Models["📦 ماڈل پیک ~36 MB<br/>پن شدہ + SHA-256"] -.-> ASR
 ```
 
-## لائسنس
+- **انجن:** TinyASR (شامل شدہ، GPL-3.0-or-later)۔ ہر شناخت کے لیے بالکل ایک زبان؛ "auto" پہلے زبان شناخت چلاتا ہے۔
+- **ماڈلز:** Hugging Face (`TelegramMessenger/TinyASR`) سے ایک بار ڈاؤن لوڈ، [`models/manifest.json`](../../models/manifest.json) میں کمٹ پر پن، دوبارہ شروع قابل، چیک سم تصدیق شدہ، ایٹمی طور پر نصب۔ مقامی فائلوں سے دستی/آف لائن تنصیب معاونت یافتہ۔
+- **ڈیسک ٹاپ:** جہاں پلیٹ فارم اجازت دے عالمی شارٹ کٹ (Alt+Space)، ٹرے، کلپ بورڈ متبادل کے ساتھ داخل کرنا۔ **Wayland** پر عالمی شارٹ کٹ کمپوزٹر کے کنٹرول میں ہیں — اس کے بجائے کمپوزٹر شارٹ کٹ کو `avatype --toggle` سے باندھیں۔
+- **Android:** مقامی ایپ کے ساتھ حقیقی آواز کی بورڈ جو آپ سسٹم ترتیبات میں منتخب کرتے ہیں؛ املا شدہ متن کسی بھی فیلڈ میں داخل ہوتا ہے۔
+- **iOS:** کی بورڈ توسیعات مائیکروفون تک نہیں پہنچ سکتیں (Apple پابندی، کبھی نظرانداز نہیں)۔ AvaType ایپ میں ریکارڈ کریں؛ کی بورڈ توسیع مشترکہ App Group کے ذریعے متن داخل کرتی ہے۔
 
-AvaType کو GNU General Public License v3.0 یا بعد کے ورژن (GPL-3.0-or-later) کے تحت تقسیم کیا جاتا ہے، TinyASR اور اس کے ماڈلز کی طرح۔
+## 🚀 سورس سے بنائیں
 
-## لنکس
+```sh
+# کور + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en پیک
+cargo run --release -p avatype-cli -- download-model de     # 38 پیک میں سے کوئی
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# ڈیسک ٹاپ (Linux پر WebKitGTK درکار، پلیٹ فارم نوٹس دیکھیں)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_یہ ترجمہ مشینی اور ابتدائی ہے؛ اسے بہتر بنانے میں تعاون کا خیرمقدم ہے۔_
+Android کو NDK اور `cargo-ndk` درکار؛ iOS کو Xcode اور XcodeGen۔ [معماری](architecture.md) اور [پلیٹ فارم نوٹس](platforms.md) دیکھیں۔
+
+## 📚 دستاویزات
+
+**تمام 73 زبانوں** میں مکمل دستاویزات — اوپر اپنی زبان کھولیں، یا انگریزی سے شروع کریں [../../README.md](../../README.md):
+
+- [تحقیق: موازنہ منصوبے](research.md)
+- [معماری](architecture.md)
+- [TinyASR توثیق](tinyasr-validation.md)
+- [پلیٹ فارم نوٹس اور حدود](platforms.md)
+- [رازداری](privacy.md)
+- [خرابی دور کرنا](troubleshooting.md)
+- [انجینئرنگ رپورٹ](engineering-report.md)
+
+## 🔒 رازداری
+
+کوئی اکاؤنٹ نہیں، کوئی کلاؤڈ نہیں، کوئی API کلید نہیں، کوئی ٹیلی میٹری یا تجزیات نہیں، کوئی آڈیو اپ لوڈ نہیں، پس منظر نیٹ ورکنگ نہیں۔ واحد نیٹ ورک سرگرمی ایک بار ماڈل ڈاؤن لوڈ ہے جو آپ شروع کرتے ہیں۔ [رازداری](privacy.md) دیکھیں۔
+
+## 📄 لائسنس
+
+GPL-3.0-or-later ([LICENSE](../../LICENSE) دیکھیں)۔ TinyASR کوڈ اور ماڈلز GPL-3.0-or-later؛ Silero VAD MIT؛ TinyASR تربیتی ڈیٹا (YODAS v3) CC BY 3.0۔ مکمل انتساب [NOTICE](../../NOTICE) میں۔
+
+## 🤝 شراکت
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) دیکھیں۔ 73 زبانوں میں سے کسی کے ترجمہ بہتری بہت خوش آمدید؛ پلیٹ فارم دعووں کو لیبل شدہ ٹیسٹ ثبوت درکار (کمپائل شدہ / یونٹ / انضمام / ایمولیٹر / جسمانی)۔
+
+_یہ ابتدائی/مشینی ترجمہ ہے؛ اس کی بہتری خوش آمدید ہے۔_

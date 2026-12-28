@@ -1,29 +1,177 @@
-# AvaType — Polski
+<div align="center">
 
-AvaType to darmowe, otwarte **pisanie głosowe działające offline** na Linux, Windows, macOS, Android i iOS. Używa modeli TinyASR INT4 Telegrama: jednorazowe pobranie około 36 MB, a potem wszystko działa bez internetu. Bez konta, bez chmury, bez śledzenia — twój głos nigdy nie opuszcza urządzenia.
+# 🎙️ AvaType
 
-## Status
+### Pisanie głosowe offline w 73 językach — darmowe, otwarte, prywatne z założenia
 
-Wczesny rozwój (0.1.0, jeszcze niewydane). Pełny status znajdziesz w angielskim README.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Budowanie ze źródeł
+**Bez konta · Bez chmury · Bez klucza API · Bez subskrypcji · Bez telemetrii**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Twój głos nigdy nie opuszcza Twojego urządzenia.
+
+</div>
+
+<details>
+<summary>🌍 Przeczytaj tę stronę w swoim języku (73 języki)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType to darmowa, otwarta aplikacja do **pisania głosowego działająca
+przede wszystkim offline** na systemy Linux, Windows, macOS, Android
+i iOS, oparta na modelach INT4 [TinyASR](https://github.com/dkaraush/tinyasr)
+Telegrama. Wybierz swój język, pobierz raz jego pakiet modelu
+(**~36 MB**, zweryfikowany sumą SHA-256) i dyktuj wszędzie — bez
+internetu, bez konta i bez śledzenia. Perski i angielski są dostarczane
+w jednym połączonym pakiecie i są traktowane priorytetowo, z pełną
+obsługą RTL.
+
+## ✨ Najważniejsze cechy
+
+- **73 języki, 38 pakietów modeli** — od perskiego i arabskiego po
+  japoński, hindi, ukraiński i kantoński. Pobierany jest tylko pakiet,
+  który wybierzesz.
+- **Naprawdę offline** — rozpoznawanie, wykrywanie aktywności głosowej,
+  identyfikacja języka i podział na akapity działają na urządzeniu,
+  na procesorze.
+- **Szybkie i małe** — zmierzono ~25× szybciej niż w czasie rzeczywistym
+  na procesorze laptopa, 80–95 MB RAM, 4 MB CLI, 21 MB plik binarny
+  aplikacji desktopowej.
+- **Dyktowanie w całym systemie** — globalny skrót klawiszowy
+  i wstawianie tekstu na komputerze, prawdziwa klawiatura głosowa (IME)
+  na Androidzie oraz zgodny z zasadami przepływ aplikacji
+  i rozszerzenia klawiatury na iOS.
+- **Tekst na żywo** — strumieniowe wyniki częściowe z interpunkcją,
+  wielkimi literami, znacznikami czasu słów i wykrywaniem końca wypowiedzi.
+- **Prywatne dzięki architekturze** — bez telemetrii, bez analityki,
+  bez wysyłania dźwięku, domyślnie bez trwałych nagrań.
+
+## 📊 Zmierzona wydajność
+
+Linux x86_64, syntetyczna czysta mowa (dokładność z prawdziwym
+mikrofonem wciąż wymaga pomiaru — syntetyczna mowa jest łatwiejsza):
+
+| Test | Wynik |
+|---|---|
+| Perski, klip 8.2 s | bezbłędnie co do słowa w 318 ms (RTF 0.039), identyfikacja języka p = 0.955 |
+| Angielski, klip 6.8 s | bezbłędnie co do słowa w 383 ms (RTF 0.056) |
+| Wczytywanie modelu | 0.3–0.9 s |
+| Szczytowe zużycie RAM (w tym VAD + LID) | 80–95 MB |
+| Pobranie pakietu perski + angielski | łącznie 36.6 MB |
+
+Benchmarki TinyASR z projektu źródłowego (nie nasze): perski FLEURS
+WER 5.5, angielski FLEURS WER 7.8. Szczegóły:
+[walidacja TinyASR](tinyasr-validation.md).
+
+## 🖥️ Platformy i status
+
+Wczesny etap rozwoju (0.1.0, jeszcze niewydane). Dowody z testów są
+oznaczane uczciwie — „skompilowano” to nie to samo co przetestowanie
+na fizycznym urządzeniu.
+
+| Element | Stan |
+|---|---|
+| Walidacja silnika TinyASR (fa/en) | ✅ zmierzono na Linux x86_64 |
+| Rdzeń w Ruście (menedżer modeli, dźwięk, tekst, przechowywanie) | ✅ testy jednostkowe + integracyjne |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ od początku do końca na Linuksie |
+| Aplikacja desktopowa (Tauri 2, ciemny interfejs fa/en z RTL, wybór wszystkich języków) | ✅ buduje się w CI; testy z prawdziwym mikrofonem/wstawianiem w toku |
+| Aplikacja na Androida + klawiatura głosowa IME | 🟡 kod ukończony, bramka kompilacji w CI |
+| Aplikacja na iOS + rozszerzenie klawiatury | 🟡 kod ukończony, niepodpisany build symulatora w CI |
+| CI/CD (testy, pakiety, APK/AAB, wydania z tagami) | ✅ workflowy działają |
+
+Nic nie jest opublikowane w Google Play ani w App Store.
+
+## 🏗️ Jak to działa
+
+```mermaid
+flowchart LR
+    Mic["🎤 Mikrofon<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>identyfikacja języka"]
+    LID --> ASR["TinyASR INT4<br/>strumieniowanie + przebieg końcowy"]
+    ASR --> Text["Interpunkcja · znaczniki czasu<br/>słownik · normalizacja"]
+    Text --> Out["⌨️ Wstaw do dowolnej aplikacji"]
+    Models["📦 Pakiet modelu ~36 MB<br/>przypięty + SHA-256"] -.-> ASR
 ```
 
-## Licencja
+- **Silnik:** TinyASR (dołączony do repozytorium, GPL-3.0-or-later).
+  Dokładnie jeden język na jedno rozpoznawanie; tryb „auto” najpierw
+  uruchamia identyfikację języka.
+- **Modele:** pobierane raz z Hugging Face
+  (`TelegramMessenger/TinyASR`), przypięte do commita w pliku
+  [`models/manifest.json`](../../models/manifest.json), z możliwością
+  wznowienia pobierania, weryfikowane sumą kontrolną, instalowane
+  atomowo. Obsługiwana jest ręczna instalacja offline z plików lokalnych.
+- **Komputer:** globalny skrót klawiszowy (Alt+Space) tam, gdzie
+  platforma na to pozwala, zasobnik systemowy, wstawianie z awaryjnym
+  użyciem schowka. Na **Waylandzie** globalne skróty są kontrolowane
+  przez kompozytor — zamiast tego przypisz skrót kompozytora do
+  `avatype --toggle`.
+- **Android:** natywna aplikacja oraz prawdziwa klawiatura głosowa,
+  którą wybierasz w ustawieniach systemu; dyktowany tekst jest
+  zatwierdzany w dowolnym polu.
+- **iOS:** rozszerzenia klawiatury nie mogą korzystać z mikrofonu
+  (ograniczenie Apple, nigdy nieobchodzone). Nagrywaj w aplikacji
+  AvaType; rozszerzenie klawiatury wstawia tekst za pośrednictwem
+  współdzielonej App Group.
 
-AvaType jest dystrybuowany na licencji GNU General Public License v3.0 lub nowszej (GPL-3.0-or-later), tej samej co TinyASR i jego modele.
+## 🚀 Budowanie ze źródeł
 
-## Linki
+```sh
+# Rdzeń + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # pakiet fa+en
+cargo run --release -p avatype-cli -- download-model de     # dowolny z 38 pakietów
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Aplikacja desktopowa (na Linuksie potrzebny WebKitGTK, zob. uwagi o platformach)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_To tłumaczenie jest maszynowe i wstępne; wkład w jego poprawę jest bardzo mile widziany._
+Android wymaga NDK i `cargo-ndk`; iOS wymaga Xcode i XcodeGen.
+Zobacz [architekturę](architecture.md) oraz
+[uwagi o platformach](platforms.md).
+
+## 📚 Dokumentacja
+
+Pełna dokumentacja we **wszystkich 73 językach** — otwórz swój język
+powyżej albo zacznij od angielskiego:
+
+- [Badania: porównywalne projekty](research.md)
+- [Architektura](architecture.md)
+- [Walidacja TinyASR](tinyasr-validation.md)
+- [Uwagi o platformach i ograniczeniach](platforms.md)
+- [Prywatność](privacy.md)
+- [Rozwiązywanie problemów](troubleshooting.md)
+- [Raport inżynieryjny](engineering-report.md)
+
+## 🔒 Prywatność
+
+Bez konta, bez chmury, bez kluczy API, bez telemetrii i analityki,
+bez wysyłania dźwięku, bez sieci w tle. Jedyną aktywnością sieciową
+jest jednorazowe pobranie modelu, które sam rozpoczynasz. Zobacz
+[prywatność](privacy.md).
+
+## 📄 Licencja
+
+GPL-3.0-or-later (zobacz [LICENSE](../../LICENSE)). Kod i modele
+TinyASR są na licencji GPL-3.0-or-later; Silero VAD jest na licencji
+MIT; dane treningowe TinyASR (YODAS v3) są na licencji CC BY 3.0.
+Pełne informacje o autorach w pliku [NOTICE](../../NOTICE).
+
+## 🤝 Współpraca
+
+Zobacz [CONTRIBUTING.md](../../CONTRIBUTING.md). Ulepszenia tłumaczeń
+dla każdego z 73 języków są bardzo mile widziane; twierdzenia
+o platformach wymagają oznaczonych dowodów z testów (skompilowano /
+jednostkowe / integracyjne / emulator / fizyczne urządzenie).
+
+_To tłumaczenie jest wstępne/maszynowe, a jego ulepszenie jest mile widziane._

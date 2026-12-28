@@ -1,29 +1,127 @@
-# AvaType — Türkmen
+<div align="center">
 
-AvaType Linux, Windows, macOS, Android we iOS üçin mugt, açyk çeşmeli, **oflayn ses bilen ýazmak** programmasy. Ol Telegram-yň TinyASR INT4 modellerini ulanýar: takmynan 36 MB bir gezeklik ýükleme, soňra hemmesi internetsiz işleýär. Hasap ýok, bulut ýok, yzarlama ýok — sesiňiz hiç wagt enjamyňyzdan çykmaýar.
+# 🎙️ AvaType
 
-## Ýagdaýy
+### 73 dil üçin oflaýn ses ýazuwy — mugt, açyk çeşme, dizaýn boýunça hususy
 
-Irki ösüş (0.1.0, heniz çykarylmady). Doly ýagdaý üçin iňlis README-na serediň.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Çeşmeden gurmak
+**Hasap ýok · Bulut ýok · API açary ýok · Abuna ýok · Telemetriýa ýok**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Sesiňiz enjamyňyzdan hiç haçan çykmaýar.
+
+</div>
+
+<details>
+<summary>🌍 Bu sahypany öz diliňizde okaň (73 dil)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType Linux, Windows, macOS, Android we iOS üçin mugt, açyk çeşmeli, **oflaýn-birinji ses ýazuwy** programmasy bolup, Telegram-yň [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modelleri bilen işleýär. Diliňizi saýlaň, model paketini bir gezek ýükläp alyň (**~36 MB**, SHA-256 bilen barlanan), islendik ýerde diktiräň — internetsiz, hasapsyz we yzarlamasyz. Pars we iňlis dilleri bir bitewi paketde gelýär we doly RTL goldawy bilen birinji derejeli.
+
+## ✨ Esasy aýratynlyklar
+
+- **73 dil, 38 model paketi** — pars we arap dillerinden ýapon, hindi, ukrain we kanton dillerine çenli. Diňe saýlan paketiňiz ýüklenýär.
+- **Hakykatdan oflaýn** — tanama, ses işjeňligini ýüze çykarma, dil kesgitleme we abzaslara bölme hemmesi enjamda CPU-da işleýär.
+- **Çalt we kiçi** — noutbuk CPU-synda takmynan 25 esse hakyky wagt ölçeldi, 80–95 MB RAM, 4 MB CLI, 21 MB iş stoly ikilik faýly.
+- **Ulgam boýunça diktirme** — iş stolynda global gysga ýol we tekst goýma, Android-de hakyky ses klawiaturasy (IME), iOS-da laýyk programma + klawiatura giňeltmesi akymy.
+- **Janly tekst** — dyngy belgileri, baş harplar, söz wagt bellikleri we nobatyň soňuny ýüze çykarma bilen akymlaýyn bölek netijeler.
+- **Arhitektura boýunça hususy** — telemetriýa ýok, analitika ýok, ses ýükleme ýok, deslapky ýazgylar saklanmaýar.
+
+## 📊 Ölçelen öndürijilik
+
+Linux x86_64, emeli arassa gepleşik (hakyky mikrofon takyklygy heniz ölçelmeli — emeli gepleşik aňsat):
+
+| Synag | Netije |
+|---|---|
+| Pars, 8.2 s klip | 318 ms-de sözme-söz kämil (RTF 0.039), dil kesgitleme p = 0.955 |
+| Iňlis, 6.8 s klip | 383 ms-de sözme-söz kämil (RTF 0.056) |
+| Model ýükleme | 0.3–0.9 s |
+| Iň ýokary RAM (VAD + LID bilen) | 80–95 MB |
+| Pars + iňlis paket ýüklemesi | jemi 36.6 MB |
+
+Ýokary akym TinyASR bençmarklary (biziňki däl): pars FLEURS WER 5.5, iňlis FLEURS WER 7.8. Jikme-jiklik: [TinyASR barlagy](tinyasr-validation.md).
+
+## 🖥️ Platformalar we ýagdaý
+
+Irki ösüş (0.1.0, çykarylmadyk). Synag subutnamasy dogruçyl belliklenýär — kompilirleme fiziki synag bilen bir däl.
+
+| Bölek | Ýagdaý |
+|---|---|
+| TinyASR hereketlendiriji barlagy (fa/en) | ✅ Linux x86_64-da ölçeldi |
+| Rust özen (model dolandyryjy, ses, tekst, saklama) | ✅ birlik + integrasiýa synaglary |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ Linux-da başdan aýaga |
+| Iş stoly programmasy (Tauri 2, garaňky fa/en RTL UI, ähli dil saýlaýjy) | ✅ CI-da gurulýar; hakyky mikrofon/goýma synagy garaşýar |
+| Android programmasy + ses IME klawiaturasy | 🟡 kod doly, CI kompilirleme derwezesi |
+| iOS programmasy + klawiatura giňeltmesi | 🟡 kod doly, CI-da gol çekilmedik simulator gurluşy |
+| CI/CD (synaglar, paketler, APK/AAB, belliklenen çykaryşlar) | ✅ iş akymlary janly |
+
+Google Play ýa-da App Store-da hiç zat çap edilmedi.
+
+## 🏗️ Nädip işleýär
+
+```mermaid
+flowchart LR
+    Mic["🎤 Mikrofon<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>dil kesgitleme"]
+    LID --> ASR["TinyASR INT4<br/>akym + jemleýji geçiş"]
+    ASR --> Text["Dyngy · wagt bellikleri<br/>sözlük · kadalaşdyrma"]
+    Text --> Out["⌨️ Islendik programma goý"]
+    Models["📦 Model paketi ~36 MB<br/>berkidilen + SHA-256"] -.-> ASR
 ```
 
-## Ygtyýarnama
+- **Hereketlendiriji:** TinyASR (içine alnan, GPL-3.0-or-later). Her tanama üçin takyk bir dil; "auto" ilki dil kesgitlemäni işledýär.
+- **Modeller:** Hugging Face-den (`TelegramMessenger/TinyASR`) bir gezek ýüklenýär, [`models/manifest.json`](../../models/manifest.json)-da commit-e berkidilen, dowam etdirilýän, barlag jemli barlanan, atomik gurnalan. El bilen/oflaýn gurnama ýerli faýllardan goldanýar.
+- **Iş stoly:** platforma rugsat berýän ýerinde global gysga ýol (Alt+Space), treý, alyş-çalyş buferi ätiýaçlygy bilen goýma. **Wayland**-da global gysga ýollary kompozitor dolandyrýar — onuň ýerine kompozitor gysga ýoluny `avatype --toggle`-a baglaň.
+- **Android:** ulgam sazlamalarynda saýlaýan hakyky ses klawiaturaňyz bilen bilelikde ýerli programma; diktirilen tekst islendik meýdana girýär.
+- **iOS:** klawiatura giňeltmeleri mikrofona girip bilmeýär (Apple çäklendirmesi, hiç haçan aýlanyp geçilmeýär). AvaType programmasynda ýazyň; klawiatura giňeltmesi teksti paýlaşylan App Group arkaly goýýar.
 
-AvaType GNU General Public License v3.0 ýa-da soňky (GPL-3.0-or-later) ygtyýarnamasy bilen ýaýradylýar, TinyASR we modelleri ýaly.
+## 🚀 Çeşmeden guruň
 
-## Salgylar
+```sh
+# Özen + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en paketi
+cargo run --release -p avatype-cli -- download-model de     # 38 paketden islendigi
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Iş stoly (Linux-da WebKitGTK gerek, platforma belliklerine serediň)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Bu terjime maşyn terjimesi we ilkinji wariant; ony gowulandyrmaga goşant goşmak kabul edilýär._
+Android-e NDK we `cargo-ndk` gerek; iOS-a Xcode we XcodeGen. [Arhitektura](architecture.md) we [platforma belliklerine](platforms.md) serediň.
+
+## 📚 Resminamalar
+
+**Ähli 73 dilde** doly resminamalar — ýokarda diliňizi açyň, ýa-da iňlis dilinden başlaň [../../README.md](../../README.md):
+
+- [Barlag: deňeşdirilýän taslamalar](research.md)
+- [Arhitektura](architecture.md)
+- [TinyASR barlagy](tinyasr-validation.md)
+- [Platforma bellikleri we çäklendirmeler](platforms.md)
+- [Gizlinlik](privacy.md)
+- [Näsazlyklary düzetmek](troubleshooting.md)
+- [Inženerçilik hasabaty](engineering-report.md)
+
+## 🔒 Gizlinlik
+
+Hasap ýok, bulut ýok, API açarlary ýok, telemetriýa ýa-da analitika ýok, ses ýükleme ýok, fon tor işi ýok. Ýeke-täk tor işjeňligi siziň başlaýan bir gezeklik model ýüklemäňiz. [Gizlinlige](privacy.md) serediň.
+
+## 📄 Ygtyýarnama
+
+GPL-3.0-or-later ([LICENSE](../../LICENSE)-e serediň). TinyASR kody we modelleri GPL-3.0-or-later; Silero VAD MIT; TinyASR türgenlik maglumatlary (YODAS v3) CC BY 3.0. Doly salgylanma [NOTICE](../../NOTICE)-da.
+
+## 🤝 Goşant
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md)-e serediň. 73 diliň islendigi üçin terjime gowulandyrmalary örän hoş garşylanýar; platforma talaplary belliklenen synag subutnamasyny talap edýär (kompilirlenen / birlik / integrasiýa / emulýator / fiziki).
+
+_Bu ilkin/maşyn terjimesidir; gowulandyrmalar hoş garşylanýar._

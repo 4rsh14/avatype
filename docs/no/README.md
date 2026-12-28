@@ -1,29 +1,108 @@
-# AvaType — Norsk
+# AvaType — آواتایپ
 
-AvaType er gratis, åpen kildekode, **offline taletiltekst** for Linux, Windows, macOS, Android og iOS. Den bruker Telegrams TinyASR INT4-modeller: en engangsnedlasting på rundt 36 MB, og deretter fungerer alt uten internett. Ingen konto, ingen sky, ingen sporing — stemmen din forlater aldri enheten din.
+**Norsk** | [English](../../README.md)
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+Gratis, åpen kildekode, **taletiltekst som fungerer offline først**
+for Linux, Windows, macOS, Android og iOS. Persisk og engelsk er
+førsteklasses. Drevet av Telegrams TinyASR INT4-modeller: hele pakken
+for persisk + engelsk — gjenkjenning, deteksjon av taleaktivitet,
+språkidentifikasjon og avsnittsinndeling — er en engangsnedlasting på
+**36,6 MB**. Etter det fungerer alt offline.
+
+Ingen konto. Ingen sky. Ingen API-nøkkel. Ingen abonnement. Ingen
+telemetri. Stemmen din forlater aldri enheten din.
 
 ## Status
 
-Tidlig utvikling (0.1.0, ikke utgitt ennå). Se den engelske README-en for full status.
+Tidlig utvikling (0.1.0, ikke utgitt ennå). Det som finnes i dag, med
+testbevis ærlig merket:
+
+| Del | Tilstand |
+|---|---|
+| Validering av TinyASR-motoren (fa/en) | ✅ målt på Linux x86_64 — [rapport](tinyasr-validation.md) |
+| Rust-kjerne (modellbehandler, lyd, tekst, lagring) | ✅ enhets- + integrasjonstester |
+| CLI (`download-model`, `transcribe`, `doctor`) | ✅ ende-til-ende på Linux |
+| Skrivebordsapp (Tauri 2, fa/en RTL) | ✅ frontend bygger, Rust kompilerer, Linux-utgivelsesbinær bygd; ekte testing av mikrofon/innsetting gjenstår |
+| Android-app + tale-IME-tastatur | 🟡 koden komplett, kompileringsporten er CI (ingen SDK i utviklingsmiljøet ennå) |
+| iOS-app + tastaturutvidelse | 🟡 koden komplett, usignert simulatorbygg i CI |
+| CI/CD (tester, pakker, APK/AAB, utgivelser) | ✅ arbeidsflyter skrevet |
+
+Ingenting er publisert på Google Play eller App Store.
+
+## Slik fungerer det
+
+- **Motor:** TinyASR (innebygd, GPL-3.0-or-later), strømmende økter med
+  deltekst i sanntid, deteksjon av turens slutt, tegnsetting, stor
+  forbokstav og ordtidsstempler. Nøyaktig ett språk per gjenkjenning;
+  «auto» kjører språkidentifikasjonen tinylid først.
+- **Modeller:** lastes ned én gang fra Hugging Face
+  (`TelegramMessenger/TinyASR`), festet i `models/manifest.json`,
+  SHA-256-verifisert, kan gjenopptas, atomært installert. Manuell/
+  offline-installasjon fra lokale `.gz`-filer støttes.
+- **Skrivebord:** global hurtigtast (Alt+Space) der plattformen tillater
+  det, systemkurv, tekstinnsetting med utklippstavle som reserve. På
+  **Wayland** styres globale hurtigtaster og syntetisk inndata av
+  kompositoren, så bind i stedet en kompositorhurtigtast til
+  `avatype --toggle`.
+- **Android:** innebygd app pluss et ekte taletastatur (IME) du kan
+  velge i systeminnstillingene; diktert tekst settes inn i ethvert
+  felt.
+- **iOS:** tastaturutvidelser kan ikke få tilgang til mikrofonen (Apples
+  begrensning, som ikke omgås). Du tar opp i AvaType-appen;
+  tastaturutvidelsen setter inn teksten via den delte App Group-en.
+  Reserve for kopiering/deling er inkludert.
+
+## Målt ytelse (Linux x86_64, syntetisk ren tale)
+
+- Persisk klipp på 8,2 s: transkribert ordperfekt på 318 ms
+  (RTF 0,039, ~25× sanntid), språk-ID p = 0,955.
+- Engelsk klipp på 6,8 s: ordperfekt, 383 ms (RTF 0,056).
+- Modelllasting 0,3–0,9 s; topp-RSS 80–95 MB inkludert VAD + LID.
+- CLI-binær 4,1 MB; skrivebordsbinær 21 MB.
+
+Nøyaktighet med ekte mikrofon og telefonyttelse gjenstår å måle;
+syntetisk tale er lettere enn ekte tale. TinyASRs egne referansetall
+oppstrøms (ikke våre): persisk FLEURS WER 5,5.
 
 ## Bygg fra kildekode
 
 ```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+# Kjerne + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- download-model
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
+
+# Skrivebord (trenger WebKitGTK på Linux, se dokumentasjonen)
+cd apps/desktop && npm ci && npm run tauri dev
 ```
+
+Android trenger NDK og `cargo-ndk`; iOS trenger Xcode og XcodeGen.
+Se [arkitektur](architecture.md) og
+[plattformnotater](platforms.md).
+
+## Dokumentasjon
+
+- [Forskning: sammenlignbare prosjekter](research.md)
+- [Arkitektur](architecture.md)
+- [Validering av TinyASR](tinyasr-validation.md)
+- [Plattformnotater og begrensninger](platforms.md)
+- [Personvern](privacy.md)
+- [Feilsøking](troubleshooting.md)
 
 ## Lisens
 
-AvaType distribueres under GNU General Public License v3.0 eller senere (GPL-3.0-or-later), samme lisens som TinyASR og modellene dens.
+GPL-3.0-or-later (se [LICENSE](../../LICENSE)). TinyASR-kode og
+-modeller er GPL-3.0-or-later; Silero VAD er MIT; TinyASRs
+treningsdata (YODAS v3) er CC BY 3.0. Full attribusjon i
+[NOTICE](../../NOTICE).
 
-## Lenker
+## Bidra
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+Se [CONTRIBUTING.md](../../CONTRIBUTING.md). Dokumentasjonen leveres på
+engelsk og persisk sammen; plattformpåstander trenger merkede
+testbevis.
 
-_Denne oversettelsen er maskinoversatt og foreløpig; bidrag for å forbedre den er svært velkomne._
+---
+*Dette er en første/maskinell oversettelse; forbedringer er velkomne.*

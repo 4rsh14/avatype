@@ -1,29 +1,180 @@
-# AvaType — Tiếng Việt
+<div align="center">
 
-AvaType là **nhập liệu bằng giọng nói miễn phí, mã nguồn mở, ngoại tuyến** cho Linux, Windows, macOS, Android và iOS. Ứng dụng dùng mô hình TinyASR INT4 của Telegram: tải một lần khoảng 36 MB, sau đó mọi thứ hoạt động không cần internet. Không tài khoản, không đám mây, không theo dõi — giọng nói của bạn không bao giờ rời khỏi thiết bị.
+# 🎙️ AvaType
 
-## Trạng thái
+### Nhập liệu bằng giọng nói ngoại tuyến cho 73 ngôn ngữ — miễn phí, mã nguồn mở, riêng tư ngay từ thiết kế
 
-Đang phát triển sớm (0.1.0, chưa phát hành). Xem README tiếng Anh để biết trạng thái đầy đủ.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Build từ mã nguồn
+**Không tài khoản · Không đám mây · Không khóa API · Không đăng ký thuê bao · Không đo lường từ xa (telemetry)**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Giọng nói của bạn không bao giờ rời khỏi thiết bị của bạn.
+
+</div>
+
+<details>
+<summary>🌍 Đọc trang này bằng ngôn ngữ của bạn (73 ngôn ngữ)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../en/README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType là ứng dụng **nhập liệu bằng giọng nói ưu tiên ngoại tuyến**
+(offline-first), miễn phí và mã nguồn mở, dành cho Linux, Windows,
+macOS, Android và iOS, được hỗ trợ bởi các mô hình INT4
+[TinyASR](https://github.com/dkaraush/tinyasr) của Telegram. Hãy chọn
+ngôn ngữ của bạn, tải gói mô hình của ngôn ngữ đó một lần duy nhất
+(**~36 MB**, đã xác minh bằng SHA-256), rồi đọc chính tả ở bất cứ đâu —
+không cần internet, không tài khoản và không bị theo dõi. Tiếng Ba Tư
+và tiếng Anh được đóng gói chung trong một gói kết hợp duy nhất và là
+hai ngôn ngữ hạng nhất, với hỗ trợ RTL (viết từ phải sang trái) đầy đủ.
+
+## ✨ Điểm nổi bật
+
+- **73 ngôn ngữ, 38 gói mô hình** — từ tiếng Ba Tư và tiếng Ả Rập đến
+  tiếng Nhật, tiếng Hindi, tiếng Ukraina và tiếng Quảng Đông. Chỉ gói
+  bạn chọn mới được tải xuống.
+- **Thực sự ngoại tuyến** — nhận dạng giọng nói, phát hiện hoạt động
+  giọng nói (voice activity detection), nhận dạng ngôn ngữ và chia
+  đoạn văn đều chạy trên thiết bị, trên CPU.
+- **Nhanh và nhỏ gọn** — đo được nhanh gấp ~25 lần thời gian thực trên
+  CPU máy tính xách tay, 80–95 MB RAM, CLI 4 MB, tệp thực thi desktop
+  21 MB.
+- **Đọc chính tả trên toàn hệ thống** — phím tắt toàn cục và chèn văn
+  bản trên desktop, bàn phím giọng nói thực thụ (IME) trên Android,
+  cùng quy trình ứng dụng + tiện ích mở rộng bàn phím tuân thủ quy
+  định trên iOS.
+- **Văn bản trực tiếp** — kết quả từng phần theo luồng (streaming) kèm
+  dấu câu, viết hoa, dấu thời gian theo từng từ và phát hiện kết thúc
+  lượt nói.
+- **Riêng tư theo kiến trúc** — không telemetry, không phân tích
+  (analytics), không tải âm thanh lên, mặc định không lưu bản ghi lâu dài.
+
+## 📊 Hiệu năng đã đo
+
+Linux x86_64, giọng nói tổng hợp sạch (độ chính xác với micro thật vẫn
+còn phải đo — giọng tổng hợp dễ nhận dạng hơn):
+
+| Bài kiểm tra | Kết quả |
+|---|---|
+| Tiếng Ba Tư, đoạn 8.2 s | đúng từng từ trong 318 ms (RTF 0.039), nhận dạng ngôn ngữ p = 0.955 |
+| Tiếng Anh, đoạn 6.8 s | đúng từng từ trong 383 ms (RTF 0.056) |
+| Tải mô hình | 0.3–0.9 s |
+| RAM đỉnh (gồm VAD + LID) | 80–95 MB |
+| Tải gói tiếng Ba Tư + tiếng Anh | tổng cộng 36.6 MB |
+
+Điểm chuẩn của TinyASR phía thượng nguồn (không phải của chúng tôi):
+tiếng Ba Tư FLEURS WER 5.5, tiếng Anh FLEURS WER 7.8. Chi tiết:
+[Xác thực TinyASR](tinyasr-validation.md).
+
+## 🖥️ Nền tảng & trạng thái
+
+Đang phát triển ở giai đoạn đầu (0.1.0, chưa phát hành). Bằng chứng
+kiểm thử được ghi nhãn trung thực — biên dịch được không đồng nghĩa
+với đã kiểm thử trên thiết bị thật.
+
+| Thành phần | Trạng thái |
+|---|---|
+| Xác thực công cụ TinyASR (fa/en) | ✅ đã đo trên Linux x86_64 |
+| Lõi Rust (trình quản lý mô hình, âm thanh, văn bản, lưu trữ) | ✅ kiểm thử đơn vị + tích hợp |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ đầu-cuối trên Linux |
+| Ứng dụng desktop (Tauri 2, giao diện tối fa/en RTL, bộ chọn mọi ngôn ngữ) | ✅ build được trong CI; kiểm thử micro/chèn văn bản thật còn chờ |
+| Ứng dụng Android + bàn phím IME giọng nói | 🟡 mã đã hoàn chỉnh, cổng biên dịch CI |
+| Ứng dụng iOS + tiện ích mở rộng bàn phím | 🟡 mã đã hoàn chỉnh, bản build mô phỏng chưa ký trong CI |
+| CI/CD (kiểm thử, gói bundle, APK/AAB, phát hành theo thẻ) | ✅ các workflow đã hoạt động |
+
+Chưa có gì được xuất bản lên Google Play hay App Store.
+
+## 🏗️ Cách hoạt động
+
+```mermaid
+flowchart LR
+    Mic["🎤 Micro<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>nhận dạng ngôn ngữ"]
+    LID --> ASR["TinyASR INT4<br/>streaming + lượt cuối"]
+    ASR --> Text["Dấu câu · dấu thời gian<br/>từ điển · chuẩn hóa"]
+    Text --> Out["⌨️ Chèn vào bất kỳ ứng dụng nào"]
+    Models["📦 Gói mô hình ~36 MB<br/>đã ghim + SHA-256"] -.-> ASR
 ```
 
-## Giấy phép
+- **Công cụ:** TinyASR (được vendored, GPL-3.0-or-later). Mỗi lần nhận
+  dạng chỉ có đúng một ngôn ngữ; chế độ "auto" chạy nhận dạng ngôn ngữ
+  trước.
+- **Mô hình:** được tải một lần từ Hugging Face
+  (`TelegramMessenger/TinyASR`), ghim vào một commit trong
+  [`models/manifest.json`](../../models/manifest.json), có thể tiếp
+  tục tải khi bị gián đoạn, được xác minh bằng checksum và cài đặt
+  nguyên tử (atomic). Việc cài đặt thủ công/ngoại tuyến từ các tệp cục
+  bộ cũng được hỗ trợ.
+- **Desktop:** phím tắt toàn cục (Alt+Space) ở nơi nền tảng cho phép,
+  khay hệ thống (tray), chèn văn bản với phương án dự phòng qua
+  clipboard. Trên **Wayland**, phím tắt toàn cục do compositor kiểm
+  soát — thay vào đó hãy gán một phím tắt của compositor cho
+  `avatype --toggle`.
+- **Android:** ứng dụng gốc cộng với một bàn phím giọng nói thực thụ mà
+  bạn chọn trong cài đặt hệ thống; văn bản đọc chính tả được đưa vào
+  bất kỳ trường nhập nào.
+- **iOS:** các tiện ích mở rộng bàn phím không thể truy cập micro (hạn
+  chế của Apple, không bao giờ bị vượt qua). Hãy ghi âm trong ứng dụng
+  AvaType; tiện ích mở rộng bàn phím chèn văn bản qua App Group dùng
+  chung.
 
-AvaType được phân phối theo GNU General Public License v3.0 hoặc mới hơn (GPL-3.0-or-later), cùng giấy phép với TinyASR và các mô hình của nó.
+## 🚀 Build từ mã nguồn
 
-## Liên kết
+```sh
+# Lõi + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # gói fa+en
+cargo run --release -p avatype-cli -- download-model de     # bất kỳ gói nào trong 38 gói
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Desktop (cần WebKitGTK trên Linux, xem ghi chú nền tảng)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Bản dịch này là dịch máy và còn sơ bộ; đóng góp để cải thiện rất được hoan nghênh._
+Android cần NDK và `cargo-ndk`; iOS cần Xcode và XcodeGen.
+Xem [kiến trúc](architecture.md) và
+[ghi chú nền tảng](platforms.md).
+
+## 📚 Tài liệu
+
+Tài liệu đầy đủ bằng **cả 73 ngôn ngữ** — hãy mở ngôn ngữ của bạn ở
+trên, hoặc bắt đầu với [tiếng Anh ở thư mục gốc](../../README.md):
+
+- [Nghiên cứu: các dự án tương tự](research.md)
+- [Kiến trúc](architecture.md)
+- [Xác thực TinyASR](tinyasr-validation.md)
+- [Ghi chú nền tảng và các hạn chế](platforms.md)
+- [Quyền riêng tư](privacy.md)
+- [Xử lý sự cố](troubleshooting.md)
+- [Báo cáo kỹ thuật](engineering-report.md)
+
+## 🔒 Quyền riêng tư
+
+Không tài khoản, không đám mây, không khóa API, không telemetry hay
+phân tích, không tải âm thanh lên, không kết nối mạng nền. Hoạt động
+mạng duy nhất là lần tải mô hình một lần do bạn khởi đầu. Xem
+[quyền riêng tư](privacy.md).
+
+## 📄 Giấy phép
+
+GPL-3.0-or-later (xem [LICENSE](../../LICENSE)). Mã và mô hình
+TinyASR thuộc GPL-3.0-or-later; Silero VAD thuộc MIT; dữ liệu huấn
+luyện của TinyASR (YODAS v3) thuộc CC BY 3.0. Ghi công đầy đủ trong
+[NOTICE](../../NOTICE).
+
+## 🤝 Đóng góp
+
+Xem [CONTRIBUTING.md](../../CONTRIBUTING.md). Mọi cải thiện bản dịch
+cho bất kỳ ngôn ngữ nào trong 73 ngôn ngữ đều rất được hoan nghênh;
+các tuyên bố về nền tảng cần bằng chứng kiểm thử có ghi nhãn (đã biên
+dịch / đơn vị / tích hợp / trình giả lập / thiết bị thật).
+
+_Đây là bản dịch sơ bộ/dịch máy; mọi đóng góp cải thiện đều rất được hoan nghênh._

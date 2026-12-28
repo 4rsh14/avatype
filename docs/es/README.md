@@ -1,29 +1,75 @@
-# AvaType — Español
+# AvaType — آواتایپ
 
-AvaType es **dictado por voz gratuito, de código abierto y sin conexión** para Linux, Windows, macOS, Android e iOS. Usa los modelos TinyASR INT4 de Telegram: una descarga única de unos 36 MB y después todo funciona sin internet. Sin cuenta, sin nube, sin rastreo: tu voz nunca sale de tu dispositivo.
+[English](../../README.md) | [فارسی](../fa/README.md)
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · **Español** · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+**Dictado por voz gratuito, de código abierto y sin conexión en primer lugar** para Linux, Windows, macOS, Android e iOS. El persa y el inglés son de primera clase. Impulsado por los modelos TinyASR INT4 de Telegram: todo el paquete persa + inglés — reconocedor, detección de actividad de voz, identificación de idioma y división en párrafos — es una descarga única de **36,6 MB**. Después de eso, todo funciona sin conexión.
+
+Sin cuenta. Sin nube. Sin clave de API. Sin suscripción. Sin telemetría. Tu voz nunca sale de tu dispositivo.
 
 ## Estado
 
-Desarrollo temprano (0.1.0, aún sin publicar). Consulta el README en inglés para ver el estado completo.
+Desarrollo temprano (0.1.0, sin publicar). Lo que existe hoy, con evidencia de pruebas etiquetada honestamente:
+
+| Pieza | Estado |
+|---|---|
+| Validación del motor TinyASR (fa/en) | ✅ medida en Linux x86_64 — [informe](tinyasr-validation.md) |
+| Núcleo Rust (gestor de modelos, audio, texto, almacenamiento) | ✅ pruebas unitarias + de integración |
+| CLI (`download-model`, `transcribe`, `doctor`) | ✅ de extremo a extremo en Linux |
+| Aplicación de escritorio (Tauri 2, fa/en RTL) | ✅ el frontend compila, Rust compila, binario de release de Linux construido; pruebas reales de micrófono/inserción pendientes |
+| Aplicación Android + teclado de voz IME | 🟡 código completo, la puerta de compilación es CI (aún sin SDK en el entorno de desarrollo) |
+| Aplicación iOS + extensión de teclado | 🟡 código completo, build de simulador sin firmar en CI |
+| CI/CD (pruebas, bundles, APK/AAB, releases) | ✅ workflows escritos |
+
+Nada está publicado en Google Play ni en la App Store.
+
+## Cómo funciona
+
+- **Motor:** TinyASR (vendored, GPL-3.0-or-later), sesiones en streaming con texto parcial en vivo, detección de fin de turno, puntuación, mayúsculas y marcas de tiempo por palabra. Exactamente un idioma por reconocimiento; «auto» ejecuta primero la identificación de idioma tinylid.
+- **Modelos:** descargados una vez desde Hugging Face (`TelegramMessenger/TinyASR`), fijados en `models/manifest.json`, verificados con SHA-256, reanudables, instalados atómicamente. Se admite la instalación manual/sin conexión desde archivos `.gz` locales.
+- **Escritorio:** atajo global (Alt+Space) donde la plataforma lo permite, bandeja, inserción de texto con respaldo de portapapeles. En **Wayland** los atajos globales y la entrada sintética los controla el compositor, así que vincula en su lugar un atajo del compositor a `avatype --toggle`.
+- **Android:** aplicación nativa más un teclado de voz real (IME) que puedes seleccionar en los ajustes del sistema; el texto dictado se confirma en cualquier campo.
+- **iOS:** las extensiones de teclado no pueden acceder al micrófono (restricción de Apple, no eludida). Grabas en la aplicación AvaType; la extensión de teclado inserta el texto mediante el App Group compartido. Respaldo de copiar/compartir incluido.
+
+## Rendimiento medido (Linux x86_64, habla sintética limpia)
+
+- Clip persa de 8,2 s: transcrito palabra por palabra en 318 ms (RTF 0,039, ~25× tiempo real), ID de idioma p = 0,955.
+- Clip inglés de 6,8 s: palabra por palabra, 383 ms (RTF 0,056).
+- Carga del modelo 0,3–0,9 s; RSS máximo 80–95 MB incluyendo VAD + LID.
+- Binario CLI 4,1 MB; binario de escritorio 21 MB.
+
+La precisión con micrófono real y el rendimiento en teléfonos aún deben medirse; el habla sintética es más fácil que el habla real. Benchmarks de TinyASR upstream (no nuestros): persa FLEURS WER 5,5.
 
 ## Compilar desde el código fuente
 
 ```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+# Core + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- download-model
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
+
+# Desktop (needs WebKitGTK on Linux, see docs)
+cd apps/desktop && npm ci && npm run tauri dev
 ```
+
+Android necesita el NDK y `cargo-ndk`; iOS necesita Xcode y XcodeGen. Consulta [arquitectura](architecture.md) y [notas de plataforma](platforms.md).
+
+## Documentación
+
+- [Investigación: proyectos comparables](research.md)
+- [Arquitectura](architecture.md)
+- [Validación de TinyASR](tinyasr-validation.md)
+- [Notas de plataforma y limitaciones](platforms.md)
+- [Privacidad](privacy.md)
+- [Solución de problemas](troubleshooting.md)
 
 ## Licencia
 
-AvaType se distribuye bajo la GNU General Public License v3.0 o posterior (GPL-3.0-or-later), la misma licencia que TinyASR y sus modelos.
+GPL-3.0-or-later (consulta [LICENSE](../../LICENSE)). El código y los modelos de TinyASR son GPL-3.0-or-later; Silero VAD es MIT; los datos de entrenamiento de TinyASR (YODAS v3) son CC BY 3.0. Atribución completa en [NOTICE](../../NOTICE).
 
-## Enlaces
+## Contribuir
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+Consulta [CONTRIBUTING.md](../../CONTRIBUTING.md). La documentación se publica en inglés y persa a la vez; las afirmaciones sobre plataformas necesitan evidencia de pruebas etiquetada.
 
-_Esta traducción es automática y preliminar; las contribuciones para mejorarla son muy bienvenidas._
+_Esta traducción es una traducción inicial/automática; las mejoras son bienvenidas._

@@ -1,29 +1,165 @@
-# AvaType — ไทย
+<div align="center">
 
-AvaType คือ**การพิมพ์ด้วยเสียงฟรี โอเพนซอร์ส และออฟไลน์**สำหรับ Linux, Windows, macOS, Android และ iOS ใช้โมเดล TinyASR INT4 ของ Telegram: ดาวน์โหลดครั้งเดียวประมาณ 36 MB หลังจากนั้นทุกอย่างทำงานโดยไม่ต้องใช้อินเทอร์เน็ต ไม่มีบัญชี ไม่มีคลาวด์ ไม่มีการติดตาม — เสียงของคุณจะไม่ออกจากอุปกรณ์ของคุณ
+# 🎙️ AvaType
 
-## สถานะ
+### การพิมพ์ด้วยเสียงแบบออฟไลน์สำหรับ 73 ภาษา — ฟรี โอเพนซอร์ส และเป็นส่วนตัวโดยการออกแบบ
 
-การพัฒนาในช่วงต้น (0.1.0 ยังไม่เผยแพร่) ดู README ภาษาอังกฤษสำหรับสถานะฉบับเต็ม
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## สร้างจากซอร์สโค้ด
+**ไม่มีบัญชี · ไม่มีคลาวด์ · ไม่มีคีย์ API · ไม่มีค่าสมาชิก · ไม่มีข้อมูลการใช้งาน**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+เสียงของคุณจะไม่ออกจากอุปกรณ์ของคุณเลย
+
+</div>
+
+<details>
+<summary>🌍 อ่านหน้านี้ในภาษาของคุณ (73 ภาษา)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType คือแอป**การพิมพ์ด้วยเสียงที่เน้นออฟไลน์** ฟรีและโอเพนซอร์ส สำหรับ
+Linux, Windows, macOS, Android และ iOS ขับเคลื่อนด้วยโมเดล INT4 ของ
+[TinyASR](https://github.com/dkaraush/tinyasr) จาก Telegram เลือกภาษาของคุณ
+ดาวน์โหลดแพ็กโมเดลของภาษานั้นเพียงครั้งเดียว (**~36 MB** ตรวจสอบด้วย SHA-256)
+แล้วพูดเพื่อพิมพ์ได้ทุกที่ — โดยไม่ต้องใช้อินเทอร์เน็ต ไม่ต้องมีบัญชี และไม่มีการติดตาม
+ภาษาเปอร์เซียและภาษาอังกฤษอยู่ในแพ็กรวมเดียวและได้รับความสำคัญเป็นอันดับแรก
+พร้อมรองรับ RTL อย่างเต็มรูปแบบ
+
+## ✨ จุดเด่น
+
+- **73 ภาษา 38 แพ็กโมเดล** — ตั้งแต่ภาษาเปอร์เซียและอาหรับ ไปจนถึง
+  ภาษาญี่ปุ่น ฮินดี ยูเครน และกวางตุ้ง จะดาวน์โหลดเฉพาะแพ็กที่คุณเลือกเท่านั้น
+- **ออฟไลน์อย่างแท้จริง** — การรู้จำเสียง การตรวจจับกิจกรรมเสียง
+  การระบุภาษา และการแบ่งย่อหน้า ล้วนทำงานบนอุปกรณ์ด้วย CPU
+- **เร็วและเล็ก** — วัดได้ประมาณ ~25 เท่าของเวลาจริงบน CPU แล็ปท็อป
+  RAM 80–95 MB, CLI ขนาด 4 MB, ไบนารีเดสก์ท็อป 21 MB
+- **พูดเพื่อพิมพ์ได้ทั้งระบบ** — ปุ่มลัดส่วนกลางและการแทรกข้อความบนเดสก์ท็อป
+  คีย์บอร์ดเสียงจริง (IME) บน Android และขั้นตอนแอป + ส่วนขยายคีย์บอร์ด
+  ที่สอดคล้องกับกฎบน iOS
+- **ข้อความแบบสด** — ผลลัพธ์บางส่วนแบบสตรีมมิง พร้อมเครื่องหมายวรรคตอน
+  การใช้ตัวพิมพ์ใหญ่ การประทับเวลาของคำ และการตรวจจับการจบประโยคพูด
+- **เป็นส่วนตัวโดยสถาปัตยกรรม** — ไม่มีข้อมูลการใช้งาน ไม่มีระบบวิเคราะห์
+  ไม่มีการอัปโหลดเสียง และโดยค่าเริ่มต้นไม่มีการบันทึกเสียงอย่างถาวร
+
+## 📊 ประสิทธิภาพที่วัดได้
+
+Linux x86_64 เสียงสังเคราะห์ที่สะอาด (ความแม่นยำกับไมโครโฟนจริงยังต้องวัด —
+เสียงสังเคราะห์ง่ายกว่า):
+
+| การทดสอบ | ผลลัพธ์ |
+|---|---|
+| ภาษาเปอร์เซีย คลิป 8.2 วินาที | ถูกต้องทุกคำใน 318 ms (RTF 0.039) การระบุภาษา p = 0.955 |
+| ภาษาอังกฤษ คลิป 6.8 วินาที | ถูกต้องทุกคำใน 383 ms (RTF 0.056) |
+| การโหลดโมเดล | 0.3–0.9 วินาที |
+| RAM สูงสุด (รวม VAD + LID) | 80–95 MB |
+| ดาวน์โหลดแพ็กเปอร์เซีย + อังกฤษ | รวม 36.6 MB |
+
+ผลการทดสอบเปรียบเทียบของ TinyASR ต้นทาง (ไม่ใช่ของเรา): ภาษาเปอร์เซีย FLEURS WER 5.5
+ภาษาอังกฤษ FLEURS WER 7.8 รายละเอียด:
+[การตรวจสอบ TinyASR](tinyasr-validation.md)
+
+## 🖥️ แพลตฟอร์มและสถานะ
+
+อยู่ระหว่างการพัฒนาช่วงต้น (0.1.0 ยังไม่เผยแพร่) หลักฐานการทดสอบระบุไว้
+อย่างตรงไปตรงมา — การคอมไพล์ผ่านไม่ใช่สิ่งเดียวกับการทดสอบบนอุปกรณ์จริง
+
+| ส่วนประกอบ | สถานะ |
+|---|---|
+| การตรวจสอบเอนจิน TinyASR (fa/en) | ✅ วัดบน Linux x86_64 |
+| แกน Rust (ตัวจัดการโมเดล เสียง ข้อความ พื้นที่จัดเก็บ) | ✅ การทดสอบหน่วย + การทดสอบรวมระบบ |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ ครบวงจรบน Linux |
+| แอปเดสก์ท็อป (Tauri 2, UI โทนมืด fa/en RTL, ตัวเลือกทุกภาษา) | ✅ สร้างใน CI; การทดสอบไมโครโฟน/การแทรกจริงยังค้างอยู่ |
+| แอป Android + คีย์บอร์ดเสียง IME | 🟡 โค้ดเสร็จสมบูรณ์ ประตูการคอมไพล์ใน CI |
+| แอป iOS + ส่วนขยายคีย์บอร์ด | 🟡 โค้ดเสร็จสมบูรณ์ สร้างสำหรับซิมูเลเตอร์แบบไม่เซ็นชื่อใน CI |
+| CI/CD (การทดสอบ แพ็กเกจ APK/AAB การเผยแพร่ตามแท็ก) | ✅ เวิร์กโฟลว์ใช้งานได้ |
+
+ไม่มีการเผยแพร่ไปยัง Google Play หรือ App Store
+
+## 🏗️ วิธีการทำงาน
+
+```mermaid
+flowchart LR
+    Mic["🎤 ไมโครโฟน<br/>16 kHz โมโน"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>การระบุภาษา"]
+    LID --> ASR["TinyASR INT4<br/>สตรีมมิง + รอบสุดท้าย"]
+    ASR --> Text["วรรคตอน · การประทับเวลา<br/>พจนานุกรม · การปรับให้เป็นมาตรฐาน"]
+    Text --> Out["⌨️ แทรกในแอปใดก็ได้"]
+    Models["📦 แพ็กโมเดล ~36 MB<br/>ตรึงเวอร์ชัน + SHA-256"] -.-> ASR
 ```
 
-## สัญญาอนุญาต
+- **เอนจิน:** TinyASR (รวมมาในโครงการ GPL-3.0-or-later) การรู้จำแต่ละครั้งใช้
+  เพียงภาษาเดียวเท่านั้น โหมด "auto" จะระบุภาษาก่อน
+- **โมเดล:** ดาวน์โหลดครั้งเดียวจาก Hugging Face
+  (`TelegramMessenger/TinyASR`) ตรึงไว้ที่คอมมิตหนึ่งใน
+  [`models/manifest.json`](../../models/manifest.json) ดาวน์โหลดต่อได้
+  ตรวจสอบเช็กซัม และติดตั้งแบบอะตอมมิก รองรับการติดตั้งด้วยตนเอง/ออฟไลน์
+  จากไฟล์ในเครื่อง
+- **เดสก์ท็อป:** ปุ่มลัดส่วนกลาง (Alt+Space) ในที่ที่แพลตฟอร์มอนุญาต
+  ถาดระบบ การแทรกข้อความพร้อมทางเลือกคลิปบอร์ด บน **Wayland** ปุ่มลัด
+  ส่วนกลางอยู่ภายใต้การควบคุมของคอมโพซิเตอร์ — ให้ผูกปุ่มลัดของคอมโพซิเตอร์
+  กับ `avatype --toggle` แทน
+- **Android:** แอปเนทีฟพร้อมคีย์บอร์ดเสียงจริงที่คุณเลือกใน
+  การตั้งค่าระบบ ข้อความที่พูดจะถูกใส่ลงในช่องใดก็ได้
+- **iOS:** ส่วนขยายคีย์บอร์ดไม่สามารถเข้าถึงไมโครโฟนได้ (ข้อจำกัดของ Apple
+  ไม่เคยหลีกเลี่ยง) บันทึกในแอป AvaType ส่วนขยายคีย์บอร์ดจะแทรกข้อความ
+  ผ่าน App Group ที่ใช้ร่วมกัน
 
-AvaType เผยแพร่ภายใต้ GNU General Public License v3.0 หรือใหม่กว่า (GPL-3.0-or-later) เช่นเดียวกับ TinyASR และโมเดลของมัน
+## 🚀 สร้างจากซอร์สโค้ด
 
-## ลิงก์
+```sh
+# แกน + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # แพ็ก fa+en
+cargo run --release -p avatype-cli -- download-model de     # แพ็กใดก็ได้จาก 38 แพ็ก
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# เดสก์ท็อป (Linux ต้องมี WebKitGTK ดูหมายเหตุแพลตฟอร์ม)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_คำแปลนี้เป็นการแปลด้วยเครื่องและเป็นฉบับเบื้องต้น ยินดีรับการมีส่วนร่วมเพื่อปรับปรุงให้ดีขึ้น_
+Android ต้องใช้ NDK และ `cargo-ndk` ส่วน iOS ต้องใช้ Xcode และ XcodeGen
+ดู[สถาปัตยกรรม](architecture.md) และ
+[หมายเหตุแพลตฟอร์ม](platforms.md)
+
+## 📚 เอกสาร
+
+เอกสารฉบับเต็มใน**ทั้ง 73 ภาษา** — เปิดภาษาของคุณด้านบน
+หรือเริ่มด้วยภาษาอังกฤษ:
+
+- [การวิจัย: โครงการที่เทียบเคียงได้](research.md)
+- [สถาปัตยกรรม](architecture.md)
+- [การตรวจสอบ TinyASR](tinyasr-validation.md)
+- [หมายเหตุแพลตฟอร์มและข้อจำกัด](platforms.md)
+- [ความเป็นส่วนตัว](privacy.md)
+- [การแก้ปัญหา](troubleshooting.md)
+- [รายงานวิศวกรรม](engineering-report.md)
+
+## 🔒 ความเป็นส่วนตัว
+
+ไม่มีบัญชี ไม่มีคลาวด์ ไม่มีคีย์ API ไม่มีข้อมูลการใช้งานหรือระบบวิเคราะห์
+ไม่มีการอัปโหลดเสียง ไม่มีการเชื่อมต่อเครือข่ายเบื้องหลัง กิจกรรมเครือข่ายเดียวคือ
+การดาวน์โหลดโมเดลครั้งเดียวที่คุณเริ่มเอง ดู[ความเป็นส่วนตัว](privacy.md)
+
+## 📄 สัญญาอนุญาต
+
+GPL-3.0-or-later (ดู [LICENSE](../../LICENSE)) โค้ดและโมเดลของ TinyASR
+เป็น GPL-3.0-or-later; Silero VAD เป็น MIT; ข้อมูลฝึกของ TinyASR
+(YODAS v3) เป็น CC BY 3.0 การระบุแหล่งที่มาฉบับเต็มอยู่ใน [NOTICE](../../NOTICE)
+
+## 🤝 การมีส่วนร่วม
+
+ดู [CONTRIBUTING.md](../../CONTRIBUTING.md) การปรับปรุงคำแปลสำหรับ
+ภาษาใดก็ได้ใน 73 ภาษายินดีเป็นอย่างยิ่ง ข้ออ้างเกี่ยวกับแพลตฟอร์มต้องมี
+หลักฐานการทดสอบที่ระบุประเภท (คอมไพล์ / หน่วย / รวมระบบ / อีมูเลเตอร์ /
+อุปกรณ์จริง)
+
+_คำแปลนี้เป็นการแปลเบื้องต้น/ด้วยเครื่อง และยินดีรับการปรับปรุง_

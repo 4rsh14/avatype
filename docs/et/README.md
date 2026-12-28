@@ -1,29 +1,168 @@
-# AvaType — Eesti
+<div align="center">
 
-AvaType on tasuta, avatud lähtekoodiga, **võrguühenduseta häälkirjutamine** Linuxi, Windowsi, macOSi, Androidi ja iOSi jaoks. See kasutab Telegrami TinyASR INT4 mudeleid: ühekordne allalaadimine umbes 36 MB, seejärel töötab kõik ilma internetita. Kontot pole, pilve pole, jälgimist pole — teie hääl ei lahku kunagi teie seadmest.
+# 🎙️ AvaType
 
-## Olek
+### Võrguühenduseta häälkirjutamine 73 keeles — tasuta, avatud lähtekoodiga, disainilt privaatne
 
-Varajane arendus (0.1.0, veel avaldamata). Täielikku olekut vaadake ingliskeelsest README-st.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Lähtekoodist ehitamine
+**Kontot pole · Pilve pole · API-võtit pole · Tellimust pole · Telemeetriat pole**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Teie hääl ei lahku kunagi teie seadmest.
+
+</div>
+
+<details>
+<summary>🌍 Lugege seda lehte oma keeles (73 keelt)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType on tasuta, avatud lähtekoodiga, **võrguühenduseta esikohal olev
+häälkirjutamisrakendus** Linuxi, Windowsi, macOSi, Androidi ja iOSi jaoks,
+mis töötab Telegrami [TinyASR](https://github.com/dkaraush/tinyasr) INT4
+mudelitega. Valige oma keel, laadige selle mudelipakk üks kord alla
+(**~36 MB**, SHA-256-ga kontrollitud) ja dikteerige kõikjal — ilma
+internetita, ilma kontota ja ilma jälgimiseta. Pärsia ja inglise keel
+tarnitakse ühe ühise pakina ja on esiklassi keeled, täieliku RTL-toega.
+
+## ✨ Esiletõstetud omadused
+
+- **73 keelt, 38 mudelipakki** — pärsia ja araabia keelest jaapani,
+  hindi, ukraina ja kantoni keelini. Alla laaditakse ainult valitud pakk.
+- **Tõeliselt võrguühenduseta** — tuvastamine, hääle aktiivsuse
+  tuvastamine, keele tuvastamine ja lõikudeks jagamine töötavad kõik
+  seadmes protsessoril.
+- **Kiire ja väike** — mõõdetud ~25× reaalajast sülearvuti protsessoril,
+  80–95 MB RAM-i, 4 MB CLI, 21 MB töölauarakenduse binaarfail.
+- **Süsteemiülene dikteerimine** — globaalne kiirklahv ja teksti
+  sisestamine töölaual, tõeline hääleklaviatuur (IME) Androidis ning
+  nõuetele vastav rakenduse ja klaviatuurilaienduse voog iOSis.
+- **Reaalajas tekst** — voogedastusega osatulemused koos kirjavahemärkide,
+  suurtähtedega alustamise, sõnade ajatemplite ja kõnevooru lõpu
+  tuvastamisega.
+- **Arhitektuurilt privaatne** — telemeetriat pole, analüütikat pole,
+  heli üleslaadimist pole, vaikimisi püsivaid salvestisi pole.
+
+## 📊 Mõõdetud jõudlus
+
+Linux x86_64, sünteetiline puhas kõne (tegeliku mikrofoni täpsus on veel
+mõõtmata — sünteetiline kõne on lihtsam):
+
+| Test | Tulemus |
+|---|---|
+| Pärsia keel, 8.2 s klipp | sõnatäpne 318 ms-ga (RTF 0.039), keele tuvastus p = 0.955 |
+| Inglise keel, 6.8 s klipp | sõnatäpne 383 ms-ga (RTF 0.056) |
+| Mudeli laadimine | 0.3–0.9 s |
+| Tipp-RAM (koos VAD + LID-iga) | 80–95 MB |
+| Pärsia + inglise paki allalaadimine | kokku 36.6 MB |
+
+TinyASR-i ülesvoolu võrdlustestid (mitte meie omad): pärsia keele FLEURS
+WER 5.5, inglise keele FLEURS WER 7.8. Üksikasjad:
+[TinyASR-i valideerimine](tinyasr-validation.md).
+
+## 🖥️ Platvormid ja olek
+
+Varajane arendus (0.1.0, avaldamata). Testitõendid on ausalt märgistatud —
+kompileeritud ei ole sama mis füüsiliselt testitud.
+
+| Osa | Olek |
+|---|---|
+| TinyASR-i mootori valideerimine (fa/en) | ✅ mõõdetud Linux x86_64-l |
+| Rusti tuum (mudelihaldur, heli, tekst, salvestus) | ✅ ühiku- + integratsioonitestid |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ otsast lõpuni Linuxil |
+| Töölauarakendus (Tauri 2, tume fa/en RTL kasutajaliides, kõigi keelte valik) | ✅ ehitub CI-s; tegeliku mikrofoni/sisestamise testimine ootel |
+| Androidi rakendus + hääle-IME-klaviatuur | 🟡 kood valmis, CI kompileerimisvärav |
+| iOSi rakendus + klaviatuurilaiendus | 🟡 kood valmis, allkirjastamata simulaatori ehitus CI-s |
+| CI/CD (testid, paketid, APK/AAB, sildistatud väljalasked) | ✅ töövood töötavad |
+
+Midagi pole avaldatud Google Plays ega App Store'is.
+
+## 🏗️ Kuidas see töötab
+
+```mermaid
+flowchart LR
+    Mic["🎤 Mikrofon<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>keele tuvastus"]
+    LID --> ASR["TinyASR INT4<br/>voogedastus + lõplik käik"]
+    ASR --> Text["Kirjavahemärgid · ajatemplid<br/>sõnastik · normaliseerimine"]
+    Text --> Out["⌨️ Sisestamine igasse rakendusse"]
+    Models["📦 Mudelipakk ~36 MB<br/>kinnitatud + SHA-256"] -.-> ASR
 ```
 
-## Litsents
+- **Mootor:** TinyASR (kaasa pandud, GPL-3.0-or-later). Täpselt üks keel
+  iga tuvastuse kohta; „auto“ käivitab esmalt keele tuvastamise.
+- **Mudelid:** laaditakse üks kord alla Hugging Face'ist
+  (`TelegramMessenger/TinyASR`), kinnitatud versioonini failis
+  [`models/manifest.json`](../../models/manifest.json), jätkatavad,
+  kontrollsumma abil kontrollitud, aatomiliselt paigaldatud. Toetatud on
+  ka käsitsi/võrguühenduseta paigaldamine kohalikest failidest.
+- **Töölaud:** globaalne kiirklahv (Alt+Space), kus platvorm seda lubab,
+  süsteemisalv, sisestamine lõikelaua varuvariandiga. **Waylandil**
+  kontrollib globaalseid kiirklahve kompositor — siduge selle asemel
+  kompositori kiirklahv käsuga `avatype --toggle`.
+- **Android:** natiivne rakendus ja tõeline hääleklaviatuur, mille valite
+  süsteemisätetes; dikteeritud tekst kinnitatakse igasse väljale.
+- **iOS:** klaviatuurilaiendustel pole juurdepääsu mikrofonile (Apple'i
+  piirang, mida kunagi ei mööduta). Salvestage AvaType'i rakenduses;
+  klaviatuurilaiendus sisestab teksti jagatud App Groupi kaudu.
 
-AvaType levitatakse GNU General Public License v3.0 või uuema (GPL-3.0-or-later) alusel, sama litsents nagu TinyASR-il ja selle mudelitel.
+## 🚀 Lähtekoodist ehitamine
 
-## Viited
+```sh
+# Tuum + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en pakk
+cargo run --release -p avatype-cli -- download-model de     # ükskõik milline 38 pakist
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Töölaud (Linuxil on vaja WebKitGTK-d, vaadake platvormimärkmeid)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_See tõlge on masintõlgitud ja esialgne; panused selle parandamiseks on väga oodatud._
+Android vajab NDK-d ja `cargo-ndk`-d; iOS vajab Xcode'i ja XcodeGen-i.
+Vaadake [arhitektuuri](architecture.md) ja
+[platvormimärkmeid](platforms.md).
+
+## 📚 Dokumentatsioon
+
+Täielik dokumentatsioon **kõigis 73 keeles** — avage oma keel ülal või
+alustage inglise keelest:
+
+- [Uuring: võrreldavad projektid](research.md)
+- [Arhitektuur](architecture.md)
+- [TinyASR-i valideerimine](tinyasr-validation.md)
+- [Platvormimärkmed ja piirangud](platforms.md)
+- [Privaatsus](privacy.md)
+- [Veaotsing](troubleshooting.md)
+- [Inseneriaruanne](engineering-report.md)
+
+## 🔒 Privaatsus
+
+Kontot pole, pilve pole, API-võtmeid pole, telemeetriat ega analüütikat
+pole, heli üleslaadimist pole, taustavõrgutegevust pole. Ainus võrgutegevus
+on ühekordne mudeli allalaadimine, mille ise alustate. Vaadake
+[privaatsust](privacy.md).
+
+## 📄 Litsents
+
+GPL-3.0-or-later (vaadake [LICENSE](../../LICENSE)). TinyASR-i kood ja
+mudelid on GPL-3.0-or-later; Silero VAD on MIT; TinyASR-i treeningandmed
+(YODAS v3) on CC BY 3.0. Täielik viitamine failis [NOTICE](../../NOTICE).
+
+## 🤝 Kaastöö
+
+Vaadake [CONTRIBUTING.md](../../CONTRIBUTING.md). Tõlkeparandused ükskõik
+millise 73 keele jaoks on väga oodatud; platvormiväited vajavad märgistatud
+testitõendeid (kompileeritud / ühik / integratsioon / emulaator /
+füüsiline).
+
+_See on esialgne/masintõlge ja selle parandamine on teretulnud._

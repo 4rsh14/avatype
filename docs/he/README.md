@@ -1,29 +1,168 @@
-# AvaType — עברית
+<div align="center">
 
-AvaType היא **הקלדה קולית חינמית, בקוד פתוח וללא חיבור לאינטרנט** עבור Linux, Windows, macOS, Android ו-iOS. היא משתמשת במודלי TinyASR INT4 של Telegram: הורדה חד־פעמית של כ־36 MB, ולאחר מכן הכול עובד בלי אינטרנט. בלי חשבון, בלי ענן, בלי מעקב — הקול שלך אף פעם לא עוזב את המכשיר.
+# 🎙️ AvaType
 
-## מצב
+### הקלדה קולית ללא חיבור לאינטרנט ב־73 שפות — חינמית, בקוד פתוח ופרטית מעצם התכנון
 
-פיתוח מוקדם (0.1.0, טרם שוחרר). למצב המלא ראו את ה-README באנגלית.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## בנייה מקוד מקור
+**בלי חשבון · בלי ענן · בלי מפתח API · בלי מנוי · בלי טלמטריה**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+הקול שלך אף פעם לא עוזב את המכשיר שלך.
+
+</div>
+
+<details>
+<summary>🌍 קראו דף זה בשפה שלכם (73 שפות)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType היא אפליקציית **הקלדה קולית חינמית, בקוד פתוח ובעדיפות לעבודה ללא חיבור (offline-first)**
+עבור Linux, Windows, macOS, Android ו־iOS, המופעלת על ידי מודלי
+[TinyASR](https://github.com/dkaraush/tinyasr) INT4 של Telegram. בחרו את
+השפה שלכם, הורידו את חבילת המודל שלה פעם אחת (**כ־36 MB**, מאומתת ב־SHA-256),
+והכתיבו בכל מקום — בלי אינטרנט, בלי חשבון ובלי מעקב.
+פרסית ואנגלית מגיעות בחבילה משולבת אחת ומקבלות יחס ממדרגה ראשונה,
+עם תמיכה מלאה ב־RTL.
+
+## ✨ נקודות עיקריות
+
+- **73 שפות, 38 חבילות מודל** — מפרסית וערבית ועד
+  יפנית, הינדי, אוקראינית וקנטונזית. רק החבילה שתבחרו
+  מורדת.
+- **באמת ללא חיבור** — זיהוי דיבור, זיהוי פעילות קולית, זיהוי שפה
+  וחלוקה לפסקאות, כולם רצים על המכשיר עצמו על ה־CPU.
+- **מהירה וקטנה** — נמדדה כ־25× זמן אמת על CPU של מחשב נייד,
+  80–95 MB RAM, ‏4 MB CLI, ‏21 MB קובץ בינארי לשולחן העבודה.
+- **הכתבה בכל המערכת** — מקש קיצור גלובלי והזנת טקסט על
+  שולחן העבודה, מקלדת קולית אמיתית (IME) ב־Android, ותהליך תקין של
+  אפליקציה + הרחבת מקלדת ב־iOS.
+- **טקסט חי** — תוצאות חלקיות בזרימה עם סימני פיסוק,
+  אותיות גדולות, חותמות זמן למילים וזיהוי סוף תור.
+- **פרטיות מעצם הארכיטקטורה** — בלי טלמטריה, בלי אנליטיקה, בלי העלאת
+  אודיו, בלי הקלטות מתמשכות כברירת מחדל.
+
+## 📊 ביצועים שנמדדו
+
+Linux x86_64, דיבור סינתטי נקי (דיוק עם מיקרופון אמיתי עדיין
+צריך להימדד — דיבור סינתטי קל יותר):
+
+| בדיקה | תוצאה |
+|---|---|
+| פרסית, קטע של 8.2 שניות | מילה־במילה מושלם ב־318 ms ‏(RTF 0.039), זיהוי שפה p = 0.955 |
+| אנגלית, קטע של 6.8 שניות | מילה־במילה מושלם ב־383 ms ‏(RTF 0.056) |
+| טעינת מודל | 0.3–0.9 שניות |
+| שיא RAM (כולל VAD + LID) | 80–95 MB |
+| הורדת חבילת פרסית + אנגלית | 36.6 MB בסך הכול |
+
+מדדי TinyASR מהמקור (לא שלנו): פרסית FLEURS WER 5.5,
+אנגלית FLEURS WER 7.8. פרטים:
+[אימות TinyASR](tinyasr-validation.md).
+
+## 🖥️ פלטפורמות ומצב
+
+פיתוח מוקדם (0.1.0, טרם שוחרר). ראיות הבדיקה מסומנות
+בכנות — קומפילציה אינה אותו דבר כמו בדיקה פיזית.
+
+| חלק | מצב |
+|---|---|
+| אימות מנוע TinyASR (fa/en) | ✅ נמדד על Linux x86_64 |
+| ליבת Rust (מנהל מודלים, אודיו, טקסט, אחסון) | ✅ בדיקות יחידה + אינטגרציה |
+| CLI ‏(`download-model`, `languages`, `transcribe`, `doctor`) | ✅ מקצה לקצה על Linux |
+| אפליקציית שולחן עבודה (Tauri 2, ממשק כהה fa/en RTL, בורר כל השפות) | ✅ נבנית ב־CI; בדיקת מיקרופון/הזנה אמיתית ממתינה |
+| אפליקציית Android + מקלדת IME קולית | 🟡 הקוד שלם, שער קומפילציה ב־CI |
+| אפליקציית iOS + הרחבת מקלדת | 🟡 הקוד שלם, בניית סימולטור לא חתומה ב־CI |
+| CI/CD (בדיקות, חבילות, APK/AAB, שחרורים מתויגים) | ✅ זרימות העבודה פעילות |
+
+שום דבר לא פורסם ב־Google Play או ב־App Store.
+
+## 🏗️ איך זה עובד
+
+```mermaid
+flowchart LR
+    Mic["🎤 Microphone<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>language ID"]
+    LID --> ASR["TinyASR INT4<br/>streaming + final pass"]
+    ASR --> Text["Punctuation · timestamps<br/>dictionary · normalization"]
+    Text --> Out["⌨️ Insert into any app"]
+    Models["📦 Model pack ~36 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
-## רישיון
+- **מנוע:** TinyASR (מוטמע, GPL-3.0-or-later). בדיוק שפה
+  אחת לכל זיהוי; מצב "auto" מריץ קודם זיהוי שפה.
+- **מודלים:** מורדים פעם אחת מ־Hugging Face
+  (`TelegramMessenger/TinyASR`), מקובעים ל־commit ב־
+  [`models/manifest.json`](../../models/manifest.json), ניתנים לחידוש,
+  מאומתים בסכום ביקורת, מותקנים באופן אטומי. נתמכת התקנה ידנית/ללא חיבור
+  מקבצים מקומיים.
+- **שולחן עבודה:** מקש קיצור גלובלי (Alt+Space) היכן שהפלטפורמה מאפשרת
+  זאת, מגש מערכת, הזנה עם גיבוי ללוח העריכה. ב־**Wayland** קיצורי דרך
+  גלובליים נשלטים על ידי ה־compositor — קשרו במקום זאת קיצור של ה־compositor
+  אל `avatype --toggle`.
+- **Android:** אפליקציה מקורית וגם מקלדת קולית אמיתית שאתם בוחרים
+  בהגדרות המערכת; הטקסט המוכתב מוזן לכל שדה.
+- **iOS:** הרחבות מקלדת אינן יכולות לגשת למיקרופון (מגבלה של
+  Apple, שלעולם אינה נעקפת). הקליטו באפליקציית AvaType; הרחבת
+  המקלדת מזינה את הטקסט דרך ה־App Group המשותף.
 
-AvaType מופצת תחת GNU General Public License v3.0 או מאוחר יותר (GPL-3.0-or-later), אותו רישיון כמו TinyASR והמודלים שלו.
+## 🚀 בנייה מקוד מקור
 
-## קישורים
+```sh
+# Core + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en pack
+cargo run --release -p avatype-cli -- download-model de     # any of 38 packs
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Desktop (WebKitGTK needed on Linux, see platform notes)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_תרגום זה הוא תרגום מכונה וראשוני; תרומות לשיפורו יתקבלו בברכה._
+Android דורש את ה־NDK ואת `cargo-ndk`; ‏iOS דורש Xcode ו־XcodeGen.
+ראו [ארכיטקטורה](architecture.md) ו־
+[הערות פלטפורמה](platforms.md).
+
+## 📚 תיעוד
+
+תיעוד מלא ב**כל 73 השפות** — פתחו את השפה שלכם למעלה,
+או התחילו עם אנגלית:
+
+- [מחקר: פרויקטים דומים](research.md)
+- [ארכיטקטורה](architecture.md)
+- [אימות TinyASR](tinyasr-validation.md)
+- [הערות פלטפורמה ומגבלות](platforms.md)
+- [פרטיות](privacy.md)
+- [פתרון בעיות](troubleshooting.md)
+- [דוח הנדסי](engineering-report.md)
+
+## 🔒 פרטיות
+
+בלי חשבון, בלי ענן, בלי מפתחות API, בלי טלמטריה או אנליטיקה, בלי
+העלאת אודיו, בלי רשת ברקע. פעילות הרשת היחידה היא
+הורדת המודל החד־פעמית שאתם מתחילים. ראו [פרטיות](privacy.md).
+
+## 📄 רישיון
+
+GPL-3.0-or-later (ראו [LICENSE](../../LICENSE)). קוד ומודלי TinyASR
+הם GPL-3.0-or-later; ‏Silero VAD הוא MIT; נתוני האימון של TinyASR
+‏(YODAS v3) הם CC BY 3.0. ייחוס מלא ב־[NOTICE](../../NOTICE).
+
+## 🤝 תרומה
+
+ראו [CONTRIBUTING.md](../../CONTRIBUTING.md). שיפורי תרגום לכל
+אחת מ־73 השפות יתקבלו בברכה רבה; טענות על פלטפורמות דורשות
+ראיות בדיקה מסומנות (compiled / unit / integration / emulator /
+physical).
+
+---
+
+_הערה: זהו תרגום ראשוני/מכונה; שיפורים יתקבלו בברכה._

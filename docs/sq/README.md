@@ -1,29 +1,180 @@
-# AvaType — Shqip
+<div align="center">
 
-AvaType është **shkrim me zë falas, me kod të hapur dhe jashtë linje** për Linux, Windows, macOS, Android dhe iOS. Përdor modelet TinyASR INT4 të Telegram: një shkarkim i vetëm rreth 36 MB, pastaj gjithçka punon pa internet. Pa llogari, pa cloud, pa gjurmim — zëri juaj nuk e lë kurrë pajisjen tuaj.
+# 🎙️ AvaType
 
-## Gjendja
+### Shkrim me zë jashtë linje për 73 gjuhë — falas, me kod të hapur, privat që në projektim
 
-Zhvillim i hershëm (0.1.0, ende i papublikuar). Shihni README në anglisht për gjendjen e plotë.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Ndërtimi për desktop](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Ndërtimi për celular](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Siguria](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![Licenca: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Ndërtimi nga kodi burimor
+**Pa llogari · Pa cloud · Pa çelës API · Pa abonim · Pa telemetri**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Zëri juaj nuk e lë kurrë pajisjen tuaj.
+
+</div>
+
+<details>
+<summary>🌍 Lexojeni këtë faqe në gjuhën tuaj (73 gjuhë)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](../nl/README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · **Shqip** · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+[← Kthehu te README kryesore (anglisht)](../../README.md)
+
+AvaType është një aplikacion falas, me kod të hapur, për **shkrim me zë
+me përparësi jashtë linje (offline-first)** për Linux, Windows, macOS,
+Android dhe iOS, i mbështetur nga modelet INT4
+[TinyASR](https://github.com/dkaraush/tinyasr) të Telegram. Zgjidhni
+gjuhën tuaj, shkarkoni një herë paketën e modelit të saj (**~36 MB**,
+të verifikuar me SHA-256) dhe diktoni kudo — pa internet, pa llogari
+dhe pa gjurmim. Persishtja dhe anglishtja vijnë në një paketë të vetme
+të kombinuar dhe janë të klasit të parë, me mbështetje të plotë RTL.
+
+## ✨ Pikat kryesore
+
+- **73 gjuhë, 38 paketa modelesh** — nga persishtja dhe arabishtja deri
+  te japonishtja, hindishtja, ukrainishtja dhe kantonishtja. Shkarkohet
+  vetëm paketa që zgjidhni ju.
+- **Vërtet jashtë linje** — njohja, zbulimi i aktivitetit zanor,
+  identifikimi i gjuhës dhe ndarja në paragrafë kryhen të gjitha në
+  pajisje, në CPU.
+- **I shpejtë dhe i vogël** — i matur rreth 25× koha reale në CPU-në e
+  një laptopi, 80–95 MB RAM, CLI 4 MB, binari për desktop 21 MB.
+- **Diktim në të gjithë sistemin** — shkurtore globale tastiere dhe
+  futje teksti në desktop, një tastierë e vërtetë zanore (IME) në
+  Android dhe një rrjedhë në përputhje me rregullat, me aplikacion +
+  zgjerim tastiere, në iOS.
+- **Tekst i drejtpërdrejtë** — rezultate të pjesshme në transmetim
+  (streaming), me pikësim, shkronja të mëdha, vulat kohore të fjalëve
+  dhe zbulim të fundit të radhës së folësit.
+- **Privat nga arkitektura** — pa telemetri, pa analitikë, pa ngarkim
+  audioje, pa regjistrime të përhershme si parazgjedhje.
+
+## 📊 Performanca e matur
+
+Linux x86_64, të folur sintetik i pastër (saktësia me mikrofon real
+ende duhet matur — të folurit sintetik është më i lehtë):
+
+| Testi | Rezultati |
+|---|---|
+| Persisht, klip 8.2 s | pa asnjë gabim fjale në 318 ms (RTF 0.039), ID e gjuhës p = 0.955 |
+| Anglisht, klip 6.8 s | pa asnjë gabim fjale në 383 ms (RTF 0.056) |
+| Ngarkimi i modelit | 0.3–0.9 s |
+| RAM maksimale (përfshirë VAD + LID) | 80–95 MB |
+| Shkarkimi i paketës persisht + anglisht | 36.6 MB gjithsej |
+
+Matjet e TinyASR në rrjedhën e sipërme (upstream, jo tonat): persisht
+FLEURS WER 5.5, anglisht FLEURS WER 7.8. Detajet:
+[Vlerësimi i TinyASR](tinyasr-validation.md).
+
+## 🖥️ Platformat dhe gjendja
+
+Zhvillim i hershëm (0.1.0, ende i papublikuar). Dëshmitë e testimit
+etiketohen me ndershmëri — i përpiluar nuk është njësoj si i testuar
+fizikisht.
+
+| Pjesa | Gjendja |
+|---|---|
+| Vlerësimi i motorit TinyASR (fa/en) | ✅ i matur në Linux x86_64 |
+| Bërthama Rust (menaxheri i modeleve, audio, tekst, ruajtje) | ✅ teste njësie + integrimi |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ nga fillimi në fund në Linux |
+| Aplikacioni për desktop (Tauri 2, UI e errët fa/en me RTL, zgjedhës për të gjitha gjuhët) | ✅ ndërtohet në CI; testimi me mikrofon real/futje teksti në pritje |
+| Aplikacioni Android + tastiera zanore IME | 🟡 kodi i plotë, portë përpilimi në CI |
+| Aplikacioni iOS + zgjerimi i tastierës | 🟡 kodi i plotë, ndërtim i panënshkruar për simulator në CI |
+| CI/CD (teste, paketa, APK/AAB, publikime me etiketë) | ✅ rrjedhat e punës janë aktive |
+
+Asgjë nuk është publikuar në Google Play apo App Store.
+
+## 🏗️ Si funksionon
+
+```mermaid
+flowchart LR
+    Mic["🎤 Mikrofoni<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>ID e gjuhës"]
+    LID --> ASR["TinyASR INT4<br/>transmetim + kalim përfundimtar"]
+    ASR --> Text["Pikësim · vula kohore<br/>fjalor · normalizim"]
+    Text --> Out["⌨️ Fut në çdo aplikacion"]
+    Models["📦 Paketa e modelit ~36 MB<br/>e fiksuar + SHA-256"] -.-> ASR
 ```
 
-## Licenca
+- **Motori:** TinyASR (i përfshirë në repo, GPL-3.0-or-later). Pikërisht
+  një gjuhë për çdo njohje; «auto» ekzekuton më parë identifikimin e
+  gjuhës.
+- **Modelet:** shkarkohen një herë nga Hugging Face
+  (`TelegramMessenger/TinyASR`), të fiksuara në një commit në
+  [`models/manifest.json`](../../models/manifest.json), me mundësi
+  rifillimi, të verifikuara me checksum dhe të instaluara në mënyrë
+  atomike. Mbështetet edhe instalimi manual/jashtë linje nga skedarë
+  lokalë.
+- **Desktop:** shkurtore globale tastiere (Alt+Space) aty ku platforma
+  e lejon, tabaka e sistemit (tray), futje teksti me alternativë në
+  clipboard. Në **Wayland** shkurtoret globale kontrollohen nga
+  kompozitori — në vend të kësaj lidhni një shkurtore të kompozitorit
+  me `avatype --toggle`.
+- **Android:** aplikacion vendas (native) plus një tastierë e vërtetë
+  zanore që e zgjidhni në cilësimet e sistemit; teksti i diktuar
+  vendoset në çdo fushë.
+- **iOS:** zgjerimet e tastierës nuk mund të kenë qasje në mikrofon
+  (kufizim i Apple, që nuk anashkalohet kurrë). Regjistroni në
+  aplikacionin AvaType; zgjerimi i tastierës e fut tekstin përmes
+  App Group të përbashkët.
 
-AvaType shpërndahet nën GNU General Public License v3.0 ose më të re (GPL-3.0-or-later), e njëjta licencë si TinyASR dhe modelet e tij.
+## 🚀 Ndërtimi nga kodi burimor
 
-## Lidhje
+```sh
+# Bërthama + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # paketa fa+en
+cargo run --release -p avatype-cli -- download-model de     # cilado nga 38 paketat
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Desktop (në Linux nevojitet WebKitGTK, shihni shënimet për platformat)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Kjo përkthim është automatik dhe paraprak; kontributet për ta përmirësuar janë të mirëpritura._
+Android ka nevojë për NDK dhe `cargo-ndk`; iOS ka nevojë për Xcode dhe
+XcodeGen. Shihni [arkitekturën](architecture.md) dhe
+[shënimet për platformat](platforms.md).
+
+## 📚 Dokumentacioni
+
+Dokumentacion i plotë në **të 73 gjuhët** — hapni gjuhën tuaj më sipër,
+ose filloni me anglishten:
+
+- [Kërkimi: projekte të krahasueshme](research.md)
+- [Arkitektura](architecture.md)
+- [Vlerësimi i TinyASR](tinyasr-validation.md)
+- [Shënime për platformat dhe kufizimet](platforms.md)
+- [Privatësia](privacy.md)
+- [Zgjidhja e problemeve](troubleshooting.md)
+- [Raporti inxhinierik](engineering-report.md)
+
+## 🔒 Privatësia
+
+Pa llogari, pa cloud, pa çelësa API, pa telemetri apo analitikë, pa
+ngarkim audioje, pa rrjet në sfond. Aktiviteti i vetëm i rrjetit është
+shkarkimi një herë i modelit, që e nisni ju. Shihni
+[privatësinë](privacy.md).
+
+## 📄 Licenca
+
+GPL-3.0-or-later (shihni [LICENSE](../../LICENSE)). Kodi dhe modelet e
+TinyASR janë GPL-3.0-or-later; Silero VAD është MIT; të dhënat e
+trajnimit të TinyASR (YODAS v3) janë CC BY 3.0. Atribuimi i plotë në
+[NOTICE](../../NOTICE).
+
+## 🤝 Kontributi
+
+Shihni [CONTRIBUTING.md](../../CONTRIBUTING.md). Përmirësimet e
+përkthimit për cilëndo nga 73 gjuhët janë shumë të mirëpritura;
+pretendimet për platformat kanë nevojë për dëshmi testimi të
+etiketuara (i përpiluar / njësie / integrimi / emulator / fizik).
+
+_Ky është një përkthim fillestar/makinor; përmirësimet e tij janë të mirëpritura._

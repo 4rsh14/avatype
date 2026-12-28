@@ -1,29 +1,167 @@
-# AvaType — Nederlands
+<div align="center">
 
-AvaType is gratis, open-source, **offline stemtypen** voor Linux, Windows, macOS, Android en iOS. Het gebruikt de TinyASR INT4-modellen van Telegram: een eenmalige download van ongeveer 36 MB, daarna werkt alles zonder internet. Geen account, geen cloud, geen tracking — je stem verlaat je apparaat nooit.
+# 🎙️ AvaType
 
-## Status
+### Offline stemtypen voor 73 talen — gratis, open source, privé door ontwerp
 
-Vroege ontwikkeling (0.1.0, nog niet uitgebracht). Zie de Engelse README voor de volledige status.
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
 
-## Bouwen vanuit broncode
+**Geen account · Geen cloud · Geen API-sleutel · Geen abonnement · Geen telemetrie**
 
-```sh
-git clone https://github.com/4rsh14/avatype.git
-cd avatype
-cargo build --release -p avatype-cli
-./target/release/avatype download-model
-./target/release/avatype languages
+Je stem verlaat je apparaat nooit.
+
+</div>
+
+<details>
+<summary>🌍 Lees deze pagina in je eigen taal (73 talen)</summary>
+
+[Afrikaans](../af/README.md) · [አማርኛ](../am/README.md) · [العربية](../ar/README.md) · [অসমীয়া](../as/README.md) · [Azərbaycan](../az/README.md) · [Башҡорт](../ba/README.md) · [Беларуская](../be/README.md) · [Български](../bg/README.md) · [বাংলা](../bn/README.md) · [Bosanski](../bs/README.md) · [Čeština](../cs/README.md) · [Dansk](../da/README.md) · [Deutsch](../de/README.md) · [Ελληνικά](../el/README.md) · [English](../../README.md) · [Español](../es/README.md) · [Eesti](../et/README.md) · [فارسی](../fa/README.md) · [Suomi](../fi/README.md) · [Français](../fr/README.md) · [ગુજરાતી](../gu/README.md) · [עברית](../he/README.md) · [हिन्दी](../hi/README.md) · [Hrvatski](../hr/README.md) · [Magyar](../hu/README.md) · [Հայերեն](../hy/README.md) · [Bahasa Indonesia](../id/README.md) · [Íslenska](../is/README.md) · [Italiano](../it/README.md) · [日本語](../ja/README.md) · [ქართული](../ka/README.md) · [Қазақша](../kk/README.md) · [ខ្មែរ](../km/README.md) · [ಕನ್ನಡ](../kn/README.md) · [한국어](../ko/README.md) · [کوردی](../ku/README.md) · [Кыргызча](../ky/README.md) · [ລາວ](../lo/README.md) · [Lietuvių](../lt/README.md) · [Latviešu](../lv/README.md) · [Македонски](../mk/README.md) · [മലയാളം](../ml/README.md) · [Монгол](../mn/README.md) · [मराठी](../mr/README.md) · [Bahasa Melayu](../ms/README.md) · [မြန်မာ](../my/README.md) · [Nederlands](README.md) · [Norsk](../no/README.md) · [ଓଡ଼ିଆ](../or/README.md) · [ਪੰਜਾਬੀ](../pa/README.md) · [Polski](../pl/README.md) · [Português](../pt/README.md) · [Română](../ro/README.md) · [Русский](../ru/README.md) · [සිංහල](../si/README.md) · [Slovenčina](../sk/README.md) · [Slovenščina](../sl/README.md) · [Shqip](../sq/README.md) · [Српски](../sr/README.md) · [Svenska](../sv/README.md) · [தமிழ்](../ta/README.md) · [తెలుగు](../te/README.md) · [Тоҷикӣ](../tg/README.md) · [ไทย](../th/README.md) · [Türkmen](../tk/README.md) · [Türkçe](../tr/README.md) · [Татарча](../tt/README.md) · [Українська](../uk/README.md) · [اردو](../ur/README.md) · [Oʻzbek](../uz/README.md) · [Tiếng Việt](../vi/README.md) · [粵語](../yue/README.md) · [中文](../zh/README.md)
+
+</details>
+
+---
+
+AvaType is een gratis, open-source **offline-first stemtype**-app voor
+Linux, Windows, macOS, Android en iOS, aangedreven door de INT4-modellen
+van Telegram's [TinyASR](https://github.com/dkaraush/tinyasr). Kies je
+taal, download het modelpakket één keer (**~36 MB**, SHA-256-geverifieerd)
+en dicteer overal — zonder internet, zonder account en zonder tracking.
+Perzisch en Engels worden in één gecombineerd pakket geleverd en zijn
+volwaardig ondersteund, met volledige RTL-ondersteuning.
+
+## ✨ Hoogtepunten
+
+- **73 talen, 38 modelpakketten** — van Perzisch en Arabisch tot Japans,
+  Hindi, Oekraïens en Kantonees. Alleen het pakket dat je kiest wordt
+  gedownload.
+- **Echt offline** — herkenning, spraakactiviteitsdetectie,
+  taalidentificatie en alinea-indeling draaien allemaal op het apparaat op
+  de CPU.
+- **Snel en klein** — gemeten ~25× realtime op een laptop-CPU, 80–95 MB
+  RAM, 4 MB CLI, 21 MB desktop-binary.
+- **Systeembreed dicteren** — globale sneltoets en tekstinvoeging op
+  desktop, een echt stemtoetsenbord (IME) op Android en een conforme
+  app + toetsenbord-extensieflow op iOS.
+- **Live tekst** — streaming deelresultaten met interpunctie, hoofdletters,
+  woord-tijdstempels en detectie van het einde van een spreekbeurt.
+- **Privé door architectuur** — geen telemetrie, geen analytics, geen
+  audio-upload, standaard geen persistente opnames.
+
+## 📊 Gemeten prestaties
+
+Linux x86_64, synthetische schone spraak (nauwkeurigheid met echte
+microfoon moet nog worden gemeten — synthetische spraak is makkelijker):
+
+| Test | Resultaat |
+|---|---|
+| Perzisch, clip van 8.2 s | woordperfect in 318 ms (RTF 0.039), taal-ID p = 0.955 |
+| Engels, clip van 6.8 s | woordperfect in 383 ms (RTF 0.056) |
+| Model laden | 0.3–0.9 s |
+| Piek-RAM (incl. VAD + LID) | 80–95 MB |
+| Download pakket Perzisch + Engels | 36.6 MB totaal |
+
+Upstream TinyASR-benchmarks (niet van ons): Perzisch FLEURS WER 5.5,
+Engels FLEURS WER 7.8. Details:
+[TinyASR-validatie](tinyasr-validation.md).
+
+## 🖥️ Platforms en status
+
+Vroege ontwikkeling (0.1.0, niet uitgebracht). Testbewijs wordt eerlijk
+gelabeld — gecompileerd is niet hetzelfde als fysiek getest.
+
+| Onderdeel | Status |
+|---|---|
+| Validatie TinyASR-engine (fa/en) | ✅ gemeten op Linux x86_64 |
+| Rust-kern (modelbeheer, audio, tekst, opslag) | ✅ unit- + integratietests |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ end-to-end op Linux |
+| Desktop-app (Tauri 2, donkere fa/en RTL-UI, kiezer voor alle talen) | ✅ bouwt in CI; echte microfoon-/invoegtests in afwachting |
+| Android-app + stem-IME-toetsenbord | 🟡 code compleet, CI-compileerpoort |
+| iOS-app + toetsenbord-extensie | 🟡 code compleet, ongesigneerde simulator-build in CI |
+| CI/CD (tests, bundels, APK/AAB, releases met tags) | ✅ workflows actief |
+
+Niets is gepubliceerd in Google Play of de App Store.
+
+## 🏗️ Hoe het werkt
+
+```mermaid
+flowchart LR
+    Mic["🎤 Microfoon<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>taal-ID"]
+    LID --> ASR["TinyASR INT4<br/>streaming + eindpassage"]
+    ASR --> Text["Interpunctie · tijdstempels<br/>woordenboek · normalisatie"]
+    Text --> Out["⌨️ Invoegen in elke app"]
+    Models["📦 Modelpakket ~36 MB<br/>vastgepind + SHA-256"] -.-> ASR
 ```
 
-## Licentie
+- **Engine:** TinyASR (gevendord, GPL-3.0-or-later). Precies één taal per
+  herkenning; "auto" voert eerst taalidentificatie uit.
+- **Modellen:** één keer gedownload van Hugging Face
+  (`TelegramMessenger/TinyASR`), vastgepind op een commit in
+  [`models/manifest.json`](../../models/manifest.json), hervatbaar,
+  checksum-geverifieerd, atomair geïnstalleerd. Handmatige/offline
+  installatie uit lokale bestanden wordt ondersteund.
+- **Desktop:** globale sneltoets (Alt+Space) waar het platform dat toestaat,
+  systeemvak, invoegen met klembord-fallback. Op **Wayland** worden globale
+  sneltoetsen door de compositor beheerd — bind in plaats daarvan een
+  compositor-sneltoets aan `avatype --toggle`.
+- **Android:** native app plus een echt stemtoetsenbord dat je in de
+  systeeminstellingen kiest; gedicteerde tekst wordt in elk veld ingevoegd.
+- **iOS:** toetsenbord-extensies hebben geen toegang tot de microfoon
+  (Apple-beperking, nooit omzeild). Neem op in de AvaType-app; de
+  toetsenbord-extensie voegt de tekst in via de gedeelde App Group.
 
-AvaType wordt verspreid onder de GNU General Public License v3.0 of later (GPL-3.0-or-later), dezelfde licentie als TinyASR en zijn modellen.
+## 🚀 Bouwen vanuit broncode
 
-## Links
+```sh
+# Kern + CLI
+cargo test --workspace --release
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en-pakket
+cargo run --release -p avatype-cli -- download-model de     # een van de 38 pakketten
+cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-- [English README](README.md)
-- [فارسی](README.fa.md)
-- [Documentation](docs/)
+# Desktop (WebKitGTK nodig op Linux, zie platformnotities)
+cd apps/desktop && npm ci && npm run tauri dev
+```
 
-_Deze vertaling is machinevertaald en voorlopig; bijdragen om haar te verbeteren zijn zeer welkom._
+Android heeft de NDK en `cargo-ndk` nodig; iOS heeft Xcode en XcodeGen
+nodig. Zie [architectuur](architecture.md) en
+[platformnotities](platforms.md).
+
+## 📚 Documentatie
+
+Volledige documentatie in **alle 73 talen** — open je taal hierboven, of
+begin met Engels:
+
+- [Onderzoek: vergelijkbare projecten](research.md)
+- [Architectuur](architecture.md)
+- [TinyASR-validatie](tinyasr-validation.md)
+- [Platformnotities en beperkingen](platforms.md)
+- [Privacy](privacy.md)
+- [Problemen oplossen](troubleshooting.md)
+- [Technisch rapport](engineering-report.md)
+
+## 🔒 Privacy
+
+Geen account, geen cloud, geen API-sleutels, geen telemetrie of analytics,
+geen audio-upload, geen netwerkactiviteit op de achtergrond. De enige
+netwerkactiviteit is de eenmalige modeldownload die jij start. Zie
+[privacy](privacy.md).
+
+## 📄 Licentie
+
+GPL-3.0-or-later (zie [LICENSE](../../LICENSE)). TinyASR-code en -modellen
+zijn GPL-3.0-or-later; Silero VAD is MIT; TinyASR-trainingsdata
+(YODAS v3) is CC BY 3.0. Volledige attributie in [NOTICE](../../NOTICE).
+
+## 🤝 Bijdragen
+
+Zie [CONTRIBUTING.md](../../CONTRIBUTING.md). Vertaalverbeteringen voor elk
+van de 73 talen zijn zeer welkom; platformclaims vereisen gelabeld
+testbewijs (gecompileerd / unit / integratie / emulator / fysiek).
+
+_Dit is een eerste/automatische vertaling; verbeteringen zijn welkom._
