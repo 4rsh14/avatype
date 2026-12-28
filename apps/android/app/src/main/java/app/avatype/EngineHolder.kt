@@ -2,55 +2,237 @@ package app.avatype
 
 import android.content.Context
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
-/** Shared engine + model directory for the activity and the IME. */
+/** A validated language + model-pack selection. */
+data class Selection(val language: String, val pack: String)
+
+/**
+ * Shared engine + model directory for the activity and the IME.
+ *
+ * The selected language AND its model pack are persisted together and
+ * validated on every read. There is deliberately no silent default
+ * language or pack: a missing/invalid selection surfaces as a typed
+ * [AvaTypeException] so the UI can ask the user to choose, instead of
+ * quietly dictating in the wrong language.
+ *
+ * Transcription is batch mode: a complete recording is transcribed
+ * after the user stops. There is no live/streaming transcription.
+ */
 object EngineHolder {
+    private const val PREFS = "avatype"
+    private const val KEY_LANGUAGE = "language"
+    private const val KEY_PACK = "pack"
+
     @Volatile
     private var handle: Long = 0
 
     @Volatile
     private var loadedPack: String = ""
 
+    /** Serialises model downloads so concurrent callers share one. */
+    private val downloadLock = Any()
+
+    @Volatile
+    private var downloadingPack: String? = null
+
+    private val cancelRequested = AtomicBoolean(false)
+
     fun modelDir(context: Context): String =
         File(context.filesDir, "models").apply { mkdirs() }.absolutePath
 
-    /** Selected dictation language code, persisted across activity/IME. */
-    fun language(context: Context): String =
-        context.getSharedPreferences("avatype", Context.MODE_PRIVATE)
-            .getString("language", "fa") ?: "fa"
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun setLanguage(context: Context, code: String) {
-        context.getSharedPreferences("avatype", Context.MODE_PRIVATE)
-            .edit().putString("language", code).apply()
+    /** Persisted language code, or null when the user has not chosen. */
+    fun language(context: Context): String? =
+        prefs(context).getString(KEY_LANGUAGE, null)?.takeIf { it.isNotBlank() }
+
+    /** Persisted model pack, or null when the user has not chosen. */
+    fun pack(context: Context): String? =
+        prefs(context).getString(KEY_PACK, null)?.takeIf { it.isNotBlank() }
+
+    /**
+     * The persisted selection, validated: the language must exist, the
+     * pack must be known, and the language must belong to the pack.
+     * Legacy installs that persisted only a language are migrated by
+     * deriving (and persisting) that language's pack; an unknown
+     * legacy language is an error, never a silent fallback.
+     *
+     * @throws AvaTypeException code 10 when nothing is selected,
+     * 5 for an unsupported language, 11 for an unknown pack, and
+     * 5 when the language does not belong to the persisted pack.
+     */
+    fun selection(context: Context): Selection {
+        val lang = language(context)
+            ?: throw AvaTypeException(
+                AvaTypeException.LANGUAGE_DETECTION_FAILED,
+                "no dictation language selected yet",
+            )
+        val entry = Languages.byCode(lang)
+            ?: throw AvaTypeException(
+                AvaTypeException.UNSUPPORTED_LANGUAGE,
+                "unsupported language: $lang",
+            )
+        val storedPack = pack(context)
+        if (storedPack == null) {
+            // Migration: language persisted by an older version.
+            setSelection(context, lang)
+            return Selection(lang, entry.pack)
+        }
+        if (Languages.all.none { it.pack == storedPack }) {
+            throw AvaTypeException(
+                AvaTypeException.UNKNOWN_PACK,
+                "unknown model pack: $storedPack",
+            )
+        }
+        if (entry.pack != storedPack) {
+            throw AvaTypeException(
+                AvaTypeException.UNSUPPORTED_LANGUAGE,
+                "language $lang does not belong to pack $storedPack",
+            )
+        }
+        return Selection(lang, storedPack)
     }
 
-    fun packFor(context: Context): String =
-        Languages.byCode(language(context))?.pack ?: "en-fa"
+    /** Selection if one is validly persisted, else null (for UI state). */
+    fun selectionOrNull(context: Context): Selection? =
+        runCatching { selection(context) }.getOrNull()
 
-    fun isModelInstalled(context: Context): Boolean =
-        Native.modelInstalled(modelDir(context), packFor(context)) == 1
+    /**
+     * Persist [code] together with its model pack.
+     * @throws AvaTypeException code 5 for an unsupported language.
+     */
+    fun setSelection(context: Context, code: String): Selection {
+        val entry = Languages.byCode(code)
+            ?: throw AvaTypeException(
+                AvaTypeException.UNSUPPORTED_LANGUAGE,
+                "unsupported language: $code",
+            )
+        prefs(context).edit()
+            .putString(KEY_LANGUAGE, entry.code)
+            .putString(KEY_PACK, entry.pack)
+            .apply()
+        return Selection(entry.code, entry.pack)
+    }
 
-    /** Blocking download; call from a background thread. */
-    fun ensureModel(context: Context): Boolean =
-        Native.ensureModel(modelDir(context), packFor(context)) == 0
+    /**
+     * Switch language within the already-selected pack (IME cycling).
+     * @throws AvaTypeException when [code] is not in the current pack.
+     */
+    fun setLanguageInCurrentPack(context: Context, code: String): Selection {
+        val current = selection(context)
+        val entry = Languages.byCode(code)
+        if (entry == null || entry.pack != current.pack) {
+            throw AvaTypeException(
+                AvaTypeException.UNSUPPORTED_LANGUAGE,
+                "language $code is not in pack ${current.pack}",
+            )
+        }
+        return setSelection(context, code)
+    }
+
+    /** Languages the selected pack can dictate (empty if unselected). */
+    fun packLanguages(context: Context): List<DictationLanguage> {
+        val pack = selectionOrNull(context)?.pack ?: return emptyList()
+        return Languages.all.filter { it.pack == pack }
+    }
+
+    /** @throws AvaTypeException when no valid selection is persisted. */
+    fun isModelInstalled(context: Context): Boolean {
+        val pack = selection(context).pack
+        return Native.modelInstalled(modelDir(context), pack) == 1
+    }
+
+    fun isDownloading(): Boolean = downloadingPack != null
+
+    /**
+     * Ask a not-yet-started download to abort. The JNI download call
+     * itself has no cancellation or progress callback, so a download
+     * already inside the native call cannot be interrupted and no
+     * percentage progress is available on Android; callers can only
+     * show indeterminate progress and ignore a stale result.
+     */
+    fun requestCancelDownload() {
+        cancelRequested.set(true)
+    }
+
+    /**
+     * Blocking download; call from a background thread. Concurrent
+     * calls are deduplicated: they serialise on [downloadLock] and
+     * re-check installation, so the pack is downloaded at most once.
+     *
+     * @throws AvaTypeException with the core's last-error code/message
+     * on failure (e.g. 4 download failure, 3 corrupt pack), or code 9
+     * when cancelled before the native call started.
+     */
+    fun ensureModel(context: Context) {
+        val pack = selection(context).pack
+        synchronized(downloadLock) {
+            if (Native.modelInstalled(modelDir(context), pack) == 1) return
+            if (cancelRequested.getAndSet(false)) {
+                throw AvaTypeException(AvaTypeException.CANCELLED, "model download cancelled")
+            }
+            downloadingPack = pack
+            try {
+                val rc = Native.ensureModel(modelDir(context), pack)
+                if (rc != 0) throw Native.lastError(AvaTypeException.DOWNLOAD_FAILURE)
+            } finally {
+                downloadingPack = null
+                cancelRequested.set(false)
+            }
+        }
+    }
 
     @Synchronized
-    fun engine(context: Context): Long {
-        val pack = packFor(context)
+    private fun engine(context: Context): Long {
+        val pack = selection(context).pack
         if (handle != 0L && loadedPack != pack) {
             Native.freeEngine(handle)
             handle = 0
+            loadedPack = ""
         }
         if (handle == 0L) {
             handle = Native.createEngine(modelDir(context), pack, 4)
+            if (handle == 0L) {
+                throw Native.lastError(AvaTypeException.ENGINE_INIT_FAILURE)
+            }
             loadedPack = pack
         }
         return handle
     }
 
+    /**
+     * Batch-transcribe a complete recording. [lang] must belong to the
+     * selected pack, or be "auto" for core-side language detection.
+     * Returns "" when nothing was heard.
+     *
+     * @throws AvaTypeException code 7 for empty audio, 5 for a
+     * language outside the pack, otherwise the core's last error.
+     */
+    @Synchronized
     fun transcribe(context: Context, audio: FloatArray, lang: String): String {
+        if (audio.isEmpty()) {
+            throw AvaTypeException(AvaTypeException.INVALID_AUDIO, "empty recording")
+        }
+        val selection = selection(context)
+        if (lang != "auto") {
+            val entry = Languages.byCode(lang)
+            if (entry == null || entry.pack != selection.pack) {
+                throw AvaTypeException(
+                    AvaTypeException.UNSUPPORTED_LANGUAGE,
+                    "language $lang is not in pack ${selection.pack}",
+                )
+            }
+        }
         val h = engine(context)
-        if (h == 0L) return ""
-        return Native.transcribe(h, audio, lang)
+        val text = Native.transcribe(h, audio, lang)
+        if (text.isEmpty()) {
+            val code = runCatching { Native.lastErrorCode() }.getOrDefault(0)
+            if (code != AvaTypeException.OK) {
+                throw Native.lastError(AvaTypeException.TRANSCRIPTION_FAILURE)
+            }
+        }
+        return text
     }
 }
