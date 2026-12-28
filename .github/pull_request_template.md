@@ -3,7 +3,7 @@
 ## Testing
 - [ ] cargo test
 - [ ] Platform tested (label: compiled / unit / integration / emulator / physical):
-- [ ] fa + en checked if recognition changed
+- [ ] Affected languages checked if recognition changed (fa + en at minimum)
 - [ ] Docs updated in English and Persian
 
 ## Privacy

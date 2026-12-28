@@ -6,7 +6,7 @@ labels: bug
 
 **Platform** (Linux distro/Wayland or X11, Windows, macOS, Android, iOS):
 **AvaType version**:
-**Language** (fa/en/auto):
+**Language** (code, e.g. fa, en, de, auto):
 
 **What happened**
 
