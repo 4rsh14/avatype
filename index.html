@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>AvaType — offline voice typing in 73 languages</title>
+<meta name="description" content="AvaType (آواتایپ) is a free, open-source, offline-first voice typing app powered by TinyASR: 73 languages in 38 downloadable model packs, desktop streaming dictation, Android/iOS voice keyboards. No account, no cloud, no tracking.">
+<link rel="canonical" href="https://4rsh14.github.io/avatype/">
+<meta name="theme-color" content="#0e1217">
+<meta property="og:title" content="AvaType — offline voice typing in 73 languages">
+<meta property="og:description" content="Free, open-source, offline-first voice typing powered by TinyASR. 73 languages, 38 model packs, no account, no cloud, no tracking.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://4rsh14.github.io/avatype/">
+<style>
+  :root{
+    --bg:#0e1217; --panel:#151a21; --panel2:#0f141a; --border:#303947;
+    --text:#ecf1f7; --dim:#a0b0c0; --cyan:#42ddf4; --green:#5be59b;
+    --red:#ff8768; --amber:#ffc353; --purple:#d795ff;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "DejaVu Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:.9em}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header.top{position:sticky;top:0;z-index:10;background:rgba(14,18,23,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
+  header.top .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;color:var(--text)}
+  .logo:hover{text-decoration:none}
+  nav{margin-left:auto;display:flex;gap:18px;font-size:15px}
+  nav a{color:var(--dim)}
+  nav a:hover{color:var(--text);text-decoration:none}
+  .hero{padding:64px 0 30px;text-align:center}
+  .hero h1{font-size:clamp(36px,6vw,60px);margin:0 0 12px;letter-spacing:-.02em}
+  .hero h1 .accent{color:var(--cyan)}
+  .hero p.lede{color:var(--dim);font-size:19px;max-width:720px;margin:0 auto 26px}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+  .btn{display:inline-block;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:10px 20px;font-weight:600}
+  .btn:hover{text-decoration:none;border-color:var(--cyan)}
+  .btn.primary{background:#203951;border-color:var(--cyan)}
+  section{padding:26px 0}
+  h2{font-size:26px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 18px;max-width:760px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column}
+  .card:hover{border-color:var(--cyan)}
+  .card h3{margin:0 0 6px;font-size:19px}
+  .card h3 a{color:var(--text)}
+  .card h3 a:hover{color:var(--cyan);text-decoration:none}
+  .card p{color:var(--dim);margin:0 0 14px;flex:1}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .tag{font-size:12px;border:1px solid var(--border);background:var(--panel2);border-radius:999px;padding:2px 10px;color:var(--dim)}
+  .links{display:flex;gap:16px;font-size:14px;flex-wrap:wrap}
+  .featured{border-color:var(--cyan)}
+  .badge{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--cyan);margin-bottom:8px}
+  .note{border:1px solid var(--border);background:var(--panel2);border-radius:14px;padding:16px 20px;color:var(--dim)}
+  .note strong{color:var(--amber)}
+  footer{border-top:1px solid var(--border);padding:26px 0 40px;color:var(--dim);font-size:14px}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  footer nav{margin-left:auto}
+  @media(max-width:640px){header.top .wrap{flex-wrap:wrap}nav{margin-left:0;flex-basis:100%;gap:14px;font-size:14px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="https://4rsh14.github.io/">4rsh14</a>
+  <nav>
+    <a href="#download">Download</a>
+    <a href="#features">Features</a>
+    <a href="#limitations">Limitations</a>
+    <a href="https://github.com/4rsh14/avatype">GitHub</a>
+  </nav>
+</div></header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>Ava<span class="accent">Type</span> · آواتایپ</h1>
+    <p class="lede">Free, open-source, offline-first voice typing powered by TinyASR.
+    73 languages in 38 downloadable model packs — Persian and English first-class.
+    No account, no cloud, no tracking. Your voice never leaves your device.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/4rsh14/avatype/releases/tag/v0.2.0">Download v0.2.0</a>
+      <a class="btn" href="https://github.com/4rsh14/avatype">Source code</a>
+    </div>
+    <p class="sub" style="margin:0 auto">GPL-3.0-or-later · Rust core + Tauri 2 desktop · Android &amp; iOS voice keyboards</p>
+  </div>
+
+  <section id="download">
+    <h2>Download v0.2.0</h2>
+    <p class="sub">Installers from the official GitHub Release, with SHA-256 checksums
+    (<a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/SHA256SUMS.txt">SHA256SUMS.txt</a>).
+    Model packs (36.6–46.3 MB each) download once inside the app, then everything works offline.</p>
+    <div class="grid">
+      <div class="card featured">
+        <div class="badge">Desktop · Linux x86_64</div>
+        <h3>Linux</h3>
+        <p>Streaming dictation with global hotkey, tray, and text insertion into any app.</p>
+        <div class="links">
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-linux-x86_64.AppImage">AppImage</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-linux-x86_64.deb">.deb</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-linux-x86_64.rpm">.rpm</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="badge">Desktop · Windows x86_64</div>
+        <h3>Windows</h3>
+        <p>Streaming dictation with global hotkey, tray, and text insertion into any app. Unsigned build — Windows may warn on first run.</p>
+        <div class="links">
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-windows-x86_64-setup.exe">Setup (.exe)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-windows-x86_64.msi">MSI</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="badge">Desktop · macOS</div>
+        <h3>macOS</h3>
+        <p>Apple Silicon and Intel builds. Unsigned and unnotarized — right-click → Open on first launch.</p>
+        <div class="links">
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-macos-arm64.dmg">Apple Silicon (.dmg)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-macos-x86_64.dmg">Intel (.dmg)</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="badge">Mobile · Android</div>
+        <h3>Android</h3>
+        <p>Voice-dictation keyboard (not a full QWERTY keyboard): record, then the text is inserted.
+        Batch transcription, fully offline after the model pack downloads.
+        The release APK is <strong>unsigned</strong> in v0.2.0; the debug APK is installable for testing.</p>
+        <div class="links">
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-android-debug.apk">Debug APK (installable)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-android-release-unsigned.apk">Release APK (unsigned)</a>
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-android-release-unsigned.aab">AAB (unsigned)</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="badge">Mobile · iOS</div>
+        <h3>iOS</h3>
+        <p>Voice-dictation keyboard: the containing app records (Apple does not allow microphone
+        access in keyboard extensions), the keyboard inserts the pending text.
+        v0.2.0 ships a <strong>simulator build only</strong> — there is no signed IPA or App Store release yet.</p>
+        <div class="links">
+          <a href="https://github.com/4rsh14/avatype/releases/download/v0.2.0/AvaType-0.2.0-ios-simulator.zip">Simulator .app (.zip)</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Features</h2>
+    <p class="sub">Built on Telegram's TinyASR with a Rust core shared across every platform.</p>
+    <div class="grid">
+      <div class="card"><h3>73 languages, 38 packs</h3>
+        <p>Pick the model pack for your languages (36.6–46.3 MB per pack, SHA-256 verified,
+        resumable downloads). Quality varies by language — Persian and English are first-class.</p>
+        <div class="tags"><span class="tag">TinyASR</span><span class="tag">Offline</span><span class="tag">RTL aware</span></div></div>
+      <div class="card"><h3>Desktop streaming</h3>
+        <p>Live transcription while you speak, global hotkey (toggle or push-to-talk),
+        tray controls, microphone selection, personal dictionary, local history.</p>
+        <div class="tags"><span class="tag">Tauri 2</span><span class="tag">Linux</span><span class="tag">Windows</span><span class="tag">macOS</span></div></div>
+      <div class="card"><h3>Private by design</h3>
+        <p>No account, no cloud, no telemetry in core functionality. Audio is processed
+        on-device; models come from a pinned, checksum-verified manifest.</p>
+        <div class="tags"><span class="tag">GPL-3.0-or-later</span><span class="tag">Open source</span></div></div>
+    </div>
+  </section>
+
+  <section id="limitations">
+    <h2>Honest limitations</h2>
+    <div class="note">
+      <p><strong>Signing:</strong> v0.2.0 desktop builds are unsigned (macOS also unnotarized),
+      the Android release APK/AAB are unsigned, and iOS is a simulator build only.
+      Nothing is published to Google Play or the App Store yet.</p>
+      <p><strong>Mobile is batch mode:</strong> on Android and iOS you record first, then the
+      transcript is inserted — there is no live streaming transcription on mobile.
+      The mobile keyboards are voice-dictation keyboards, not full QWERTY keyboards.</p>
+      <p><strong>Evidence:</strong> CI builds and unit/integration tests pass on all platforms;
+      physical-device testing is still limited. The app icon is a placeholder.</p>
+    </div>
+  </section>
+</div>
+
+<footer><div class="wrap">
+  <span>AvaType · GPL-3.0-or-later · by <a href="https://4rsh14.github.io/">Arshia (4rsh14)</a></span>
+  <nav>
+    <a href="https://github.com/4rsh14/avatype">GitHub</a>
+    <a href="https://github.com/4rsh14/avatype/releases/tag/v0.2.0">Release v0.2.0</a>
+  </nav>
+</div></footer>
+</body>
+</html>
