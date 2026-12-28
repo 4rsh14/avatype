@@ -61,7 +61,9 @@ jobs:
           if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
             echo "apple_signing=configured" >> "$GITHUB_OUTPUT"
           else
-            echo "apple_signing=unsigned" >> "$GITHUB_OUTPUT"
+            # No Apple certificate: macOS job ad-hoc signs ("-") so
+            # the app runs on Apple Silicon; not notarized.
+            echo "apple_signing=adhoc" >> "$GITHUB_OUTPUT"
           fi
 
   desktop:
@@ -101,9 +103,10 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
-          # Optional macOS signing/notarization via Tauri. Empty
-          # values are unset below so unsigned builds stay unsigned
-          # instead of failing on empty credentials.
+          # Linux/Windows job: Apple vars are inert here (macOS
+          # signing/ad-hoc is handled in the macos job below).
+          # Empty values are unset so builds do not fail on empty
+          # credentials.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -186,9 +189,13 @@ jobs:
           if [ "$SIGNING" = "signed" ]; then
             ./gradlew assembleRelease bundleRelease
           else
-            # Unsigned path also builds the debug APK so testers get an
-            # installable, clearly-labelled debug build.
-            ./gradlew assembleDebug assembleRelease bundleRelease
+            # No signing secrets: build ONLY the debug APK. Unsigned
+            # release APK/AAB cannot be installed (Android reports
+            # "invalid package") and must never ship in a release;
+            # not building them makes that impossible by accident.
+            # The signed self-signed release APK is linked from the
+            # project page until the ANDROID_* secrets are added.
+            ./gradlew assembleDebug
           fi
       # Signing via secrets only, applied with apksigner/jarsigner so
       # no keystore or password ever enters the repository or Gradle
@@ -255,14 +262,16 @@ jobs:
             collect "$RUNNER_TEMP/AvaType-signed.apk" "AvaType-${VERSION}-android.apk"
             collect "$RUNNER_TEMP/AvaType-signed.aab" "AvaType-${VERSION}-android.aab"
           else
-            # Never presented as production: unsigned release files
-            # plus a debug-signed APK for testing, all labelled.
+            # Only the debug-signed APK, clearly named as a testing
+            # build. No unsigned release APK/AAB is collected, ever:
+            # Android cannot install them. The signed self-signed
+            # release APK lives on the project page (see notes).
             collect "apps/android/app/build/outputs/apk/debug/*.apk" \
-              "AvaType-${VERSION}-android-debug.apk"
-            collect "apps/android/app/build/outputs/apk/release/*.apk" \
-              "AvaType-${VERSION}-android-release-unsigned.apk"
-            collect "apps/android/app/build/outputs/bundle/release/*.aab" \
-              "AvaType-${VERSION}-android-release-unsigned.aab"
+              "AvaType-${VERSION}-android-debug-installable-for-testing.apk"
+          fi
+          if compgen -G "release-artifacts/*unsigned*" > /dev/null; then
+            echo "::error::unsigned Android artifact must never ship"
+            exit 1
           fi
           ls -la release-artifacts
       - uses: actions/upload-artifact@v7
@@ -304,15 +313,40 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD \
-                   APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            if [ -z "${!v:-}" ]; then unset "$v"; fi
-          done
+          if [ -z "${APPLE_CERTIFICATE:-}" ] || [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            # No Apple Developer certificate configured: ad-hoc sign
+            # with identity "-". Tauri's bundler honours the
+            # APPLE_SIGNING_IDENTITY env var and passes it to
+            # codesign. An unsigned arm64 app is killed on Apple
+            # Silicon; ad-hoc signing lets it run (Gatekeeper
+            # right-click -> Open is still needed on first launch,
+            # and this is NOT notarization). Drop the empty Apple
+            # credential vars so Tauri does not try to import a
+            # certificate or notarize, but keep the ad-hoc identity.
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD \
+                  APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            export APPLE_SIGNING_IDENTITY="-"
+            echo "macOS signing: ad-hoc (APPLE_SIGNING_IDENTITY=-)"
+          else
+            for v in APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              if [ -z "${!v:-}" ]; then unset "$v"; fi
+            done
+            echo "macOS signing: configured Apple identity"
+          fi
           npm ci
           python3 ../../scripts/generate-icon.py
           for pair in "aarch64-apple-darwin macos-arm64" "x86_64-apple-darwin macos-x86_64"; do
             set -- $pair
             npx tauri build --target "$1"
+            # The bundled .app must carry a valid (ad-hoc or real)
+            # signature, especially on arm64.
+            APP_BUNDLE=$(find "src-tauri/target/$1/release/bundle" \
+              -maxdepth 3 -name "*.app" -type d | head -1)
+            if [ -n "$APP_BUNDLE" ]; then
+              codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+            else
+              echo "::warning::no .app bundle found under $1 to verify signing"
+            fi
             python3 ../../scripts/collect-desktop-artifacts.py \
               --bundle-root "src-tauri/target/$1/release/bundle" \
               --label "$2" --version "$VERSION" --out ../../release-artifacts
@@ -456,6 +490,8 @@ jobs:
       - name: Flatten, validate set, checksum
         env:
           VERSION: ${{ needs.verify.outputs.version }}
+          ANDROID_SIGNING: ${{ needs.verify.outputs.android_signing }}
+          IOS_SIGNING: ${{ needs.verify.outputs.ios_signing }}
         run: |
           set -euo pipefail
           mkdir -p artifacts
@@ -464,6 +500,10 @@ jobs:
             case "$base" in
               linuxdeploy*|appimagetool*|*linuxdeploy*)
                 echo "::error::bundler helper must never ship: $f"; exit 1 ;;
+              *unsigned*)
+                # Unsigned Android APK/AAB cannot be installed
+                # ("invalid package"); they must never ship.
+                echo "::error::unsigned artifact must never ship: $f"; exit 1 ;;
             esac
             if [ -e "artifacts/$base" ]; then
               echo "::error::artifact name collision: $base"; exit 1
@@ -486,6 +526,32 @@ jobs:
               exit 1
             fi
           done
+          # Android set depends on signing mode: signed release
+          # APK/AAB with secrets, otherwise ONLY the labelled debug
+          # APK (the signed self-signed APK is on the project page).
+          if [ "$ANDROID_SIGNING" = "signed" ]; then
+            ANDROID_EXPECTED="AvaType-${VERSION}-android.apk AvaType-${VERSION}-android.aab"
+          else
+            ANDROID_EXPECTED="AvaType-${VERSION}-android-debug-installable-for-testing.apk"
+            for forbidden in "AvaType-${VERSION}-android.apk" \
+                             "AvaType-${VERSION}-android.aab"; do
+              if [ -e "artifacts/$forbidden" ]; then
+                echo "::error::$forbidden present without signing secrets (would be unsigned)"
+                exit 1
+              fi
+            done
+          fi
+          for expected in $ANDROID_EXPECTED; do
+            if [ ! -s "artifacts/$expected" ]; then
+              echo "::error::missing expected Android artifact: $expected"
+              exit 1
+            fi
+          done
+          if [ "$IOS_SIGNING" = "signed" ] && \
+             [ ! -s "artifacts/AvaType-${VERSION}-ios.ipa" ]; then
+            echo "::error::iOS signing configured but signed IPA missing"
+            exit 1
+          fi
           ls -la artifacts
           (cd artifacts && sha256sum -- * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
           cat artifacts/SHA256SUMS.txt
@@ -502,31 +568,63 @@ jobs:
           android = os.environ["ANDROID_SIGNING"]
           ios = os.environ["IOS_SIGNING"]
           apple = os.environ["APPLE_SIGNING"]
+          fingerprint = ("77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:"
+                         "EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50")
           if android == "signed":
-              android_line = ("Android APK/AAB are release-signed with the "
-                              "configured keystore.")
+              android_line = (
+                  "Android: install `AvaType-" + v + "-android.apk` "
+                  "(the `.aab` is for store/manual use). Both are "
+                  "release-signed in CI with the project keystore; "
+                  "signing certificate SHA-256 fingerprint: `"
+                  + fingerprint + "`.")
           else:
               android_line = (
-                  "Android artifacts are NOT production-signed: "
-                  "`-release-unsigned` APK/AAB are unsigned (not "
-                  "installable/Play-ready as-is) and `-debug` APK is "
-                  "debug-signed for testing only.")
+                  "Android: this release deliberately contains NO "
+                  "unsigned release APK/AAB -- Android cannot install "
+                  "unsigned packages (\"invalid package\"). Install "
+                  "the signed, self-signed release APK linked from "
+                  "the project page https://4rsh14.github.io/avatype/ "
+                  "(signing certificate SHA-256 fingerprint: `"
+                  + fingerprint + "`). The only Android file attached "
+                  "here is `-android-debug-installable-for-testing.apk`, "
+                  "a debug-signed build for testing only (different "
+                  "signature: uninstall it before installing the "
+                  "signed release APK, and vice versa). CI will sign "
+                  "the release APK/AAB automatically once the four "
+                  "ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD "
+                  "/ ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD secrets "
+                  "are added to the repository.")
           if ios == "signed":
               ios_line = ("iOS includes a signed device IPA plus the "
-                          "labelled simulator build.")
+                          "labelled simulator build "
+                          "(`-ios-simulator.zip`, simulator only).")
           else:
               ios_line = (
                   "iOS is a labelled SIMULATOR build only "
                   "(`-ios-simulator.zip`); it cannot be installed on a "
-                  "device. No signed IPA is included because iOS "
-                  "signing secrets are not configured.")
+                  "device. No signed IPA is included: that needs an "
+                  "Apple Developer account. To run AvaType on a real "
+                  "iPhone/iPad, sideload a build with AltStore or "
+                  "SideStore using a free Apple ID.")
           if apple == "configured":
               apple_line = ("macOS bundles were built with the configured "
-                            "Apple signing identity; Windows/Linux bundles "
-                            "are unsigned.")
+                            "Apple signing identity.")
           else:
-              apple_line = ("Desktop bundles are unsigned and (macOS) "
-                            "unnotarized; expect OS first-run warnings.")
+              apple_line = (
+                  "macOS DMGs are ad-hoc signed (identity `-`) so the "
+                  "app runs on Apple Silicon, but they are NOT "
+                  "notarized: on first launch use right-click -> Open "
+                  "to pass Gatekeeper. Notarization requires a paid "
+                  "Apple Developer account.")
+          windows_line = (
+              "Windows MSI/NSIS installers are unsigned (no fake "
+              "self-signing): expect a SmartScreen warning on first "
+              "run (More info -> Run anyway) and verify the download "
+              "against SHA256SUMS.txt. Linux bundles are unsigned; "
+              "on Wayland, text insertion needs wl-clipboard / wtype "
+              "/ ydotool (Arch: `sudo pacman -S wl-clipboard wtype "
+              "ydotool`), otherwise AvaType falls back to "
+              "clipboard-only and tells you so.")
           notes = f"""AvaType {v} -- offline voice typing for 73 languages.
 
           Free, open source (GPL-3.0-or-later), no account, no cloud, no
@@ -544,11 +642,14 @@ jobs:
             restriction, not bypassed); record in the AvaType app and
             insert the text from the keyboard extension.
 
-          Signing status for this release:
+          Signing status and first-run notes for this release:
           - {android_line}
           - {ios_line}
           - {apple_line}
+          - {windows_line}
           - Nothing is published to Google Play or the App Store.
+            Changes in this version: see CHANGELOG.md in the
+            repository.
 
           Verify downloads against SHA256SUMS.txt. Test evidence is
           labelled compiled / unit / integration / emulator / physical
