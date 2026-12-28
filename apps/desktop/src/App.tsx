@@ -543,7 +543,7 @@ export default function App() {
           className={dictating ? "mic recording" : "mic"}
           onClick={toggle}
           disabled={!status?.model_installed}
-          style={{ boxShadow: dictating ? `0 0 0 ${8 + level * 40}px rgba(124,92,255,.18)` : undefined }}
+          style={{ boxShadow: dictating ? `0 0 0 ${8 + level * 40}px rgba(66,221,244,.18)` : undefined }}
         >
           {dictating ? t.stop : t.start}
         </button>
