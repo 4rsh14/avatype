@@ -11,6 +11,16 @@ import SwiftUI
 /// live/streaming transcription, and the AvaType keyboard is a
 /// voice-dictation keyboard, not a full QWERTY keyboard. There is
 /// no default language: the user must pick one first.
+/// Project-site theme (4rsh14.github.io/avatype): dark background,
+/// panel cards, turquoise accent — same tokens as desktop/Android.
+enum AvaTheme {
+    static let background = Color(red: 0x0e / 255, green: 0x12 / 255, blue: 0x17 / 255)
+    static let panel = Color(red: 0x15 / 255, green: 0x1a / 255, blue: 0x21 / 255)
+    static let border = Color(red: 0x30 / 255, green: 0x39 / 255, blue: 0x47 / 255)
+    static let text = Color(red: 0xec / 255, green: 0xf1 / 255, blue: 0xf7 / 255)
+    static let accent = Color(red: 0x42 / 255, green: 0xdd / 255, blue: 0xf4 / 255)
+}
+
 struct ContentView: View {
     @State private var status = "در حال بررسی مدل…"
     @State private var text = ""
@@ -66,7 +76,8 @@ struct ContentView: View {
             Text(text.isEmpty ? "…" : text)
                 .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
                 .padding()
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                .background(AvaTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(AvaTheme.border))
 
             if !text.isEmpty {
                 HStack {
@@ -90,6 +101,9 @@ struct ContentView: View {
                 .multilineTextAlignment(.center)
         }
         .padding()
+        .foregroundStyle(AvaTheme.text)
+        .tint(AvaTheme.accent)
+        .background(AvaTheme.background.ignoresSafeArea())
         .environment(\.layoutDirection, .rightToLeft)
         .task {
             if lang.isEmpty {

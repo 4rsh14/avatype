@@ -15,8 +15,11 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        // Project-site theme tokens, same as desktop/Android.
+        view.backgroundColor = UIColor(red: 0x0e / 255, green: 0x12 / 255, blue: 0x17 / 255, alpha: 1)
+        view.tintColor = UIColor(red: 0x42 / 255, green: 0xdd / 255, blue: 0xf4 / 255, alpha: 1)
 
+        statusLabel.textColor = UIColor(red: 0xec / 255, green: 0xf1 / 255, blue: 0xf7 / 255, alpha: 1)
         statusLabel.textAlignment = .center
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
         statusLabel.numberOfLines = 0
