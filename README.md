@@ -1,79 +1,129 @@
-# AvaType — آواتایپ
+<div align="center">
 
-**English** | [فارسی](README.fa.md)
+# 🎙️ AvaType
 
-[Afrikaans](README.af.md) · [አማርኛ](README.am.md) · [العربية](README.ar.md) · [অসমীয়া](README.as.md) · [Azərbaycan](README.az.md) · [Башҡорт](README.ba.md) · [Беларуская](README.be.md) · [Български](README.bg.md) · [বাংলা](README.bn.md) · [Bosanski](README.bs.md) · [Čeština](README.cs.md) · [Dansk](README.da.md) · [Deutsch](README.de.md) · [Ελληνικά](README.el.md) · [English](README.md) · [Español](README.es.md) · [Eesti](README.et.md) · [فارسی](README.fa.md) · [Suomi](README.fi.md) · [Français](README.fr.md) · [ગુજરાતી](README.gu.md) · [עברית](README.he.md) · [हिन्दी](README.hi.md) · [Hrvatski](README.hr.md) · [Magyar](README.hu.md) · [Հայերեն](README.hy.md) · [Bahasa Indonesia](README.id.md) · [Íslenska](README.is.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · [ქართული](README.ka.md) · [Қазақша](README.kk.md) · [ខ្មែរ](README.km.md) · [ಕನ್ನಡ](README.kn.md) · [한국어](README.ko.md) · [کوردی](README.ku.md) · [Кыргызча](README.ky.md) · [ລາວ](README.lo.md) · [Lietuvių](README.lt.md) · [Latviešu](README.lv.md) · [Македонски](README.mk.md) · [മലയാളം](README.ml.md) · [Монгол](README.mn.md) · [मराठी](README.mr.md) · [Bahasa Melayu](README.ms.md) · [မြန်မာ](README.my.md) · [Nederlands](README.nl.md) · [Norsk](README.no.md) · [ଓଡ଼ିଆ](README.or.md) · [ਪੰਜਾਬੀ](README.pa.md) · [Polski](README.pl.md) · [Português](README.pt.md) · [Română](README.ro.md) · [Русский](README.ru.md) · [සිංහල](README.si.md) · [Slovenčina](README.sk.md) · [Slovenščina](README.sl.md) · [Shqip](README.sq.md) · [Српски](README.sr.md) · [Svenska](README.sv.md) · [தமிழ்](README.ta.md) · [తెలుగు](README.te.md) · [Тоҷикӣ](README.tg.md) · [ไทย](README.th.md) · [Türkmen](README.tk.md) · [Türkçe](README.tr.md) · [Татарча](README.tt.md) · [Українська](README.uk.md) · [اردو](README.ur.md) · [Oʻzbek](README.uz.md) · [Tiếng Việt](README.vi.md) · [粵語](README.yue.md) · [中文](README.zh.md)
+### Offline voice typing for 73 languages — free, open source, private by design
 
+[![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
+[![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
+[![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
+[![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-Free, open-source, **offline-first voice typing** for Linux, Windows,
-macOS, Android and iOS. Persian and English are first-class. Powered by
-Telegram's TinyASR INT4 models: the whole Persian + English pack —
-recognizer, voice activity detection, language identification and
-paragraphing — is a **36.6 MB** one-time download. After that,
-everything works offline.
+**No account · No cloud · No API key · No subscription · No telemetry**
 
-No account. No cloud. No API key. No subscription. No telemetry.
 Your voice never leaves your device.
 
-## Status
+</div>
 
-Early development (0.1.0, unreleased). What exists today, with test
-evidence labelled honestly:
+<details>
+<summary>🌍 Read this page in your language (73 languages)</summary>
+
+[Afrikaans](docs/af/README.md) · [አማርኛ](docs/am/README.md) · [العربية](docs/ar/README.md) · [অসমীয়া](docs/as/README.md) · [Azərbaycan](docs/az/README.md) · [Башҡорт](docs/ba/README.md) · [Беларуская](docs/be/README.md) · [Български](docs/bg/README.md) · [বাংলা](docs/bn/README.md) · [Bosanski](docs/bs/README.md) · [Čeština](docs/cs/README.md) · [Dansk](docs/da/README.md) · [Deutsch](docs/de/README.md) · [Ελληνικά](docs/el/README.md) · [English](README.md) · [Español](docs/es/README.md) · [Eesti](docs/et/README.md) · [فارسی](docs/fa/README.md) · [Suomi](docs/fi/README.md) · [Français](docs/fr/README.md) · [ગુજરાતી](docs/gu/README.md) · [עברית](docs/he/README.md) · [हिन्दी](docs/hi/README.md) · [Hrvatski](docs/hr/README.md) · [Magyar](docs/hu/README.md) · [Հայերեն](docs/hy/README.md) · [Bahasa Indonesia](docs/id/README.md) · [Íslenska](docs/is/README.md) · [Italiano](docs/it/README.md) · [日本語](docs/ja/README.md) · [ქართული](docs/ka/README.md) · [Қазақша](docs/kk/README.md) · [ខ្មែរ](docs/km/README.md) · [ಕನ್ನಡ](docs/kn/README.md) · [한국어](docs/ko/README.md) · [کوردی](docs/ku/README.md) · [Кыргызча](docs/ky/README.md) · [ລາວ](docs/lo/README.md) · [Lietuvių](docs/lt/README.md) · [Latviešu](docs/lv/README.md) · [Македонски](docs/mk/README.md) · [മലയാളം](docs/ml/README.md) · [Монгол](docs/mn/README.md) · [मराठी](docs/mr/README.md) · [Bahasa Melayu](docs/ms/README.md) · [မြန်မာ](docs/my/README.md) · [Nederlands](docs/nl/README.md) · [Norsk](docs/no/README.md) · [ଓଡ଼ିଆ](docs/or/README.md) · [ਪੰਜਾਬੀ](docs/pa/README.md) · [Polski](docs/pl/README.md) · [Português](docs/pt/README.md) · [Română](docs/ro/README.md) · [Русский](docs/ru/README.md) · [සිංහල](docs/si/README.md) · [Slovenčina](docs/sk/README.md) · [Slovenščina](docs/sl/README.md) · [Shqip](docs/sq/README.md) · [Српски](docs/sr/README.md) · [Svenska](docs/sv/README.md) · [தமிழ்](docs/ta/README.md) · [తెలుగు](docs/te/README.md) · [Тоҷикӣ](docs/tg/README.md) · [ไทย](docs/th/README.md) · [Türkmen](docs/tk/README.md) · [Türkçe](docs/tr/README.md) · [Татарча](docs/tt/README.md) · [Українська](docs/uk/README.md) · [اردو](docs/ur/README.md) · [Oʻzbek](docs/uz/README.md) · [Tiếng Việt](docs/vi/README.md) · [粵語](docs/yue/README.md) · [中文](docs/zh/README.md)
+
+</details>
+
+---
+
+AvaType is a free, open-source, **offline-first voice typing** app for
+Linux, Windows, macOS, Android and iOS, powered by Telegram's
+[TinyASR](https://github.com/dkaraush/tinyasr) INT4 models. Pick your
+language, download its model pack once (**~36 MB**, SHA-256 verified),
+and dictate anywhere — with no internet, no account and no tracking.
+Persian and English ship in a single combined pack and are first-class,
+with full RTL support.
+
+## ✨ Highlights
+
+- **73 languages, 38 model packs** — from Persian and Arabic to
+  Japanese, Hindi, Ukrainian and Cantonese. Only the pack you choose
+  is downloaded.
+- **Truly offline** — recognition, voice activity detection, language
+  identification and paragraphing all run on-device on CPU.
+- **Fast and small** — measured ~25× real time on a laptop CPU,
+  80–95 MB RAM, 4 MB CLI, 21 MB desktop binary.
+- **System-wide dictation** — global hotkey and text insertion on
+  desktop, a real voice keyboard (IME) on Android, and a compliant
+  app + keyboard-extension flow on iOS.
+- **Live text** — streaming partial results with punctuation,
+  capitalization, word timestamps and end-of-turn detection.
+- **Private by architecture** — no telemetry, no analytics, no audio
+  upload, no persistent recordings by default.
+
+## 📊 Measured performance
+
+Linux x86_64, synthetic clean speech (real-microphone accuracy still
+to be measured — synthetic speech is easier):
+
+| Test | Result |
+|---|---|
+| Persian, 8.2 s clip | word-perfect in 318 ms (RTF 0.039), language ID p = 0.955 |
+| English, 6.8 s clip | word-perfect in 383 ms (RTF 0.056) |
+| Model load | 0.3–0.9 s |
+| Peak RAM (incl. VAD + LID) | 80–95 MB |
+| Persian + English pack download | 36.6 MB total |
+
+Upstream TinyASR benchmarks (not ours): Persian FLEURS WER 5.5,
+English FLEURS WER 7.8. Details:
+[TinyASR validation](docs/en/tinyasr-validation.md).
+
+## 🖥️ Platforms & status
+
+Early development (0.1.0, unreleased). Test evidence is labelled
+honestly — compiled is not the same as physically tested.
 
 | Piece | State |
 |---|---|
-| TinyASR engine validation (fa/en) | ✅ measured on Linux x86_64 — [report](docs/en/tinyasr-validation.md) |
+| TinyASR engine validation (fa/en) | ✅ measured on Linux x86_64 |
 | Rust core (model manager, audio, text, storage) | ✅ unit + integration tests |
-| CLI (`download-model`, `transcribe`, `doctor`) | ✅ end-to-end on Linux |
-| Desktop app (Tauri 2, fa/en RTL) | ✅ frontend builds, Rust compiles, Linux release binary built; real mic/insertion testing pending |
-| Android app + voice IME keyboard | 🟡 code complete, compile gate is CI (no SDK in dev env yet) |
+| CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ end-to-end on Linux |
+| Desktop app (Tauri 2, dark fa/en RTL UI, all-language picker) | ✅ builds in CI; real mic/insertion testing pending |
+| Android app + voice IME keyboard | 🟡 code complete, CI compile gate |
 | iOS app + keyboard extension | 🟡 code complete, unsigned simulator build in CI |
-| CI/CD (tests, bundles, APK/AAB, releases) | ✅ workflows written |
+| CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
 Nothing is published to Google Play or the App Store.
 
-## How it works
+## 🏗️ How it works
 
-- **Engine:** TinyASR (vendored, GPL-3.0-or-later), streaming sessions
-  with live partial text, end-of-turn detection, punctuation,
-  capitalization and word timestamps. Exactly one language per
-  recognition; "auto" runs tinylid language identification first.
+```mermaid
+flowchart LR
+    Mic["🎤 Microphone<br/>16 kHz mono"] --> VAD["Silero VAD"]
+    VAD --> LID["tinylid<br/>language ID"]
+    LID --> ASR["TinyASR INT4<br/>streaming + final pass"]
+    ASR --> Text["Punctuation · timestamps<br/>dictionary · normalization"]
+    Text --> Out["⌨️ Insert into any app"]
+    Models["📦 Model pack ~36 MB<br/>pinned + SHA-256"] -.-> ASR
+```
+
+- **Engine:** TinyASR (vendored, GPL-3.0-or-later). Exactly one
+  language per recognition; "auto" runs language identification first.
 - **Models:** downloaded once from Hugging Face
-  (`TelegramMessenger/TinyASR`), pinned in `models/manifest.json`,
-  SHA-256 verified, resumable, atomically installed. Manual/offline
-  install from local `.gz` files is supported.
-- **Desktop:** global hotkey (Alt+Space) where the platform allows it,
-  tray, text insertion with clipboard fallback. On **Wayland** global
-  shortcuts and synthetic input are compositor-controlled, so bind a
-  compositor shortcut to `avatype --toggle` instead.
-- **Android:** native app plus a real voice keyboard (IME) you can
-  select in system settings; dictated text commits into any field.
+  (`TelegramMessenger/TinyASR`), pinned to a commit in
+  [`models/manifest.json`](models/manifest.json), resumable,
+  checksum-verified, atomically installed. Manual/offline install
+  from local files is supported.
+- **Desktop:** global hotkey (Alt+Space) where the platform allows
+  it, tray, insertion with clipboard fallback. On **Wayland** global
+  shortcuts are compositor-controlled — bind a compositor shortcut
+  to `avatype --toggle` instead.
+- **Android:** native app plus a real voice keyboard you select in
+  system settings; dictated text commits into any field.
 - **iOS:** keyboard extensions cannot access the microphone (Apple
-  restriction, not bypassed). You record in the AvaType app; the
+  restriction, never bypassed). Record in the AvaType app; the
   keyboard extension inserts the text via the shared App Group.
-  Copy/share fallback included.
 
-## Measured performance (Linux x86_64, synthetic clean speech)
-
-- Persian 8.2 s clip: transcribed word-perfectly in 318 ms
-  (RTF 0.039, ~25× real time), language ID p = 0.955.
-- English 6.8 s clip: word-perfect, 383 ms (RTF 0.056).
-- Model load 0.3–0.9 s; peak RSS 80–95 MB including VAD + LID.
-- CLI binary 4.1 MB; desktop binary 21 MB.
-
-Real-microphone accuracy and phone performance are still to be
-measured; synthetic speech is easier than real speech. Upstream
-TinyASR benchmarks (not ours): Persian FLEURS WER 5.5.
-
-## Build from source
+## 🚀 Build from source
 
 ```sh
 # Core + CLI
 cargo test --workspace --release
-cargo run --release -p avatype-cli -- download-model
+cargo run --release -p avatype-cli -- languages
+cargo run --release -p avatype-cli -- download-model        # fa+en pack
+cargo run --release -p avatype-cli -- download-model de     # any of 38 packs
 cargo run --release -p avatype-cli -- transcribe sample.wav auto
 
-# Desktop (needs WebKitGTK on Linux, see docs)
+# Desktop (WebKitGTK needed on Linux, see platform notes)
 cd apps/desktop && npm ci && npm run tauri dev
 ```
 
@@ -81,7 +131,10 @@ Android needs the NDK and `cargo-ndk`; iOS needs Xcode and XcodeGen.
 See [architecture](docs/en/architecture.md) and
 [platform notes](docs/en/platforms.md).
 
-## Documentation
+## 📚 Documentation
+
+Full documentation in **all 73 languages** — open your language above,
+or start with English:
 
 - [Research: comparable projects](docs/en/research.md)
 - [Architecture](docs/en/architecture.md)
@@ -89,14 +142,23 @@ See [architecture](docs/en/architecture.md) and
 - [Platform notes and limitations](docs/en/platforms.md)
 - [Privacy](docs/en/privacy.md)
 - [Troubleshooting](docs/en/troubleshooting.md)
+- [Engineering report](docs/en/engineering-report.md)
 
-## Licence
+## 🔒 Privacy
 
-GPL-3.0-or-later (see [LICENSE](LICENSE)). TinyASR code and models are
-GPL-3.0-or-later; Silero VAD is MIT; TinyASR training data (YODAS v3)
-is CC BY 3.0. Full attribution in [NOTICE](NOTICE).
+No account, no cloud, no API keys, no telemetry or analytics, no
+audio upload, no background networking. The only network activity is
+the one-time model download you start. See [privacy](docs/en/privacy.md).
 
-## Contributing
+## 📄 Licence
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Documentation ships in English
-and Persian together; platform claims need labelled test evidence.
+GPL-3.0-or-later (see [LICENSE](LICENSE)). TinyASR code and models
+are GPL-3.0-or-later; Silero VAD is MIT; TinyASR training data
+(YODAS v3) is CC BY 3.0. Full attribution in [NOTICE](NOTICE).
+
+## 🤝 Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Translation improvements for
+any of the 73 languages are very welcome; platform claims need
+labelled test evidence (compiled / unit / integration / emulator /
+physical).
