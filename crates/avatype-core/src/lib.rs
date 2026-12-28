@@ -82,11 +82,16 @@ pub fn transcribe_resolved<E: AsrEngine + ?Sized>(
     let explicit = explicit.filter(|l| !l.is_empty() && *l != "auto");
     // Only run detection when it can change the outcome.
     let detected = if explicit.is_none() && pack_languages.len() > 1 {
-        engine.detect_language(audio_16k_mono).map(|(l, _)| l)
+        engine.detect_language(audio_16k_mono)
     } else {
         None
     };
-    let lang = languages::resolve_language(&pack_languages, explicit, detected.as_deref())?;
+    let lang = languages::resolve_language_confident(
+        &pack_languages,
+        explicit,
+        detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+        languages::DEFAULT_MIN_LID_CONFIDENCE,
+    )?;
     engine
         .transcribe(audio_16k_mono, &lang)
         .map_err(Error::Transcription)

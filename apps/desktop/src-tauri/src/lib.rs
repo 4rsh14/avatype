@@ -231,31 +231,17 @@ fn apply_selection_change(
 /// particular language.
 fn resolve_language(
     requested: &str,
-    detected: Option<&str>,
+    detected: Option<(&str, f32)>,
     pack_languages: &[String],
 ) -> Result<String, String> {
-    if requested != "auto" {
-        if pack_languages.iter().any(|l| l == requested) {
-            return Ok(requested.to_string());
-        }
-        return Err(format!(
-            "language {requested:?} is not in the selected model pack (has: {})",
-            pack_languages.join(", ")
-        ));
-    }
-    if let Some(d) = detected {
-        if pack_languages.iter().any(|l| l == d) {
-            return Ok(d.to_string());
-        }
-    }
-    if pack_languages.len() == 1 {
-        return Ok(pack_languages[0].clone());
-    }
-    Err(
-        "could not detect the dictation language for the selected model pack; \
-         pick a language explicitly and try again"
-            .into(),
+    // Delegate to core: pack-aware, confidence-gated, no fallback.
+    avatype_core::languages::resolve_language_confident(
+        pack_languages,
+        Some(requested),
+        detected,
+        avatype_core::languages::DEFAULT_MIN_LID_CONFIDENCE,
     )
+    .map_err(|e| e.to_string())
 }
 
 fn resolve_pack(mm: &ModelManager, pack_id: &str) -> Result<avatype_core::manifest::Pack, String> {
@@ -1294,8 +1280,12 @@ fn run_dictation(
                 emit_mic_level(app, &chunk, started, &mut last_level_ms);
                 buffered.extend_from_slice(&chunk);
                 if buffered.len() >= 32_000 {
-                    let detected = engine.detect_language(&buffered).map(|(l, _)| l);
-                    match resolve_language("auto", detected.as_deref(), &pack.languages) {
+                    let detected = engine.detect_language(&buffered);
+                    match resolve_language(
+                        "auto",
+                        detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+                        &pack.languages,
+                    ) {
                         Ok(l) => lang = l,
                         Err(e) => failure = Some(e),
                     }
@@ -1392,8 +1382,12 @@ fn run_dictation(
         // Very short utterance: detect + file pass over the buffer.
         drop(session);
         if lang.is_empty() {
-            let detected = engine.detect_language(&buffered).map(|(l, _)| l);
-            lang = resolve_language("auto", detected.as_deref(), &pack.languages)?;
+            let detected = engine.detect_language(&buffered);
+            lang = resolve_language(
+                "auto",
+                detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+                &pack.languages,
+            )?;
         }
         committed = engine.transcribe(&buffered, &lang)?;
     }
@@ -2276,10 +2270,13 @@ mod tests {
         let en_fa = vec!["en".to_string(), "fa".to_string()];
         assert_eq!(resolve_language("en", None, &en_fa).unwrap(), "en");
         assert!(resolve_language("de", None, &en_fa).is_err());
-        assert_eq!(resolve_language("auto", Some("fa"), &en_fa).unwrap(), "fa");
+        assert_eq!(
+            resolve_language("auto", Some(("fa", 0.9)), &en_fa).unwrap(),
+            "fa"
+        );
         // Detection failure / out-of-pack detection is an error, not "fa".
         assert!(resolve_language("auto", None, &en_fa).is_err());
-        assert!(resolve_language("auto", Some("de"), &en_fa).is_err());
+        assert!(resolve_language("auto", Some(("de", 0.9)), &en_fa).is_err());
         // Single-language pack is unambiguous.
         assert_eq!(
             resolve_language("auto", None, &["de".to_string()]).unwrap(),

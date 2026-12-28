@@ -337,11 +337,16 @@ pub extern "C" fn avatype_detect_language(
     };
     let pack_languages = inner.languages();
     let detected = if pack_languages.len() > 1 {
-        inner.detect_language(samples).map(|(l, _)| l)
+        inner.detect_language(samples)
     } else {
         None
     };
-    match avatype_core::languages::resolve_language(&pack_languages, None, detected.as_deref()) {
+    match avatype_core::languages::resolve_language_confident(
+        &pack_languages,
+        None,
+        detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+        avatype_core::languages::DEFAULT_MIN_LID_CONFIDENCE,
+    ) {
         Ok(lang) => string_to_c(lang),
         Err(e) => {
             set_core_error(&e);
