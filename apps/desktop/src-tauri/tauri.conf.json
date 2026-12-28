@@ -27,7 +27,7 @@
     "category": "Utility",
     "shortDescription": "Offline voice typing, Persian and English",
     "longDescription": "AvaType is a free, open-source, offline-first voice typing app powered by TinyASR. Persian and English first-class. No account, no cloud, no tracking.",
-    "icon": ["icons/icon.png"],
+    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
     "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"] } }
   }
 }

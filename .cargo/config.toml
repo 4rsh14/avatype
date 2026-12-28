@@ -1,0 +1,6 @@
+# TinyASR's ARMv7 kernel is NEON assembly and is selected unconditionally
+# for arm + android/linux, but rustc does not enable NEON by default for
+# armv7-linux-androideabi, so the assembler rejects it. NEON is mandatory
+# on Android armeabi-v7a devices in practice (CDD), so enable it here.
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]

@@ -2,7 +2,7 @@ name: Mobile build
 on:
   push:
     branches: [main, dev]
-    paths: ["apps/android/**", "apps/ios/**", "crates/**", ".github/workflows/mobile-build.yml"]
+    paths: ["apps/android/**", "apps/ios/**", "crates/**", ".cargo/config.toml", ".github/workflows/mobile-build.yml"]
   pull_request:
   workflow_dispatch:
 
