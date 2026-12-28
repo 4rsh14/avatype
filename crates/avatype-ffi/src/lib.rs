@@ -47,6 +47,13 @@
 //! - The progress callback is invoked synchronously on the calling
 //!   thread during `avatype_ensure_model_pack`; `ctx` is passed through
 //!   untouched and must stay valid until that call returns.
+//! - `avatype_cancel_token_create` returns a token the caller owns
+//!   and frees exactly once with `avatype_cancel_token_free`.
+//!   `avatype_cancel_token_request` may be called from any thread
+//!   while `avatype_ensure_model_pack_cancellable` runs on another;
+//!   the token must outlive that call. Cancellation is cooperative:
+//!   the download stops between chunks/retries, partial `.part`
+//!   files stay for resume, and the call fails with code 9.
 //!
 //! # Error contract
 //!
@@ -124,6 +131,20 @@ fn lock<T>(mutex: &Mutex<T>) -> Option<std::sync::MutexGuard<'_, T>> {
         Err(_) => {
             set_error(12, "internal lock poisoned by an earlier panic");
             None
+        }
+    }
+}
+
+/// Run `f`, converting a Rust panic into last-error code 12 instead
+/// of unwinding across the C ABI (which is UB/abort for the caller).
+/// Every batch entry point goes through here; streaming already
+/// guards its session calls individually.
+fn guard<T>(what: &str, fallback: T, f: impl FnOnce() -> T) -> T {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(v) => v,
+        Err(_) => {
+            set_error(12, format!("internal panic in {what}"));
+            fallback
         }
     }
 }
@@ -209,25 +230,93 @@ pub extern "C" fn avatype_ensure_model_pack(
     progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
     ctx: *mut c_void,
 ) -> i32 {
-    clear_error();
-    let Some((mm, pack)) = manager_and_pack(dir, pack_id) else {
-        return -1;
-    };
-    let mut aggregator = ProgressAggregator::new(&pack, false);
-    let cancel = AtomicBool::new(false);
-    let result = mm.ensure_pack(&pack, &cancel, &mut |p| {
-        let (done, total) = aggregator.observe(&p);
-        if let Some(cb) = progress {
-            cb(done, total, ctx);
-        }
-    });
-    match result {
-        Ok(()) => 0,
-        Err(e) => {
-            set_core_error(&e);
-            -1
-        }
+    ensure_model_pack_inner(dir, pack_id, progress, ctx, None)
+}
+
+/// Opaque download-cancellation token; see module docs.
+pub struct CancelToken {
+    flag: std::sync::Arc<AtomicBool>,
+}
+
+/// Create a cancellation token for
+/// `avatype_ensure_model_pack_cancellable`.
+#[no_mangle]
+pub extern "C" fn avatype_cancel_token_create() -> *mut CancelToken {
+    Box::into_raw(Box::new(CancelToken {
+        flag: std::sync::Arc::new(AtomicBool::new(false)),
+    }))
+}
+
+/// Request cancellation. Thread-safe; may be called while the
+/// ensure call runs on another thread. Null is a no-op.
+#[no_mangle]
+pub extern "C" fn avatype_cancel_token_request(token: *mut CancelToken) {
+    if !token.is_null() {
+        let token = unsafe { &*token };
+        token.flag.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+}
+
+/// Free a cancellation token. Null is a no-op. Must not race an
+/// in-flight ensure call using the token.
+#[no_mangle]
+pub extern "C" fn avatype_cancel_token_free(token: *mut CancelToken) {
+    if !token.is_null() {
+        unsafe { drop(Box::from_raw(token)) };
+    }
+}
+
+/// Like `avatype_ensure_model_pack`, but cancellable via `token`
+/// (null token = not cancellable). A cancelled download fails with
+/// code 9 and keeps `.part` files for later resume.
+#[no_mangle]
+pub extern "C" fn avatype_ensure_model_pack_cancellable(
+    dir: *const c_char,
+    pack_id: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+    token: *mut CancelToken,
+) -> i32 {
+    let flag = if token.is_null() {
+        None
+    } else {
+        Some(unsafe { &*token }.flag.clone())
+    };
+    ensure_model_pack_inner(dir, pack_id, progress, ctx, flag)
+}
+
+fn ensure_model_pack_inner(
+    dir: *const c_char,
+    pack_id: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+    cancel_flag: Option<std::sync::Arc<AtomicBool>>,
+) -> i32 {
+    clear_error();
+    guard("avatype_ensure_model_pack", -1, || {
+        let Some((mm, pack)) = manager_and_pack(dir, pack_id) else {
+            return -1;
+        };
+        let mut aggregator = ProgressAggregator::new(&pack, false);
+        let owned = AtomicBool::new(false);
+        let cancel: &AtomicBool = match &cancel_flag {
+            Some(flag) => flag,
+            None => &owned,
+        };
+        let result = mm.ensure_pack(&pack, cancel, &mut |p| {
+            let (done, total) = aggregator.observe(&p);
+            if let Some(cb) = progress {
+                cb(done, total, ctx);
+            }
+        });
+        match result {
+            Ok(()) => 0,
+            Err(e) => {
+                set_core_error(&e);
+                -1
+            }
+        }
+    })
 }
 
 /// Default-pack convenience wrapper around avatype_ensure_model_pack.
@@ -248,10 +337,14 @@ pub extern "C" fn avatype_ensure_model(
 #[no_mangle]
 pub extern "C" fn avatype_model_installed_pack(dir: *const c_char, pack_id: *const c_char) -> i32 {
     clear_error();
-    match manager_and_pack(dir, pack_id) {
-        Some((mm, pack)) => mm.is_installed(&pack) as i32,
-        None => 0,
-    }
+    guard(
+        "avatype_model_installed_pack",
+        0,
+        || match manager_and_pack(dir, pack_id) {
+            Some((mm, pack)) => mm.is_installed(&pack) as i32,
+            None => 0,
+        },
+    )
 }
 
 /// Default-pack convenience wrapper.
@@ -270,18 +363,20 @@ pub extern "C" fn avatype_engine_create_pack(
     threads: i32,
 ) -> *mut Engine {
     clear_error();
-    let Some((mm, pack)) = manager_and_pack(dir, pack_id) else {
-        return std::ptr::null_mut();
-    };
-    match TinyAsrEngine::load(&mm, &pack, threads.max(1) as usize) {
-        Ok(inner) => Box::into_raw(Box::new(Engine {
-            inner: Arc::new(Mutex::new(inner)),
-        })),
-        Err(e) => {
-            set_core_error(&e);
-            std::ptr::null_mut()
+    guard("avatype_engine_create_pack", std::ptr::null_mut(), || {
+        let Some((mm, pack)) = manager_and_pack(dir, pack_id) else {
+            return std::ptr::null_mut();
+        };
+        match TinyAsrEngine::load(&mm, &pack, threads.max(1) as usize) {
+            Ok(inner) => Box::into_raw(Box::new(Engine {
+                inner: Arc::new(Mutex::new(inner)),
+            })),
+            Err(e) => {
+                set_core_error(&e);
+                std::ptr::null_mut()
+            }
         }
-    }
+    })
 }
 
 /// Default-pack convenience wrapper.
@@ -300,7 +395,19 @@ pub extern "C" fn avatype_engine_free(engine: *mut Engine) {
 
 /// Borrow the caller's audio buffer, validating pointer/length.
 /// Sets last error (1 invalid argument / 7 invalid audio) on failure.
+/// Largest batch buffer accepted: 30 minutes of 16 kHz audio, same
+/// bound as streaming. Checked before forming a slice over the
+/// caller's pointer, so a bogus huge length is rejected, not read.
+pub const MAX_BATCH_SAMPLES: usize = 16_000 * 60 * 30;
+
 fn audio_slice<'a>(audio: *const c_float, len: usize) -> Option<&'a [f32]> {
+    if len > MAX_BATCH_SAMPLES {
+        set_error(
+            1,
+            format!("audio of {len} samples exceeds the {MAX_BATCH_SAMPLES}-sample (30 min) limit"),
+        );
+        return None;
+    }
     if audio.is_null() {
         set_error(1, "audio pointer is null");
         return None;
@@ -324,35 +431,41 @@ pub extern "C" fn avatype_detect_language(
     len: usize,
 ) -> *mut c_char {
     clear_error();
-    if engine.is_null() {
-        set_error(1, "engine handle is null");
-        return string_to_c(String::new());
-    }
-    let Some(samples) = audio_slice(audio, len) else {
-        return string_to_c(String::new());
-    };
-    let engine = unsafe { &*engine };
-    let Some(mut inner) = lock(&engine.inner) else {
-        return string_to_c(String::new());
-    };
-    let pack_languages = inner.languages();
-    let detected = if pack_languages.len() > 1 {
-        inner.detect_language(samples)
-    } else {
-        None
-    };
-    match avatype_core::languages::resolve_language_confident(
-        &pack_languages,
-        None,
-        detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
-        avatype_core::languages::DEFAULT_MIN_LID_CONFIDENCE,
-    ) {
-        Ok(lang) => string_to_c(lang),
-        Err(e) => {
-            set_core_error(&e);
-            string_to_c(String::new())
-        }
-    }
+    guard(
+        "avatype_detect_language",
+        string_to_c(String::new()),
+        || {
+            if engine.is_null() {
+                set_error(1, "engine handle is null");
+                return string_to_c(String::new());
+            }
+            let Some(samples) = audio_slice(audio, len) else {
+                return string_to_c(String::new());
+            };
+            let engine = unsafe { &*engine };
+            let Some(mut inner) = lock(&engine.inner) else {
+                return string_to_c(String::new());
+            };
+            let pack_languages = inner.languages();
+            let detected = if pack_languages.len() > 1 {
+                inner.detect_language(samples)
+            } else {
+                None
+            };
+            match avatype_core::languages::resolve_language_confident(
+                &pack_languages,
+                None,
+                detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+                avatype_core::languages::DEFAULT_MIN_LID_CONFIDENCE,
+            ) {
+                Ok(lang) => string_to_c(lang),
+                Err(e) => {
+                    set_core_error(&e);
+                    string_to_c(String::new())
+                }
+            }
+        },
+    )
 }
 
 /// Transcribe a finished recording (batch mode; see module docs).
@@ -371,27 +484,29 @@ pub extern "C" fn avatype_transcribe(
     lang: *const c_char,
 ) -> *mut c_char {
     clear_error();
-    if engine.is_null() {
-        set_error(1, "engine handle is null");
-        return string_to_c(String::new());
-    }
-    let Some(samples) = audio_slice(audio, len) else {
-        return string_to_c(String::new());
-    };
-    let engine = unsafe { &*engine };
-    let Some(mut inner) = lock(&engine.inner) else {
-        return string_to_c(String::new());
-    };
-    let explicit = cstr_to_string(lang);
-    match avatype_core::transcribe_resolved(&mut *inner, samples, explicit.as_deref()) {
-        Ok(words) => string_to_c(avatype_core::text::normalize_spacing(&words_to_text(
-            &words,
-        ))),
-        Err(e) => {
-            set_core_error(&e);
-            string_to_c(String::new())
+    guard("avatype_transcribe", string_to_c(String::new()), || {
+        if engine.is_null() {
+            set_error(1, "engine handle is null");
+            return string_to_c(String::new());
         }
-    }
+        let Some(samples) = audio_slice(audio, len) else {
+            return string_to_c(String::new());
+        };
+        let engine = unsafe { &*engine };
+        let Some(mut inner) = lock(&engine.inner) else {
+            return string_to_c(String::new());
+        };
+        let explicit = cstr_to_string(lang);
+        match avatype_core::transcribe_resolved(&mut *inner, samples, explicit.as_deref()) {
+            Ok(words) => string_to_c(avatype_core::text::normalize_spacing(&words_to_text(
+                &words,
+            ))),
+            Err(e) => {
+                set_core_error(&e);
+                string_to_c(String::new())
+            }
+        }
+    })
 }
 
 /// Largest chunk `avatype_stream_feed` accepts: 30 s of 16 kHz audio.
@@ -1458,5 +1573,35 @@ mod tests {
         assert!(!final_ptr.is_null());
         let _ = take_c_string(final_ptr);
         avatype_stream_free(stream);
+    }
+
+    #[test]
+    fn cancel_token_and_oversized_audio() {
+        // Pre-cancelled ensure fails with code 9 without downloading.
+        let dir = std::env::temp_dir().join(format!("avatype-ffi-cancel-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cdir = CString::new(dir.to_str().unwrap()).unwrap();
+        let token = avatype_cancel_token_create();
+        assert!(!token.is_null());
+        avatype_cancel_token_request(token);
+        let rc = avatype_ensure_model_pack_cancellable(
+            cdir.as_ptr(),
+            std::ptr::null(),
+            None,
+            std::ptr::null_mut(),
+            token,
+        );
+        assert_eq!(rc, -1);
+        assert_eq!(avatype_last_error_code(), 9);
+        avatype_cancel_token_free(token);
+        avatype_cancel_token_free(std::ptr::null_mut());
+        avatype_cancel_token_request(std::ptr::null_mut());
+        // Oversized batch length rejected before touching the buffer.
+        let tiny = [0.0f32; 4];
+        assert!(audio_slice(tiny.as_ptr(), MAX_BATCH_SAMPLES + 1).is_none());
+        assert_eq!(avatype_last_error_code(), 1);
+        assert!(audio_slice(tiny.as_ptr(), tiny.len()).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
