@@ -25,7 +25,7 @@
 
 ---
 
-AvaType යනු Linux, Windows, macOS, Android සහ iOS සඳහා නොමිලේ, විවෘත-මූලාශ්‍ර, **ඔෆ්ලයින්-පළමු හඬ ටයිප් කිරීමේ** යෙදුමක් වන අතර එය Telegram හි [TinyASR](https://github.com/dkaraush/tinyasr) INT4 මාදිලි මගින් ක්‍රියාත්මක වේ. ඔබේ භාෂාව තෝරන්න, එහි මාදිලි පැකේජය වරක් බාගත කරන්න (**~36 MB**, SHA-256 තහවුරු කර ඇත), සහ ඕනෑම තැනක කියන්න — අන්තර්ජාලය නැතුව, ගිණුමක් නැතුව සහ ලුහුබැඳීමක් නැතුව. පර්සියානු සහ ඉංග්‍රීසි එක් ඒකාබද්ධ පැකේජයකින් පැමිණෙන අතර සම්පූර්ණ RTL සහාය සහිතව පළමු පෙළ වේ.
+AvaType යනු Linux, Windows, macOS, Android සහ iOS සඳහා නොමිලේ, විවෘත-මූලාශ්‍ර, **ඔෆ්ලයින්-පළමු හඬ ටයිප් කිරීමේ** යෙදුමක් වන අතර එය Telegram හි [TinyASR](https://github.com/dkaraush/tinyasr) INT4 මාදිලි මගින් ක්‍රියාත්මක වේ. ඔබේ භාෂාව තෝරන්න, එහි මාදිලි පැකේජය වරක් බාගත කරන්න (**36.6–46.3 MB**, SHA-256 තහවුරු කර ඇත), සහ ඕනෑම තැනක කියන්න — අන්තර්ජාලය නැතුව, ගිණුමක් නැතුව සහ ලුහුබැඳීමක් නැතුව. පර්සියානු සහ ඉංග්‍රීසි එක් ඒකාබද්ධ පැකේජයකින් පැමිණෙන අතර සම්පූර්ණ RTL සහාය සහිතව පළමු පෙළ වේ.
 
 ## ✨ ප්‍රධාන විශේෂාංග
 
@@ -52,7 +52,7 @@ Linux x86_64, කෘත්‍රිම පිරිසිදු කතාව (�
 
 ## 🖥️ වේදිකා සහ තත්ත්වය
 
-මුල් සංවර්ධනය (0.1.0, නිකුත් කර නැත). පරීක්ෂණ සාක්ෂි අවංකව ලේබල් කර ඇත — සම්පාදනය වීම භෞතිකව පරීක්ෂා වීමට සමාන නොවේ.
+මුල් සංවර්ධනය (0.2.0, නිකුත් කර නැත). පරීක්ෂණ සාක්ෂි අවංකව ලේබල් කර ඇත — සම්පාදනය වීම භෞතිකව පරීක්ෂා වීමට සමාන නොවේ.
 
 | කොටස | තත්ත්වය |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>ප්‍රවාහය + අවසාන පාස්"]
     ASR --> Text["විරාම ලකුණු · කාල මුද්‍රා<br/>ශබ්දකෝෂය · සාමාන්‍යකරණය"]
     Text --> Out["⌨️ ඕනෑම යෙදුමකට ඇතුළත් කරන්න"]
-    Models["📦 මාදිලි පැකේජය ~36 MB<br/>ඇලවූ + SHA-256"] -.-> ASR
+    Models["📦 මාදිලි පැකේජය 36.6–46.3 MB<br/>ඇලවූ + SHA-256"] -.-> ASR
 ```
 
 - **එන්ජිම:** TinyASR (වෙන්ඩර් කර ඇත, GPL-3.0-or-later). හඳුනාගැනීමකට හරියටම එක් භාෂාවක්; "auto" පළමුව භාෂා හඳුනාගැනීම ක්‍රියාත්මක කරයි.
@@ -125,3 +125,20 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE) බලන්න). TinyASR කේත�
 [CONTRIBUTING.md](../../CONTRIBUTING.md) බලන්න. භාෂා 73න් ඕනෑම එකක පරිවර්තන වැඩිදියුණු කිරීම් ඉතා සාදරයෙන් පිළිගනු ලැබේ; වේදිකා හිමිකම් සඳහා ලේබල් කළ පරීක්ෂණ සාක්ෂි අවශ්‍ය වේ (සම්පාදිත / ඒකක / ඒකාබද්ධ / එමියුලේටර් / භෞතික).
 
 _මෙම පරිවර්තනය මූලික/යන්ත්‍ර පරිවර්තනයකි; එය වැඩිදියුණු කිරීමට දායකත්වයන් සාදරයෙන් පිළිගනු ලැබේ._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

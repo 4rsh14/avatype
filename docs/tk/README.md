@@ -25,7 +25,7 @@ Sesiňiz enjamyňyzdan hiç haçan çykmaýar.
 
 ---
 
-AvaType Linux, Windows, macOS, Android we iOS üçin mugt, açyk çeşmeli, **oflaýn-birinji ses ýazuwy** programmasy bolup, Telegram-yň [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modelleri bilen işleýär. Diliňizi saýlaň, model paketini bir gezek ýükläp alyň (**~36 MB**, SHA-256 bilen barlanan), islendik ýerde diktiräň — internetsiz, hasapsyz we yzarlamasyz. Pars we iňlis dilleri bir bitewi paketde gelýär we doly RTL goldawy bilen birinji derejeli.
+AvaType Linux, Windows, macOS, Android we iOS üçin mugt, açyk çeşmeli, **oflaýn-birinji ses ýazuwy** programmasy bolup, Telegram-yň [TinyASR](https://github.com/dkaraush/tinyasr) INT4 modelleri bilen işleýär. Diliňizi saýlaň, model paketini bir gezek ýükläp alyň (**36.6–46.3 MB**, SHA-256 bilen barlanan), islendik ýerde diktiräň — internetsiz, hasapsyz we yzarlamasyz. Pars we iňlis dilleri bir bitewi paketde gelýär we doly RTL goldawy bilen birinji derejeli.
 
 ## ✨ Esasy aýratynlyklar
 
@@ -52,7 +52,7 @@ Linux x86_64, emeli arassa gepleşik (hakyky mikrofon takyklygy heniz ölçelmel
 
 ## 🖥️ Platformalar we ýagdaý
 
-Irki ösüş (0.1.0, çykarylmadyk). Synag subutnamasy dogruçyl belliklenýär — kompilirleme fiziki synag bilen bir däl.
+Irki ösüş (0.2.0, çykarylmadyk). Synag subutnamasy dogruçyl belliklenýär — kompilirleme fiziki synag bilen bir däl.
 
 | Bölek | Ýagdaý |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>akym + jemleýji geçiş"]
     ASR --> Text["Dyngy · wagt bellikleri<br/>sözlük · kadalaşdyrma"]
     Text --> Out["⌨️ Islendik programma goý"]
-    Models["📦 Model paketi ~36 MB<br/>berkidilen + SHA-256"] -.-> ASR
+    Models["📦 Model paketi 36.6–46.3 MB<br/>berkidilen + SHA-256"] -.-> ASR
 ```
 
 - **Hereketlendiriji:** TinyASR (içine alnan, GPL-3.0-or-later). Her tanama üçin takyk bir dil; "auto" ilki dil kesgitlemäni işledýär.
@@ -125,3 +125,20 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE)-e serediň). TinyASR kody we modeller
 [CONTRIBUTING.md](../../CONTRIBUTING.md)-e serediň. 73 diliň islendigi üçin terjime gowulandyrmalary örän hoş garşylanýar; platforma talaplary belliklenen synag subutnamasyny talap edýär (kompilirlenen / birlik / integrasiýa / emulýator / fiziki).
 
 _Bu ilkin/maşyn terjimesidir; gowulandyrmalar hoş garşylanýar._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

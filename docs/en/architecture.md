@@ -6,10 +6,11 @@
   manager, audio pipeline (resample/mono/ring buffer), VAD/end-of-utterance,
   text post-processing (dictionary, fa/en punctuation spacing), storage
   (settings/history, local only), platform traits.
-- **Desktop + mobile shell: Tauri 2** with one React + TypeScript UI
-  (fa/en, RTL). Tauri gives small installers (system WebView), tray,
-  global-shortcut, autostart and clipboard plugins on desktop, and
-  Android/iOS targets from the same codebase.
+- **Desktop shell: Tauri 2** with a React + TypeScript UI (RTL-aware,
+  all-73-language picker). Tauri gives small installers (system
+  WebView), tray, global-shortcut and clipboard plugins on desktop.
+  Mobile shells are native (Kotlin Android, Swift iOS) over the Rust
+  FFI, because the keyboards need platform IME/extension APIs.
 - **Native bridges where Tauri cannot go**:
   - Android: Kotlin `InputMethodService` keyboard + foreground service,
     calling the Rust core through JNI/UniFFI-style bindings.
@@ -53,4 +54,5 @@
 3. Tauri desktop (Linux first: Arch is the maintainer's system).
 4. Android app + IME.
 5. iOS app + keyboard extension.
-6. CI matrix, packaging, release automation, docs fa/en throughout.
+6. CI matrix, packaging, release automation, docs in English and
+   Persian maintained, other languages preliminary/machine-translated.

@@ -27,7 +27,7 @@
 
 ---
 
-AvaType-ը անվճար, բաց կոդով, **առաջնահերթությամբ առանց ինտերնետի աշխատող ձայնային տպագրության** հավելված է Linux-ի, Windows-ի, macOS-ի, Android-ի և iOS-ի համար, որը սնուցվում է Telegram-ի [TinyASR](https://github.com/dkaraush/tinyasr) INT4 մոդելներով։ Ընտրեք ձեր լեզուն, մեկ անգամ ներբեռնեք դրա մոդելների փաթեթը (**~36 MB**, SHA-256-ով ստուգված) և թելադրեք ամենուր՝ առանց ինտերնետի, առանց հաշվի և առանց հետևման։ Պարսկերենը և անգլերենը տրամադրվում են մեկ համակցված փաթեթով և առաջնակարգ են՝ RTL-ի լիարժեք աջակցությամբ։
+AvaType-ը անվճար, բաց կոդով, **առաջնահերթությամբ առանց ինտերնետի աշխատող ձայնային տպագրության** հավելված է Linux-ի, Windows-ի, macOS-ի, Android-ի և iOS-ի համար, որը սնուցվում է Telegram-ի [TinyASR](https://github.com/dkaraush/tinyasr) INT4 մոդելներով։ Ընտրեք ձեր լեզուն, մեկ անգամ ներբեռնեք դրա մոդելների փաթեթը (**36.6–46.3 MB**, SHA-256-ով ստուգված) և թելադրեք ամենուր՝ առանց ինտերնետի, առանց հաշվի և առանց հետևման։ Պարսկերենը և անգլերենը տրամադրվում են մեկ համակցված փաթեթով և առաջնակարգ են՝ RTL-ի լիարժեք աջակցությամբ։
 
 ## ✨ Հիմնական առավելությունները
 
@@ -54,7 +54,7 @@ TinyASR-ի վերին հոսքի համեմատական չափումները (ո
 
 ## 🖥️ Հարթակներ և կարգավիճակ
 
-Վաղ մշակում (0.1.0, չթողարկված)։ Թեստային ապացույցները պիտակավորված են ազնվորեն — կոմպիլյացվածը նույնը չէ, ինչ ֆիզիկապես թեստավորվածը։
+Վաղ մշակում (0.2.0, չթողարկված)։ Թեստային ապացույցները պիտակավորված են ազնվորեն — կոմպիլյացվածը նույնը չէ, ինչ ֆիզիկապես թեստավորվածը։
 
 | Մաս | Վիճակ |
 |---|---|
@@ -77,7 +77,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>հոսքային + վերջնական անցում"]
     ASR --> Text["Կետադրություն · ժամանակային նշումներ<br/>բառարան · նորմալացում"]
     Text --> Out["⌨️ Տեղադրել ցանկացած հավելվածում"]
-    Models["📦 Մոդելների փաթեթ ~36 MB<br/>ամրագրված + SHA-256"] -.-> ASR
+    Models["📦 Մոդելների փաթեթ 36.6–46.3 MB<br/>ամրագրված + SHA-256"] -.-> ASR
 ```
 
 - **Շարժիչ.** TinyASR (ներկառուցված, GPL-3.0-or-later)։ Ճշգրտորեն մեկ լեզու յուրաքանչյուր ճանաչման համար; «auto»-ն նախ գործարկում է լեզվի նույնականացումը։
@@ -127,3 +127,20 @@ GPL-3.0-or-later (տես [LICENSE](../../LICENSE))։ TinyASR-ի կոդը և մո
 Տես [CONTRIBUTING.md](../../CONTRIBUTING.md)։ 73 լեզուներից ցանկացածի թարգմանության բարելավումները շատ ողջունելի են; հարթակների մասին պնդումները պահանջում են պիտակավորված թեստային ապացույցներ (կոմպիլյացված / միավորային / ինտեգրման / էմուլյատոր / ֆիզիկական)։
 
 *Սա նախնական/մեքենայական թարգմանություն է, և դրա բարելավումը ողջունվում է։*
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

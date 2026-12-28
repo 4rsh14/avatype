@@ -25,7 +25,7 @@
 
 ---
 
-AvaType on ilmainen, avoimen lähdekoodin, **offline-ensin-periaatteella toimiva äänikirjoitussovellus** Linuxille, Windowsille, macOSille, Androidille ja iOSille, ja sen voimanlähteenä ovat Telegramin [TinyASR](https://github.com/dkaraush/tinyasr) INT4 -mallit. Valitse kielesi, lataa sen mallipaketti kerran (**~36 MB**, SHA-256-tarkistettu), ja sanele missä tahansa — ilman internetiä, ilman tiliä ja ilman seurantaa. Persia ja englanti toimitetaan yhdessä yhdistetyssä paketissa ja ovat ensiluokkaisia, täydellä RTL-tuella.
+AvaType on ilmainen, avoimen lähdekoodin, **offline-ensin-periaatteella toimiva äänikirjoitussovellus** Linuxille, Windowsille, macOSille, Androidille ja iOSille, ja sen voimanlähteenä ovat Telegramin [TinyASR](https://github.com/dkaraush/tinyasr) INT4 -mallit. Valitse kielesi, lataa sen mallipaketti kerran (**36.6–46.3 MB**, SHA-256-tarkistettu), ja sanele missä tahansa — ilman internetiä, ilman tiliä ja ilman seurantaa. Persia ja englanti toimitetaan yhdessä yhdistetyssä paketissa ja ovat ensiluokkaisia, täydellä RTL-tuella.
 
 ## ✨ Kohokohdat
 
@@ -52,7 +52,7 @@ TinyASR:n ylävirran vertailuarvot (eivät meidän): persian FLEURS WER 5,5, eng
 
 ## 🖥️ Alustat ja tila
 
-Varhainen kehitys (0.1.0, julkaisematon). Testinäyttö merkitään rehellisesti — käännetty ei ole sama asia kuin fyysisesti testattu.
+Varhainen kehitys (0.2.0, julkaisematon). Testinäyttö merkitään rehellisesti — käännetty ei ole sama asia kuin fyysisesti testattu.
 
 | Osa | Tila |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>suoratoisto + lopullinen vaihe"]
     ASR --> Text["Välimerkit · aikaleimat<br/>sanakirja · normalisointi"]
     Text --> Out["⌨️ Lisää mihin tahansa sovellukseen"]
-    Models["📦 Mallipaketti ~36 MB<br/>kiinnitetty + SHA-256"] -.-> ASR
+    Models["📦 Mallipaketti 36.6–46.3 MB<br/>kiinnitetty + SHA-256"] -.-> ASR
 ```
 
 - **Moottori:** TinyASR (sisällytetty, GPL-3.0-or-later). Tarkalleen yksi kieli tunnistusta kohden; "auto" ajaa kielentunnistuksen ensin.
@@ -125,3 +125,20 @@ GPL-3.0-or-later (katso [LICENSE](../../LICENSE)). TinyASR:n koodi ja mallit ova
 Katso [CONTRIBUTING.md](../../CONTRIBUTING.md). Käännösparannukset mihin tahansa 73 kielestä ovat erittäin tervetulleita; alustaväitteet tarvitsevat merkittyä testinäyttöä (käännetty / yksikkö / integraatio / emulaattori / fyysinen).
 
 _Tämä on alustava/konekäännös, ja parannukset ovat tervetulleita._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

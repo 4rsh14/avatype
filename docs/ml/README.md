@@ -25,7 +25,7 @@
 
 ---
 
-AvaType എന്നത് Linux, Windows, macOS, Android, iOS എന്നിവയ്ക്കുള്ള സൗജന്യവും ഓപ്പൺ സോഴ്‌സുമായ **ഓഫ്‌ലൈൻ-ആദ്യം വോയ്‌സ് ടൈപ്പിംഗ്** ആപ്പാണ്; ഇത് Telegram-ന്റെ [TinyASR](https://github.com/dkaraush/tinyasr) INT4 മോഡലുകളാണ് ഉപയോഗിക്കുന്നത്. നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക, അതിന്റെ മോഡൽ പാക്ക് ഒരിക്കൽ ഡൗൺലോഡ് ചെയ്യുക (**~36 MB**, SHA-256 ഉപയോഗിച്ച് പരിശോധിച്ചത്), എവിടെയും ഡിക്ടേറ്റ് ചെയ്യുക — ഇന്റർനെറ്റ് ഇല്ലാതെ, അക്കൗണ്ട് ഇല്ലാതെ, ട്രാക്കിംഗ് ഇല്ലാതെ. പേർഷ്യനും ഇംഗ്ലീഷും ഒറ്റ സംയുക്ത പാക്കിലാണ് വരുന്നത്, പൂർണ്ണ RTL പിന്തുണയോടെ അവയ്ക്ക് പ്രഥമ പരിഗണനയുണ്ട്.
+AvaType എന്നത് Linux, Windows, macOS, Android, iOS എന്നിവയ്ക്കുള്ള സൗജന്യവും ഓപ്പൺ സോഴ്‌സുമായ **ഓഫ്‌ലൈൻ-ആദ്യം വോയ്‌സ് ടൈപ്പിംഗ്** ആപ്പാണ്; ഇത് Telegram-ന്റെ [TinyASR](https://github.com/dkaraush/tinyasr) INT4 മോഡലുകളാണ് ഉപയോഗിക്കുന്നത്. നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക, അതിന്റെ മോഡൽ പാക്ക് ഒരിക്കൽ ഡൗൺലോഡ് ചെയ്യുക (**36.6–46.3 MB**, SHA-256 ഉപയോഗിച്ച് പരിശോധിച്ചത്), എവിടെയും ഡിക്ടേറ്റ് ചെയ്യുക — ഇന്റർനെറ്റ് ഇല്ലാതെ, അക്കൗണ്ട് ഇല്ലാതെ, ട്രാക്കിംഗ് ഇല്ലാതെ. പേർഷ്യനും ഇംഗ്ലീഷും ഒറ്റ സംയുക്ത പാക്കിലാണ് വരുന്നത്, പൂർണ്ണ RTL പിന്തുണയോടെ അവയ്ക്ക് പ്രഥമ പരിഗണനയുണ്ട്.
 
 ## ✨ പ്രധാന സവിശേഷതകൾ
 
@@ -52,7 +52,7 @@ Linux x86_64, സിന്തറ്റിക് ശുദ്ധമായ സം�
 
 ## 🖥️ പ്ലാറ്റ്‌ഫോമുകളും നിലയും
 
-ആദ്യകാല വികസനം (0.1.0, ഇതുവരെ പുറത്തിറങ്ങിയിട്ടില്ല). പരിശോധനാ തെളിവുകൾ സത്യസന്ധമായി അടയാളപ്പെടുത്തിയിരിക്കുന്നു — കംപൈൽ ചെയ്തത് ഭൗതികമായി പരിശോധിച്ചതിന് തുല്യമല്ല.
+ആദ്യകാല വികസനം (0.2.0, ഇതുവരെ പുറത്തിറങ്ങിയിട്ടില്ല). പരിശോധനാ തെളിവുകൾ സത്യസന്ധമായി അടയാളപ്പെടുത്തിയിരിക്കുന്നു — കംപൈൽ ചെയ്തത് ഭൗതികമായി പരിശോധിച്ചതിന് തുല്യമല്ല.
 
 | ഭാഗം | നില |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>സ്ട്രീമിംഗ് + അന്തിമ പാസ്"]
     ASR --> Text["വിരാമചിഹ്നം · ടൈംസ്റ്റാമ്പുകൾ<br/>നിഘണ്ടു · നോർമലൈസേഷൻ"]
     Text --> Out["⌨️ ഏത് ആപ്പിലും ചേർക്കുക"]
-    Models["📦 മോഡൽ പാക്ക് ~36 MB<br/>പിൻ ചെയ്തതും SHA-256 ഉള്ളതും"] -.-> ASR
+    Models["📦 മോഡൽ പാക്ക് 36.6–46.3 MB<br/>പിൻ ചെയ്തതും SHA-256 ഉള്ളതും"] -.-> ASR
 ```
 
 - **എഞ്ചിൻ:** TinyASR (വെൻഡർ ചെയ്തത്, GPL-3.0-or-later). ഓരോ തിരിച്ചറിയലിനും കൃത്യമായി ഒരു ഭാഷ; "auto" ആദ്യം ഭാഷാ തിരിച്ചറിയൽ നടത്തുന്നു.
@@ -129,3 +129,20 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE) കാണുക). TinyASR കോഡ�
 ---
 
 _ഈ വിവർത്തനം പ്രാഥമികവും യന്ത്രവിവർത്തനവുമാണ്; ഇത് മെച്ചപ്പെടുത്താനുള്ള സംഭാവനകൾ സ്വാഗതം ചെയ്യുന്നു._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

@@ -25,7 +25,7 @@
 
 ---
 
-AvaType ແມ່ນແອັບ**ການພິມດ້ວຍສຽງແບບອອບລາຍເປັນຫຼັກ**ທີ່ຟຣີ ແລະ ເປີດແຫຼ່ງທີ່ມາ ສຳລັບ Linux, Windows, macOS, Android ແລະ iOS, ຂັບເຄື່ອນໂດຍໂມເດລ [TinyASR](https://github.com/dkaraush/tinyasr) INT4 ຂອງ Telegram. ເລືອກພາສາຂອງທ່ານ, ດາວໂຫລດຊຸດໂມເດລຂອງມັນຄັ້ງດຽວ (**~36 MB**, ກວດສອບດ້ວຍ SHA-256), ແລ້ວເວົ້າເພື່ອພິມໄດ້ທຸກບ່ອນ — ໂດຍບໍ່ມີອິນເຕີເນັດ, ບໍ່ມີບັນຊີ ແລະ ບໍ່ມີການຕິດຕາມ. ພາສາເປີເຊຍ ແລະ ພາສາອັງກິດມາໃນຊຸດລວມດຽວກັນ ແລະ ເປັນພາສາຫຼັກ, ພ້ອມການຮອງຮັບ RTL ຢ່າງເຕັມຮູບແບບ.
+AvaType ແມ່ນແອັບ**ການພິມດ້ວຍສຽງແບບອອບລາຍເປັນຫຼັກ**ທີ່ຟຣີ ແລະ ເປີດແຫຼ່ງທີ່ມາ ສຳລັບ Linux, Windows, macOS, Android ແລະ iOS, ຂັບເຄື່ອນໂດຍໂມເດລ [TinyASR](https://github.com/dkaraush/tinyasr) INT4 ຂອງ Telegram. ເລືອກພາສາຂອງທ່ານ, ດາວໂຫລດຊຸດໂມເດລຂອງມັນຄັ້ງດຽວ (**36.6–46.3 MB**, ກວດສອບດ້ວຍ SHA-256), ແລ້ວເວົ້າເພື່ອພິມໄດ້ທຸກບ່ອນ — ໂດຍບໍ່ມີອິນເຕີເນັດ, ບໍ່ມີບັນຊີ ແລະ ບໍ່ມີການຕິດຕາມ. ພາສາເປີເຊຍ ແລະ ພາສາອັງກິດມາໃນຊຸດລວມດຽວກັນ ແລະ ເປັນພາສາຫຼັກ, ພ້ອມການຮອງຮັບ RTL ຢ່າງເຕັມຮູບແບບ.
 
 ## ✨ ຈຸດເດັ່ນ
 
@@ -52,7 +52,7 @@ Linux x86_64, ສຽງເວົ້າສັງເຄາະທີ່ສະອາ
 
 ## 🖥️ ແພລດຟອມ ແລະ ສະຖານະ
 
-ການພັດທະນາເບື້ອງຕົ້ນ (0.1.0, ຍັງບໍ່ທັນເປີດຕົວ). ຫຼັກຖານການທົດສອບຖືກຕິດປ້າຍຢ່າງຊື່ສັດ — ການຄອມໄພລ໌ຜ່ານ ບໍ່ໄດ້ໝາຍຄວາມວ່າທົດສອບທາງກາຍະພາບແລ້ວ.
+ການພັດທະນາເບື້ອງຕົ້ນ (0.2.0, ຍັງບໍ່ທັນເປີດຕົວ). ຫຼັກຖານການທົດສອບຖືກຕິດປ້າຍຢ່າງຊື່ສັດ — ການຄອມໄພລ໌ຜ່ານ ບໍ່ໄດ້ໝາຍຄວາມວ່າທົດສອບທາງກາຍະພາບແລ້ວ.
 
 | ສ່ວນປະກອບ | ສະຖານະ |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>streaming + final pass"]
     ASR --> Text["Punctuation · timestamps<br/>dictionary · normalization"]
     Text --> Out["⌨️ Insert into any app"]
-    Models["📦 Model pack ~36 MB<br/>pinned + SHA-256"] -.-> ASR
+    Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
 - **ເຄື່ອງຈັກ:** TinyASR (vendored, GPL-3.0-or-later). ໜຶ່ງພາສາຕໍ່ການຮັບຮູ້ໜຶ່ງຄັ້ງເທົ່ານັ້ນ; "auto" ຈະແລ່ນການລະບຸພາສາກ່ອນ.
@@ -125,3 +125,20 @@ GPL-3.0-or-later (ເບິ່ງ [LICENSE](../../LICENSE)). ໂຄ້ດ ແລ
 ເບິ່ງ [CONTRIBUTING.md](../../CONTRIBUTING.md). ການປັບປຸງການແປສຳລັບພາສາໃດໜຶ່ງໃນທັງ 73 ພາສາແມ່ນຍິນດີຕ້ອນຮັບຫຼາຍ; ການອ້າງກ່ຽວກັບແພລດຟອມຕ້ອງການຫຼັກຖານການທົດສອບທີ່ຕິດປ້າຍ (compiled / unit / integration / emulator / physical).
 
 _ການແປນີ້ແມ່ນແປເບື້ອງຕົ້ນ/ໂດຍເຄື່ອງ ແລະ ການປັບປຸງມັນແມ່ນຍິນດີຕ້ອນຮັບ_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

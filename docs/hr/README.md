@@ -29,7 +29,7 @@ AvaType je besplatna aplikacija otvorenog koda za **glasovno tipkanje s
 prvenstveno izvanmrežnim radom** za Linux, Windows, macOS, Android i iOS,
 koju pokreću Telegramovi INT4 modeli
 [TinyASR](https://github.com/dkaraush/tinyasr). Odaberite svoj jezik,
-jednokratno preuzmite njegov paket modela (**~36 MB**, provjereno
+jednokratno preuzmite njegov paket modela (**36.6–46.3 MB**, provjereno
 SHA-256 zbrojem) i diktirajte bilo gdje — bez interneta, bez računa i
 bez praćenja. Perzijski i engleski dolaze u jednom zajedničkom paketu i
 imaju prvorazrednu podršku, s punom podrškom za RTL.
@@ -73,7 +73,7 @@ engleski FLEURS WER 7,8. Pojedinosti:
 
 ## 🖥️ Platforme i status
 
-Rani razvoj (0.1.0, još nije objavljeno). Dokazi o testiranju označeni
+Rani razvoj (0.2.0, još nije objavljeno). Dokazi o testiranju označeni
 su pošteno — kompilirano nije isto što i fizički testirano.
 
 | Dio | Stanje |
@@ -97,7 +97,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>strujanje + završni prolaz"]
     ASR --> Text["Interpunkcija · vremenske oznake<br/>rječnik · normalizacija"]
     Text --> Out["⌨️ Umetni u bilo koju aplikaciju"]
-    Models["📦 Paket modela ~36 MB<br/>pričvršćen + SHA-256"] -.-> ASR
+    Models["📦 Paket modela 36.6–46.3 MB<br/>pričvršćen + SHA-256"] -.-> ASR
 ```
 
 - **Mehanizam:** TinyASR (uključen u repozitorij, GPL-3.0-or-later).
@@ -174,3 +174,20 @@ zahtijevaju označene dokaze o testiranju (kompilirano / jedinično /
 integracijsko / emulator / fizički uređaj).
 
 _Ovo je početni/strojni prijevod; poboljšanja su dobrodošla._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

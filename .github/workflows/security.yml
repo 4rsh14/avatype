@@ -5,10 +5,14 @@ on:
   pull_request:
   schedule:
     - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 concurrency:
   group: security-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   audit:
@@ -20,24 +24,50 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          # RUSTSEC-2025-0134: rustls-pemfile unmaintained (transitive
-          # via ureq/rustls-native-certs), no fixed upgrade; warning only.
+          # Narrow, documented exception: RUSTSEC-2025-0134 is an
+          # unmaintained-crate warning for rustls-pemfile, pulled in
+          # transitively via ureq/rustls-native-certs; there is no
+          # fixed rustls-pemfile release to upgrade to. This ignores
+          # ONLY that advisory; every other advisory still fails.
+          # Follow-up (core team): replace the ureq TLS stack or the
+          # rustls-pemfile dependency path, then remove this ignore.
+          # Re-review at every release until then.
           ignore: RUSTSEC-2025-0134
+      # Fail-closed: if cargo-license cannot be installed or run, or a
+      # dependency licence is unknown/incompatible, this job FAILS.
+      # There is deliberately no `|| true` or skip path here.
       - name: Licence check (GPL-3.0-or-later compatibility)
         run: |
-          cargo install cargo-license --locked || true
-          cargo license --json > licenses.json || true
+          cargo install cargo-license --locked
+          cargo license --json > licenses-workspace.json
+          cargo license --json --manifest-path apps/desktop/src-tauri/Cargo.toml > licenses-desktop.json
           python3 - <<'PY'
           import json, sys
-          try:
-              data = json.load(open("licenses.json"))
-          except Exception:
-              print("cargo-license unavailable; skipping (manual NOTICE review)")
-              sys.exit(0)
-          bad = [d for d in data if d.get("license") and "GPL-2.0-only" in d["license"]]
-          for d in data:
-              print(d["name"], d.get("license"))
-          assert not bad, f"GPL-2.0-only deps are incompatible: {bad}"
+          DENIED = ("GPL-2.0-only", "AGPL", "SSPL", "BUSL", "CC-BY-NC",
+                    "Proprietary", "UNLICENSED")
+          problems = []
+          for path in ("licenses-workspace.json", "licenses-desktop.json"):
+              with open(path) as fh:
+                  data = json.load(fh)
+              if not data:
+                  problems.append(f"{path}: empty licence report")
+              for dep in data:
+                  lic = dep.get("license")
+                  print(path, dep["name"], dep.get("version"), lic)
+                  if not lic or lic.strip().upper() in ("UNKNOWN", "NONE"):
+                      problems.append(
+                          f"{dep['name']}: unknown licence (fail-closed; "
+                          "review manually and update NOTICE if compatible)")
+                  elif any(d in lic for d in DENIED):
+                      problems.append(
+                          f"{dep['name']}: licence {lic!r} is incompatible "
+                          "with GPL-3.0-or-later distribution")
+          if problems:
+              print("\nlicence check FAILED:", file=sys.stderr)
+              for p in problems:
+                  print(f"  - {p}", file=sys.stderr)
+              sys.exit(1)
+          print("licence check ok")
           PY
       - name: No secrets in tree
         run: |

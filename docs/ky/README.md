@@ -25,7 +25,7 @@
 
 ---
 
-AvaType — Linux, Windows, macOS, Android жана iOS үчүн Telegram-дын [TinyASR](https://github.com/dkaraush/tinyasr) INT4 моделдерине негизделген акысыз, ачык баштапкы кодтуу, **офлайнга артыкчылык берген үн менен жазуу** тиркемеси. Тилиңизди тандаңыз, анын модель пакетин бир жолу жүктөп алыңыз (**~36 MB**, SHA-256 текшерилген) жана каалаган жерде диктовка кылыңыз — интернетсиз, аккаунтсуз жана көзөмөлсүз. Фарсы жана англис тилдери бир бириктирилген пакетте жеткирилет жана артыкчылыкка ээ, толук RTL колдоосу менен.
+AvaType — Linux, Windows, macOS, Android жана iOS үчүн Telegram-дын [TinyASR](https://github.com/dkaraush/tinyasr) INT4 моделдерине негизделген акысыз, ачык баштапкы кодтуу, **офлайнга артыкчылык берген үн менен жазуу** тиркемеси. Тилиңизди тандаңыз, анын модель пакетин бир жолу жүктөп алыңыз (**36.6–46.3 MB**, SHA-256 текшерилген) жана каалаган жерде диктовка кылыңыз — интернетсиз, аккаунтсуз жана көзөмөлсүз. Фарсы жана англис тилдери бир бириктирилген пакетте жеткирилет жана артыкчылыкка ээ, толук RTL колдоосу менен.
 
 ## ✨ Негизги мүмкүнчүлүктөр
 
@@ -52,7 +52,7 @@ TinyASR-дын жогорку агым бенчмарктары (биздики 
 
 ## 🖥️ Платформалар жана абал
 
-Эрте иштеп чыгуу (0.1.0, чыгарыла элек). Тест далилдери чынчыл белгиленет — компиляция физикалык тесттөө менен бирдей эмес.
+Эрте иштеп чыгуу (0.2.0, чыгарыла элек). Тест далилдери чынчыл белгиленет — компиляция физикалык тесттөө менен бирдей эмес.
 
 | Бөлүк | Абал |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>агым + акыркы өтүү"]
     ASR --> Text["Тыныш белгилери · убакыт белгилери<br/>сөздүк · нормалоо"]
     Text --> Out["⌨️ Каалаган тиркемеге киргизүү"]
-    Models["📦 Модель пакети ~36 MB<br/>бекитилген + SHA-256"] -.-> ASR
+    Models["📦 Модель пакети 36.6–46.3 MB<br/>бекитилген + SHA-256"] -.-> ASR
 ```
 
 - **Кыймылдаткыч:** TinyASR (киргизилген, GPL-3.0-or-later). Ар бир таанууга так бир тил; «auto» алгач тилди аныктоону ишке киргизет.
@@ -125,3 +125,20 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE) караңыз). TinyASR коду ж�
 [CONTRIBUTING.md](../../CONTRIBUTING.md) караңыз. 73 тилдин каалаганы үчүн котормону жакшыртуу абдан кош келиңиз; платформа билдирүүлөрүнө белгиленген тест далилдери керек (компиляцияланган / бирдик / интеграция / эмулятор / физикалык).
 
 _Бул баштапкы/машиналык котормо жана аны жакшыртуу кош келиңиз._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

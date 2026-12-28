@@ -25,7 +25,7 @@
 
 ---
 
-AvaType تطبيق **كتابة صوتية مجاني ومفتوح المصدر يعمل دون اتصال أولًا** لأنظمة Linux وWindows وmacOS وAndroid وiOS، يعمل بنماذج TinyASR INT4 من Telegram. اختر لغتك، ونزّل حزمة نموذجها مرة واحدة (**~36 MB**، مُتحقق منها بـSHA-256)، وأملِ في أي مكان — دون إنترنت ودون حساب ودون تتبّع. الفارسية والإنجليزية تأتيان في حزمة واحدة مجمّعة وهما من الدرجة الأولى، مع دعم كامل للكتابة من اليمين إلى اليسار.
+AvaType تطبيق **كتابة صوتية مجاني ومفتوح المصدر يعمل دون اتصال أولًا** لأنظمة Linux وWindows وmacOS وAndroid وiOS، يعمل بنماذج TinyASR INT4 من Telegram. اختر لغتك، ونزّل حزمة نموذجها مرة واحدة (**36.6–46.3 MB**، مُتحقق منها بـSHA-256)، وأملِ في أي مكان — دون إنترنت ودون حساب ودون تتبّع. الفارسية والإنجليزية تأتيان في حزمة واحدة مجمّعة وهما من الدرجة الأولى، مع دعم كامل للكتابة من اليمين إلى اليسار.
 
 ## ✨ أبرز المزايا
 
@@ -52,7 +52,7 @@ Linux x86_64، كلام اصطناعي نظيف (دقة الميكروفون ا�
 
 ## 🖥️ المنصات والحالة
 
-تطوير مبكر (0.1.0، غير مُصدر). أدلة الاختبار مُوسومة بصدق — التجميع ليس كالاختبار الفعلي.
+تطوير مبكر (0.2.0، غير مُصدر). أدلة الاختبار مُوسومة بصدق — التجميع ليس كالاختبار الفعلي.
 
 | الجزء | الحالة |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>تدفق + تمرير أخير"]
     ASR --> Text["ترقيم · طوابع زمنية<br/>قاموس · تطبيع"]
     Text --> Out["⌨️ إدراج في أي تطبيق"]
-    Models["📦 حزمة نموذج ~36 MB<br/>مثبّتة + SHA-256"] -.-> ASR
+    Models["📦 حزمة نموذج 36.6–46.3 MB<br/>مثبّتة + SHA-256"] -.-> ASR
 ```
 
 - **المحرك:** TinyASR (مضمّن، GPL-3.0-or-later). لغة واحدة بالضبط لكل تعرّف؛ و"auto" يشغّل تحديد اللغة أولًا.
@@ -125,3 +125,20 @@ GPL-3.0-or-later (انظر [LICENSE](../../LICENSE)). كود TinyASR ونماذ�
 انظر [CONTRIBUTING.md](../../CONTRIBUTING.md). تحسينات الترجمة لأي من اللغات الـ73 مرحّب بها جدًا؛ وادعاءات المنصات تحتاج أدلة اختبار موسومة (مُجمّع / وحدة / تكامل / محاكاة / فعلي).
 
 _هذه ترجمة أولية/آلية؛ تحسينها مرحّب به._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

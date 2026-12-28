@@ -25,7 +25,7 @@
 
 ---
 
-AvaType គឺជាកម្មវិធី**វាយអក្សរដោយសំឡេងក្រៅបណ្តាញជាចម្បង (offline-first)** ដែលឥតគិតថ្លៃ និងប្រភពបើកចំហ សម្រាប់ Linux, Windows, macOS, Android និង iOS ដោយប្រើម៉ូដែល INT4 របស់ [TinyASR](https://github.com/dkaraush/tinyasr) ពី Telegram។ ជ្រើសរើសភាសារបស់អ្នក ទាញយកកញ្ចប់ម៉ូដែលរបស់វាតែម្តង (**~36 MB** បានផ្ទៀងផ្ទាត់ដោយ SHA-256) ហើយនិយាយបញ្ចូលអត្ថបទនៅគ្រប់ទីកន្លែង — ដោយគ្មានអ៊ីនធឺណិត គ្មានគណនី និងគ្មានការតាមដាន។ ភាសាពែរ្ស (Persian) និងភាសាអង់គ្លេសត្រូវបានផ្តល់ជូនក្នុងកញ្ចប់រួមតែមួយ ហើយជាភាសាចម្បង ដោយមានការគាំទ្រ RTL ពេញលេញ។
+AvaType គឺជាកម្មវិធី**វាយអក្សរដោយសំឡេងក្រៅបណ្តាញជាចម្បង (offline-first)** ដែលឥតគិតថ្លៃ និងប្រភពបើកចំហ សម្រាប់ Linux, Windows, macOS, Android និង iOS ដោយប្រើម៉ូដែល INT4 របស់ [TinyASR](https://github.com/dkaraush/tinyasr) ពី Telegram។ ជ្រើសរើសភាសារបស់អ្នក ទាញយកកញ្ចប់ម៉ូដែលរបស់វាតែម្តង (**36.6–46.3 MB** បានផ្ទៀងផ្ទាត់ដោយ SHA-256) ហើយនិយាយបញ្ចូលអត្ថបទនៅគ្រប់ទីកន្លែង — ដោយគ្មានអ៊ីនធឺណិត គ្មានគណនី និងគ្មានការតាមដាន។ ភាសាពែរ្ស (Persian) និងភាសាអង់គ្លេសត្រូវបានផ្តល់ជូនក្នុងកញ្ចប់រួមតែមួយ ហើយជាភាសាចម្បង ដោយមានការគាំទ្រ RTL ពេញលេញ។
 
 ## ✨ ចំណុចលេចធ្លោ
 
@@ -52,7 +52,7 @@ Linux x86_64, សំឡេងសំយោគស្អាត (ភាពត្រ�
 
 ## 🖥️ វេទិកា និងស្ថានភាព
 
-ការអភិវឌ្ឍដំបូង (0.1.0 មិនទាន់ចេញផ្សាយ)។ ភស្តុតាងនៃការធ្វើតេស្តត្រូវបានដាក់ស្លាកដោយស្មោះត្រង់ — ការចងក្រងបាន (compiled) មិនដូចគ្នានឹងការធ្វើតេស្តលើឧបករណ៍ពិតទេ។
+ការអភិវឌ្ឍដំបូង (0.2.0 មិនទាន់ចេញផ្សាយ)។ ភស្តុតាងនៃការធ្វើតេស្តត្រូវបានដាក់ស្លាកដោយស្មោះត្រង់ — ការចងក្រងបាន (compiled) មិនដូចគ្នានឹងការធ្វើតេស្តលើឧបករណ៍ពិតទេ។
 
 | ផ្នែក | ស្ថានភាព |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>លំហូរ + ដំណាក់កាលចុងក្រោយ"]
     ASR --> Text["សញ្ញាវណ្ណយុត្តិ · ត្រាពេលវេលា<br/>វចនានុក្រម · ការធ្វើឱ្យមានស្តង់ដារ"]
     Text --> Out["⌨️ បញ្ចូលទៅក្នុងកម្មវិធីណាមួយ"]
-    Models["📦 កញ្ចប់ម៉ូដែល ~36 MB<br/>បានកំណត់ជាក់លាក់ + SHA-256"] -.-> ASR
+    Models["📦 កញ្ចប់ម៉ូដែល 36.6–46.3 MB<br/>បានកំណត់ជាក់លាក់ + SHA-256"] -.-> ASR
 ```
 
 - **ម៉ាស៊ីន៖** TinyASR (បានបញ្ចូលក្នុងគម្រោង GPL-3.0-or-later)។ ភាសាតែមួយគត់សម្រាប់ការសម្គាល់ម្តងៗ; "auto" ដំណើរការការកំណត់អត្តសញ្ញាណភាសាជាមុនសិន។
@@ -129,3 +129,20 @@ GPL-3.0-or-later (សូមមើល [LICENSE](../../LICENSE))។ កូដ ន�
 [ត្រឡប់ទៅ README ដើម](../../README.md)
 
 _ការបកប្រែនេះគឺជាការបកប្រែដំបូង/ដោយម៉ាស៊ីន ហើយការកែលម្អវាត្រូវបានស្វាគមន៍។_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

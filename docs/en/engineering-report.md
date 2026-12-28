@@ -1,6 +1,6 @@
 # Engineering report — 2026-12-28
 
-Honest state of AvaType 0.1.0 (unreleased). Evidence labels:
+Honest state of AvaType 0.2.0. Evidence labels:
 compiled / unit / integration / emulator / physical.
 
 ## Implemented
@@ -14,8 +14,8 @@ compiled / unit / integration / emulator / physical.
   normalization, custom dictionary with recognition biasing, local
   settings/history, `AsrEngine` trait + TinyASR implementation with
   streaming sessions and language detection.
-- **CLI** (`avatype`): `download-model`, `transcribe` (fa/en/auto),
-  `doctor`. 4.1 MB binary.
+- **CLI** (`avatype`): `download-model`, `languages`, `transcribe`
+  (any of 73 codes / auto), `doctor`. 4.1 MB binary.
 - **Desktop** (Tauri 2 + React/TS, fa RTL + en): mic capture (cpal),
   streaming dictation with live partials, auto language ID, insertion
   with clipboard fallback, tray, Alt+Space global shortcut,
@@ -65,10 +65,9 @@ environments, long recordings and phone thermals are unmeasured.
 
 ## Not yet verified / incomplete
 
-- **GitHub push:** repository `4rsh14/avatype` exists but the Muse
-  GitHub connector currently has read-only access (403 on write);
-  nothing is pushed yet, so CI has never run. First push will be the
-  real compile gate for Windows/macOS/Android/iOS.
+- **CI evidence:** workflows are the compile gate for
+  Windows/macOS/Android/iOS; a green run on the release commit is
+  required before tagging (labelled compiled, not physical).
 - **Android:** not compiled locally (no SDK/NDK in dev environment);
   Kotlin + Gradle + JNI are written against documented APIs. Emulator
   and physical (Galaxy A52s) testing pending.
@@ -81,9 +80,18 @@ environments, long recordings and phone thermals are unmeasured.
 - **Model download over real HTTPS** was not exercised from the dev
   sandbox (egress proxy rejects the HTTP client); the same code path
   is covered by local-server resume tests and seeded-file installs.
-- **HF revision pinning:** manifest pins checksums and `main`
-  revision; pin to a commit SHA before first release.
+- **HF revision pinning:** manifest pins checksums and a Hugging
+  Face commit revision; re-verify on every manifest bump.
 - Branding is a generated placeholder icon; no screenshots yet.
+- **Signing:** without signing secrets, Android release artifacts
+  are unsigned (plus a debug APK), iOS is simulator-only, and
+  desktop bundles are unsigned/unnotarized. Signed Android
+  (keystore secrets) and signed iOS IPA (certificate + app/keyboard
+  profiles + team ID) paths exist in the release workflow but are
+  untested until real secrets are configured.
+- **Language quality:** 73 codes / 38 packs are registered and
+  parity-checked in CI, but measured recognition evidence covers
+  fa/en synthetic speech only; equal quality is not claimed.
 - No store publication (Play/App Store) — by design, needs explicit
   authorization and credentials.
 

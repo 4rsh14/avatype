@@ -25,7 +25,7 @@ Suara Anda tidak pernah meninggalkan perangkat Anda.
 
 ---
 
-AvaType adalah aplikasi **pengetikan suara offline-first** gratis dan sumber terbuka untuk Linux, Windows, macOS, Android, dan iOS, didukung model INT4 [TinyASR](https://github.com/dkaraush/tinyasr) dari Telegram. Pilih bahasa Anda, unduh paket modelnya sekali (**~36 MB**, terverifikasi SHA-256), lalu dikte di mana saja — tanpa internet, tanpa akun, tanpa pelacakan. Bahasa Persia dan Inggris hadir dalam satu paket gabungan dan menjadi kelas utama, dengan dukungan RTL penuh.
+AvaType adalah aplikasi **pengetikan suara offline-first** gratis dan sumber terbuka untuk Linux, Windows, macOS, Android, dan iOS, didukung model INT4 [TinyASR](https://github.com/dkaraush/tinyasr) dari Telegram. Pilih bahasa Anda, unduh paket modelnya sekali (**36.6–46.3 MB**, terverifikasi SHA-256), lalu dikte di mana saja — tanpa internet, tanpa akun, tanpa pelacakan. Bahasa Persia dan Inggris hadir dalam satu paket gabungan dan menjadi kelas utama, dengan dukungan RTL penuh.
 
 ## ✨ Sorotan
 
@@ -52,7 +52,7 @@ Benchmark TinyASR hulu (bukan milik kami): Persia FLEURS WER 5,5, Inggris FLEURS
 
 ## 🖥️ Platform & status
 
-Pengembangan awal (0.1.0, belum dirilis). Bukti tes diberi label dengan jujur — terkompilasi tidak sama dengan teruji secara fisik.
+Pengembangan awal (0.2.0, belum dirilis). Bukti tes diberi label dengan jujur — terkompilasi tidak sama dengan teruji secara fisik.
 
 | Bagian | Keadaan |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>streaming + putaran akhir"]
     ASR --> Text["Tanda baca · cap waktu<br/>kamus · normalisasi"]
     Text --> Out["⌨️ Sisipkan ke aplikasi apa pun"]
-    Models["📦 Paket model ~36 MB<br/>terpin + SHA-256"] -.-> ASR
+    Models["📦 Paket model 36.6–46.3 MB<br/>terpin + SHA-256"] -.-> ASR
 ```
 
 - **Mesin:** TinyASR (tervendor, GPL-3.0-or-later). Tepat satu bahasa per pengenalan; "auto" menjalankan identifikasi bahasa terlebih dahulu.
@@ -127,3 +127,20 @@ Lihat [CONTRIBUTING.md](../../CONTRIBUTING.md). Perbaikan terjemahan untuk 73 ba
 _Terjemahan ini adalah terjemahan awal/mesin; kontribusi untuk memperbaikinya sangat diterima._
 
 _Terjemahan ini adalah terjemahan awal/mesin; kontribusi untuk memperbaikinya sangat diterima._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

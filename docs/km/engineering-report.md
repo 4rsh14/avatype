@@ -1,6 +1,6 @@
 # របាយការណ៍វិស្វកម្ម — 2026-12-28
 
-ស្ថានភាពស្មោះត្រង់របស់ AvaType 0.1.0 (មិនទាន់ចេញផ្សាយ)។ ស្លាកភស្តុតាង៖ compiled / unit / integration / emulator / physical។
+ស្ថានភាពស្មោះត្រង់របស់ AvaType 0.2.0 (មិនទាន់ចេញផ្សាយ)។ ស្លាកភស្តុតាង៖ compiled / unit / integration / emulator / physical។
 
 ## បានអនុវត្ត
 
@@ -58,3 +58,20 @@
 - NOTICE ផ្ទុកការទទួលស្គាល់ Silero VAD (MIT) និង YODAS v3 (CC BY 3.0)។ អាជ្ញាប័ណ្ណការពឹងផ្អែកត្រូវបានពិនិត្យនៅក្នុងលំហូរការងារសុវត្ថិភាព; លទ្ធផល `cargo license` គួរតែត្រូវបានពិនិត្យឡើងវិញតាមការចេញផ្សាយនីមួយៗ។
 
 _ការបកប្រែនេះគឺជាការបកប្រែដំបូង/ដោយម៉ាស៊ីន ហើយការកែលម្អវាត្រូវបានស្វាគមន៍។_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

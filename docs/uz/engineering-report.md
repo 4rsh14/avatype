@@ -1,6 +1,6 @@
 # Muhandislik hisoboti — 2026-12-28
 
-AvaType 0.1.0 ning halol holati (chiqarilmagan). Dalil belgilari: kompilyatsiya qilingan / birlik / integratsiya / emulyator / jismoniy.
+AvaType 0.2.0 ning halol holati (chiqarilmagan). Dalil belgilari: kompilyatsiya qilingan / birlik / integratsiya / emulyator / jismoniy.
 
 ## Amalga oshirilgan
 
@@ -58,3 +58,20 @@ Eslatma: sintetik toza TTS nutqi. Real mikrofon aniqligi, shovqinli muhitlar, uz
 - NOTICE Silero VAD (MIT) va YODAS v3 (CC BY 3.0) mualliflik koʻrsatmalarini oʻz ichiga oladi. Bogʻliqlik litsenziyalari xavfsizlik ish oqimida tekshiriladi; `cargo license` chiqishi har bir relizda koʻrib chiqilishi kerak.
 
 _Bu dastlabki/mashina tarjimasi; uni yaxshilash boʻyicha takliflar mamnuniyat bilan qabul qilinadi._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

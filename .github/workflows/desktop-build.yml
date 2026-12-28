@@ -2,13 +2,16 @@ name: Desktop build
 on:
   push:
     branches: [main, dev]
-    paths: ["apps/desktop/**", "crates/**", "scripts/generate-icon.py", ".cargo/config.toml", ".github/workflows/desktop-build.yml"]
+    paths: ["apps/desktop/**", "crates/**", "scripts/generate-icon.py", "scripts/collect-desktop-artifacts.py", ".cargo/config.toml", ".github/workflows/desktop-build.yml"]
   pull_request:
   workflow_dispatch:
 
 concurrency:
   group: desktop-build-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -22,7 +25,8 @@ jobs:
             label: windows-x86_64
           - os: macos-latest
             label: macos-arm64
-          # macos-13 runners are retired; cross-compile x86_64 on arm64.
+            target: aarch64-apple-darwin
+          # No retired Intel runners: cross-compile x86_64 on macos-latest.
           - os: macos-latest
             label: macos-x86_64
             target: x86_64-apple-darwin
@@ -44,13 +48,13 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Install frontend dependencies
         working-directory: apps/desktop
         run: npm ci
-      - name: Generate icon
+      - name: Generate placeholder icon
         run: python3 scripts/generate-icon.py
       - name: Build app and bundles
         working-directory: apps/desktop
@@ -63,17 +67,28 @@ jobs:
           else
             npx tauri build
           fi
+      # Precise selection: exactly the expected installers for this
+      # label, architecture-checked, bundler helpers (linuxdeploy and
+      # plugins) excluded, canonical unique names, fail on collision.
       - name: Collect artifacts
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          LABEL: ${{ matrix.label }}
         run: |
-          mkdir -p dist-artifacts
-          find apps/desktop/src-tauri/target -type f -path "*/bundle/*" \
-            \( -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" -o -name "*.msi" \
-               -o -name "*.exe" -o -name "*.dmg" -o -name "*.tar.gz" \) \
-            -exec cp {} dist-artifacts/ \; || true
+          VERSION=$(python3 -c "import json; print(json.load(open('apps/desktop/src-tauri/tauri.conf.json'))['version'])")
+          if [ -n "$TARGET" ]; then
+            BUNDLE_ROOT="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+          else
+            BUNDLE_ROOT="apps/desktop/src-tauri/target/release/bundle"
+          fi
+          python3 scripts/collect-desktop-artifacts.py \
+            --bundle-root "$BUNDLE_ROOT" --label "$LABEL" \
+            --version "$VERSION" --out dist-artifacts
           ls -la dist-artifacts
       - uses: actions/upload-artifact@v7
         with:
           name: avatype-${{ matrix.label }}
           path: dist-artifacts/*
           if-no-files-found: error
+          retention-days: 14

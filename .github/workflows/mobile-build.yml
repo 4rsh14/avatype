@@ -10,9 +10,12 @@ concurrency:
   group: mobile-build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   android:
-    name: Android APK/AAB
+    name: Android APK/AAB (unsigned CI build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,21 +39,51 @@ jobs:
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
             -o apps/android/app/src/main/jniLibs \
             build --release -p avatype-ffi --features jni
-      - name: Build APK and AAB
+      # Use the committed Gradle wrapper; never generate one in CI
+      # (a generated wrapper hides a missing/broken committed wrapper).
+      - name: Verify committed Gradle wrapper
         working-directory: apps/android
         run: |
-          gradle wrapper --gradle-version 9.9.4
-          ./gradlew assembleDebug assembleRelease bundleRelease
+          test -x ./gradlew || { echo "::error::apps/android/gradlew missing or not executable; commit the Gradle wrapper"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "::error::gradle-wrapper.jar missing; commit the Gradle wrapper"; exit 1; }
+          ./gradlew --version
+      - name: Build APK and AAB
+        working-directory: apps/android
+        run: ./gradlew assembleDebug assembleRelease bundleRelease
+      # CI artifacts are unsigned (release) / debug-signed (debug) and
+      # are named as such; they are not production builds.
+      - name: Collect artifacts with honest names
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c "import json; print(json.load(open('apps/desktop/src-tauri/tauri.conf.json'))['version'])")
+          mkdir -p dist-artifacts
+          collect() { # src-glob dest-name
+            mapfile -t found < <(compgen -G "$1" || true)
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "::error::expected exactly 1 file matching $1, found ${#found[@]}: ${found[*]:-none}"
+              exit 1
+            fi
+            test -s "${found[0]}"
+            cp "${found[0]}" "dist-artifacts/$2"
+            echo "${found[0]} -> dist-artifacts/$2"
+          }
+          collect "apps/android/app/build/outputs/apk/debug/*.apk" \
+            "AvaType-${VERSION}-android-debug.apk"
+          collect "apps/android/app/build/outputs/apk/release/*.apk" \
+            "AvaType-${VERSION}-android-release-unsigned.apk"
+          collect "apps/android/app/build/outputs/bundle/release/*.aab" \
+            "AvaType-${VERSION}-android-release-unsigned.aab"
+          ls -la dist-artifacts
       - uses: actions/upload-artifact@v7
         with:
-          name: avatype-android
-          path: |
-            apps/android/app/build/outputs/apk/**/*.apk
-            apps/android/app/build/outputs/bundle/**/*.aab
+          name: avatype-android-unsigned
+          path: dist-artifacts/*
           if-no-files-found: error
+          retention-days: 14
 
   ios:
-    name: iOS simulator build
+    name: iOS simulator build (unsigned)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -72,6 +105,30 @@ jobs:
         run: |
           xcodebuild -project AvaType.xcodeproj -scheme AvaType \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/xcodebuild.log | tail -50
           test ${PIPESTATUS[0]} -eq 0
+      # Simulator .app only: labelled simulator, never a device build.
+      - name: Package simulator app
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c "import json; print(json.load(open('apps/desktop/src-tauri/tauri.conf.json'))['version'])")
+          # bash 3.2 on macOS runners: no mapfile.
+          APP_PATH=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name "AvaType.app" -type d)
+          COUNT=$(printf '%s\n' "$APP_PATH" | grep -c . || true)
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::expected exactly 1 AvaType.app, found $COUNT: $APP_PATH"
+            exit 1
+          fi
+          mkdir -p dist-artifacts
+          ditto -c -k --keepParent "$APP_PATH" \
+            "dist-artifacts/AvaType-${VERSION}-ios-simulator.zip"
+          ls -la dist-artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: avatype-ios-simulator
+          path: dist-artifacts/*
+          if-no-files-found: error
+          retention-days: 14
