@@ -110,3 +110,7 @@ jobs:
         run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
       - name: Clippy + compile (Tauri shell)
         run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets --no-deps -- -D warnings
+      # The shell's unit tests were previously compiled by clippy
+      # --all-targets but never executed by any workflow.
+      - name: Test (Tauri shell)
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --release

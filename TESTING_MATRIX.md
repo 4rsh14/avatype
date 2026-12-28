@@ -17,12 +17,12 @@ recognition accuracy is not yet measured (see `benchmarks/README.md`).
 
 | Component | Compiled | Unit | Integration | Emulator / simulator run | Physical |
 |---|---|---|---|---|---|
-| `crates/avatype-core` | CI: ubuntu/windows/macos (`ci.yml` rust job) | 26 `#[test]`s, `cargo test --workspace --release` on all 3 OSes | — (no `tests/` dir) | n/a | manual only |
+| `crates/avatype-core` | CI: ubuntu/windows/macos (`ci.yml` rust job) | 41 `#[test]`s, `cargo test --workspace --release` on all 3 OSes | — (no `tests/` dir) | n/a | manual only |
 | `crates/avatype-cli` | same | **0 tests** | — | n/a | manual only |
-| `crates/avatype-ffi` | same + Android (3 ABIs) + iOS device/sim targets in mobile/release jobs | 11 `#[test]`s (host only; JNI/Swift bridges not exercised) | — | no | manual only |
+| `crates/avatype-ffi` | same + Android (3 ABIs) + iOS device/sim targets in mobile/release jobs | 12 `#[test]`s (host only; JNI/Swift bridges not exercised) | — | no | manual only |
 | `crates/tinyasr` (vendored) | built as workspace member | 35 `#[test]`s run in CI (excluded from fmt/clippy only) | — | n/a | manual only |
 | Desktop frontend (`apps/desktop/src`) | `tsc --noEmit` + `vite build` in CI | **none** (no test runner in `package.json`) | — | n/a | manual only |
-| Tauri shell (`apps/desktop/src-tauri`) | clippy+compile on Linux in CI; full bundles in `desktop-build.yml` (linux/windows/macos-arm64/macos-x86_64-cross) and `release.yml` | 23 `#[test]`s exist but **no workflow runs them** (CI clippy-compiles `--all-targets`; `cargo test --workspace` does not include the shell) | — | n/a | manual only |
+| Tauri shell (`apps/desktop/src-tauri`) | clippy+compile on Linux in CI; full bundles in `desktop-build.yml` (linux/windows/macos-arm64/macos-x86_64-cross) and `release.yml` | 23 `#[test]`s, run in CI `tauri-check` job (Linux) since 0.2.2 | — | n/a | manual only |
 | Android app + IME | `assembleDebug/Release` + `bundleRelease` in CI (minSdk 26, targetSdk 34, compileSdk 36) | **none** (no `test/` or `androidTest/` sources; no lint/test Gradle task in CI) | — | **no emulator job** | maintainer's Galaxy A52s, manual |
 | iOS app + keyboard | unsigned simulator build (`macos-latest`, deployment target iOS 17.0) in CI/release; signed IPA only with secrets | **none** (no XCTest target) | — | build only, **never launched** in CI | none yet |
 
