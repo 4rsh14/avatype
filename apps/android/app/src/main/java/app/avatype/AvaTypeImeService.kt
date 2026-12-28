@@ -3,7 +3,6 @@ package app.avatype
 import android.Manifest
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
-import androidx.core.content.ContextCompat
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +10,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
 /**
