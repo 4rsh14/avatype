@@ -26,7 +26,7 @@ jobs:
       - name: Format (our crates)
         run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -- --check
       - name: Clippy (our crates)
-        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi --all-targets -- -D warnings
+        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi --all-targets --no-deps -- -D warnings
       - name: Version and language parity
         run: |
           python3 scripts/check-versions.py
