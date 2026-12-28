@@ -3,10 +3,12 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- No foreground service: recording is batch dictation capped at
-         120 s and only happens while the activity or IME is visible.
-         Leaving either discards the partial recording, so no
-         FOREGROUND_SERVICE / FOREGROUND_SERVICE_MICROPHONE
+    <!-- No foreground service and no overlay: dictation (live
+         streaming with batch fallback) is capped at 120 s and only
+         happens while the activity or IME is visible; the recording
+         bar is an in-window view. Leaving either discards the
+         partial recording, so no FOREGROUND_SERVICE /
+         FOREGROUND_SERVICE_MICROPHONE / SYSTEM_ALERT_WINDOW
          permission is declared or needed. -->
 
     <application

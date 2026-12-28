@@ -38,6 +38,12 @@ struct AppState {
     download_cancel: Mutex<Option<Arc<AtomicBool>>>,
     push_to_talk: AtomicBool,
     registered_hotkey: Mutex<Option<String>>,
+    /// Current recording-overlay snapshot (for `get_overlay_state`,
+    /// so a late-loading overlay webview never renders blank).
+    overlay: Mutex<OverlaySnapshot>,
+    /// Bumped on every overlay transition; a pending auto-hide only
+    /// fires if its generation is still current.
+    overlay_gen: AtomicU64,
 }
 
 #[derive(Serialize)]
@@ -902,6 +908,228 @@ fn clear_history() -> Result<(), String> {
     storage().clear_history().map_err(|e| e.to_string())
 }
 
+// ---------------------------------------------------- recording overlay
+//
+// A small always-on-top pill (second window, label "overlay", see
+// tauri.conf.json + overlay.html) shown while dictating so hotkey /
+// `--toggle` users get feedback without the main window. It must
+// NEVER steal focus — the insertion target has to keep it — so the
+// window is created `focusable: false`, shown without `set_focus`,
+// and made click-through. Wayland limitation: positioning and
+// focusability are requests the compositor may ignore (clients
+// cannot place windows or guarantee focus policy there); this is
+// documented in the settings hint, never bypassed. On macOS the
+// transparent background needs the private API (not enabled, to
+// stay App-Store eligible), so the pill simply paints its own
+// opaque rounded background everywhere.
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum OverlayState {
+    #[default]
+    Hidden,
+    Recording,
+    Transcribing,
+    Inserted,
+    Copied,
+    Failed,
+    Cancelled,
+}
+
+impl OverlayState {
+    fn as_str(&self) -> &'static str {
+        match self {
+            OverlayState::Hidden => "hidden",
+            OverlayState::Recording => "recording",
+            OverlayState::Transcribing => "transcribing",
+            OverlayState::Inserted => "inserted",
+            OverlayState::Copied => "copied",
+            OverlayState::Failed => "failed",
+            OverlayState::Cancelled => "cancelled",
+        }
+    }
+
+    /// How long a terminal state stays visible before auto-hide.
+    /// `None` = stays until the next transition.
+    fn auto_hide_ms(&self) -> Option<u64> {
+        match self {
+            OverlayState::Inserted | OverlayState::Copied => Some(1200),
+            OverlayState::Failed => Some(2000),
+            OverlayState::Cancelled => Some(700),
+            _ => None,
+        }
+    }
+
+    fn is_terminal(&self) -> bool {
+        self.auto_hide_ms().is_some()
+    }
+}
+
+/// Map an insertion outcome kind (see `InsertOutcome::kind`) to the
+/// overlay state that reports it. Unknown kinds map to `None` so a
+/// future outcome never shows a wrong pill.
+fn overlay_state_for_insertion_kind(kind: &str) -> Option<OverlayState> {
+    match kind {
+        "inserted" | "pasted" => Some(OverlayState::Inserted),
+        "copied-only" => Some(OverlayState::Copied),
+        "failed" => Some(OverlayState::Failed),
+        _ => None,
+    }
+}
+
+/// After `run_dictation` returns, a pill still in Recording/
+/// Transcribing got no terminal outcome (empty transcript, insertion
+/// disabled, or an early error) and must not linger.
+fn overlay_needs_cleanup(state: OverlayState) -> bool {
+    state != OverlayState::Hidden && !state.is_terminal()
+}
+
+/// Bottom-center position (physical px) for the overlay on a monitor,
+/// `margin` px above the bottom edge. Clamped inside the monitor so
+/// a small display never pushes the pill off-screen. Pure.
+fn overlay_position(
+    mon_x: i32,
+    mon_y: i32,
+    mon_w: u32,
+    mon_h: u32,
+    win_w: u32,
+    win_h: u32,
+    margin: i32,
+) -> (i32, i32) {
+    let x = mon_x + (mon_w as i32 - win_w as i32) / 2;
+    let y = mon_y + mon_h as i32 - win_h as i32 - margin;
+    (
+        x.clamp(mon_x, mon_x + (mon_w as i32 - win_w as i32).max(0)),
+        y.clamp(mon_y, mon_y + (mon_h as i32 - win_h as i32).max(0)),
+    )
+}
+
+/// Mic-level events are capped at ~20 Hz: cpal chunks arrive far
+/// more often, and both windows only render a glow / waveform.
+fn should_emit_level(last_ms: Option<u64>, now_ms: u64) -> bool {
+    match last_ms {
+        None => true,
+        Some(last) => now_ms.saturating_sub(last) >= 50,
+    }
+}
+
+#[derive(Default)]
+struct OverlaySnapshot {
+    state: OverlayState,
+    lang: String,
+    started: Option<std::time::Instant>,
+}
+
+#[derive(Clone, Serialize)]
+struct OverlayPayload {
+    state: String,
+    lang: String,
+    elapsed_ms: u64,
+}
+
+fn overlay_payload(snapshot: &OverlaySnapshot) -> OverlayPayload {
+    OverlayPayload {
+        state: snapshot.state.as_str().to_string(),
+        lang: if snapshot.lang == "en" { "en" } else { "fa" }.to_string(),
+        elapsed_ms: snapshot
+            .started
+            .map(|t| t.elapsed().as_millis() as u64)
+            .unwrap_or(0),
+    }
+}
+
+/// Current overlay snapshot for a freshly loaded overlay webview
+/// (first launch via `--toggle` can start dictation before the
+/// overlay frontend is listening).
+#[tauri::command]
+fn get_overlay_state(state: State<'_, AppState>) -> OverlayPayload {
+    overlay_payload(&state.overlay.lock().unwrap())
+}
+
+/// Drive the overlay to `next`: update the snapshot, notify the
+/// overlay frontend, and show/hide the window. Showing never calls
+/// `set_focus`; the window is focusable(false) + click-through.
+fn set_overlay(app: &AppHandle, next: OverlayState) {
+    let state = app.state::<AppState>();
+    let gen = state.overlay_gen.fetch_add(1, Ordering::Relaxed) + 1;
+    let payload = {
+        let mut snap = state.overlay.lock().unwrap();
+        snap.state = next;
+        snap.lang = storage().settings().ui_language;
+        match next {
+            OverlayState::Recording => snap.started = Some(std::time::Instant::now()),
+            OverlayState::Hidden => snap.started = None,
+            _ => {}
+        }
+        overlay_payload(&snap)
+    };
+    let _ = app.emit("overlay-state", payload);
+    if let Some(window) = app.get_webview_window("overlay") {
+        if next == OverlayState::Hidden {
+            let _ = window.hide();
+        } else {
+            position_overlay(&window);
+            // Click-through: clicks land on the app below and can
+            // never focus the pill.
+            let _ = window.set_ignore_cursor_events(true);
+            let _ = window.show();
+        }
+    }
+    if let Some(ms) = next.auto_hide_ms() {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            // Only hide if no newer transition superseded this one
+            // (e.g. the user already started dictating again).
+            if app.state::<AppState>().overlay_gen.load(Ordering::Relaxed) == gen {
+                set_overlay(&app, OverlayState::Hidden);
+            }
+        });
+    }
+}
+
+/// Emit a throttled (~20 Hz) mic level for the main-window glow and
+/// the overlay waveform. `app.emit` reaches every window.
+fn emit_mic_level(
+    app: &AppHandle,
+    chunk: &[f32],
+    started: std::time::Instant,
+    last_ms: &mut Option<u64>,
+) {
+    let now_ms = started.elapsed().as_millis() as u64;
+    if should_emit_level(*last_ms, now_ms) {
+        *last_ms = Some(now_ms);
+        let _ = app.emit("mic-level", audio::rms_level(chunk).min(1.0));
+    }
+}
+
+/// Bottom-center of the primary monitor. On Wayland the compositor
+/// decides placement and this is effectively a no-op request.
+fn position_overlay(window: &tauri::WebviewWindow) {
+    let monitor = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let scale = monitor.scale_factor();
+    let (win_w, win_h) = window
+        .outer_size()
+        .map(|s| (s.width, s.height))
+        .unwrap_or(((320.0 * scale) as u32, (64.0 * scale) as u32));
+    let pos = monitor.position();
+    let size = monitor.size();
+    let (x, y) = overlay_position(
+        pos.x,
+        pos.y,
+        size.width,
+        size.height,
+        win_w,
+        win_h,
+        (48.0 * scale) as i32,
+    );
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
 #[tauri::command]
 fn start_dictation(
     app: AppHandle,
@@ -957,9 +1185,26 @@ fn start_if_idle(app: &AppHandle) {
     let cancel_flag = state.cancel_flag.clone();
     let app = app.clone();
     let _ = app.emit("dictation-state", true);
+    // Immediate feedback for hotkey/tray/--toggle, without raising
+    // or focusing any window.
+    set_overlay(&app, OverlayState::Recording);
     std::thread::spawn(move || {
-        if let Err(e) = run_dictation(&app, &sel, &stop_flag, &cancel_flag) {
-            let _ = app.emit("dictation-error", e);
+        let result = run_dictation(&app, &sel, &stop_flag, &cancel_flag);
+        // Terminal overlay states (inserted/copied/failed/cancelled)
+        // auto-hide themselves; anything else must not linger.
+        let overlay_state = app.state::<AppState>().overlay.lock().unwrap().state;
+        match result {
+            Err(e) => {
+                let _ = app.emit("dictation-error", e);
+                if overlay_needs_cleanup(overlay_state) {
+                    set_overlay(&app, OverlayState::Failed);
+                }
+            }
+            Ok(()) => {
+                if overlay_needs_cleanup(overlay_state) {
+                    set_overlay(&app, OverlayState::Hidden);
+                }
+            }
         }
         dictating.store(false, Ordering::Relaxed);
         let _ = app.emit("dictation-state", false);
@@ -1025,6 +1270,7 @@ fn run_dictation(
     };
 
     let started = std::time::Instant::now();
+    let mut last_level_ms: Option<u64> = None;
     let mut buffered: Vec<f32> = Vec::new();
     let mut lang = if sel.lang == "auto" {
         String::new()
@@ -1044,7 +1290,7 @@ fn run_dictation(
         }
         match rx.recv_timeout(std::time::Duration::from_millis(100)) {
             Ok(chunk) => {
-                let _ = app.emit("mic-level", audio::rms_level(&chunk).min(1.0));
+                emit_mic_level(app, &chunk, started, &mut last_level_ms);
                 buffered.extend_from_slice(&chunk);
                 if buffered.len() >= 32_000 {
                     let detected = engine.detect_language(&buffered).map(|(l, _)| l);
@@ -1096,7 +1342,7 @@ fn run_dictation(
                 }
                 match rx.recv_timeout(std::time::Duration::from_millis(100)) {
                     Ok(chunk) => {
-                        let _ = app.emit("mic-level", audio::rms_level(&chunk).min(1.0));
+                        emit_mic_level(app, &chunk, started, &mut last_level_ms);
                         handle_events(app, sess.push(&chunk), &mut committed);
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => continue,
@@ -1125,8 +1371,11 @@ fn run_dictation(
             "dictation-text",
             serde_json::json!({ "kind": "cancelled", "text": "" }),
         );
+        set_overlay(app, OverlayState::Cancelled);
         return Ok(());
     }
+    // Recording stopped; final recognition + insertion run now.
+    set_overlay(app, OverlayState::Transcribing);
     // Drain whatever arrived while stopping.
     while let Ok(chunk) = rx.try_recv() {
         if session.is_none() {
@@ -1159,7 +1408,28 @@ fn run_dictation(
     let text = avatype_core::text::normalize_spacing(&settings.dictionary.apply(&raw));
     if !text.is_empty() {
         if settings.insert_text {
-            insert_text(&text, settings.clipboard_fallback);
+            let outcome = insert_text(&text, settings.clipboard_fallback);
+            match &outcome {
+                InsertOutcome::Inserted | InsertOutcome::Pasted => {}
+                InsertOutcome::CopiedOnly => {
+                    eprintln!("avatype: text copied to clipboard only; user must press Ctrl+V");
+                }
+                InsertOutcome::Failed(reason) => {
+                    eprintln!("avatype: text insertion failed: {reason}");
+                }
+            }
+            // The frontend turns copied-only/failed into a visible,
+            // localized notice ("Copied — press Ctrl+V" etc.).
+            let _ = app.emit(
+                "insertion-result",
+                serde_json::json!({
+                    "outcome": outcome.kind(),
+                    "detail": outcome.detail(),
+                }),
+            );
+            if let Some(overlay) = overlay_state_for_insertion_kind(outcome.kind()) {
+                set_overlay(app, overlay);
+            }
         }
         let _ = storage().add_history(
             HistoryEntry {
@@ -1313,30 +1583,432 @@ fn paste_modifier() -> enigo::Key {
     }
 }
 
-/// Insert into the focused app. Primary: synthetic typing (enigo).
-/// Fallback: clipboard + paste shortcut (Cmd+V on macOS, Ctrl+V on
-/// Windows/Linux). On Wayland synthetic input is restricted by the
-/// compositor; clipboard is the reliable path there.
-fn insert_text(text: &str, clipboard_fallback: bool) {
+// ------------------------------------------------------- text insertion
+//
+// Session matters: on Wayland, enigo's synthetic typing reports
+// success but the compositor drops it (no global synthetic input
+// without a protocol grant), so "type first, clipboard on error"
+// silently loses the text. Wayland therefore never uses enigo: the
+// text goes on the clipboard (wl-copy preferred — it forks and holds
+// the selection; arboard otherwise) and a paste shortcut is injected
+// with wtype/ydotool when available. With no injection tool the text
+// is left on the clipboard and the UI says so — never claim the text
+// was inserted when it was only copied. X11/macOS/Windows keep the
+// enigo-typing path with clipboard+paste fallback.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SessionKind {
+    Wayland,
+    X11,
+    /// macOS / Windows: native synthetic input works.
+    Native,
+    /// Linux with no recognizable session, or another OS: keep the
+    /// historical enigo-first behaviour.
+    Unknown,
+}
+
+impl SessionKind {
+    fn as_str(&self) -> &'static str {
+        match self {
+            SessionKind::Wayland => "wayland",
+            SessionKind::X11 => "x11",
+            SessionKind::Native => "native",
+            SessionKind::Unknown => "unknown",
+        }
+    }
+}
+
+/// Pure session detection from the OS name and environment values, so
+/// it is unit-testable without touching the real environment.
+/// `WAYLAND_DISPLAY` set (non-empty) or `XDG_SESSION_TYPE=wayland`
+/// means Wayland — even when `DISPLAY` is also set (XWayland).
+/// `XDG_SESSION_TYPE=x11`, or `DISPLAY` without `WAYLAND_DISPLAY`,
+/// means X11.
+fn detect_session(
+    os: &str,
+    wayland_display: Option<&str>,
+    xdg_session_type: Option<&str>,
+    display: Option<&str>,
+) -> SessionKind {
+    match os {
+        "macos" | "windows" => return SessionKind::Native,
+        "linux" => {}
+        _ => return SessionKind::Unknown,
+    }
+    let set = |v: Option<&str>| v.map(|s| !s.trim().is_empty()).unwrap_or(false);
+    let xdg = xdg_session_type
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    if set(wayland_display) || xdg == "wayland" {
+        SessionKind::Wayland
+    } else if xdg == "x11" || set(display) {
+        SessionKind::X11
+    } else {
+        SessionKind::Unknown
+    }
+}
+
+fn current_session() -> SessionKind {
+    detect_session(
+        std::env::consts::OS,
+        std::env::var("WAYLAND_DISPLAY").ok().as_deref(),
+        std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
+        std::env::var("DISPLAY").ok().as_deref(),
+    )
+}
+
+/// External Wayland insertion tools found on `PATH`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct InsertionTools {
+    wl_copy: bool,
+    wtype: bool,
+    ydotool: bool,
+}
+
+/// Is `name` an executable file in any of the `PATH`-style dirs?
+/// Pure apart from the injected existence check.
+fn tool_in_path(
+    name: &str,
+    path_var: Option<&std::ffi::OsStr>,
+    is_executable: impl Fn(&std::path::Path) -> bool,
+) -> bool {
+    let Some(path_var) = path_var else {
+        return false;
+    };
+    std::env::split_paths(path_var).any(|dir| is_executable(&dir.join(name)))
+}
+
+fn which(name: &str) -> bool {
+    tool_in_path(name, std::env::var_os("PATH").as_deref(), |p| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::metadata(p)
+                .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                .unwrap_or(false)
+        }
+        #[cfg(not(unix))]
+        {
+            p.is_file()
+        }
+    })
+}
+
+fn detect_insertion_tools() -> InsertionTools {
+    InsertionTools {
+        wl_copy: which("wl-copy"),
+        wtype: which("wtype"),
+        ydotool: which("ydotool"),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ClipboardVia {
+    WlCopy,
+    Arboard,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PasteVia {
+    Wtype,
+    Ydotool,
+}
+
+/// What insertion will attempt, decided purely from session + tools +
+/// the clipboard-fallback setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InsertionPlan {
+    /// enigo synthetic typing; on failure, clipboard+paste shortcut
+    /// iff `clipboard_fallback` is enabled.
+    EnigoType { clipboard_fallback: bool },
+    /// Wayland: clipboard, then inject Ctrl+V (tools tried in order;
+    /// if every injection fails the outcome degrades to CopiedOnly).
+    ClipboardAndPaste { clipboard: ClipboardVia },
+    /// Wayland with no paste-injection tool: clipboard only, and the
+    /// UI must tell the user to press Ctrl+V.
+    ClipboardOnly { clipboard: ClipboardVia },
+    /// Insertion is impossible under the current settings (Wayland
+    /// with clipboard fallback disabled: direct typing cannot work
+    /// and the user opted out of the clipboard). Reported visibly,
+    /// never silently dropped.
+    Unavailable,
+}
+
+fn plan_insertion(
+    session: SessionKind,
+    tools: InsertionTools,
+    clipboard_fallback: bool,
+) -> InsertionPlan {
+    match session {
+        SessionKind::Wayland => {
+            if !clipboard_fallback {
+                return InsertionPlan::Unavailable;
+            }
+            let clipboard = if tools.wl_copy {
+                ClipboardVia::WlCopy
+            } else {
+                ClipboardVia::Arboard
+            };
+            if tools.wtype || tools.ydotool {
+                InsertionPlan::ClipboardAndPaste { clipboard }
+            } else {
+                InsertionPlan::ClipboardOnly { clipboard }
+            }
+        }
+        SessionKind::X11 | SessionKind::Native | SessionKind::Unknown => {
+            InsertionPlan::EnigoType { clipboard_fallback }
+        }
+    }
+}
+
+/// Paste-injection tools to try, best first: wtype (virtual-keyboard
+/// protocol, no daemon) before ydotool (uinput, needs ydotoold).
+fn paste_tool_order(tools: InsertionTools) -> Vec<PasteVia> {
+    let mut order = Vec::new();
+    if tools.wtype {
+        order.push(PasteVia::Wtype);
+    }
+    if tools.ydotool {
+        order.push(PasteVia::Ydotool);
+    }
+    order
+}
+
+impl InsertionPlan {
+    /// Stable machine-readable id for diagnostics/UI.
+    fn as_str(&self, tools: InsertionTools) -> &'static str {
+        match self {
+            InsertionPlan::EnigoType { .. } => "enigo-type",
+            InsertionPlan::ClipboardAndPaste { .. } => {
+                if tools.wtype {
+                    "clipboard+wtype"
+                } else {
+                    "clipboard+ydotool"
+                }
+            }
+            InsertionPlan::ClipboardOnly { .. } => "clipboard-only",
+            InsertionPlan::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// Honest result of an insertion attempt. `CopiedOnly` means the text
+/// is on the clipboard and the user still has to paste it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum InsertOutcome {
+    Inserted,
+    Pasted,
+    CopiedOnly,
+    Failed(String),
+}
+
+impl InsertOutcome {
+    fn kind(&self) -> &'static str {
+        match self {
+            InsertOutcome::Inserted => "inserted",
+            InsertOutcome::Pasted => "pasted",
+            InsertOutcome::CopiedOnly => "copied-only",
+            InsertOutcome::Failed(_) => "failed",
+        }
+    }
+
+    fn detail(&self) -> Option<&str> {
+        match self {
+            InsertOutcome::Failed(reason) => Some(reason),
+            _ => None,
+        }
+    }
+}
+
+/// Keep the arboard clipboard alive after setting it: on Linux the
+/// selection is served by the owning process, so dropping the
+/// `Clipboard` can drop the copied text before the user pastes.
+/// Replacing the stored clipboard releases the previous selection
+/// (which we owned anyway).
+fn set_clipboard_arboard(text: &str) -> Result<(), String> {
+    static OWNER: std::sync::OnceLock<Mutex<Option<arboard::Clipboard>>> =
+        std::sync::OnceLock::new();
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard
+        .set_text(text.to_string())
+        .map_err(|e| e.to_string())?;
+    *OWNER.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(clipboard);
+    Ok(())
+}
+
+/// Put text on the Wayland clipboard via wl-copy. Plain `wl-copy`
+/// forks into the background and the child holds the selection, so
+/// we write the text to its stdin and wait briefly for the parent to
+/// exit (selection offered); if it stays in the foreground we leave
+/// it running detached — either way the selection is served.
+fn set_clipboard_wl_copy(text: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("wl-copy")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("wl-copy: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("wl-copy: {e}"))?;
+        // stdin closed on drop: wl-copy now offers the selection.
+    }
+    for _ in 0..50 {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("wl-copy exited with {status}"))
+                };
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(10)),
+            Err(e) => return Err(format!("wl-copy: {e}")),
+        }
+    }
+    // Still running after 500 ms: foreground selection server. Detach
+    // a reaper so it never becomes a zombie, and treat as copied.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+fn set_clipboard(via: ClipboardVia, text: &str) -> Result<(), String> {
+    match via {
+        ClipboardVia::WlCopy => {
+            // wl-copy can still fail at runtime (no compositor
+            // access); arboard is the second chance before giving up.
+            set_clipboard_wl_copy(text).or_else(|_| set_clipboard_arboard(text))
+        }
+        ClipboardVia::Arboard => set_clipboard_arboard(text),
+    }
+}
+
+/// Inject Ctrl+V with an external tool. Success means the tool ran
+/// cleanly; compositors without the virtual-keyboard protocol make
+/// wtype exit non-zero, in which case the caller tries the next tool
+/// and finally degrades to CopiedOnly.
+fn inject_paste(via: PasteVia) -> Result<(), String> {
+    let (program, args): (&str, &[&str]) = match via {
+        PasteVia::Wtype => ("wtype", &["-M", "ctrl", "-k", "v", "-m", "ctrl"]),
+        // Linux input event codes: 29 = KEY_LEFTCTRL, 47 = KEY_V.
+        PasteVia::Ydotool => ("ydotool", &["key", "29:1", "47:1", "47:0", "29:0"]),
+    };
+    let status = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map_err(|e| format!("{program}: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program} exited with {status}"))
+    }
+}
+
+/// enigo typing, then (if allowed) clipboard + paste shortcut.
+/// X11/macOS/Windows only — never called on Wayland, where enigo
+/// reports success while the compositor drops the input.
+fn insert_via_enigo(text: &str, clipboard_fallback: bool) -> InsertOutcome {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
     let typed = match Enigo::new(&Settings::default()) {
         Ok(mut enigo) => enigo.text(text).is_ok(),
         Err(_) => false,
     };
     if typed {
-        return;
+        return InsertOutcome::Inserted;
     }
-    if clipboard_fallback {
-        if let Ok(mut clipboard) = arboard::Clipboard::new() {
-            if clipboard.set_text(text.to_string()).is_ok() {
-                if let Ok(mut enigo) = Enigo::new(&Settings::default()) {
-                    let modifier = paste_modifier();
-                    let _ = enigo.key(modifier, Direction::Press);
-                    let _ = enigo.key(Key::Unicode('v'), Direction::Click);
-                    let _ = enigo.key(modifier, Direction::Release);
+    if !clipboard_fallback {
+        return InsertOutcome::Failed(
+            "direct text insertion failed and clipboard fallback is disabled".into(),
+        );
+    }
+    if let Err(e) = set_clipboard_arboard(text) {
+        return InsertOutcome::Failed(format!("could not copy text to clipboard: {e}"));
+    }
+    // Give the clipboard owner a moment to offer the selection
+    // before the paste shortcut lands.
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    let pasted = match Enigo::new(&Settings::default()) {
+        Ok(mut enigo) => {
+            let modifier = paste_modifier();
+            enigo.key(modifier, Direction::Press).is_ok()
+                && enigo.key(Key::Unicode('v'), Direction::Click).is_ok()
+                && enigo.key(modifier, Direction::Release).is_ok()
+        }
+        Err(_) => false,
+    };
+    if pasted {
+        InsertOutcome::Pasted
+    } else {
+        InsertOutcome::CopiedOnly
+    }
+}
+
+/// Insert into the focused app according to the session-aware plan.
+/// Always returns an honest outcome; callers log it and surface
+/// `CopiedOnly`/`Failed` to the user.
+fn insert_text(text: &str, clipboard_fallback: bool) -> InsertOutcome {
+    let session = current_session();
+    let tools = detect_insertion_tools();
+    match plan_insertion(session, tools, clipboard_fallback) {
+        InsertionPlan::EnigoType { clipboard_fallback } => {
+            insert_via_enigo(text, clipboard_fallback)
+        }
+        InsertionPlan::ClipboardAndPaste { clipboard } => {
+            if let Err(e) = set_clipboard(clipboard, text) {
+                return InsertOutcome::Failed(format!("could not copy text to clipboard: {e}"));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            for via in paste_tool_order(tools) {
+                if inject_paste(via).is_ok() {
+                    return InsertOutcome::Pasted;
                 }
             }
+            // Clipboard holds the text; the user pastes manually.
+            InsertOutcome::CopiedOnly
         }
+        InsertionPlan::ClipboardOnly { clipboard } => match set_clipboard(clipboard, text) {
+            Ok(()) => InsertOutcome::CopiedOnly,
+            Err(e) => InsertOutcome::Failed(format!("could not copy text to clipboard: {e}")),
+        },
+        InsertionPlan::Unavailable => InsertOutcome::Failed(
+            "on Wayland text can only be inserted via the clipboard, \
+             but clipboard fallback is disabled in settings"
+                .into(),
+        ),
+    }
+}
+
+#[derive(Serialize)]
+struct InsertionDiagnostics {
+    session: &'static str,
+    wl_copy: bool,
+    wtype: bool,
+    ydotool: bool,
+    /// enigo is compiled in; it is used on X11/macOS/Windows only.
+    enigo: bool,
+    /// Planned insertion method under current settings.
+    method: &'static str,
+}
+
+#[tauri::command]
+fn insertion_diagnostics() -> InsertionDiagnostics {
+    let session = current_session();
+    let tools = detect_insertion_tools();
+    let clipboard_fallback = storage().settings().clipboard_fallback;
+    InsertionDiagnostics {
+        session: session.as_str(),
+        wl_copy: tools.wl_copy,
+        wtype: tools.wtype,
+        ydotool: tools.ydotool,
+        enigo: true,
+        method: plan_insertion(session, tools, clipboard_fallback).as_str(tools),
     }
 }
 
@@ -1404,6 +2076,8 @@ pub fn run() {
             download_cancel: Mutex::new(None),
             push_to_talk: AtomicBool::new(settings.push_to_talk),
             registered_hotkey: Mutex::new(None),
+            overlay: Mutex::new(OverlaySnapshot::default()),
+            overlay_gen: AtomicU64::new(0),
         })
         .invoke_handler(tauri::generate_handler![
             list_packs,
@@ -1418,9 +2092,16 @@ pub fn run() {
             clear_history,
             start_dictation,
             stop_dictation,
-            cancel_dictation
+            cancel_dictation,
+            insertion_diagnostics,
+            get_overlay_state
         ])
         .setup(move |app| {
+            // Recording overlay starts hidden (tauri.conf.json) and
+            // click-through; set_overlay shows it per dictation.
+            if let Some(w) = app.get_webview_window("overlay") {
+                let _ = w.set_ignore_cursor_events(true);
+            }
             // Tray: toggle (stored pack/language), cancel, show, quit.
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
@@ -1671,8 +2352,246 @@ mod tests {
     }
 
     #[test]
+    fn session_detection_wayland_wins_over_xwayland_display() {
+        // WAYLAND_DISPLAY set => Wayland even with DISPLAY (XWayland).
+        assert_eq!(
+            detect_session("linux", Some("wayland-1"), None, Some(":0")),
+            SessionKind::Wayland
+        );
+        assert_eq!(
+            detect_session("linux", None, Some("wayland"), Some(":0")),
+            SessionKind::Wayland
+        );
+        assert_eq!(
+            detect_session("linux", Some("wayland-1"), Some("x11"), None),
+            SessionKind::Wayland
+        );
+        // Empty WAYLAND_DISPLAY does not count as set.
+        assert_eq!(
+            detect_session("linux", Some(""), None, Some(":0")),
+            SessionKind::X11
+        );
+    }
+
+    #[test]
+    fn session_detection_x11_native_and_unknown() {
+        assert_eq!(
+            detect_session("linux", None, Some("x11"), None),
+            SessionKind::X11
+        );
+        assert_eq!(
+            detect_session("linux", None, None, Some(":0")),
+            SessionKind::X11
+        );
+        assert_eq!(
+            detect_session("linux", None, Some("tty"), None),
+            SessionKind::Unknown
+        );
+        assert_eq!(
+            detect_session("linux", None, None, None),
+            SessionKind::Unknown
+        );
+        // macOS/Windows ignore Linux session env entirely.
+        assert_eq!(
+            detect_session("macos", Some("wayland-1"), Some("wayland"), None),
+            SessionKind::Native
+        );
+        assert_eq!(
+            detect_session("windows", None, None, None),
+            SessionKind::Native
+        );
+        assert_eq!(
+            detect_session("freebsd", None, None, Some(":0")),
+            SessionKind::Unknown
+        );
+    }
+
+    #[test]
+    fn insertion_plan_wayland_never_uses_enigo() {
+        let all = InsertionTools {
+            wl_copy: true,
+            wtype: true,
+            ydotool: true,
+        };
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, all, true),
+            InsertionPlan::ClipboardAndPaste {
+                clipboard: ClipboardVia::WlCopy
+            }
+        );
+        // No wl-copy: arboard clipboard, still paste injection.
+        let no_wl_copy = InsertionTools {
+            wl_copy: false,
+            ..all
+        };
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, no_wl_copy, true),
+            InsertionPlan::ClipboardAndPaste {
+                clipboard: ClipboardVia::Arboard
+            }
+        );
+        // No injection tool: clipboard only (UI tells user to paste).
+        let no_inject = InsertionTools {
+            wl_copy: true,
+            wtype: false,
+            ydotool: false,
+        };
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, no_inject, true),
+            InsertionPlan::ClipboardOnly {
+                clipboard: ClipboardVia::WlCopy
+            }
+        );
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, InsertionTools::default(), true),
+            InsertionPlan::ClipboardOnly {
+                clipboard: ClipboardVia::Arboard
+            }
+        );
+        // Clipboard fallback disabled on Wayland: visibly unavailable,
+        // never a silent enigo attempt the compositor would drop.
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, all, false),
+            InsertionPlan::Unavailable
+        );
+    }
+
+    #[test]
+    fn insertion_plan_x11_and_native_keep_enigo() {
+        for session in [SessionKind::X11, SessionKind::Native, SessionKind::Unknown] {
+            assert_eq!(
+                plan_insertion(session, InsertionTools::default(), true),
+                InsertionPlan::EnigoType {
+                    clipboard_fallback: true
+                }
+            );
+            assert_eq!(
+                plan_insertion(session, InsertionTools::default(), false),
+                InsertionPlan::EnigoType {
+                    clipboard_fallback: false
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn paste_tools_try_wtype_before_ydotool() {
+        let both = InsertionTools {
+            wl_copy: false,
+            wtype: true,
+            ydotool: true,
+        };
+        assert_eq!(
+            paste_tool_order(both),
+            vec![PasteVia::Wtype, PasteVia::Ydotool]
+        );
+        let only_ydotool = InsertionTools {
+            ydotool: true,
+            ..Default::default()
+        };
+        assert_eq!(paste_tool_order(only_ydotool), vec![PasteVia::Ydotool]);
+        assert!(paste_tool_order(InsertionTools::default()).is_empty());
+    }
+
+    #[test]
+    fn tool_lookup_searches_path_dirs() {
+        let path = std::ffi::OsString::from("/nope:/also-nope");
+        assert!(tool_in_path("wl-copy", Some(&path), |p| {
+            p == std::path::Path::new("/also-nope/wl-copy")
+        }));
+        assert!(!tool_in_path("wl-copy", Some(&path), |_| false));
+        assert!(!tool_in_path("wl-copy", None, |_| true));
+    }
+
+    #[test]
+    fn insert_outcome_kinds_are_stable_for_the_frontend() {
+        assert_eq!(InsertOutcome::Inserted.kind(), "inserted");
+        assert_eq!(InsertOutcome::Pasted.kind(), "pasted");
+        assert_eq!(InsertOutcome::CopiedOnly.kind(), "copied-only");
+        let failed = InsertOutcome::Failed("boom".into());
+        assert_eq!(failed.kind(), "failed");
+        assert_eq!(failed.detail(), Some("boom"));
+        assert_eq!(InsertOutcome::CopiedOnly.detail(), None);
+    }
+
+    #[test]
     fn autostart_entries_start_hidden() {
         assert!(linux_autostart_entry("/usr/bin/avatype").contains("--hide"));
         assert!(macos_launch_agent("/Applications/AvaType").contains("--hide"));
+    }
+
+    #[test]
+    fn overlay_maps_insertion_outcomes_and_auto_hides() {
+        assert_eq!(
+            overlay_state_for_insertion_kind("inserted"),
+            Some(OverlayState::Inserted)
+        );
+        assert_eq!(
+            overlay_state_for_insertion_kind("pasted"),
+            Some(OverlayState::Inserted)
+        );
+        assert_eq!(
+            overlay_state_for_insertion_kind("copied-only"),
+            Some(OverlayState::Copied)
+        );
+        assert_eq!(
+            overlay_state_for_insertion_kind("failed"),
+            Some(OverlayState::Failed)
+        );
+        assert_eq!(overlay_state_for_insertion_kind("whatever"), None);
+        // Every InsertOutcome kind has an overlay mapping.
+        for outcome in [
+            InsertOutcome::Inserted,
+            InsertOutcome::Pasted,
+            InsertOutcome::CopiedOnly,
+            InsertOutcome::Failed("x".into()),
+        ] {
+            assert!(overlay_state_for_insertion_kind(outcome.kind()).is_some());
+        }
+        assert_eq!(OverlayState::Inserted.auto_hide_ms(), Some(1200));
+        assert_eq!(OverlayState::Copied.auto_hide_ms(), Some(1200));
+        assert_eq!(OverlayState::Cancelled.auto_hide_ms(), Some(700));
+        assert!(OverlayState::Failed.is_terminal());
+        assert_eq!(OverlayState::Recording.auto_hide_ms(), None);
+        assert_eq!(OverlayState::Transcribing.auto_hide_ms(), None);
+        assert_eq!(OverlayState::Hidden.as_str(), "hidden");
+        assert_eq!(OverlayState::Recording.as_str(), "recording");
+    }
+
+    #[test]
+    fn overlay_cleanup_only_for_non_terminal_states() {
+        assert!(overlay_needs_cleanup(OverlayState::Recording));
+        assert!(overlay_needs_cleanup(OverlayState::Transcribing));
+        for state in [
+            OverlayState::Hidden,
+            OverlayState::Inserted,
+            OverlayState::Copied,
+            OverlayState::Failed,
+            OverlayState::Cancelled,
+        ] {
+            assert!(!overlay_needs_cleanup(state));
+        }
+    }
+
+    #[test]
+    fn overlay_position_is_bottom_center_and_clamped() {
+        // 1920x1080 monitor at origin, 320x64 pill, 48px margin.
+        assert_eq!(overlay_position(0, 0, 1920, 1080, 320, 64, 48), (800, 968));
+        // Second monitor offset to the right.
+        assert_eq!(
+            overlay_position(1920, 0, 1280, 720, 320, 64, 48),
+            (2400, 608)
+        );
+        // Tiny monitor: pill clamped inside, never off-screen.
+        assert_eq!(overlay_position(0, 0, 300, 100, 320, 64, 48), (0, 0));
+    }
+
+    #[test]
+    fn mic_level_emits_are_throttled_to_20hz() {
+        assert!(should_emit_level(None, 0));
+        assert!(!should_emit_level(Some(100), 120));
+        assert!(!should_emit_level(Some(100), 149));
+        assert!(should_emit_level(Some(100), 150));
+        assert!(should_emit_level(Some(100), 5000));
     }
 }

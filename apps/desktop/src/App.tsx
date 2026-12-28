@@ -50,6 +50,58 @@ interface ProgressPayload {
   file: string;
 }
 
+interface InsertionDiagnostics {
+  session: string;
+  wl_copy: boolean;
+  wtype: boolean;
+  ydotool: boolean;
+  enigo: boolean;
+  method: string;
+}
+
+interface InsertionResult {
+  outcome: "inserted" | "pasted" | "copied-only" | "failed";
+  detail: string | null;
+}
+
+const LANG_BY_CODE = new Map(DICTATION_LANGUAGES.map((l) => [l.code, l]));
+
+/** Pack languages in display order: Persian first, then English,
+ *  then the rest in manifest order (fa/en are first-class here). */
+function orderedPackLanguages(pack: PackInfo): string[] {
+  const rank = (code: string) => (code === "fa" ? 0 : code === "en" ? 1 : 2);
+  return [...pack.languages].sort((a, b) => rank(a) - rank(b));
+}
+
+function packTitle(pack: PackInfo, uiLang: UiLang): string {
+  return orderedPackLanguages(pack)
+    .map((code) => {
+      const l = LANG_BY_CODE.get(code);
+      if (!l) return code;
+      return uiLang === "fa" ? l.native : l.english;
+    })
+    .join(" + ");
+}
+
+/** Human description derived from pack composition (the manifest
+ *  carries no description metadata). */
+function packDescription(pack: PackInfo, uiLang: UiLang): string {
+  const t = strings[uiLang];
+  const codes = orderedPackLanguages(pack);
+  const names = codes.map((code) => {
+    const l = LANG_BY_CODE.get(code);
+    return l ? (uiLang === "fa" ? l.native : l.english) : code;
+  });
+  if (pack.default) return t.packDescDefault;
+  if (codes.length === 1 && codes[0] === "fa") return t.packDescPersianOnly;
+  if (codes.length === 1) return t.packDescSingle.replace("{name}", names[0]);
+  let desc = t.packDescMulti
+    .replace("{n}", String(codes.length))
+    .replace("{langs}", names.join(uiLang === "fa" ? "، " : ", "));
+  if (codes.includes("en") && !codes.includes("fa")) desc += t.packDescWithEnglish;
+  return desc;
+}
+
 export default function App() {
   const [settings, setSettings] = useState<SettingsDto | null>(null);
   const uiLang: UiLang = settings?.ui_language === "en" ? "en" : "fa";
@@ -67,8 +119,25 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dictText, setDictText] = useState("");
+  const [diag, setDiag] = useState<InsertionDiagnostics | null>(null);
+  const [packQuery, setPackQuery] = useState("");
+  const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
   const committed = useRef("");
   const peakPct = useRef(0);
+  const uiLangRef = useRef<UiLang>(uiLang);
+  uiLangRef.current = uiLang;
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Transient notice (e.g. "Copied — press Ctrl+V"); auto-clears so a
+  // stale message never claims a later dictation was only copied.
+  const showNotice = useCallback((text: string | null, sticky = false) => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = null;
+    setNotice(text);
+    if (text && !sticky) {
+      noticeTimer.current = setTimeout(() => setNotice(null), 8000);
+    }
+  }, []);
 
   const packId = settings?.model_pack ?? "";
   const lang = settings?.dictation_language ?? "auto";
@@ -77,17 +146,19 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const [st, pk, hist, m] = await Promise.all([
+      const [st, pk, hist, m, d] = await Promise.all([
         invoke<Status>("get_status"),
         invoke<PackInfo[]>("list_packs"),
         invoke<HistoryEntry[]>("get_history"),
         invoke<string[]>("list_microphones").catch(() => [] as string[]),
+        invoke<InsertionDiagnostics>("insertion_diagnostics").catch(() => null),
       ]);
       setStatus(st);
       setDictating(st.dictating);
       setPacks(pk);
       setHistory(hist);
       setMics(m);
+      setDiag(d);
     } catch (e) {
       setError(String(e));
     }
@@ -140,13 +211,30 @@ export default function App() {
         setError(e.payload);
         setDictating(false);
       }),
-      listen<string>("dictation-warning", (e) => setNotice(e.payload)),
-      listen<string>("settings-warning", (e) => setNotice(e.payload)),
+      listen<string>("dictation-warning", (e) => showNotice(e.payload, true)),
+      listen<string>("settings-warning", (e) => showNotice(e.payload, true)),
+      listen<InsertionResult>("insertion-result", (e) => {
+        const s = strings[uiLangRef.current];
+        if (e.payload.outcome === "copied-only") {
+          // Never claim inserted when only copied (Wayland without
+          // a paste-injection tool).
+          showNotice(s.copiedPressPaste);
+        } else if (e.payload.outcome === "failed") {
+          showNotice(
+            e.payload.detail
+              ? `${s.insertFailed}: ${e.payload.detail}`
+              : s.insertFailed,
+            true,
+          );
+        } else {
+          showNotice(null);
+        }
+      }),
     ];
     return () => {
       unlisteners.forEach((p) => p.then((f) => f()));
     };
-  }, [refresh, loadSettings]);
+  }, [refresh, loadSettings, showNotice]);
 
   // Pack/language selection is persisted in Rust immediately, so the
   // hotkey, tray and --toggle use exactly what is shown here.
@@ -181,27 +269,35 @@ export default function App() {
     }
   };
 
-  const download = async () => {
+  // Download a specific pack without changing the selection; the row
+  // then offers Select. Only one download runs at a time (Rust also
+  // rejects duplicates).
+  const downloadPack = async (id: string) => {
     if (downloadPct !== null) return; // no duplicate downloads
     setError(null);
     setDownloadFailed(false);
     peakPct.current = 0;
+    setDownloadingPackId(id);
     setDownloadPct(0);
     try {
-      await invoke("download_model", { packId });
+      await invoke("download_model", { packId: id });
       setDownloadPct(null);
+      setDownloadingPackId(null);
       refresh();
     } catch (e) {
       setError(String(e));
       setDownloadFailed(true);
       setDownloadPct(null);
+      setDownloadingPackId(null);
     }
   };
+
+  const download = () => downloadPack(packId);
 
   const saveSettings = async () => {
     if (!settings) return;
     setError(null);
-    setNotice(null);
+    showNotice(null);
     const dictionary = dictText
       .split("\n")
       .map((line) => line.split("=>").map((x) => x.trim()))
@@ -212,7 +308,7 @@ export default function App() {
         settings: { ...settings, dictionary },
       });
       setSettings(s);
-      setNotice(t.settingsSaved);
+      showNotice(t.settingsSaved);
       refresh();
     } catch (e) {
       setError(String(e));
@@ -223,6 +319,48 @@ export default function App() {
     setSettings((s) => (s ? { ...s, ...p } : s));
 
   const packLanguages = packs.find((p) => p.id === packId)?.languages ?? [];
+
+  // Telegram-style pack rows: recommended default first, then
+  // downloaded packs, then the rest by name. Search matches pack id,
+  // language codes, English and native names.
+  const visiblePacks = packs
+    .filter((p) => {
+      const q = packQuery.trim().toLowerCase();
+      if (!q) return true;
+      if (p.id.toLowerCase().includes(q)) return true;
+      return p.languages.some((code) => {
+        const l = LANG_BY_CODE.get(code);
+        return (
+          code.toLowerCase().includes(q) ||
+          (l !== undefined &&
+            (l.english.toLowerCase().includes(q) || l.native.includes(packQuery.trim())))
+        );
+      });
+    })
+    .sort((a, b) => {
+      const rank = (p: PackInfo) => (p.default ? 0 : p.installed ? 1 : 2);
+      return rank(a) - rank(b) || packTitle(a, "en").localeCompare(packTitle(b, "en"));
+    });
+
+  const sessionLabel = (session: string) =>
+    session === "wayland"
+      ? t.sessionWayland
+      : session === "x11"
+        ? t.sessionX11
+        : session === "native"
+          ? t.sessionNative
+          : t.sessionUnknown;
+
+  const methodLabel = (method: string) =>
+    method === "enigo-type"
+      ? t.methodEnigoType
+      : method === "clipboard+wtype"
+        ? t.methodClipboardWtype
+        : method === "clipboard+ydotool"
+          ? t.methodClipboardYdotool
+          : method === "clipboard-only"
+            ? t.methodClipboardOnly
+            : t.methodUnavailable;
 
   const downloadBlock = (
     <>
@@ -294,21 +432,94 @@ export default function App() {
 
       <section className="card">
         <div className="row">
-          <label>
-            {t.modelPack}
-            <select
-              value={packId}
-              disabled={dictating}
-              onChange={(e) => changeSelection(e.target.value, "auto")}
-            >
-              {packs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.id} · {(p.total_bytes / 1e6).toFixed(0)} MB{p.installed ? " ✓" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <h2>{t.modelPack}</h2>
+          <span className={dictating ? "badge live" : "badge"}>
+            {dictating ? t.listening : t.ready}
+          </span>
         </div>
+        <input
+          className="pack-search"
+          value={packQuery}
+          onChange={(e) => setPackQuery(e.target.value)}
+          placeholder={t.packSearch}
+          dir="auto"
+          aria-label={t.packSearch}
+        />
+        <ul className="pack-list">
+          {visiblePacks.map((p) => {
+            const selected = p.id === packId;
+            const downloadingThis = downloadingPackId === p.id && downloadPct !== null;
+            return (
+              <li key={p.id} className={selected ? "pack-row selected" : "pack-row"}>
+                <div className="pack-main">
+                  <div className="pack-title" dir="auto">
+                    {packTitle(p, uiLang)}
+                    {p.default && <span className="pack-tag">{t.packRecommended}</span>}
+                  </div>
+                  <div className="pack-langs">
+                    {orderedPackLanguages(p).map((code) => {
+                      const l = LANG_BY_CODE.get(code);
+                      return (
+                        <span
+                          key={code}
+                          className="pack-lang"
+                          dir={l?.rtl ? "rtl" : "ltr"}
+                          lang={code}
+                        >
+                          {l ? l.native : code}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <p className="pack-desc">{packDescription(p, uiLang)}</p>
+                  <div className="pack-meta">
+                    {p.installed
+                      ? `${t.packDownloaded} ✓`
+                      : `${(p.total_bytes / 1e6).toFixed(0)} ${t.megabytes}`}
+                  </div>
+                  {downloadingThis && (
+                    <div className="bar">
+                      <div style={{ width: `${downloadPct}%` }} />
+                    </div>
+                  )}
+                </div>
+                <div className="pack-action">
+                  {selected && p.installed ? (
+                    <button disabled>{t.packSelected}</button>
+                  ) : downloadingThis ? (
+                    <>
+                      <button disabled>
+                        {t.downloading} {downloadPct}%
+                      </button>
+                      <button
+                        className="ghost"
+                        onClick={() => invoke("cancel_download").catch(() => {})}
+                      >
+                        {t.cancelDownload}
+                      </button>
+                    </>
+                  ) : p.installed ? (
+                    <button
+                      disabled={dictating}
+                      onClick={() => changeSelection(p.id, "auto")}
+                    >
+                      {t.packSelect}
+                    </button>
+                  ) : (
+                    <button
+                      disabled={downloadPct !== null}
+                      onClick={() => downloadPack(p.id)}
+                    >
+                      {t.packDownload}
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+          {visiblePacks.length === 0 && <li className="hint">{t.packNoResults}</li>}
+        </ul>
+        <p className="hint">{t.packQualityNote}</p>
         <div className="row">
           <label>
             {t.language}
@@ -325,9 +536,6 @@ export default function App() {
               ))}
             </select>
           </label>
-          <span className={dictating ? "badge live" : "badge"}>
-            {dictating ? t.listening : t.ready}
-          </span>
         </div>
         {dictating && <p className="hint">{t.selectionLocked}</p>}
 
@@ -335,7 +543,7 @@ export default function App() {
           className={dictating ? "mic recording" : "mic"}
           onClick={toggle}
           disabled={!status?.model_installed}
-          style={{ boxShadow: dictating ? `0 0 0 ${8 + level * 40}px rgba(124,92,255,.18)` : undefined }}
+          style={{ boxShadow: dictating ? `0 0 0 ${8 + level * 40}px rgba(66,221,244,.18)` : undefined }}
         >
           {dictating ? t.stop : t.start}
         </button>
@@ -417,6 +625,21 @@ export default function App() {
               {label}
             </label>
           ))}
+          {diag && (
+            <p className="hint diag" dir="auto">
+              {t.insertion}: {sessionLabel(diag.session)} ·{" "}
+              {methodLabel(diag.method)}
+              <br />
+              <span dir="ltr">
+                wl-copy {diag.wl_copy ? "✓" : "—"} · wtype {diag.wtype ? "✓" : "—"} ·
+                ydotool {diag.ydotool ? "✓" : "—"} · enigo {diag.enigo ? "✓" : "—"}
+              </span>
+            </p>
+          )}
+          {diag?.session === "wayland" && (
+            <p className="hint">{t.waylandInsertionHint}</p>
+          )}
+          <p className="hint">{t.overlayHint}</p>
           <label className="field">
             {t.dictionary}
             <textarea

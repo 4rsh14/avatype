@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AvaType site theme; keep in sync with AvaTheme in Theme.kt. -->
+<resources>
+    <color name="avatype_background">#0e1217</color>
+    <color name="avatype_panel">#151a21</color>
+    <color name="avatype_border">#303947</color>
+    <color name="avatype_text">#ecf1f7</color>
+    <color name="avatype_muted">#9fb0c0</color>
+    <color name="avatype_accent">#42ddf4</color>
+</resources>

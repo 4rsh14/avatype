@@ -5,6 +5,75 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
+Installability and signing fix release. 0.2.0 shipped an unsigned
+Android release APK, which Android refuses to install ("invalid
+package"); that must never ship again.
+
+### Fixed
+- Android: a dedicated self-signed release keystore now exists
+  (kept privately outside the repository; never committed). The
+  signed, installable release APK is linked from the project page
+  <https://4rsh14.github.io/avatype/> until the four `ANDROID_*`
+  GitHub secrets (`ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD`) are added, after which CI signs release
+  APK/AAB automatically. Signing certificate SHA-256 fingerprint:
+  `77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`.
+  Releases no longer include unsigned release APK/AAB at all; when
+  CI signing secrets are absent, the only Android file in the
+  GitHub release is a debug-signed APK clearly named
+  `installable-for-testing`.
+- macOS: DMGs are ad-hoc signed (signing identity `-`) when no
+  Apple certificate secrets are configured, so the app actually
+  runs on Apple Silicon (unsigned arm64 apps are killed by macOS).
+  Ad-hoc is not notarization: first launch still needs
+  right-click → Open, and notarization requires a paid Apple
+  Developer account.
+- Linux/Wayland text insertion: insertion now tries `wl-copy`
+  (wl-clipboard), `wtype` and `ydotool` in addition to the existing
+  paths, and shows an explicit clipboard-only notice when no
+  synthetic-input tool is available instead of failing silently.
+  On Arch: `sudo pacman -S wl-clipboard wtype ydotool`.
+
+### Added
+- Android live streaming dictation: new FFI streaming session API
+  (create/feed/poll-partial/finish/cancel/free, C + JNI, bounded,
+  typed errors) wired into the Android app and IME — partial text
+  updates live via composing text and the final text is committed
+  on stop; batch transcription remains as automatic fallback.
+  Streaming was previously desktop-only because the mobile FFI
+  exposed only batch transcription, not because Android cannot
+  stream. Evidence: unit + real-model local test + CI compile;
+  on-device verification pending.
+- Recording overlay: desktop shows a small always-on-top,
+  non-focus-stealing recording pill (pulsing dot, level-reactive
+  waveform, timer, inserted/copied state); Android shows an
+  animated recording bar in the IME and app (no overlay
+  permission). Wayland placement/focus remain compositor-controlled.
+- App theme now matches the project site (dark #0e1217 background,
+  #151a21 panels, #303947 borders, #ecf1f7 text, #42ddf4 turquoise
+  accent) on desktop, Android and iOS.
+- Telegram-style descriptive model list on desktop and Android:
+  each language/pack is presented with a human-readable name and
+  description instead of bare language codes.
+- Diagnostics: clearer in-app/CLI diagnostic output for model,
+  microphone and text-insertion problems, so failure reports carry
+  the platform details needed to act on them.
+
+### Changed
+- Version synchronized to 0.2.1 across the Rust workspace, desktop
+  app, Android (`versionCode` 3) and iOS (build 3). The vendored
+  TinyASR crate keeps its upstream version 0.1.0.
+- Windows bundles remain unsigned on purpose (no fake
+  self-signing): expect a SmartScreen warning on first run and
+  verify downloads against `SHA256SUMS.txt`.
+- iOS remains a labelled simulator build in releases; there is no
+  signed IPA without an Apple Developer account. The device route
+  is sideloading a self-built app with AltStore/SideStore and a
+  free Apple ID.
+
 ## [0.2.0] - 2026-12-28
 
 First tagged-release candidate. This is a release-readiness pass, not

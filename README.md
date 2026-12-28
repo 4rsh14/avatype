@@ -51,8 +51,8 @@ covers Persian and English (see below).
   keyboards are voice keyboards, not full QWERTY keyboards.
 - **Live text on desktop** — streaming partial results with
   punctuation, capitalization, word timestamps and end-of-turn
-  detection. Mobile dictation is batch mode (record, then
-  transcribe).
+  detection. Android dictation also streams live partials in the
+  app and IME (batch fallback); iOS is batch mode.
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
 
@@ -75,7 +75,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.2.0, early development. Test evidence is labelled
+Version 0.2.1, early development. Test evidence is labelled
 honestly — compiled is not the same as physically tested.
 
 | Piece | State |
@@ -88,12 +88,21 @@ honestly — compiled is not the same as physically tested.
 | iOS app + keyboard extension | 🟡 code complete, unsigned simulator build in CI |
 | CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
-Nothing is published to Google Play or the App Store. Release
-artifacts state their signing status: without signing secrets,
-Android artifacts are unsigned/debug, iOS is a labelled simulator
-build only, and desktop bundles are unsigned/unnotarized — none of
-those are production-signed builds. Branding is a generated
-placeholder icon and there are no screenshots yet.
+Nothing is published to Google Play or the App Store. Branding is
+a generated placeholder icon and there are no screenshots yet.
+
+### Signing status & which file to install
+
+| Platform | Signing | Install this |
+|---|---|---|
+| Android | Self-signed release keystore (SHA-256 cert fingerprint `77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`) | The signed release APK linked from the [project page](https://4rsh14.github.io/avatype/), or the release's `-android-debug-installable-for-testing.apk` for testing. **Never an unsigned APK** — Android cannot install one ("invalid package"); releases no longer contain unsigned APK/AAB at all. CI signs automatically once the four `ANDROID_*` secrets are configured. |
+| macOS | Ad-hoc signed (`-`), not notarized | The DMG for your CPU; first launch: right-click → Open (Gatekeeper). Notarization needs a paid Apple Developer account. |
+| Windows | Unsigned (no fake self-signing) | MSI or NSIS setup; expect a SmartScreen warning (More info → Run anyway). Verify against `SHA256SUMS.txt`. |
+| Linux | Unsigned | AppImage/DEB/RPM; verify against `SHA256SUMS.txt`. |
+| iOS | No signed IPA (needs Apple Developer account) | Releases contain a labelled simulator build only. On a real device, sideload with AltStore/SideStore and a free Apple ID. |
+
+Note: the debug APK and the signed release APK have different
+signatures, so uninstall one before installing the other.
 
 ## 🏗️ How it works
 
@@ -117,10 +126,15 @@ flowchart LR
 - **Desktop:** global hotkey (Alt+Space) where the platform allows
   it, tray, insertion with clipboard fallback. On **Wayland** global
   shortcuts are compositor-controlled — bind a compositor shortcut
-  to `avatype --toggle` instead.
+  to `avatype --toggle` instead. Wayland text insertion uses
+  `wl-copy` (wl-clipboard), `wtype` or `ydotool` when present
+  (Arch: `sudo pacman -S wl-clipboard wtype ydotool`); without
+  them AvaType falls back to clipboard-only and shows a notice
+  saying so.
 - **Android:** native app plus a voice-dictation keyboard (not a
-  full QWERTY keyboard) you select in system settings; batch
-  dictation commits text into any field.
+  full QWERTY keyboard) you select in system settings; live
+  streaming partials via composing text, final text committed
+  into any field on stop (batch fallback).
 - **iOS:** keyboard extensions cannot access the microphone (Apple
   restriction, never bypassed). Record in the AvaType app; the
   keyboard extension inserts the text via the shared App Group.

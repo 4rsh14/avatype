@@ -1,6 +1,6 @@
 # Engineering report — 2026-12-28
 
-Honest state of AvaType 0.2.0. Evidence labels:
+Honest state of AvaType 0.2.1. Evidence labels:
 compiled / unit / integration / emulator / physical.
 
 ## Implemented
@@ -83,12 +83,25 @@ environments, long recordings and phone thermals are unmeasured.
 - **HF revision pinning:** manifest pins checksums and a Hugging
   Face commit revision; re-verify on every manifest bump.
 - Branding is a generated placeholder icon; no screenshots yet.
-- **Signing:** without signing secrets, Android release artifacts
-  are unsigned (plus a debug APK), iOS is simulator-only, and
-  desktop bundles are unsigned/unnotarized. Signed Android
-  (keystore secrets) and signed iOS IPA (certificate + app/keyboard
-  profiles + team ID) paths exist in the release workflow but are
-  untested until real secrets are configured.
+- **Signing:** 0.2.0 shipped an unsigned Android release APK that
+  Android refused to install; 0.2.1 fixes the process. A dedicated
+  self-signed Android release keystore exists outside the repo
+  (cert SHA-256 fingerprint
+  `77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`);
+  the signed APK is linked from the project page until the four
+  `ANDROID_*` GitHub secrets are added, after which CI signs
+  automatically. Without those secrets a release contains only a
+  labelled debug APK for Android — unsigned release APK/AAB are
+  neither built nor shipped, and the publish job rejects any
+  `*unsigned*` artifact. macOS DMGs are ad-hoc signed (`-`) when
+  no Apple certificate is configured (runs on Apple Silicon, not
+  notarized; Gatekeeper right-click → Open). Windows/Linux bundles
+  are unsigned (SmartScreen warning expected; verify
+  `SHA256SUMS.txt`). iOS is simulator-only in releases; no signed
+  IPA without an Apple Developer account — AltStore/SideStore with
+  a free Apple ID is the device route. CI signing paths (Android
+  keystore, iOS certificate + profiles) remain untested until real
+  secrets are configured (labelled compiled, not physical).
 - **Language quality:** 73 codes / 38 packs are registered and
   parity-checked in CI, but measured recognition evidence covers
   fa/en synthetic speech only; equal quality is not claimed.
