@@ -17,3 +17,4 @@ X11/macOS/Windows use synthetic typing with clipboard fallback.
 See `docs/en/platforms.md` and `DEVICE_TESTING.md` (Linux L1–L6).
 
 CI note: macOS desktop jobs are capacity-queued; a cancelled job is re-run, never counted as a pass.
+Re-runs are for runner-capacity cancellations only; code changes go through the normal gates.
