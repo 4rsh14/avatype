@@ -16,6 +16,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 flate2 = "1"
-ureq = { version = "2", features = ["tls", "native-certs", "proxy-from-env"], default-features = false }
+# No "native-certs": it pulls rustls-native-certs -> rustls-pemfile
+# (RUSTSEC-2025-0134, unmaintained). Bundled webpki roots cover the
+# pinned Hugging Face host; desktop builds use native-tls instead.
+ureq = { version = "2", features = ["tls", "proxy-from-env"], default-features = false }
 native-tls = { version = "0.2", optional = true }
 tinyasr = { path = "../tinyasr", optional = true }
