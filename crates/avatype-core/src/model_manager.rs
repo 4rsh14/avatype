@@ -10,11 +10,12 @@
 //! reported as installed; `ensure_pack` repairs it by re-downloading.
 //!
 //! Concurrency: installs into one directory are serialized by an
-//! in-process per-directory lock, so two packs sharing VAD/TinyLID
-//! assets cannot collide on `.part`/temp files (temp names are also
-//! unique per process/attempt). Cross-process installs are not locked;
-//! atomic rename + checksum verification keep them safe but a shared
-//! `.part` may need one repair pass.
+//! in-process per-directory lock plus a cross-process advisory file
+//! lock (`.avatype-install.lock`, OS flock semantics — released
+//! automatically if a process dies), so two AvaType processes (app +
+//! CLI) cannot collide on shared `.part`/temp files. Temp files are
+//! created with `create_new` and a symlinked `.part` is discarded
+//! rather than followed.
 
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
@@ -238,19 +239,50 @@ fn unique_tmp_path(dir: &Path, install_as: &str) -> PathBuf {
     dir.join(format!(".{install_as}.tmp-{}-{n}", std::process::id()))
 }
 
-/// Rename `tmp` onto `dest`, replacing an existing file on every
-/// platform. Unix rename replaces atomically; Windows rename refuses
-/// to overwrite, so fall back to remove-then-rename there.
+/// Rename `tmp` onto `dest`, replacing an existing file.
+/// `std::fs::rename` replaces atomically on Unix and via
+/// MoveFileEx(REPLACE_EXISTING) on Windows. A transient failure
+/// (Windows: destination briefly held by antivirus/indexer or a
+/// running engine mapping the model) is retried with backoff before
+/// giving up — the old remove-then-rename fallback is gone because
+/// its crash window left *no* file at `dest` (A11).
 fn atomic_replace(tmp: &Path, dest: &Path) -> Result<()> {
-    match std::fs::rename(tmp, dest) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            if dest.exists() {
-                std::fs::remove_file(dest)?;
-                std::fs::rename(tmp, dest).map_err(Error::Io)
-            } else {
-                Err(Error::Io(e))
+    let mut last_err = None;
+    for attempt in 0..5 {
+        match std::fs::rename(tmp, dest) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last_err = Some(e);
+                if attempt < 4 {
+                    std::thread::sleep(Duration::from_millis(50 * (attempt + 1)));
+                }
             }
+        }
+    }
+    Err(Error::Io(last_err.expect("at least one attempt")))
+}
+
+/// Cross-process install lock: an OS advisory lock on
+/// `<dir>/.avatype-install.lock`, held for the whole install.
+/// Waits (polling `cancel`) while another process installs; the OS
+/// releases it if the holder dies, so no stale-lock cleanup exists.
+fn acquire_install_lock(dir: &Path, cancel: &AtomicBool) -> Result<std::fs::File> {
+    let path = dir.join(".avatype-install.lock");
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&path)?;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(std::fs::TryLockError::WouldBlock) => {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(Error::Cancelled);
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Err(std::fs::TryLockError::Error(e)) => return Err(Error::Io(e)),
         }
     }
 }
@@ -428,6 +460,7 @@ impl ModelManager {
         // assets, shared .part files) across threads in this process.
         let lock = dir_lock(&self.dir);
         let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _file_lock = acquire_install_lock(&self.dir, cancel)?;
         for file in &pack.files {
             if file.optional && !include_optional {
                 continue;
@@ -454,6 +487,14 @@ impl ModelManager {
         on_progress: &mut dyn FnMut(Progress),
     ) -> Result<()> {
         let part = self.dir.join(format!("{}.gz.part", file.install_as));
+        // Never append through a symlink: a planted link could point
+        // the download at a file outside the model directory.
+        if std::fs::symlink_metadata(&part)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false)
+        {
+            std::fs::remove_file(&part)?;
+        }
         let url = self.file_url(file)?;
         // One fresh re-download if the bytes fail checksum (e.g. a
         // poisoned .part resumed from another process); then give up
@@ -508,6 +549,7 @@ impl ModelManager {
         std::fs::create_dir_all(&self.dir)?;
         let lock = dir_lock(&self.dir);
         let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _file_lock = acquire_install_lock(&self.dir, &AtomicBool::new(false))?;
         let size = std::fs::metadata(gz_path)
             .map_err(|_| Error::ModelMissing(format!("{} not found", gz_path.display())))?
             .len();
@@ -531,7 +573,12 @@ impl ModelManager {
 
     fn write_sidecar(&self, file: &PackFile, sidecar: &Sidecar) -> Result<()> {
         let tmp = unique_tmp_path(&self.dir, &format!("{}.avatype.json", file.install_as));
-        std::fs::write(&tmp, serde_json::to_string(sidecar)?)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
+        f.write_all(serde_json::to_string(sidecar)?.as_bytes())?;
+        drop(f);
         atomic_replace(&tmp, &self.sidecar_path(file))
     }
 }
@@ -573,7 +620,10 @@ fn install_gz_atomically(gz_path: &Path, dest: &Path, file: &PackFile) -> Result
     let result = (|| -> Result<(u64, String)> {
         let input = std::fs::File::open(gz_path)?;
         let mut decoder = flate2::read::GzDecoder::new(input);
-        let mut out = std::fs::File::create(&tmp)?;
+        let mut out = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         let mut hasher = Sha256::new();
         let mut written: u64 = 0;
         let mut buf = [0u8; 64 * 1024];
@@ -1553,5 +1603,50 @@ mod tests {
             (150, 150)
         );
         assert!(agg.percent() <= 100.0);
+    }
+
+    #[test]
+    fn install_lock_blocks_second_holder_until_cancel() {
+        let dir = test_dir("xlock");
+        let cancel = AtomicBool::new(false);
+        let _held = acquire_install_lock(&dir, &cancel).unwrap();
+        // Second acquisition (separate open, like another process)
+        // must wait; cancelling unblocks it with Error::Cancelled.
+        let cancel2 = Arc::new(AtomicBool::new(false));
+        let (dir2, cancel3) = (dir.clone(), cancel2.clone());
+        let waiter = std::thread::spawn(move || acquire_install_lock(&dir2, &cancel3));
+        std::thread::sleep(Duration::from_millis(250));
+        cancel2.store(true, Ordering::Relaxed);
+        let err = waiter.join().unwrap().unwrap_err();
+        assert_eq!(err.code(), 9);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_part_is_discarded_not_followed() {
+        let dir = test_dir("partlink");
+        let payload = noise(20_000, 7);
+        let gz = gz_bytes(&payload);
+        let file = pack_file("models/m.tzf.gz", "m.tzf", &gz, false);
+        let pack = Pack {
+            id: "en".into(),
+            languages: vec!["en".into()],
+            default: true,
+            files: vec![file.clone()],
+        };
+        let server = TestServer::start(HashMap::from([("models/m.tzf.gz".into(), gz)]));
+        let mm = ModelManager::new(dir.clone(), manifest_with(vec![pack.clone()]))
+            .with_base_url(server.base_url())
+            .with_download_config(fast_config());
+        // Plant a .part symlink pointing outside the model dir.
+        let victim = dir.join("victim.txt");
+        std::fs::write(&victim, b"precious").unwrap();
+        std::os::unix::fs::symlink(&victim, dir.join("m.tzf.gz.part")).unwrap();
+        mm.ensure_pack(&pack, &AtomicBool::new(false), &mut |_| {})
+            .unwrap();
+        assert!(mm.is_installed(&pack));
+        assert_eq!(std::fs::read(&victim).unwrap(), b"precious");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

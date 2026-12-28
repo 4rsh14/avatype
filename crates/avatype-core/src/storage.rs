@@ -169,7 +169,10 @@ impl Storage {
         let target = self.dir.join(name);
         let tmp = unique_tmp(&self.dir, name);
         let write_tmp = (|| -> Result<()> {
-            let mut f = std::fs::File::create(&tmp)?;
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)?;
             f.write_all(serde_json::to_string_pretty(value)?.as_bytes())?;
             f.sync_all()?;
             Ok(())
