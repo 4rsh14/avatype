@@ -963,6 +963,56 @@ mod jni_bindings {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_createCancelToken<'caller>(
+        _env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+    ) -> jlong {
+        avatype_cancel_token_create() as jlong
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_requestCancel<'caller>(
+        _env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        token: jlong,
+    ) {
+        avatype_cancel_token_request(token as *mut CancelToken);
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_freeCancelToken<'caller>(
+        _env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        token: jlong,
+    ) {
+        avatype_cancel_token_free(token as *mut CancelToken);
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_ensureModelCancellable<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        pack: JString<'caller>,
+        token: jlong,
+    ) -> jint {
+        env.with_env(|env| -> JniResult<jint> {
+            let dir = jstring_to_string(env, &dir);
+            let pack = jstring_to_string(env, &pack);
+            let c = CString::new(dir).unwrap_or_default();
+            let pc = CString::new(pack).unwrap_or_default();
+            Ok(avatype_ensure_model_pack_cancellable(
+                c.as_ptr(),
+                pc.as_ptr(),
+                None,
+                std::ptr::null_mut(),
+                token as *mut CancelToken,
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_app_avatype_Native_modelInstalled<'caller>(
         mut env: EnvUnowned<'caller>,
         _class: JClass<'caller>,

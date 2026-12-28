@@ -68,6 +68,21 @@ object Native {
     /** Download + verify + install a model pack (any of 38). 0 = success. */
     external fun ensureModel(dir: String, pack: String): Int
 
+    /** Cancellation token for [ensureModelCancellable]; free once. */
+    external fun createCancelToken(): Long
+
+    /** Request cancellation; safe from any thread during download. */
+    external fun requestCancel(token: Long)
+
+    external fun freeCancelToken(token: Long)
+
+    /**
+     * Like [ensureModel] but cancellable via [token] (0 = none).
+     * A cancelled download returns -1 with last-error code 9 and
+     * keeps partial files for resume.
+     */
+    external fun ensureModelCancellable(dir: String, pack: String, token: Long): Int
+
     external fun modelInstalled(dir: String, pack: String): Int
 
     /** Returns an engine handle for the pack, 0 on failure. */
