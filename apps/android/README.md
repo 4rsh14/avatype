@@ -65,3 +65,62 @@ cd apps/android
 
 (Gradle 9.9.4, distribution SHA-256 pinned in
 `gradle/wrapper/gradle-wrapper.properties`.)
+
+## targetSdk: deliberately 34 (compileSdk 36)
+
+`targetSdk` stays at **34** for now. This is a decision, not an
+oversight:
+
+- No Google Play publication is authorized, so Play's target-API
+  deadline is not a reason to ship an unverified behaviour change.
+  Sideloaded/self-signed APKs install and run fine at 34 on
+  Android 15/16.
+- The main Android 15 (targetSdk 35) behaviour change that affects
+  this app is **enforced edge-to-edge**: the activity content is
+  drawn behind the transparent status/navigation bars. Neither
+  `MainActivity` (programmatic `ScrollView` + root padding) nor the
+  IME input view currently applies window-insets padding, so at 35
+  the title/status area and the bottom controls would sit under
+  the system bars. The other 35 changes do not apply here: there
+  is no foreground service (so no FGS type/timeout restrictions),
+  no media/photo-picker use, no boot receiver.
+- There is no Android SDK/emulator or physical device in the dev
+  environment, so the edge-to-edge result cannot be verified yet.
+  Raising blind risks exactly the class of "shipped broken on the
+  phone" failure this project has already had.
+
+To raise to 35 later, in one change, with verification:
+
+1. `MainActivity`: call
+   `WindowCompat.setDecorFitsSystemWindows(window, false)` (or
+   `enableEdgeToEdge()`) and add a
+   `ViewCompat.setOnApplyWindowInsetsListener` on the root that
+   adds the system-bar insets to the existing base padding
+   (do not just add insets on top of the current layout while
+   still targeting 34 — that double-pads).
+2. IME input view: same insets listener, at minimum the bottom
+   (navigation-bar) inset, so the mic button row is not obscured;
+   verify with both gesture and 3-button navigation.
+3. Check status/navigation bar icon contrast against the dark
+   theme (`windowLightStatusBar=false` already set; navigation
+   bar appearance needs the same check).
+4. Bump `targetSdk = 35`, then verify on an Android 15+ emulator
+   **and** a physical device: app top/bottom spacing, IME bottom
+   row, rotation, dictation start/stop, and the recording bar.
+   Label the evidence emulator/physical in the commit/PR.
+5. Only then consider 36 (Android 16 removes the
+   `windowOptOutEdgeToEdgeEnforcement` opt-out and adds
+   large-screen orientation/resizability rules; the programmatic
+   layouts should be checked on a tablet/foldable form factor).
+
+## Download cancellation: no UI button (by design, for now)
+
+There is deliberately no Cancel button for model downloads: the
+JNI `ensureModel` call has no cancellation or progress callback,
+so a button could not stop a download already inside the native
+call. `EngineHolder.requestCancelDownload()` exists but currently
+has **no UI caller**; it only guards against starting stale work
+if wired up later. If the core FFI gains real cancellation, wire
+the button to it and update this section. Until then the honest
+UI is indeterminate progress plus ignoring stale results when the
+selection changes mid-download (already implemented).
