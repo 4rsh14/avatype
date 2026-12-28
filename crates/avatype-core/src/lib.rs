@@ -67,11 +67,87 @@ pub trait AsrEngine {
     ) -> std::result::Result<Vec<Word>, String>;
 }
 
+/// Transcribe a finished recording, resolving the language pack-aware
+/// (see [`languages::resolve_language`]): an explicit language wins and is
+/// validated against the loaded pack, a single-language pack needs no
+/// detection, and a multilingual pack with failed detection is an error —
+/// never a silent fallback to some default language.
+pub fn transcribe_resolved<E: AsrEngine + ?Sized>(
+    engine: &mut E,
+    audio_16k_mono: &[f32],
+    explicit: Option<&str>,
+) -> Result<Vec<Word>> {
+    validate_audio(audio_16k_mono)?;
+    let pack_languages = engine.languages();
+    let explicit = explicit.filter(|l| !l.is_empty() && *l != "auto");
+    // Only run detection when it can change the outcome.
+    let detected = if explicit.is_none() && pack_languages.len() > 1 {
+        engine.detect_language(audio_16k_mono).map(|(l, _)| l)
+    } else {
+        None
+    };
+    let lang = languages::resolve_language(&pack_languages, explicit, detected.as_deref())?;
+    engine
+        .transcribe(audio_16k_mono, &lang)
+        .map_err(Error::Transcription)
+}
+
+/// Reject audio the engine cannot meaningfully process.
+pub fn validate_audio(audio_16k_mono: &[f32]) -> Result<()> {
+    if audio_16k_mono.is_empty() {
+        return Err(Error::InvalidAudio("empty audio".into()));
+    }
+    if audio_16k_mono.iter().any(|s| !s.is_finite()) {
+        return Err(Error::InvalidAudio(
+            "audio contains non-finite samples".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Core error type. The typed variants carry stable numeric codes
+/// ([`Error::code`]) shared verbatim with the C/JNI FFI error contract:
+/// 0 ok, 1 invalid argument, 2 model missing, 3 model corrupt/integrity,
+/// 4 download failure, 5 unsupported language, 6 engine init failure,
+/// 7 invalid audio, 8 transcription failure, 9 cancelled,
+/// 10 language detection failed, 11 unknown pack, 12 internal.
 #[derive(Debug)]
 pub enum Error {
     Io(std::io::Error),
     Json(serde_json::Error),
     Msg(String),
+    InvalidArgument(String),
+    ModelMissing(String),
+    ModelCorrupt(String),
+    Download(String),
+    UnsupportedLanguage(String),
+    EngineInit(String),
+    InvalidAudio(String),
+    Transcription(String),
+    Cancelled,
+    LanguageDetectionFailed(String),
+    UnknownPack(String),
+}
+
+impl Error {
+    /// Stable numeric code for the FFI error contract (see enum docs).
+    pub fn code(&self) -> i32 {
+        match self {
+            Error::InvalidArgument(_) => 1,
+            Error::ModelMissing(_) => 2,
+            Error::ModelCorrupt(_) => 3,
+            Error::Download(_) => 4,
+            Error::UnsupportedLanguage(_) => 5,
+            Error::EngineInit(_) => 6,
+            Error::InvalidAudio(_) => 7,
+            Error::Transcription(_) => 8,
+            Error::Cancelled => 9,
+            Error::LanguageDetectionFailed(_) => 10,
+            Error::UnknownPack(_) => 11,
+            Error::Io(e) if e.kind() == std::io::ErrorKind::NotFound => 2,
+            Error::Io(_) | Error::Json(_) | Error::Msg(_) => 12,
+        }
+    }
 }
 
 impl std::fmt::Display for Error {
@@ -79,7 +155,18 @@ impl std::fmt::Display for Error {
         match self {
             Error::Io(e) => write!(f, "io: {e}"),
             Error::Json(e) => write!(f, "json: {e}"),
-            Error::Msg(m) => write!(f, "{m}"),
+            Error::Msg(m)
+            | Error::InvalidArgument(m)
+            | Error::ModelMissing(m)
+            | Error::ModelCorrupt(m)
+            | Error::Download(m)
+            | Error::UnsupportedLanguage(m)
+            | Error::EngineInit(m)
+            | Error::InvalidAudio(m)
+            | Error::Transcription(m)
+            | Error::LanguageDetectionFailed(m)
+            | Error::UnknownPack(m) => write!(f, "{m}"),
+            Error::Cancelled => write!(f, "cancelled"),
         }
     }
 }
@@ -106,3 +193,112 @@ impl From<&str> for Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct FakeEngine {
+        langs: Vec<String>,
+        detected: Option<String>,
+    }
+
+    impl AsrEngine for FakeEngine {
+        fn languages(&self) -> Vec<String> {
+            self.langs.clone()
+        }
+        fn detect_language(&mut self, _audio: &[f32]) -> Option<(String, f32)> {
+            self.detected.clone().map(|l| (l, 0.9))
+        }
+        fn transcribe(&self, _audio: &[f32], lang: &str) -> std::result::Result<Vec<Word>, String> {
+            Ok(vec![Word {
+                text: lang.to_string(),
+                start: 0.0,
+                end: 1.0,
+                join: false,
+            }])
+        }
+    }
+
+    fn fake(langs: &[&str], detected: Option<&str>) -> FakeEngine {
+        FakeEngine {
+            langs: langs.iter().map(|s| s.to_string()).collect(),
+            detected: detected.map(|s| s.to_string()),
+        }
+    }
+
+    #[test]
+    fn transcribe_resolved_language_paths() {
+        let audio = [0.1f32; 1600];
+        // Explicit fa / en.
+        let mut e = fake(&["en", "fa"], None);
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, Some("fa")).unwrap()[0].text,
+            "fa"
+        );
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, Some("en")).unwrap()[0].text,
+            "en"
+        );
+        // Auto-detect success.
+        let mut e = fake(&["en", "fa"], Some("en"));
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, Some("auto")).unwrap()[0].text,
+            "en"
+        );
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, None).unwrap()[0].text,
+            "en"
+        );
+        // Auto-detect failure on multilingual pack: error, no fa fallback.
+        let mut e = fake(&["en", "fa"], None);
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, None)
+                .unwrap_err()
+                .code(),
+            10
+        );
+        // Single-language pack: no detection needed.
+        let mut e = fake(&["de"], None);
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, None).unwrap()[0].text,
+            "de"
+        );
+        // Invalid explicit language.
+        let mut e = fake(&["en", "fa"], None);
+        assert_eq!(
+            transcribe_resolved(&mut e, &audio, Some("de"))
+                .unwrap_err()
+                .code(),
+            5
+        );
+        // Invalid audio.
+        let mut e = fake(&["en"], None);
+        assert_eq!(
+            transcribe_resolved(&mut e, &[], None).unwrap_err().code(),
+            7
+        );
+        assert_eq!(
+            transcribe_resolved(&mut e, &[f32::NAN], None)
+                .unwrap_err()
+                .code(),
+            7
+        );
+    }
+
+    #[test]
+    fn error_codes_match_ffi_contract() {
+        assert_eq!(Error::InvalidArgument("x".into()).code(), 1);
+        assert_eq!(Error::ModelMissing("x".into()).code(), 2);
+        assert_eq!(Error::ModelCorrupt("x".into()).code(), 3);
+        assert_eq!(Error::Download("x".into()).code(), 4);
+        assert_eq!(Error::UnsupportedLanguage("x".into()).code(), 5);
+        assert_eq!(Error::EngineInit("x".into()).code(), 6);
+        assert_eq!(Error::InvalidAudio("x".into()).code(), 7);
+        assert_eq!(Error::Transcription("x".into()).code(), 8);
+        assert_eq!(Error::Cancelled.code(), 9);
+        assert_eq!(Error::LanguageDetectionFailed("x".into()).code(), 10);
+        assert_eq!(Error::UnknownPack("x".into()).code(), 11);
+        assert_eq!(Error::Msg("x".into()).code(), 12);
+    }
+}
