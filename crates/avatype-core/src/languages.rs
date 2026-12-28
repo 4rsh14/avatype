@@ -172,6 +172,41 @@ pub fn resolve_language(
     }
 }
 
+/// Default minimum TinyLID confidence for accepting an auto-detected
+/// language on a multilingual pack. Below it, detection counts as
+/// failed (error 10, "pick a language") instead of silently
+/// transcribing in a probably-wrong language. 0.40 is a conservative
+/// starting point, NOT a calibrated value: synthetic fa/en detection
+/// measured p≈0.95, but no labelled multilingual set has been run yet
+/// (see benchmarks/ + IMPROVEMENT_ROADMAP A21). Calibrate from real
+/// benchmark data before tightening.
+pub const DEFAULT_MIN_LID_CONFIDENCE: f32 = 0.40;
+
+/// [`resolve_language`] with a detection-confidence gate: a detected
+/// language whose confidence is below `min_confidence` (or non-finite)
+/// is treated as no detection. Explicit choices and single-language
+/// packs are unaffected.
+pub fn resolve_language_confident(
+    pack_languages: &[String],
+    explicit: Option<&str>,
+    detected: Option<(&str, f32)>,
+    min_confidence: f32,
+) -> Result<String> {
+    let accepted = detected.filter(|(_, p)| p.is_finite() && *p >= min_confidence);
+    match (detected, accepted) {
+        (Some((code, p)), None)
+            if explicit.filter(|c| !c.is_empty() && *c != "auto").is_none()
+                && pack_languages.len() > 1 =>
+        {
+            Err(Error::LanguageDetectionFailed(format!(
+                "language detection confidence {p:.2} for {code:?} is below \
+                 the {min_confidence:.2} threshold; pick a language explicitly"
+            )))
+        }
+        _ => resolve_language(pack_languages, explicit, accepted.map(|(code, _)| code)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,6 +262,31 @@ mod tests {
         assert_eq!(err.code(), 10);
         let err = resolve_language(&pack, Some("auto"), Some("")).unwrap_err();
         assert_eq!(err.code(), 10);
+    }
+
+    #[test]
+    fn resolve_confidence_threshold() {
+        let pack = langs(&["en", "fa"]);
+        // Confident detection accepted.
+        assert_eq!(
+            resolve_language_confident(&pack, None, Some(("fa", 0.95)), 0.40).unwrap(),
+            "fa"
+        );
+        // Low-confidence detection is an actionable error, not a guess.
+        let err = resolve_language_confident(&pack, None, Some(("fa", 0.20)), 0.40).unwrap_err();
+        assert_eq!(err.code(), 10);
+        // NaN confidence never passes.
+        assert!(resolve_language_confident(&pack, None, Some(("fa", f32::NAN)), 0.40).is_err());
+        // Explicit choice bypasses the gate entirely.
+        assert_eq!(
+            resolve_language_confident(&pack, Some("en"), Some(("fa", 0.01)), 0.40).unwrap(),
+            "en"
+        );
+        // Single-language pack needs no detection confidence.
+        assert_eq!(
+            resolve_language_confident(&langs(&["de"]), None, Some(("de", 0.01)), 0.40).unwrap(),
+            "de"
+        );
     }
 
     #[test]

@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 
+use avatype_core::dictation::{DictationEvent, DictationMachine};
 use avatype_core::engine::TinyAsrEngine;
 use avatype_core::model_manager::{ModelManager, Progress};
 use avatype_core::storage::{HistoryEntry, Settings, Storage};
@@ -44,6 +45,10 @@ struct AppState {
     /// Bumped on every overlay transition; a pending auto-hide only
     /// fires if its generation is still current.
     overlay_gen: AtomicU64,
+    /// Formal dictation lifecycle (core state machine). The atomic
+    /// flags still drive the capture loop; the machine is fed at
+    /// every boundary so illegal transitions are logged, not silent.
+    machine: Mutex<DictationMachine>,
 }
 
 #[derive(Serialize)]
@@ -231,31 +236,17 @@ fn apply_selection_change(
 /// particular language.
 fn resolve_language(
     requested: &str,
-    detected: Option<&str>,
+    detected: Option<(&str, f32)>,
     pack_languages: &[String],
 ) -> Result<String, String> {
-    if requested != "auto" {
-        if pack_languages.iter().any(|l| l == requested) {
-            return Ok(requested.to_string());
-        }
-        return Err(format!(
-            "language {requested:?} is not in the selected model pack (has: {})",
-            pack_languages.join(", ")
-        ));
-    }
-    if let Some(d) = detected {
-        if pack_languages.iter().any(|l| l == d) {
-            return Ok(d.to_string());
-        }
-    }
-    if pack_languages.len() == 1 {
-        return Ok(pack_languages[0].clone());
-    }
-    Err(
-        "could not detect the dictation language for the selected model pack; \
-         pick a language explicitly and try again"
-            .into(),
+    // Delegate to core: pack-aware, confidence-gated, no fallback.
+    avatype_core::languages::resolve_language_confident(
+        pack_languages,
+        Some(requested),
+        detected,
+        avatype_core::languages::DEFAULT_MIN_LID_CONFIDENCE,
     )
+    .map_err(|e| e.to_string())
 }
 
 fn resolve_pack(mm: &ModelManager, pack_id: &str) -> Result<avatype_core::manifest::Pack, String> {
@@ -775,6 +766,7 @@ fn save_settings(
                 .cloned()
                 .collect(),
         },
+        ..Settings::default()
     };
     st.save_settings(&core).map_err(|e| e.to_string())?;
     save_desktop_settings(&DesktopSettings {
@@ -1162,13 +1154,32 @@ fn start_dictation(
 
 #[tauri::command]
 fn stop_dictation(state: State<'_, AppState>) {
+    if state.dictating.load(Ordering::Relaxed) {
+        state
+            .machine
+            .lock()
+            .unwrap()
+            .apply_logged(DictationEvent::Stop);
+    }
     state.stop_flag.store(true, Ordering::Relaxed);
 }
 
 #[tauri::command]
 fn cancel_dictation(state: State<'_, AppState>) {
+    if state.dictating.load(Ordering::Relaxed) {
+        state
+            .machine
+            .lock()
+            .unwrap()
+            .apply_logged(DictationEvent::Cancel);
+    }
     state.cancel_flag.store(true, Ordering::Relaxed);
     state.stop_flag.store(true, Ordering::Relaxed);
+}
+
+fn machine_event(app: &AppHandle, event: DictationEvent) {
+    let state = app.state::<AppState>();
+    state.machine.lock().unwrap().apply_logged(event);
 }
 
 /// Start dictation with the stored selection if not already running.
@@ -1177,6 +1188,7 @@ fn start_if_idle(app: &AppHandle) {
     if state.dictating.swap(true, Ordering::Relaxed) {
         return;
     }
+    machine_event(app, DictationEvent::Start);
     state.stop_flag.store(false, Ordering::Relaxed);
     state.cancel_flag.store(false, Ordering::Relaxed);
     let sel = state.selection.lock().unwrap().clone();
@@ -1193,6 +1205,7 @@ fn start_if_idle(app: &AppHandle) {
         // Terminal overlay states (inserted/copied/failed/cancelled)
         // auto-hide themselves; anything else must not linger.
         let overlay_state = app.state::<AppState>().overlay.lock().unwrap().state;
+        let failed = result.is_err();
         match result {
             Err(e) => {
                 let _ = app.emit("dictation-error", e);
@@ -1206,6 +1219,35 @@ fn start_if_idle(app: &AppHandle) {
                 }
             }
         }
+        // Close out the state machine to match the outcome. Cancel
+        // was already applied at the cancel boundary if it happened.
+        {
+            let st = app.state::<AppState>();
+            let mut machine = st.machine.lock().unwrap();
+            match failed {
+                true => {
+                    machine.apply_logged(DictationEvent::Fail);
+                }
+                false => {
+                    use avatype_core::dictation::DictationState as DS;
+                    match machine.state() {
+                        DS::Recording => {
+                            machine.apply_logged(DictationEvent::Stop);
+                            machine.apply_logged(DictationEvent::Transcribed);
+                            machine.apply_logged(DictationEvent::Inserted);
+                        }
+                        DS::Transcribing => {
+                            machine.apply_logged(DictationEvent::Transcribed);
+                            machine.apply_logged(DictationEvent::Inserted);
+                        }
+                        DS::Inserting => {
+                            machine.apply_logged(DictationEvent::Inserted);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         dictating.store(false, Ordering::Relaxed);
         let _ = app.emit("dictation-state", false);
     });
@@ -1214,6 +1256,7 @@ fn start_if_idle(app: &AppHandle) {
 fn toggle_dictation(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.dictating.load(Ordering::Relaxed) {
+        machine_event(app, DictationEvent::Stop);
         state.stop_flag.store(true, Ordering::Relaxed);
     } else {
         start_if_idle(app);
@@ -1222,6 +1265,9 @@ fn toggle_dictation(app: &AppHandle) {
 
 fn cancel_current_dictation(app: &AppHandle) {
     let state = app.state::<AppState>();
+    if state.dictating.load(Ordering::Relaxed) {
+        machine_event(app, DictationEvent::Cancel);
+    }
     state.cancel_flag.store(true, Ordering::Relaxed);
     state.stop_flag.store(true, Ordering::Relaxed);
 }
@@ -1293,8 +1339,12 @@ fn run_dictation(
                 emit_mic_level(app, &chunk, started, &mut last_level_ms);
                 buffered.extend_from_slice(&chunk);
                 if buffered.len() >= 32_000 {
-                    let detected = engine.detect_language(&buffered).map(|(l, _)| l);
-                    match resolve_language("auto", detected.as_deref(), &pack.languages) {
+                    let detected = engine.detect_language(&buffered);
+                    match resolve_language(
+                        "auto",
+                        detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+                        &pack.languages,
+                    ) {
                         Ok(l) => lang = l,
                         Err(e) => failure = Some(e),
                     }
@@ -1336,6 +1386,16 @@ fn run_dictation(
     if failure.is_none() {
         if let Some(sess) = session.as_mut() {
             while !stop_flag.load(Ordering::Relaxed) {
+                // 30-minute cap, matching the FFI stream bound: stop
+                // gracefully and transcribe what we have instead of
+                // recording (and buffering events) forever.
+                if started.elapsed() > std::time::Duration::from_secs(30 * 60) {
+                    let _ = app.emit(
+                        "dictation-warning",
+                        "30-minute dictation limit reached; transcribing now",
+                    );
+                    break;
+                }
                 if let Some(e) = capture_error.lock().unwrap().clone() {
                     failure = Some(e);
                     break;
@@ -1391,8 +1451,12 @@ fn run_dictation(
         // Very short utterance: detect + file pass over the buffer.
         drop(session);
         if lang.is_empty() {
-            let detected = engine.detect_language(&buffered).map(|(l, _)| l);
-            lang = resolve_language("auto", detected.as_deref(), &pack.languages)?;
+            let detected = engine.detect_language(&buffered);
+            lang = resolve_language(
+                "auto",
+                detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+                &pack.languages,
+            )?;
         }
         committed = engine.transcribe(&buffered, &lang)?;
     }
@@ -1431,7 +1495,7 @@ fn run_dictation(
                 set_overlay(app, overlay);
             }
         }
-        let _ = storage().add_history(
+        if let Err(e) = storage().add_history(
             HistoryEntry {
                 at: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -1442,7 +1506,14 @@ fn run_dictation(
                 duration_s: started.elapsed().as_secs_f32(),
             },
             settings.keep_history,
-        );
+        ) {
+            // History is best-effort, but never silently: the user
+            // may rely on it to recover the text.
+            let _ = app.emit(
+                "dictation-warning",
+                format!("could not save transcription to history: {e}"),
+            );
+        }
     }
     let _ = app.emit(
         "dictation-text",
@@ -2108,6 +2179,7 @@ pub fn run() {
             registered_hotkey: Mutex::new(None),
             overlay: Mutex::new(OverlaySnapshot::default()),
             overlay_gen: AtomicU64::new(0),
+            machine: Mutex::new(DictationMachine::new()),
         })
         .invoke_handler(tauri::generate_handler![
             list_packs,
@@ -2275,10 +2347,13 @@ mod tests {
         let en_fa = vec!["en".to_string(), "fa".to_string()];
         assert_eq!(resolve_language("en", None, &en_fa).unwrap(), "en");
         assert!(resolve_language("de", None, &en_fa).is_err());
-        assert_eq!(resolve_language("auto", Some("fa"), &en_fa).unwrap(), "fa");
+        assert_eq!(
+            resolve_language("auto", Some(("fa", 0.9)), &en_fa).unwrap(),
+            "fa"
+        );
         // Detection failure / out-of-pack detection is an error, not "fa".
         assert!(resolve_language("auto", None, &en_fa).is_err());
-        assert!(resolve_language("auto", Some("de"), &en_fa).is_err());
+        assert!(resolve_language("auto", Some(("de", 0.9)), &en_fa).is_err());
         // Single-language pack is unambiguous.
         assert_eq!(
             resolve_language("auto", None, &["de".to_string()]).unwrap(),

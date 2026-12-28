@@ -5,11 +5,37 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-29
+
+Hardening release from the A01–A38 engineering audit
+(`ENGINEERING_AUDIT.md`). No new user-facing features; reliability,
+data-safety and security fixes throughout. Physical-device testing
+is still pending (`DEVICE_TESTING.md`); signing limitations are
+unchanged from 0.2.1 (Android self-signed APK on the project page,
+macOS ad-hoc/not notarized, Windows unsigned, iOS simulator only,
+no app stores). This release adds a CycloneDX SBOM asset.
+
 ### Fixed
 - Desktop paste shortcut: the Ctrl/Cmd modifier is now always
   released, even if the paste key click fails (previously it could
-  stay stuck down and corrupt subsequent typing). Found in review
-  of PR #20 after v0.2.1 was tagged; ships in the next patch.
+  stay stuck down and corrupt subsequent typing).
+- Corrupt settings/history files are no longer silently reset and
+  overwritten: last-good backup fallback, corrupt bytes quarantined
+  for recovery, atomic fsynced writes, private permissions.
+- WAV input validation (formats/channels/rates/truncation) and
+  sample-rate guards; anti-aliased resampling (no more aliasing
+  fold-back from 48 kHz microphones).
+- Dictionary replacements are whole-phrase only (no rewriting
+  inside longer words); Persian ZWNJ/spacing/ي-ك normalization.
+- Language auto-detection now requires minimum confidence instead
+  of silently guessing; model installs are serialized across
+  processes; download cancellation works through the native API.
+- Android: dictation result no longer discarded by a stuck
+  "transcribing" state; microphone-permission feedback; IME
+  state refresh. iOS: App Group failures are explicit errors
+  instead of silent split state.
+- Dependencies: enigo 0.6 / zbus 5.19.1 clear cargo-audit
+  advisories; desktop lockfile now audited in CI.
 
 ## [0.2.1] - 2026-12-28
 

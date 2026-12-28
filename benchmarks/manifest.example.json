@@ -1,0 +1,15 @@
+[
+    {
+        "audio": "samples/fa-example-001.wav",
+        "id": "fa-example-001",
+        "language": "fa",
+        "reference": "\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627"
+    },
+    {
+        "audio": "samples/en-example-001.wav",
+        "id": "en-example-001",
+        "language": "en",
+        "pack": "en",
+        "reference": "hello world"
+    }
+]

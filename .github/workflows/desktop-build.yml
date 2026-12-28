@@ -31,8 +31,11 @@ jobs:
             label: macos-x86_64
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Linux system dependencies
         if: runner.os == 'Linux'
         run: |

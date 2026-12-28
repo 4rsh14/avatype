@@ -25,14 +25,14 @@ dependencies = [
 
 [[package]]
 name = "avatype-cli"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "avatype-core",
 ]
 
 [[package]]
 name = "avatype-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "flate2",
  "native-tls",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-ffi"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "avatype-core",
  "jni",
