@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AvaType" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <!-- Dark always, matching the project site theme. -->
+    <style name="Theme.AvaType" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/avatype_accent</item>
+        <item name="colorPrimaryDark">@color/avatype_background</item>
+        <item name="colorAccent">@color/avatype_accent</item>
+        <item name="android:colorBackground">@color/avatype_background</item>
+        <item name="android:windowBackground">@color/avatype_background</item>
+        <item name="android:textColorPrimary">@color/avatype_text</item>
+        <item name="android:textColorSecondary">@color/avatype_muted</item>
+        <item name="android:statusBarColor">@color/avatype_background</item>
+        <item name="android:navigationBarColor">@color/avatype_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

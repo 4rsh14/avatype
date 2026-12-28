@@ -7,13 +7,17 @@ import android.media.MediaRecorder
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlin.math.sqrt
 
 /**
  * Bounded 16 kHz mono microphone capture into memory (never persisted).
  *
- * Batch dictation only: audio is accumulated (at most [MAX_SECONDS])
- * and transcribed after [stop]; nothing is streamed or transcribed
- * live. At most one [Recorder] in the whole process may record at a
+ * Audio is accumulated (at most [MAX_SECONDS]) for batch
+ * transcription after [stop], and each chunk is also handed to
+ * [start]'s onChunk callback as it is captured so a live
+ * streaming session can transcribe while the user speaks; the
+ * accumulated copy remains the batch fallback if streaming
+ * fails. At most one [Recorder] in the whole process may record at a
  * time, so the activity and the IME cannot capture simultaneously.
  *
  * Callbacks run on the recorder worker thread; post to the UI thread
@@ -45,12 +49,16 @@ class Recorder {
      * Start capturing. Returns false (and reports via [onError]) when
      * another recorder is already active or this one is recording.
      * [onTimeout] fires once when the [MAX_SECONDS] cap is reached;
-     * the captured audio is kept for [stop] to return.
+     * the captured audio is kept for [stop] to return. [onChunk]
+     * receives each captured chunk as float samples and [onLevel]
+     * its RMS level, both on the worker thread.
      */
     @SuppressLint("MissingPermission")
     fun start(
         onTimeout: () -> Unit = {},
         onError: (String) -> Unit = {},
+        onChunk: (FloatArray) -> Unit = {},
+        onLevel: (Float) -> Unit = {},
     ): Boolean {
         synchronized(stateLock) {
             if (recording) {
@@ -65,7 +73,7 @@ class Recorder {
             synchronized(pcm) { pcm.reset() }
             recording = true
             worker = thread(name = "avatype-recorder") {
-                capture(onTimeout, onError)
+                capture(onTimeout, onError, onChunk, onLevel)
             }
             return true
         }
@@ -76,7 +84,12 @@ class Recorder {
         runCatching { onError(message) }
     }
 
-    private fun capture(onTimeout: () -> Unit, onError: (String) -> Unit) {
+    private fun capture(
+        onTimeout: () -> Unit,
+        onError: (String) -> Unit,
+        onChunk: (FloatArray) -> Unit,
+        onLevel: (Float) -> Unit,
+    ) {
         var record: AudioRecord? = null
         try {
             val minBuffer = AudioRecord.getMinBufferSize(
@@ -106,6 +119,13 @@ class Recorder {
                 val read = record.read(buffer, 0, buffer.size)
                 when {
                     read > 0 -> {
+                        // Live chunk + RMS level for the streaming
+                        // session and recording bar. A misbehaving
+                        // callback must never kill capture: the
+                        // accumulated audio stays the batch fallback.
+                        val chunk = pcm16ToFloat(buffer, read)
+                        runCatching { onChunk(chunk) }
+                        runCatching { onLevel(rms(chunk)) }
                         val full = synchronized(pcm) {
                             val room = MAX_BYTES - pcm.size()
                             if (room > 0) pcm.write(buffer, 0, minOf(read, room))
@@ -175,13 +195,26 @@ class Recorder {
             pcm.reset()
             copy
         }
-        val samples = FloatArray(bytes.size / 2)
+        return pcm16ToFloat(bytes, bytes.size)
+    }
+
+    /** Little-endian PCM16 bytes to float samples in [-1, 1]. */
+    private fun pcm16ToFloat(bytes: ByteArray, length: Int): FloatArray {
+        val samples = FloatArray(length / 2)
         for (i in samples.indices) {
             val lo = bytes[i * 2].toInt() and 0xFF
             val hi = bytes[i * 2 + 1].toInt()
             samples[i] = ((hi shl 8) or lo).toShort() / 32768f
         }
         return samples
+    }
+
+    /** Root-mean-square level of one chunk, 0..1. */
+    private fun rms(samples: FloatArray): Float {
+        if (samples.isEmpty()) return 0f
+        var sum = 0.0
+        for (sample in samples) sum += sample.toDouble() * sample
+        return sqrt(sum / samples.size).toFloat().coerceIn(0f, 1f)
     }
 
     /** Stop and discard the captured audio. */

@@ -16,8 +16,9 @@ data class Selection(val language: String, val pack: String)
  * [AvaTypeException] so the UI can ask the user to choose, instead of
  * quietly dictating in the wrong language.
  *
- * Transcription is batch mode: a complete recording is transcribed
- * after the user stops. There is no live/streaming transcription.
+ * Dictation is live when the core offers a streaming session for
+ * the selected language ([openStream]); otherwise it falls back
+ * to batch transcription of the complete recording ([transcribe]).
  */
 object EngineHolder {
     private const val PREFS = "avatype"
@@ -37,6 +38,9 @@ object EngineHolder {
     private var downloadingPack: String? = null
 
     private val cancelRequested = AtomicBoolean(false)
+
+    /** Live streaming sessions holding [handle]; guarded by this. */
+    private var activeStreams = 0
 
     fun modelDir(context: Context): String =
         File(context.filesDir, "models").apply { mkdirs() }.absolutePath
@@ -199,6 +203,12 @@ object EngineHolder {
     private fun engine(context: Context): Long {
         val pack = selection(context).pack
         if (handle != 0L && loadedPack != pack) {
+            if (activeStreams > 0) {
+                throw AvaTypeException(
+                    AvaTypeException.CANCELLED,
+                    "cannot switch model pack while a live session is open",
+                )
+            }
             Native.freeEngine(handle)
             handle = 0
             loadedPack = ""
@@ -211,6 +221,45 @@ object EngineHolder {
             loadedPack = pack
         }
         return handle
+    }
+
+    /**
+     * Open a live streaming session for [lang] (which must belong
+     * to the selected pack; no "auto" — one language per session).
+     * Blocking (may load the engine); call off the UI thread.
+     *
+     * Returns null when the core cannot stream for this
+     * engine/language (0 handle, or the streaming symbols are not
+     * in this build yet): the caller falls back to batch
+     * [transcribe] and says so in the UI. The returned session
+     * keeps the engine alive — the pack cannot be switched or the
+     * engine freed under it — until it is freed exactly once.
+     *
+     * @throws AvaTypeException code 5 for a language outside the
+     * pack, or the engine-init error when the model cannot load.
+     */
+    @Synchronized
+    fun openStream(context: Context, lang: String): StreamingSession? {
+        val selection = selection(context)
+        val entry = Languages.byCode(lang)
+        if (entry == null || entry.pack != selection.pack) {
+            throw AvaTypeException(
+                AvaTypeException.UNSUPPORTED_LANGUAGE,
+                "language $lang is not in pack ${selection.pack}",
+            )
+        }
+        val h = engine(context)
+        val stream = try {
+            Native.streamCreate(h, lang)
+        } catch (_: Throwable) {
+            // UnsatisfiedLinkError: core build without streaming.
+            0L
+        }
+        if (stream == 0L) return null
+        activeStreams++
+        return StreamingSession(stream) {
+            synchronized(this) { activeStreams-- }
+        }
     }
 
     /**

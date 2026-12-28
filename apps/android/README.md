@@ -4,11 +4,19 @@ Voice-dictation keyboard (IME) plus containing app. This is **not a
 full QWERTY keyboard**: it offers dictation, backspace and space;
 switch to another keyboard for typing.
 
-## Dictation model: batch, not live
+## Dictation model: live streaming, batch fallback
 
-Transcription is **batch mode** — record, stop, then the complete
-recording is transcribed on-device. There is no live or streaming
-transcription and no partial results while speaking.
+Dictation is **live**: audio chunks feed a streaming session in
+the Rust core (one language per session, from the selected pack)
+while the user speaks. The IME shows the partial transcript as
+composing text in the focused field and commits the final text
+on stop; the app shows the live partial and the final text. An
+animated recording bar (pulsing dot, microphone level bars,
+elapsed timer) shows recording / transcribing / inserted states
+in both. If a streaming session cannot be opened or fails
+mid-recording, dictation falls back to **batch mode** — the
+complete recording, kept in memory in parallel, is transcribed
+on-device after stop — and the UI says so.
 
 - One recording is capped at 120 seconds; at the cap, recording
   stops and transcription of the captured audio begins.
@@ -17,12 +25,17 @@ transcription and no partial results while speaking.
 
 ## Lifecycle: no foreground service
 
-No foreground service is implemented and no
+No foreground service is implemented, no overlay
+(`SYSTEM_ALERT_WINDOW`) permission is used — the recording bar is
+an ordinary in-window view — and no
 `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MICROPHONE` permission is
 declared. Recording only happens while the activity or the IME is
-visible. Pausing the activity or finishing input in the IME
-discards the partial recording instead of continuing to record
-unseen.
+visible. Pausing the activity, finishing input in the IME, or
+hiding the IME window discards the partial recording (clearing
+any composing text) instead of continuing to record unseen.
+The app and IME use the project-site theme: dark blue-black
+background (`#0e1217`), panels (`#151a21`), borders (`#303947`),
+near-white text (`#ecf1f7`) and a turquoise accent (`#42ddf4`).
 
 ## Language and model pack
 

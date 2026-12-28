@@ -3,9 +3,6 @@ package app.avatype
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -24,10 +21,15 @@ import kotlin.concurrent.thread
  * Containing app: choose a language from the model-pack list
  * (Telegram-style rows: name, coverage, size / Downloaded state,
  * description, Select/Download pill; choosing one downloads its
- * model pack once), then batch-dictate — record, stop, and the
- * complete recording is transcribed on-device. There is no
- * live/streaming transcription, and the AvaType keyboard is a
- * voice-dictation keyboard, not a full QWERTY keyboard.
+ * model pack once), then dictate — a live partial transcript
+ * appears while speaking and the final text lands on stop. If a
+ * live streaming session cannot be opened or fails, dictation
+ * falls back to batch transcription of the complete recording
+ * after stop, and the status line says so. The AvaType keyboard
+ * is a voice-dictation keyboard, not a full QWERTY keyboard.
+ *
+ * Themed after the project site (see [AvaTheme]): dark
+ * blue-black background, panels, turquoise accent.
  *
  * No foreground service is used: recording only happens while this
  * activity (or the IME) is visible, capped at [Recorder.MAX_SECONDS]
@@ -35,9 +37,11 @@ import kotlin.concurrent.thread
  */
 class MainActivity : AppCompatActivity() {
     private val recorder = Recorder()
+    private lateinit var live: LiveTranscriber
     private lateinit var status: TextView
     private lateinit var result: TextView
     private lateinit var micButton: Button
+    private lateinit var recordingBar: RecordingBar
 
     /** Null until the user explicitly picks a language; no default. */
     private var lang: String? = null
@@ -48,6 +52,9 @@ class MainActivity : AppCompatActivity() {
     /** Guards against double-finish (tap + timeout racing). */
     @Volatile
     private var finishingRecording = false
+
+    /** Bumped per dictation so stale partials/results are ignored. */
+    private var dictationGeneration = 0
 
     /** Bumped on every selection change so stale results are ignored. */
     private var ensureGeneration = 0
@@ -67,51 +74,36 @@ class MainActivity : AppCompatActivity() {
         val pill: Button,
     )
 
-    /** Row palette following the app DayNight theme (dark-first). */
-    private class Palette(night: Boolean) {
-        val background = if (night) Color.rgb(0x12, 0x12, 0x12) else Color.WHITE
-        val surface = if (night) Color.rgb(0x1E, 0x1E, 0x1E) else Color.rgb(0xF5, 0xF5, 0xF5)
-        val border = if (night) Color.rgb(0x33, 0x33, 0x33) else Color.rgb(0xDD, 0xDD, 0xDD)
-        val text = if (night) Color.rgb(0xEC, 0xEC, 0xEC) else Color.rgb(0x1A, 0x1A, 0x1A)
-        val muted = if (night) Color.rgb(0x9A, 0xA0, 0xA6) else Color.rgb(0x5F, 0x63, 0x68)
-        val accent = Color.rgb(0x33, 0x90, 0xEC)
-        val onAccent = Color.WHITE
-    }
-
-    private lateinit var palette: Palette
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val night = resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        palette = Palette(night)
+        live = LiveTranscriber(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(16), dp(24), dp(16), dp(24))
-            setBackgroundColor(palette.background)
+            setBackgroundColor(AvaTheme.background)
         }
         root.addView(TextView(this).apply {
             text = "آواتایپ — AvaType"
             textSize = 26f
             gravity = Gravity.CENTER
-            setTextColor(palette.text)
+            setTextColor(AvaTheme.text)
         })
         root.addView(TextView(this).apply {
             text = "تایپ صوتی آفلاین — ۷۳ زبان\n" +
-                "Offline batch voice typing — 73 languages\n" +
-                "Record, stop, then the recording is transcribed on-device " +
-                "(no live transcription). The AvaType keyboard is a " +
-                "voice-dictation keyboard, not a full QWERTY keyboard."
+                "Offline voice typing — 73 languages\n" +
+                "Speak and watch the live transcript; the final text " +
+                "lands when you stop. If live transcription is " +
+                "unavailable it falls back to transcribing after " +
+                "stop. The AvaType keyboard is a voice-dictation " +
+                "keyboard, not a full QWERTY keyboard."
             gravity = Gravity.CENTER
-            setTextColor(palette.muted)
+            setTextColor(AvaTheme.muted)
         })
         status = TextView(this).apply {
             gravity = Gravity.CENTER
-            setTextColor(palette.text)
+            setTextColor(AvaTheme.text)
             setPadding(0, dp(8), 0, dp(8))
         }
         root.addView(status)
@@ -122,19 +114,43 @@ class MainActivity : AppCompatActivity() {
             text = "🎙 شروع گفتن"
             textSize = 20f
             isEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(56),
+            )
+            AvaTheme.stylePillButton(this, filled = true)
             setOnClickListener { toggleRecording() }
         }
         root.addView(micButton)
 
+        recordingBar = RecordingBar(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
+        }
+        root.addView(recordingBar)
+
         result = TextView(this).apply {
+            text = "متن رونویسی‌شده اینجا می‌آید…"
             textSize = 18f
-            setPadding(dp(8), dp(16), dp(8), dp(16))
-            setTextColor(palette.text)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setTextColor(AvaTheme.muted)
+            background = AvaTheme.card(this@MainActivity)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) }
         }
         root.addView(result)
 
         root.addView(Button(this).apply {
             text = "فعال‌سازی کیبورد آواتایپ"
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48),
+            ).apply { topMargin = dp(12) }
+            AvaTheme.stylePillButton(this, filled = false)
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
             }
@@ -143,7 +159,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(TextView(this).apply {
             text = "زبان‌ها و مدل‌ها — Languages & model packs"
             textSize = 18f
-            setTextColor(palette.text)
+            setTextColor(AvaTheme.text)
             setPadding(0, dp(24), 0, dp(4))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -156,7 +172,7 @@ class MainActivity : AppCompatActivity() {
                 "کیفیت تشخیص بین زبان‌ها فرق می‌کند و برای بعضی زبان‌ها " +
                 "ضعیف‌تر است. Quality varies by language."
             textSize = 13f
-            setTextColor(palette.muted)
+            setTextColor(AvaTheme.muted)
             setPadding(0, 0, 0, dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -181,11 +197,11 @@ class MainActivity : AppCompatActivity() {
         root.addView(TextView(this).apply {
             text = "صدا هرگز از گوشی خارج نمی‌شود. بدون حساب و بدون اینترنت (بعد از دانلود مدل)."
             gravity = Gravity.CENTER
-            setTextColor(palette.muted)
+            setTextColor(AvaTheme.muted)
             setPadding(0, dp(16), 0, 0)
         })
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(palette.background)
+            setBackgroundColor(AvaTheme.background)
             addView(root)
         })
 
@@ -202,7 +218,7 @@ class MainActivity : AppCompatActivity() {
     private fun languageRow(language: DictationLanguage): View {
         val subtitle = TextView(this).apply {
             textSize = 13f
-            setTextColor(palette.muted)
+            setTextColor(AvaTheme.muted)
         }
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -212,36 +228,46 @@ class MainActivity : AppCompatActivity() {
             addView(TextView(this@MainActivity).apply {
                 text = ModelPacks.title(language)
                 textSize = 16f
-                setTextColor(palette.text)
+                setTextColor(AvaTheme.text)
                 // First-strong direction keeps RTL native names
                 // (fa/ar/he/ur/ku) rendering correctly in place.
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             })
+            if (language.pack == ModelPacks.RECOMMENDED_PACK) {
+                addView(TextView(this@MainActivity).apply {
+                    text = "⭐ پیشنهادی · Recommended"
+                    textSize = 11f
+                    setTextColor(AvaTheme.accent)
+                    background = AvaTheme.pill(this@MainActivity, filled = false)
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(4); bottomMargin = dp(4) }
+                })
+            }
             addView(subtitle)
             addView(TextView(this@MainActivity).apply {
                 text = ModelPacks.coverageLabel(language)
                 textSize = 12f
-                setTextColor(palette.muted)
+                setTextColor(AvaTheme.muted)
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             })
             addView(TextView(this@MainActivity).apply {
                 text = ModelPacks.description(language)
                 textSize = 12f
-                setTextColor(palette.muted)
+                setTextColor(AvaTheme.muted)
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
                 setPadding(0, dp(2), 0, 0)
             })
         }
         val pill = Button(this).apply {
-            isAllCaps = false
             textSize = 14f
             minWidth = dp(92)
             minimumWidth = dp(92)
             minHeight = dp(36)
             minimumHeight = dp(36)
             setPadding(dp(14), dp(6), dp(14), dp(6))
-            stateListAnimator = null
-            elevation = 0f
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -272,9 +298,6 @@ class MainActivity : AppCompatActivity() {
             val downloading = language.pack == downloadingPack
             val size = ModelPacks.sizeLabel(language.pack)
             row.subtitle.text = buildString {
-                if (language.pack == ModelPacks.RECOMMENDED_PACK) {
-                    append("⭐ پیشنهادی · Recommended · ")
-                }
                 when {
                     downloading -> append("در حال دانلود…")
                     installed -> append("دانلود شده · Downloaded")
@@ -296,30 +319,23 @@ class MainActivity : AppCompatActivity() {
                     (size?.let { ", $it" } ?: "")
             }
             row.pill.isEnabled = !downloading && !(selected && installed)
-            row.pill.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(20).toFloat()
-                if (selected && installed) {
-                    setColor(palette.surface)
-                    setStroke(dp(1), palette.accent)
-                } else if (downloading) {
-                    setColor(palette.border)
+            // Turquoise pill with dark text; the selected row gets
+            // a panel pill with a turquoise outline instead.
+            AvaTheme.stylePillButton(
+                row.pill,
+                filled = !(selected && installed) && !downloading,
+                outline = if (selected && installed) {
+                    AvaTheme.accent
                 } else {
-                    setColor(palette.accent)
-                }
-            }
-            row.pill.setTextColor(
-                if (selected && installed) palette.accent else palette.onAccent,
+                    AvaTheme.border
+                },
             )
-            row.container.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(16).toFloat()
-                setColor(palette.surface)
-                setStroke(
-                    if (selected) dp(2) else dp(1),
-                    if (selected) palette.accent else palette.border,
-                )
-            }
+            if (downloading) row.pill.setTextColor(AvaTheme.muted)
+            row.container.background = AvaTheme.card(
+                this,
+                stroke = if (selected) AvaTheme.accent else AvaTheme.border,
+                strokeDp = if (selected) 2 else 1,
+            )
         }
     }
 
@@ -340,6 +356,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selectLanguage(selected: DictationLanguage) {
+        if (recorder.isRecording || finishingRecording) {
+            // One language per live session: no switching mid-dictation.
+            status.text = "اول ضبط را تمام کنید — Finish dictating first"
+            return
+        }
         if (selected.code == lang) {
             // Re-tapping the selected row retries a failed download.
             ensureModelAsync()
@@ -359,9 +380,14 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         // No foreground service: leaving the activity ends capture and
         // discards the partial recording rather than recording unseen.
-        if (recorder.isRecording) {
+        if (recorder.isRecording || finishingRecording) {
+            dictationGeneration++
+            live.cancel()
             recorder.cancel()
+            finishingRecording = false
+            recordingBar.hideBar()
             micButton.text = "🎙 شروع گفتن"
+            micButton.isEnabled = true
             status.text = "ضبط لغو شد"
         }
         super.onPause()
@@ -441,26 +467,64 @@ class MainActivity : AppCompatActivity() {
             )
             return
         }
+        val generation = ++dictationGeneration
+        // Open the live session first so no chunk is missed; if it
+        // cannot open, onFallback says so and batch takes over.
+        live.start(
+            lang = chosen,
+            onPartial = { partial ->
+                runOnUiThread {
+                    if (generation == dictationGeneration && recorder.isRecording) {
+                        result.text = partial
+                    }
+                }
+            },
+            onFallback = {
+                runOnUiThread {
+                    if (generation == dictationGeneration && recorder.isRecording) {
+                        status.text = "رونویسی زنده در دسترس نیست؛ " +
+                            "بعد از توقف رونویسی می‌شود"
+                    }
+                }
+            },
+        )
         val started = recorder.start(
             onTimeout = {
                 runOnUiThread {
                     status.text = "حداکثر ${Recorder.MAX_SECONDS} ثانیه رسید؛ در حال رونویسی…"
-                    if (recorder.isRecording || micButton.text.contains("توقف")) {
+                    if (generation == dictationGeneration &&
+                        (recorder.isRecording || micButton.text.contains("توقف"))
+                    ) {
                         finishRecording()
                     }
                 }
             },
             onError = { message ->
                 runOnUiThread {
+                    if (generation != dictationGeneration || finishingRecording) {
+                        return@runOnUiThread
+                    }
+                    dictationGeneration++
+                    live.cancel()
+                    recordingBar.hideBar()
                     status.text = "خطای میکروفون: $message"
                     micButton.text = "🎙 شروع گفتن"
                     micButton.isEnabled = true
                 }
             },
+            onChunk = { chunk -> live.feed(chunk) },
+            onLevel = { level ->
+                recordingBar.post { recordingBar.setLevel(level) }
+            },
         )
         if (started) {
+            result.text = ""
+            result.setTextColor(AvaTheme.text)
+            recordingBar.showRecording()
             micButton.text = "⏹ توقف"
             status.text = "در حال شنیدن… (حداکثر ${Recorder.MAX_SECONDS} ثانیه)"
+        } else {
+            live.cancel()
         }
     }
 
@@ -468,22 +532,69 @@ class MainActivity : AppCompatActivity() {
         if (finishingRecording) return
         finishingRecording = true
         val chosen = lang ?: run { finishingRecording = false; return }
+        val generation = dictationGeneration
         micButton.text = "در حال رونویسی…"
         micButton.isEnabled = false
+        recordingBar.showTranscribing()
         thread {
-            val outcome = try {
-                val audio = recorder.stop()
-                EngineHolder.transcribe(this, audio, chosen)
-            } catch (e: AvaTypeException) {
-                runOnUiThread { status.text = "خطا: $e" }
-                ""
-            }
-            runOnUiThread {
-                result.text = outcome.ifEmpty { "(چیزی شنیده نشد)" }
-                micButton.text = "🎙 شروع گفتن"
-                micButton.isEnabled = true
-                finishingRecording = false
+            // Stop first: joining the recorder worker guarantees
+            // every chunk is queued to the live session before
+            // finish runs behind them on the stream thread.
+            val audio = recorder.stop()
+            live.finish { finalText ->
+                // Stream thread: batch fallback also runs here, off UI.
+                var error: AvaTypeException? = null
+                var usedFallback = false
+                val outcome = if (finalText != null) {
+                    finalText
+                } else {
+                    usedFallback = true
+                    try {
+                        EngineHolder.transcribe(this, audio, chosen)
+                    } catch (e: AvaTypeException) {
+                        error = e
+                        ""
+                    }
+                }
+                runOnUiThread {
+                    if (generation != dictationGeneration || finishingRecording) {
+                        return@runOnUiThread
+                    }
+                    when {
+                        error != null -> {
+                            status.text = "خطا: $error"
+                            recordingBar.hideBar()
+                        }
+                        outcome.isNotEmpty() -> {
+                            result.text = outcome
+                            if (usedFallback) {
+                                status.text = "رونویسی زنده در دسترس نبود؛ " +
+                                    "بعد از توقف رونویسی شد"
+                            }
+                            recordingBar.showInserted("رونویسی شد ✓")
+                            recordingBar.postDelayed(
+                                {
+                                    if (generation == dictationGeneration) {
+                                        recordingBar.hideBar()
+                                    }
+                                },
+                                INSERTED_VISIBLE_MS,
+                            )
+                        }
+                        else -> {
+                            result.text = "(چیزی شنیده نشد)"
+                            recordingBar.hideBar()
+                        }
+                    }
+                    micButton.text = "🎙 شروع گفتن"
+                    micButton.isEnabled = true
+                    finishingRecording = false
+                }
             }
         }
+    }
+
+    companion object {
+        private const val INSERTED_VISIBLE_MS = 1200L
     }
 }

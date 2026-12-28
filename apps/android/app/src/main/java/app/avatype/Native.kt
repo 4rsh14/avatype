@@ -77,11 +77,39 @@ object Native {
 
     /**
      * Batch transcription of a complete recording: 16 kHz mono float
-     * audio, transcribed after recording stops. There is no live or
-     * streaming transcription on mobile. lang: a pack language code
-     * or "auto".
+     * audio, transcribed after recording stops. This is the fallback
+     * when a live streaming session (below) cannot be opened or
+     * fails mid-recording. lang: a pack language code or "auto".
      */
     external fun transcribe(handle: Long, audio: FloatArray, lang: String): String
+
+    /**
+     * Open a live streaming session on [engine] for one language
+     * ([lang] must belong to the engine's pack). Returns a session
+     * handle, or 0 when streaming is unavailable for this
+     * engine/language — the caller then falls back to batch
+     * [transcribe]. Free with [streamFree] exactly once.
+     */
+    external fun streamCreate(engine: Long, lang: String): Long
+
+    /** Feed one 16 kHz mono float chunk. 0 = success. */
+    external fun streamFeed(stream: Long, pcm: FloatArray): Int
+
+    /** Latest partial transcript, or null when none is ready yet. */
+    external fun streamPollPartial(stream: Long): String?
+
+    /**
+     * Finish the session and return the final transcript, or null
+     * on failure (caller falls back to batch). The handle must
+     * still be released with [streamFree].
+     */
+    external fun streamFinish(stream: Long): String?
+
+    /** Cancel the session without a final transcript. 0 = success. */
+    external fun streamCancel(stream: Long): Int
+
+    /** Release a session handle from [streamCreate]; call once. */
+    external fun streamFree(stream: Long)
 
     /** FFI error code of the last failed call on this thread (0 = ok). */
     external fun lastErrorCode(): Int
