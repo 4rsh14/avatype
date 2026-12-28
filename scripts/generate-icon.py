@@ -43,7 +43,9 @@ def icns(png512):
     element = b"ic09" + struct.pack(">I", len(png512) + 8) + png512
     return b"icns" + struct.pack(">I", len(element) + 8) + element
 
-out_dir = pathlib.Path("apps/desktop/src-tauri/icons")
+# Resolve from the script location, not the CWD: release CI runs this
+# from apps/desktop, desktop-build CI from the repo root.
+out_dir = pathlib.Path(__file__).resolve().parent.parent / "apps/desktop/src-tauri/icons"
 out_dir.mkdir(parents=True, exist_ok=True)
 for name, data in [("icon.png", png(512)), ("icon.ico", ico(png(256))), ("icon.icns", icns(png(512)))]:
     out = out_dir / name
