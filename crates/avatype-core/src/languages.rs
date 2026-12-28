@@ -3,6 +3,7 @@
 //! Cyrillic, for 75 recognition variants upstream).
 
 use crate::manifest::Manifest;
+use crate::{Error, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Language {
@@ -123,6 +124,54 @@ pub fn packs_for_language<'m>(
     packs
 }
 
+/// Pack-aware, deterministic language resolution. There is deliberately
+/// no hardcoded fallback language: guessing wrong silently transcribes
+/// in the wrong language, which is worse than an actionable error.
+///
+/// - `explicit` (`Some(code)`, not `"auto"`/empty): wins, but must be one
+///   of `pack_languages`, else [`Error::UnsupportedLanguage`].
+/// - No explicit choice and the pack has exactly one language: that one.
+/// - No explicit choice, multilingual pack: `detected` (from TinyLID)
+///   must be present and in the pack, else
+///   [`Error::LanguageDetectionFailed`] (or `UnsupportedLanguage` when
+///   detection returned a language the pack cannot recognize).
+/// - Empty pack language list: [`Error::UnsupportedLanguage`].
+pub fn resolve_language(
+    pack_languages: &[String],
+    explicit: Option<&str>,
+    detected: Option<&str>,
+) -> Result<String> {
+    if pack_languages.is_empty() {
+        return Err(Error::UnsupportedLanguage(
+            "loaded pack declares no languages".into(),
+        ));
+    }
+    let in_pack = |code: &str| pack_languages.iter().any(|l| l == code);
+    if let Some(code) = explicit.filter(|c| !c.is_empty() && *c != "auto") {
+        if in_pack(code) {
+            return Ok(code.to_string());
+        }
+        return Err(Error::UnsupportedLanguage(format!(
+            "language {code:?} is not in the loaded pack (pack languages: {})",
+            pack_languages.join(", ")
+        )));
+    }
+    if pack_languages.len() == 1 {
+        return Ok(pack_languages[0].clone());
+    }
+    match detected.filter(|c| !c.is_empty()) {
+        Some(code) if in_pack(code) => Ok(code.to_string()),
+        Some(code) => Err(Error::UnsupportedLanguage(format!(
+            "detected language {code:?} is not in the loaded pack (pack languages: {})",
+            pack_languages.join(", ")
+        ))),
+        None => Err(Error::LanguageDetectionFailed(format!(
+            "could not detect the spoken language; pick one of: {}",
+            pack_languages.join(", ")
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +188,58 @@ mod tests {
         }
         assert_eq!(LANGUAGES.len(), 73);
         assert!(language("fa").unwrap().rtl);
+    }
+
+    fn langs(codes: &[&str]) -> Vec<String> {
+        codes.iter().map(|c| c.to_string()).collect()
+    }
+
+    #[test]
+    fn resolve_explicit_fa_and_en() {
+        let pack = langs(&["en", "fa"]);
+        assert_eq!(resolve_language(&pack, Some("fa"), None).unwrap(), "fa");
+        assert_eq!(resolve_language(&pack, Some("en"), None).unwrap(), "en");
+        // Explicit beats detection.
+        assert_eq!(
+            resolve_language(&pack, Some("fa"), Some("en")).unwrap(),
+            "fa"
+        );
+    }
+
+    #[test]
+    fn resolve_single_language_pack_needs_no_detection() {
+        let pack = langs(&["de"]);
+        assert_eq!(resolve_language(&pack, None, None).unwrap(), "de");
+        assert_eq!(resolve_language(&pack, Some("auto"), None).unwrap(), "de");
+        assert_eq!(resolve_language(&pack, Some(""), None).unwrap(), "de");
+    }
+
+    #[test]
+    fn resolve_multilingual_auto_detect_success_and_failure() {
+        let pack = langs(&["en", "fa"]);
+        assert_eq!(resolve_language(&pack, None, Some("en")).unwrap(), "en");
+        assert_eq!(
+            resolve_language(&pack, Some("auto"), Some("fa")).unwrap(),
+            "fa"
+        );
+        // Failed detection on a multilingual pack is an error, never "fa".
+        let err = resolve_language(&pack, None, None).unwrap_err();
+        assert_eq!(err.code(), 10);
+        let err = resolve_language(&pack, Some("auto"), Some("")).unwrap_err();
+        assert_eq!(err.code(), 10);
+    }
+
+    #[test]
+    fn resolve_invalid_language_is_error() {
+        let pack = langs(&["en", "fa"]);
+        let err = resolve_language(&pack, Some("de"), None).unwrap_err();
+        assert_eq!(err.code(), 5);
+        // Detection outside the pack is also unsupported, not a fallback.
+        let err = resolve_language(&pack, None, Some("de")).unwrap_err();
+        assert_eq!(err.code(), 5);
+        // Single-language pack still validates an explicit choice.
+        let err = resolve_language(&langs(&["fa"]), Some("en"), None).unwrap_err();
+        assert_eq!(err.code(), 5);
+        assert!(resolve_language(&[], None, None).is_err());
     }
 }
