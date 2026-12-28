@@ -1,13 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "AvaType main window",
-  "windows": ["main"],
+  "description": "AvaType main window: core IPC + event listen only. No shell, filesystem, HTTP or global-shortcut JS permissions; the shortcut is registered from Rust.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:event:allow-listen",
-    "global-shortcut:allow-register",
-    "global-shortcut:allow-unregister",
-    "global-shortcut:allow-is-registered"
+    "core:event:allow-unlisten"
   ]
 }
