@@ -72,8 +72,17 @@ class Recorder {
             lastError = null
             synchronized(pcm) { pcm.reset() }
             recording = true
-            worker = thread(name = "avatype-recorder") {
-                capture(onTimeout, onError, onChunk, onLevel)
+            try {
+                worker = thread(name = "avatype-recorder") {
+                    capture(onTimeout, onError, onChunk, onLevel)
+                }
+            } catch (e: Throwable) {
+                // Thread creation failed: do not leak the
+                // process-wide recorder slot or the recording flag.
+                recording = false
+                ACTIVE.set(false)
+                reportError("could not start recorder: ${e.message}", onError)
+                return false
             }
             return true
         }
@@ -136,8 +145,10 @@ class Recorder {
                             recording = false
                         }
                     }
-                    // 0 can occur transiently; negative values are errors
+                    // 0 can occur transiently; avoid a busy-spin if
+                    // it persists. Negative values are errors
                     // (ERROR_INVALID_OPERATION, ERROR_BAD_VALUE, ...).
+                    read == 0 -> runCatching { Thread.sleep(5) }
                     read < 0 -> {
                         if (recording) {
                             reportError("AudioRecord.read failed: $read", onError)
