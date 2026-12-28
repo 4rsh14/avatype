@@ -189,13 +189,14 @@ jobs:
           if [ "$SIGNING" = "signed" ]; then
             ./gradlew assembleRelease bundleRelease
           else
-            # No signing secrets: build ONLY the debug APK. Unsigned
-            # release APK/AAB cannot be installed (Android reports
-            # "invalid package") and must never ship in a release;
-            # not building them makes that impossible by accident.
-            # The signed self-signed release APK is linked from the
-            # project page until the ANDROID_* secrets are added.
-            ./gradlew assembleDebug
+            # No signing secrets: unsigned release APK/AAB cannot be
+            # installed (Android reports "invalid package") and must
+            # never ship in a release. They are built only as a
+            # temporary handoff (see below) so the maintainer can
+            # sign them locally with the private self-signed keystore
+            # and host the signed APK on the project page, until the
+            # ANDROID_* secrets are added and CI signs directly.
+            ./gradlew assembleDebug assembleRelease bundleRelease
           fi
       # Signing via secrets only, applied with apksigner/jarsigner so
       # no keystore or password ever enters the repository or Gradle
@@ -279,6 +280,40 @@ jobs:
           name: release-android
           path: release-artifacts/*
           if-no-files-found: error
+      # Temporary handoff, only without signing secrets: push the
+      # unsigned release APK/AAB to a clearly-named throwaway branch
+      # so the maintainer can fetch, sign locally with the private
+      # keystore, host the signed APK on the project page, and delete
+      # the branch. These files are NOT release assets and cannot be
+      # installed as-is. This step disappears once the ANDROID_*
+      # secrets exist and CI signs directly.
+      - name: Handoff unsigned APK/AAB for local signing (no secrets)
+        if: needs.verify.outputs.android_signing != 'signed'
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
+          AAB=$(compgen -G "apps/android/app/build/outputs/bundle/release/*.aab")
+          HANDOFF="$RUNNER_TEMP/handoff"
+          mkdir -p "$HANDOFF"
+          cp "$APK" "$HANDOFF/AvaType-${VERSION}-android-release-UNSIGNED-DO-NOT-INSTALL.apk"
+          cp "$AAB" "$HANDOFF/AvaType-${VERSION}-android-release-UNSIGNED-DO-NOT-INSTALL.aab"
+          cat > "$HANDOFF/README.txt" <<EOF
+          Temporary CI handoff for local signing. These files are
+          UNSIGNED and cannot be installed. The signed self-signed
+          release APK is hosted on https://4rsh14.github.io/avatype/
+          This branch is deleted after signing.
+          EOF
+          cd "$HANDOFF"
+          git init -q -b "ci-unsigned-v${VERSION}"
+          git config user.name "avatype-ci"
+          git config user.email "ci@avatype.invalid"
+          git add -A
+          git commit -qm "ci: unsigned Android handoff for local signing v${VERSION}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "ci-unsigned-v${VERSION}"
 
   # One macOS job for both desktop DMGs (arm64 native + x86_64
   # cross-compile; no retired Intel runners) and iOS: three separate
