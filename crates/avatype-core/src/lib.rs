@@ -6,6 +6,7 @@
 //! no telemetry anywhere in this crate.
 
 pub mod audio;
+pub mod dictation;
 pub mod manifest;
 pub mod model_manager;
 pub mod storage;

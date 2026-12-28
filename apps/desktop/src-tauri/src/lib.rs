@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 
+use avatype_core::dictation::{DictationEvent, DictationMachine};
 use avatype_core::engine::TinyAsrEngine;
 use avatype_core::model_manager::{ModelManager, Progress};
 use avatype_core::storage::{HistoryEntry, Settings, Storage};
@@ -44,6 +45,10 @@ struct AppState {
     /// Bumped on every overlay transition; a pending auto-hide only
     /// fires if its generation is still current.
     overlay_gen: AtomicU64,
+    /// Formal dictation lifecycle (core state machine). The atomic
+    /// flags still drive the capture loop; the machine is fed at
+    /// every boundary so illegal transitions are logged, not silent.
+    machine: Mutex<DictationMachine>,
 }
 
 #[derive(Serialize)]
@@ -1149,13 +1154,32 @@ fn start_dictation(
 
 #[tauri::command]
 fn stop_dictation(state: State<'_, AppState>) {
+    if state.dictating.load(Ordering::Relaxed) {
+        state
+            .machine
+            .lock()
+            .unwrap()
+            .apply_logged(DictationEvent::Stop);
+    }
     state.stop_flag.store(true, Ordering::Relaxed);
 }
 
 #[tauri::command]
 fn cancel_dictation(state: State<'_, AppState>) {
+    if state.dictating.load(Ordering::Relaxed) {
+        state
+            .machine
+            .lock()
+            .unwrap()
+            .apply_logged(DictationEvent::Cancel);
+    }
     state.cancel_flag.store(true, Ordering::Relaxed);
     state.stop_flag.store(true, Ordering::Relaxed);
+}
+
+fn machine_event(app: &AppHandle, event: DictationEvent) {
+    let state = app.state::<AppState>();
+    state.machine.lock().unwrap().apply_logged(event);
 }
 
 /// Start dictation with the stored selection if not already running.
@@ -1164,6 +1188,7 @@ fn start_if_idle(app: &AppHandle) {
     if state.dictating.swap(true, Ordering::Relaxed) {
         return;
     }
+    machine_event(app, DictationEvent::Start);
     state.stop_flag.store(false, Ordering::Relaxed);
     state.cancel_flag.store(false, Ordering::Relaxed);
     let sel = state.selection.lock().unwrap().clone();
@@ -1180,6 +1205,7 @@ fn start_if_idle(app: &AppHandle) {
         // Terminal overlay states (inserted/copied/failed/cancelled)
         // auto-hide themselves; anything else must not linger.
         let overlay_state = app.state::<AppState>().overlay.lock().unwrap().state;
+        let failed = result.is_err();
         match result {
             Err(e) => {
                 let _ = app.emit("dictation-error", e);
@@ -1193,6 +1219,35 @@ fn start_if_idle(app: &AppHandle) {
                 }
             }
         }
+        // Close out the state machine to match the outcome. Cancel
+        // was already applied at the cancel boundary if it happened.
+        {
+            let st = app.state::<AppState>();
+            let mut machine = st.machine.lock().unwrap();
+            match failed {
+                true => {
+                    machine.apply_logged(DictationEvent::Fail);
+                }
+                false => {
+                    use avatype_core::dictation::DictationState as DS;
+                    match machine.state() {
+                        DS::Recording => {
+                            machine.apply_logged(DictationEvent::Stop);
+                            machine.apply_logged(DictationEvent::Transcribed);
+                            machine.apply_logged(DictationEvent::Inserted);
+                        }
+                        DS::Transcribing => {
+                            machine.apply_logged(DictationEvent::Transcribed);
+                            machine.apply_logged(DictationEvent::Inserted);
+                        }
+                        DS::Inserting => {
+                            machine.apply_logged(DictationEvent::Inserted);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         dictating.store(false, Ordering::Relaxed);
         let _ = app.emit("dictation-state", false);
     });
@@ -1201,6 +1256,7 @@ fn start_if_idle(app: &AppHandle) {
 fn toggle_dictation(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.dictating.load(Ordering::Relaxed) {
+        machine_event(app, DictationEvent::Stop);
         state.stop_flag.store(true, Ordering::Relaxed);
     } else {
         start_if_idle(app);
@@ -1209,6 +1265,9 @@ fn toggle_dictation(app: &AppHandle) {
 
 fn cancel_current_dictation(app: &AppHandle) {
     let state = app.state::<AppState>();
+    if state.dictating.load(Ordering::Relaxed) {
+        machine_event(app, DictationEvent::Cancel);
+    }
     state.cancel_flag.store(true, Ordering::Relaxed);
     state.stop_flag.store(true, Ordering::Relaxed);
 }
@@ -2103,6 +2162,7 @@ pub fn run() {
             registered_hotkey: Mutex::new(None),
             overlay: Mutex::new(OverlaySnapshot::default()),
             overlay_gen: AtomicU64::new(0),
+            machine: Mutex::new(DictationMachine::new()),
         })
         .invoke_handler(tauri::generate_handler![
             list_packs,
