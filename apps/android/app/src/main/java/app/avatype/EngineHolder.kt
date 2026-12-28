@@ -144,6 +144,17 @@ object EngineHolder {
         return Native.modelInstalled(modelDir(context), pack) == 1
     }
 
+    /**
+     * Whether an arbitrary [pack] is installed, for the language
+     * list's Downloaded/size rows. Unlike [isModelInstalled] this
+     * needs no selection and never throws: an unknown pack or a
+     * native-library failure reads as "not downloaded", so the row
+     * shows its size and a Download button instead of crashing.
+     */
+    fun isPackInstalled(context: Context, pack: String): Boolean =
+        runCatching { Native.modelInstalled(modelDir(context), pack) == 1 }
+            .getOrDefault(false)
+
     fun isDownloading(): Boolean = downloadingPack != null
 
     /**
