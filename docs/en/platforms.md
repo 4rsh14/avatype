@@ -25,6 +25,7 @@ claimed.
 - Global shortcut, tray, synthetic typing with clipboard fallback.
 - Models: `%LOCALAPPDATA%\AvaType\models\`.
 - MSI + NSIS bundles from CI; unsigned until signing is configured.
+  Desktop dictation is streaming (live partials).
 
 ## macOS (Apple Silicon + Intel via CI)
 
@@ -36,12 +37,16 @@ claimed.
 
 ## Android (ARM64 primary; armv7 + x86_64 included)
 
-- Native Kotlin app + real IME (`InputMethodService`) selectable in
-  Settings → Languages & input → On-screen keyboard.
+- Native Kotlin app + voice-dictation IME (`InputMethodService`)
+  selectable in Settings → Languages & input → On-screen keyboard.
+  It is a voice keyboard, not a full QWERTY keyboard.
+- Dictation is batch mode (record, then transcribe), unlike desktop
+  streaming.
 - Microphone permission required; model stored in app-private storage.
 - Debug APK, release APK and AAB from CI. Release signing only with
-  keystore secrets; no Play Store publication without explicit
-  authorization.
+  keystore secrets; without them artifacts are named
+  `-release-unsigned` / `-debug` and are not production builds. No
+  Play Store publication without explicit authorization.
 
 ## iOS / iPadOS (ARM64)
 
@@ -50,5 +55,7 @@ claimed.
   transcribe on-device, and the keyboard extension inserts the text
   from the shared App Group. Copy/share fallback included.
 - The keyboard needs "Allow Full Access" for the App Group handoff.
-- Unsigned simulator builds in CI; signed IPA only with signing
-  secrets. No App Store publication without explicit authorization.
+- Unsigned simulator builds in CI and in releases, always labelled
+  simulator; signed IPA only with full signing secrets (certificate,
+  app + keyboard provisioning profiles, team ID). No App Store
+  publication without explicit authorization.

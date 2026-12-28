@@ -1,4 +1,6 @@
 name: Release
+# Tagged releases only. Pushing a v* tag is a human decision; this
+# workflow never creates tags.
 on:
   push:
     tags: ["v*"]
@@ -6,20 +8,64 @@ on:
 permissions:
   contents: write
 
+# Never cancel a release run in progress.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
-    name: Verify tag matches version
+    name: Verify tag, versions, languages (fail fast)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      android_signing: ${{ steps.meta.outputs.android_signing }}
+      ios_signing: ${{ steps.meta.outputs.ios_signing }}
+      apple_signing: ${{ steps.meta.outputs.apple_signing }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check semver tag
+      - name: Tag must match every platform version field
+        run: python3 scripts/check-versions.py "$GITHUB_REF_NAME"
+      - name: 73-language / 38-pack parity
+        run: python3 scripts/check-languages.py
+      # Signing is opt-in via secrets. Presence (never values) is
+      # reported so release notes state the truth per artifact.
+      # Partial signing configuration fails in the platform job
+      # instead of silently shipping unsigned artifacts.
+      - name: Detect signing configuration
+        id: meta
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_KEYBOARD_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_KEYBOARD_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          VERSION=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
-          echo "tag=$TAG workspace=$VERSION"
-          test "$TAG" = "$VERSION"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "android_signing=signed" >> "$GITHUB_OUTPUT"
+          else
+            echo "android_signing=unsigned" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$IOS_CERTIFICATE_BASE64" ]; then
+            echo "ios_signing=signed" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios_signing=simulator-only" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "apple_signing=configured" >> "$GITHUB_OUTPUT"
+          else
+            echo "apple_signing=unsigned" >> "$GITHUB_OUTPUT"
+          fi
 
   desktop:
+    name: Desktop ${{ matrix.label }}
     needs: verify
     strategy:
       fail-fast: false
@@ -31,8 +77,11 @@ jobs:
             label: windows-x86_64
           - os: macos-latest
             label: macos-arm64
-          - os: macos-13
+            target: aarch64-apple-darwin
+          # No retired Intel runners: cross-compile x86_64 on macos-latest.
+          - os: macos-latest
             label: macos-x86_64
+            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -43,28 +92,61 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
             libayatana-appindicator3-dev librsvg2-dev libasound2-dev libxdo-dev patchelf
       - uses: dtolnay/rust-toolchain@stable
+      - name: Add cross-compile target
+        if: matrix.target != ''
+        run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Build bundles
         working-directory: apps/desktop
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          # Optional macOS signing/notarization via Tauri. Empty
+          # values are unset below so unsigned builds stay unsigned
+          # instead of failing on empty credentials.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD \
+                   APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v:-}" ]; then unset "$v"; fi
+          done
           npm ci
           python3 ../../scripts/generate-icon.py
-          npx tauri build
-      - name: Rename artifacts with version
+          if [ -n "$TARGET" ]; then
+            npx tauri build --target "$TARGET"
+          else
+            npx tauri build
+          fi
+      # Exactly the expected installers, architecture-checked, with
+      # bundler helpers (linuxdeploy + plugins) excluded and unique
+      # canonical names; fails on missing/duplicate/colliding files.
+      - name: Collect artifacts
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          LABEL: ${{ matrix.label }}
+          VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          mkdir -p release-artifacts
-          VERSION="${GITHUB_REF_NAME#v}"
-          find apps/desktop/src-tauri/target/release/bundle -type f \
-            \( -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" -o -name "*.msi" \
-               -o -name "*.exe" -o -name "*.dmg" \) | while read -r f; do
-            ext="${f##*.}"
-            cp "$f" "release-artifacts/AvaType-${VERSION}-${{ matrix.label }}.${ext}"
-          done
+          if [ -n "$TARGET" ]; then
+            BUNDLE_ROOT="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+          else
+            BUNDLE_ROOT="apps/desktop/src-tauri/target/release/bundle"
+          fi
+          python3 scripts/collect-desktop-artifacts.py \
+            --bundle-root "$BUNDLE_ROOT" --label "$LABEL" \
+            --version "$VERSION" --out release-artifacts
           ls -la release-artifacts
       - uses: actions/upload-artifact@v7
         with:
@@ -73,6 +155,7 @@ jobs:
           if-no-files-found: error
 
   android:
+    name: Android APK/AAB
     needs: verify
     runs-on: ubuntu-latest
     steps:
@@ -86,6 +169,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
       - run: cargo install cargo-ndk --locked
       - name: Build Rust FFI
         env:
@@ -94,20 +178,99 @@ jobs:
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
             -o apps/android/app/src/main/jniLibs \
             build --release -p avatype-ffi --features jni
-      - name: Build APK/AAB (unsigned release unless signing secrets exist)
+      # Committed wrapper only; never generate one in CI.
+      - name: Verify committed Gradle wrapper
         working-directory: apps/android
         run: |
-          gradle wrapper --gradle-version 9.9.4
-          ./gradlew assembleRelease bundleRelease
-      - name: Rename artifacts with version
-        shell: bash
+          test -x ./gradlew || { echo "::error::apps/android/gradlew missing or not executable; commit the Gradle wrapper"; exit 1; }
+          test -f gradle/wrapper/gradle-wrapper.jar || { echo "::error::gradle-wrapper.jar missing; commit the Gradle wrapper"; exit 1; }
+          ./gradlew --version
+      - name: Build APK/AAB
+        working-directory: apps/android
+        env:
+          SIGNING: ${{ needs.verify.outputs.android_signing }}
         run: |
+          if [ "$SIGNING" = "signed" ]; then
+            ./gradlew assembleRelease bundleRelease
+          else
+            # Unsigned path also builds the debug APK so testers get an
+            # installable, clearly-labelled debug build.
+            ./gradlew assembleDebug assembleRelease bundleRelease
+          fi
+      # Signing via secrets only, applied with apksigner/jarsigner so
+      # no keystore or password ever enters the repository or Gradle
+      # files. All four secrets are required; partial config fails.
+      - name: Sign release artifacts (only if secrets configured)
+        if: needs.verify.outputs.android_signing == 'signed'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD \
+                   ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::$v secret is missing; Android signing is partially configured"
+              exit 1
+            fi
+          done
+          KEYSTORE="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
+          AAB=$(compgen -G "apps/android/app/build/outputs/bundle/release/*.aab")
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$RUNNER_TEMP/AvaType-signed.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/AvaType-signed.apk"
+          cp "$AAB" "$RUNNER_TEMP/AvaType-signed.aab"
+          jarsigner -keystore "$KEYSTORE" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_KEY_PASSWORD \
+            "$RUNNER_TEMP/AvaType-signed.aab" "$ANDROID_KEY_ALIAS"
+          jarsigner -verify "$RUNNER_TEMP/AvaType-signed.aab"
+          rm -f "$KEYSTORE"
+      - name: Collect artifacts with honest signing names
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          SIGNING: ${{ needs.verify.outputs.android_signing }}
+        run: |
+          set -euo pipefail
           mkdir -p release-artifacts
-          VERSION="${GITHUB_REF_NAME#v}"
-          find apps/android/app/build/outputs -name "*.apk" -exec \
-            cp {} "release-artifacts/AvaType-${VERSION}-android.apk" \;
-          find apps/android/app/build/outputs -name "*.aab" -exec \
-            cp {} "release-artifacts/AvaType-${VERSION}-android.aab" \;
+          collect() { # src-glob dest-name
+            mapfile -t found < <(compgen -G "$1" || true)
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "::error::expected exactly 1 file matching $1, found ${#found[@]}: ${found[*]:-none}"
+              exit 1
+            fi
+            test -s "${found[0]}"
+            dest="release-artifacts/$2"
+            if [ -e "$dest" ]; then
+              echo "::error::name collision: $dest"
+              exit 1
+            fi
+            cp "${found[0]}" "$dest"
+            echo "${found[0]} -> $dest"
+          }
+          if [ "$SIGNING" = "signed" ]; then
+            collect "$RUNNER_TEMP/AvaType-signed.apk" "AvaType-${VERSION}-android.apk"
+            collect "$RUNNER_TEMP/AvaType-signed.aab" "AvaType-${VERSION}-android.aab"
+          else
+            # Never presented as production: unsigned release files
+            # plus a debug-signed APK for testing, all labelled.
+            collect "apps/android/app/build/outputs/apk/debug/*.apk" \
+              "AvaType-${VERSION}-android-debug.apk"
+            collect "apps/android/app/build/outputs/apk/release/*.apk" \
+              "AvaType-${VERSION}-android-release-unsigned.apk"
+            collect "apps/android/app/build/outputs/bundle/release/*.aab" \
+              "AvaType-${VERSION}-android-release-unsigned.aab"
+          fi
           ls -la release-artifacts
       - uses: actions/upload-artifact@v7
         with:
@@ -115,26 +278,250 @@ jobs:
           path: release-artifacts/*
           if-no-files-found: error
 
+  ios:
+    name: iOS (simulator; signed IPA only with secrets)
+    needs: verify
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Rust FFI for iOS
+        run: |
+          cargo build --release -p avatype-ffi --target aarch64-apple-ios
+          cargo build --release -p avatype-ffi --target aarch64-apple-ios-sim
+      - name: Generate Xcode project
+        working-directory: apps/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      # Always: unsigned simulator build, labelled simulator. This is
+      # not a device build and cannot be installed on an iPhone.
+      - name: Build and package simulator app (unsigned)
+        working-directory: apps/ios
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project AvaType.xcodeproj -scheme AvaType \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/xcodebuild.log | tail -50
+          test ${PIPESTATUS[0]} -eq 0
+          APP_PATH=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name "AvaType.app" -type d)
+          COUNT=$(printf '%s\n' "$APP_PATH" | grep -c . || true)
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::expected exactly 1 AvaType.app, found $COUNT: $APP_PATH"
+            exit 1
+          fi
+          mkdir -p ../../release-artifacts
+          ditto -c -k --keepParent "$APP_PATH" \
+            "../../release-artifacts/AvaType-${VERSION}-ios-simulator.zip"
+          ls -la ../../release-artifacts
+      # Only with real signing secrets: signed device IPA. Requires a
+      # distribution/development certificate plus provisioning
+      # profiles for BOTH the app and the keyboard extension, and a
+      # team ID. Partial configuration fails instead of silently
+      # downgrading. IOS_EXPORT_METHOD is optional (default
+      # app-store-connect; use development/ad-hoc to match profiles).
+      - name: Build signed IPA (only if secrets configured)
+        if: needs.verify.outputs.ios_signing == 'signed'
+        working-directory: apps/ios
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_KEYBOARD_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_KEYBOARD_PROVISIONING_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+        run: |
+          set -euo pipefail
+          for v in IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD \
+                   IOS_PROVISIONING_PROFILE_BASE64 \
+                   IOS_KEYBOARD_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::$v secret is missing; iOS signing is partially configured (app + keyboard profiles and team ID are all required)"
+              exit 1
+            fi
+          done
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD=$(uuidgen)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERTIFICATE_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN" login.keychain-db
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          install_profile() { # base64-env-value
+            printf '%s' "$1" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+            security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+            UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+            cp "$RUNNER_TEMP/profile.mobileprovision" \
+              "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+            echo "installed provisioning profile $UUID"
+          }
+          install_profile "$IOS_PROVISIONING_PROFILE_BASE64"
+          install_profile "$IOS_KEYBOARD_PROVISIONING_PROFILE_BASE64"
+          xcodebuild -project AvaType.xcodeproj -scheme AvaType \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/AvaType.xcarchive" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            archive 2>&1 | tee /tmp/xcodebuild-archive.log | tail -50
+          test ${PIPESTATUS[0]} -eq 0
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${IOS_EXPORT_METHOD:-app-store-connect}</string>
+            <key>teamID</key><string>$IOS_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/AvaType.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" 2>&1 | tee /tmp/xcodebuild-export.log | tail -50
+          test ${PIPESTATUS[0]} -eq 0
+          IPA_PATH=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name "*.ipa" -type f)
+          COUNT=$(printf '%s\n' "$IPA_PATH" | grep -c . || true)
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::expected exactly 1 IPA, found $COUNT: $IPA_PATH"
+            exit 1
+          fi
+          cp "$IPA_PATH" "../../release-artifacts/AvaType-${VERSION}-ios.ipa"
+          security delete-keychain "$KEYCHAIN" || true
+          ls -la ../../release-artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: release-artifacts/*
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: [desktop, android]
+    needs: [verify, desktop, android, ios]
     runs-on: ubuntu-latest
     steps:
+      # Download per-job (no merge) so name collisions across jobs are
+      # detected instead of silently overwriting each other.
       - uses: actions/download-artifact@v8
         with:
-          path: artifacts
-          merge-multiple: true
-      - name: Checksums
-        working-directory: artifacts
-        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          path: downloaded
+      - name: Flatten, validate set, checksum
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          find downloaded -type f -print0 | while IFS= read -r -d '' f; do
+            base=$(basename "$f")
+            case "$base" in
+              linuxdeploy*|appimagetool*|*linuxdeploy*)
+                echo "::error::bundler helper must never ship: $f"; exit 1 ;;
+            esac
+            if [ -e "artifacts/$base" ]; then
+              echo "::error::artifact name collision: $base"; exit 1
+            fi
+            test -s "$f"
+            cp "$f" "artifacts/$base"
+          done
+          # Expected minimum set for every release.
+          for expected in \
+            "AvaType-${VERSION}-linux-x86_64.AppImage" \
+            "AvaType-${VERSION}-linux-x86_64.deb" \
+            "AvaType-${VERSION}-linux-x86_64.rpm" \
+            "AvaType-${VERSION}-windows-x86_64.msi" \
+            "AvaType-${VERSION}-windows-x86_64-setup.exe" \
+            "AvaType-${VERSION}-macos-arm64.dmg" \
+            "AvaType-${VERSION}-macos-x86_64.dmg" \
+            "AvaType-${VERSION}-ios-simulator.zip"; do
+            if [ ! -s "artifacts/$expected" ]; then
+              echo "::error::missing expected release artifact: $expected"
+              exit 1
+            fi
+          done
+          ls -la artifacts
+          (cd artifacts && sha256sum -- * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          cat artifacts/SHA256SUMS.txt
+      - name: Write release notes (accurate claims + signing status)
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          ANDROID_SIGNING: ${{ needs.verify.outputs.android_signing }}
+          IOS_SIGNING: ${{ needs.verify.outputs.ios_signing }}
+          APPLE_SIGNING: ${{ needs.verify.outputs.apple_signing }}
+        run: |
+          python3 - <<'PY'
+          import os
+          v = os.environ["VERSION"]
+          android = os.environ["ANDROID_SIGNING"]
+          ios = os.environ["IOS_SIGNING"]
+          apple = os.environ["APPLE_SIGNING"]
+          if android == "signed":
+              android_line = ("Android APK/AAB are release-signed with the "
+                              "configured keystore.")
+          else:
+              android_line = (
+                  "Android artifacts are NOT production-signed: "
+                  "`-release-unsigned` APK/AAB are unsigned (not "
+                  "installable/Play-ready as-is) and `-debug` APK is "
+                  "debug-signed for testing only.")
+          if ios == "signed":
+              ios_line = ("iOS includes a signed device IPA plus the "
+                          "labelled simulator build.")
+          else:
+              ios_line = (
+                  "iOS is a labelled SIMULATOR build only "
+                  "(`-ios-simulator.zip`); it cannot be installed on a "
+                  "device. No signed IPA is included because iOS "
+                  "signing secrets are not configured.")
+          if apple == "configured":
+              apple_line = ("macOS bundles were built with the configured "
+                            "Apple signing identity; Windows/Linux bundles "
+                            "are unsigned.")
+          else:
+              apple_line = ("Desktop bundles are unsigned and (macOS) "
+                            "unnotarized; expect OS first-run warnings.")
+          notes = f"""AvaType {v} -- offline voice typing for 73 languages.
+
+          Free, open source (GPL-3.0-or-later), no account, no cloud, no
+          telemetry. Pick a language and download its model pack once
+          (38 packs, 36.6-46.3 MB per pack, SHA-256 verified); after
+          that everything works offline. Recognition quality is not
+          claimed to be equal for all 73 languages.
+
+          - Desktop (Linux AppImage/DEB/RPM, Windows MSI/NSIS, macOS
+            arm64 + x86_64 DMG): streaming dictation with live partials.
+          - Android: batch dictation (record, then transcribe) in the
+            app and in a voice-dictation keyboard (IME). It is a voice
+            keyboard, not a full QWERTY keyboard.
+          - iOS: keyboard extensions have no microphone access (Apple
+            restriction, not bypassed); record in the AvaType app and
+            insert the text from the keyboard extension.
+
+          Signing status for this release:
+          - {android_line}
+          - {ios_line}
+          - {apple_line}
+          - Nothing is published to Google Play or the App Store.
+
+          Verify downloads against SHA256SUMS.txt. Test evidence is
+          labelled compiled / unit / integration / emulator / physical
+          in the engineering report; several platforms are
+          compile-gated only and real-microphone accuracy is not yet
+          measured. Branding is a placeholder icon.
+          """
+          open("release-notes.md", "w").write(notes)
+          print(notes)
+          PY
       - name: Create release
         uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
-          generate_release_notes: true
-          body: |
-            AvaType ${{ github.ref_name }} — offline Persian/English voice typing.
-
-            First launch downloads the 36.6 MB fa/en model pack; after that
-            everything works offline. Android/iOS store publication is not
-            part of this release.
+          body_path: release-notes.md
+          fail_on_unmatched_files: true

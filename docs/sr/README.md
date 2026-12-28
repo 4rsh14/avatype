@@ -25,7 +25,7 @@
 
 ---
 
-AvaType је бесплатна апликација отвореног кода за **гласовно куцање са првенством рада без интернета** за Linux, Windows, macOS, Android и iOS, покретана Telegram-овим [TinyASR](https://github.com/dkaraush/tinyasr) INT4 моделима. Изаберите свој језик, једном преузмите његов пакет модела (**~36 MB**, проверено SHA-256 збиром) и диктирајте било где — без интернета, без налога и без праћења. Персијски и енглески испоручују се у једном комбинованом пакету и подржани су као првокласни, са пуном RTL подршком.
+AvaType је бесплатна апликација отвореног кода за **гласовно куцање са првенством рада без интернета** за Linux, Windows, macOS, Android и iOS, покретана Telegram-овим [TinyASR](https://github.com/dkaraush/tinyasr) INT4 моделима. Изаберите свој језик, једном преузмите његов пакет модела (**36.6–46.3 MB**, проверено SHA-256 збиром) и диктирајте било где — без интернета, без налога и без праћења. Персијски и енглески испоручују се у једном комбинованом пакету и подржани су као првокласни, са пуном RTL подршком.
 
 ## ✨ Најважније карактеристике
 
@@ -52,7 +52,7 @@ Linux x86_64, синтетички чист говор (тачност са пр
 
 ## 🖥️ Платформе и статус
 
-Рани развој (0.1.0, још није објављено). Докази о тестирању означени су поштено — компајлирано није исто што и физички тестирано.
+Рани развој (0.2.0, још није објављено). Докази о тестирању означени су поштено — компајлирано није исто што и физички тестирано.
 
 | Део | Стање |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>стримовање + завршни пролаз"]
     ASR --> Text["Интерпункција · временске ознаке<br/>речник · нормализација"]
     Text --> Out["⌨️ Уметање у било коју апликацију"]
-    Models["📦 Пакет модела ~36 MB<br/>фиксиран + SHA-256"] -.-> ASR
+    Models["📦 Пакет модела 36.6–46.3 MB<br/>фиксиран + SHA-256"] -.-> ASR
 ```
 
 - **Мотор:** TinyASR (уграђен у репозиторијум, GPL-3.0-or-later). Тачно један језик по препознавању; „auto“ прво покреће идентификацију језика.
@@ -125,3 +125,20 @@ GPL-3.0-or-later (погледајте [LICENSE](../../LICENSE)). TinyASR код
 Погледајте [CONTRIBUTING.md](../../CONTRIBUTING.md). Побољшања превода за било који од 73 језика веома су добродошла; тврдње о платформама захтевају означене доказе о тестирању (компајлирано / јединично / интеграционо / емулатор / физички уређај).
 
 _Овај превод је почетни/машински превод и побољшања су добродошла._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

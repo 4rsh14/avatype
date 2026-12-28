@@ -4,8 +4,8 @@
 
 use std::sync::atomic::AtomicBool;
 
-use avatype_core::model_manager::{ModelManager, Progress};
-use avatype_core::{audio, words_to_text, AsrEngine};
+use avatype_core::model_manager::{ModelManager, ProgressAggregator};
+use avatype_core::{audio, words_to_text, AsrEngine, Error};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -16,7 +16,7 @@ fn main() {
         "transcribe" => transcribe(&args),
         "doctor" => doctor(),
         _ => {
-            println!("AvaType — offline voice typing (fa/en)\n\nUSAGE:\n  avatype download-model\n  avatype transcribe <file.wav> [fa|en|auto]\n  avatype doctor");
+            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype doctor");
             Ok(())
         }
     };
@@ -31,11 +31,9 @@ fn resolve_pack(
     pack_id: Option<&str>,
 ) -> avatype_core::Result<avatype_core::manifest::Pack> {
     match pack_id {
-        Some(id) => mm
-            .manifest
-            .pack(id)
-            .cloned()
-            .ok_or_else(|| format!("unknown pack {id}; run: avatype languages").into()),
+        Some(id) => mm.manifest.pack(id).cloned().ok_or_else(|| {
+            Error::UnknownPack(format!("unknown pack {id}; run: avatype languages"))
+        }),
         None => mm
             .manifest
             .default_pack()
@@ -68,29 +66,31 @@ fn languages() -> avatype_core::Result<()> {
 }
 
 fn download_model(pack_id: Option<&str>) -> avatype_core::Result<()> {
+    // `avatype download-model [pack] [--with-optional]`
+    let args: Vec<String> = std::env::args().collect();
+    let include_optional = args.iter().any(|a| a == "--with-optional");
+    let pack_id = pack_id.filter(|id| !id.starts_with("--"));
     let mm = ModelManager::with_default_dir()?;
     let pack = resolve_pack(&mm, pack_id)?;
     println!(
-        "pack {} ({}) — {:.1} MB total -> {}",
+        "pack {} ({}) — {:.1} MB to download -> {}",
         pack.id,
         pack.languages.join("+"),
-        pack.total_bytes() as f64 / 1e6,
+        pack.download_bytes(include_optional) as f64 / 1e6,
         mm.dir.display()
     );
     let cancel = AtomicBool::new(false);
-    mm.ensure_pack(&pack, &cancel, &mut |p| match p {
-        Progress::Downloading { file, done, total } => {
-            eprint!(
-                "\r{file}: {:.1}/{:.1} MB",
-                done as f64 / 1e6,
-                total as f64 / 1e6
-            )
-        }
-        Progress::Verifying { file } => eprintln!("\nverifying {file}"),
-        Progress::Installing { file } => eprintln!("installing {file}"),
-        Progress::Done { file } => eprintln!("done {file}"),
-        Progress::AlreadyInstalled { file } => eprintln!("already installed {file}"),
+    let mut aggregator = ProgressAggregator::new(&pack, include_optional);
+    mm.ensure_pack_with_optional(&pack, include_optional, &cancel, &mut |p| {
+        let (done, total) = aggregator.observe(&p);
+        eprint!(
+            "\r{:.1}/{:.1} MB ({:.0}%)   ",
+            done as f64 / 1e6,
+            total as f64 / 1e6,
+            aggregator.percent()
+        );
     })?;
+    eprintln!();
     println!("model ready (offline from here on)");
     Ok(())
 }
@@ -119,24 +119,27 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
         None => resolve_pack(&mm, None)?,
     };
     if !mm.is_installed(&pack) {
-        return Err(format!(
-            "model pack {} not installed; run: avatype download-model {}",
+        return Err(Error::ModelMissing(format!(
+            "model pack {} not installed (or failed integrity check); \
+             run: avatype download-model {}",
             pack.id, pack.id
-        )
-        .into());
+        )));
     }
     let mut engine = avatype_core::engine::TinyAsrEngine::load(&mm, &pack, 4)?;
-    let lang = if lang_arg == "auto" {
-        engine
-            .detect_language(&audio16k)
-            .map(|(l, p)| {
-                eprintln!("detected language: {l} (p={p:.2})");
-                l
-            })
-            .unwrap_or_else(|| "fa".into())
+    // Pack-aware resolution, no hardcoded fallback: explicit language is
+    // validated against the pack, single-language packs need no
+    // detection, failed detection on a multilingual pack is an error.
+    let explicit = (lang_arg != "auto").then_some(lang_arg);
+    let detected = if explicit.is_none() && pack.languages.len() > 1 {
+        engine.detect_language(&audio16k).map(|(l, p)| {
+            eprintln!("detected language: {l} (p={p:.2})");
+            l
+        })
     } else {
-        lang_arg.to_string()
+        None
     };
+    let lang =
+        avatype_core::languages::resolve_language(&pack.languages, explicit, detected.as_deref())?;
     let words = engine.transcribe(&audio16k, &lang)?;
     println!("{}", words_to_text(&words));
     Ok(())
@@ -147,16 +150,21 @@ fn doctor() -> avatype_core::Result<()> {
     let pack = mm.manifest.default_pack().ok_or("no default pack")?.clone();
     println!("model dir: {}", mm.dir.display());
     println!("pack: {} languages={:?}", pack.id, pack.languages);
-    for f in &pack.files {
-        let p = mm.installed_path(f);
+    for (f, (_, status)) in pack.files.iter().zip(mm.verify_pack(&pack)) {
+        let label = match &status {
+            avatype_core::model_manager::FileStatus::Installed => "installed".to_string(),
+            avatype_core::model_manager::FileStatus::Missing => "MISSING".to_string(),
+            avatype_core::model_manager::FileStatus::Corrupt(why) => {
+                format!("CORRUPT ({why})")
+            }
+            avatype_core::model_manager::FileStatus::Unverified(why) => {
+                format!("UNVERIFIED ({why})")
+            }
+        };
         println!(
-            "  {} {}",
-            if p.is_file() {
-                "installed"
-            } else {
-                "MISSING  "
-            },
-            p.display()
+            "  {label} {}{}",
+            mm.installed_path(f).display(),
+            if f.optional { " [optional]" } else { "" }
         );
     }
     println!("installed: {}", mm.is_installed(&pack));

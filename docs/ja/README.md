@@ -25,7 +25,7 @@
 
 ---
 
-AvaTypeは、Linux、Windows、macOS、Android、iOS向けの無料でオープンソースの**オフライン優先の音声入力**アプリで、Telegramの[TinyASR](https://github.com/dkaraush/tinyasr) INT4モデルで動作します。言語を選び、そのモデルパックを一度だけダウンロードすれば（**約36 MB**、SHA-256で検証済み）、インターネットもアカウントも追跡もなしに、どこでも音声入力できます。ペルシア語と英語は1つの統合パックに含まれ、完全なRTLサポート付きで最優先に扱われます。
+AvaTypeは、Linux、Windows、macOS、Android、iOS向けの無料でオープンソースの**オフライン優先の音声入力**アプリで、Telegramの[TinyASR](https://github.com/dkaraush/tinyasr) INT4モデルで動作します。言語を選び、そのモデルパックを一度だけダウンロードすれば（**36.6–46.3 MB**、SHA-256で検証済み）、インターネットもアカウントも追跡もなしに、どこでも音声入力できます。ペルシア語と英語は1つの統合パックに含まれ、完全なRTLサポート付きで最優先に扱われます。
 
 ## ✨ ハイライト
 
@@ -52,7 +52,7 @@ Linux x86_64、合成されたクリーンな音声（実マイクの精度は�
 
 ## 🖥️ プラットフォームとステータス
 
-初期開発段階（0.1.0、未リリース）。テスト証拠は正直にラベル付けされています — コンパイルできたことと実機テスト済みは同じではありません。
+初期開発段階（0.2.0、未リリース）。テスト証拠は正直にラベル付けされています — コンパイルできたことと実機テスト済みは同じではありません。
 
 | 部分 | 状態 |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>ストリーミング＋最終パス"]
     ASR --> Text["句読点 · タイムスタンプ<br/>辞書 · 正規化"]
     Text --> Out["⌨️ 任意のアプリに挿入"]
-    Models["📦 モデルパック 約36 MB<br/>固定＋SHA-256"] -.-> ASR
+    Models["📦 モデルパック 36.6–46.3 MB<br/>固定＋SHA-256"] -.-> ASR
 ```
 
 - **エンジン:** TinyASR（同梱、GPL-3.0-or-later）。認識は一度にちょうど1言語; "auto"は先に言語識別を実行します。
@@ -127,3 +127,20 @@ GPL-3.0-or-later（[LICENSE](../../LICENSE)を参照）。TinyASRのコードと
 _この翻訳は初期の機械翻訳です。改善への貢献を歓迎します。_
 
 _この翻訳は初期の機械翻訳です。改善への貢献を歓迎します。_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

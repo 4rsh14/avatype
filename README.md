@@ -28,10 +28,12 @@ Your voice never leaves your device.
 AvaType is a free, open-source, **offline-first voice typing** app for
 Linux, Windows, macOS, Android and iOS, powered by Telegram's
 [TinyASR](https://github.com/dkaraush/tinyasr) INT4 models. Pick your
-language, download its model pack once (**~36 MB**, SHA-256 verified),
-and dictate anywhere — with no internet, no account and no tracking.
-Persian and English ship in a single combined pack and are first-class,
-with full RTL support.
+language, download its model pack once (**36.6–46.3 MB** depending on
+the pack, SHA-256 verified), and dictate anywhere — with no internet,
+no account and no tracking. Persian and English also ship in a single
+combined pack with full RTL support. Recognition quality is **not**
+claimed to be equal for all 73 languages; measured evidence so far
+covers Persian and English (see below).
 
 ## ✨ Highlights
 
@@ -40,13 +42,17 @@ with full RTL support.
   is downloaded.
 - **Truly offline** — recognition, voice activity detection, language
   identification and paragraphing all run on-device on CPU.
-- **Fast and small** — measured ~25× real time on a laptop CPU,
-  80–95 MB RAM, 4 MB CLI, 21 MB desktop binary.
+- **Fast and small** — measured ~25× real time for fa/en synthetic
+  speech on a laptop CPU, 80–95 MB RAM, 4 MB CLI, 21 MB desktop
+  binary (other languages/packs not yet benchmarked).
 - **System-wide dictation** — global hotkey and text insertion on
-  desktop, a real voice keyboard (IME) on Android, and a compliant
-  app + keyboard-extension flow on iOS.
-- **Live text** — streaming partial results with punctuation,
-  capitalization, word timestamps and end-of-turn detection.
+  desktop, a voice-dictation keyboard (IME) on Android, and a
+  compliant app + keyboard-extension flow on iOS. The mobile
+  keyboards are voice keyboards, not full QWERTY keyboards.
+- **Live text on desktop** — streaming partial results with
+  punctuation, capitalization, word timestamps and end-of-turn
+  detection. Mobile dictation is batch mode (record, then
+  transcribe).
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
 
@@ -69,7 +75,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Early development (0.1.0, unreleased). Test evidence is labelled
+Version 0.2.0, early development. Test evidence is labelled
 honestly — compiled is not the same as physically tested.
 
 | Piece | State |
@@ -82,7 +88,12 @@ honestly — compiled is not the same as physically tested.
 | iOS app + keyboard extension | 🟡 code complete, unsigned simulator build in CI |
 | CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
-Nothing is published to Google Play or the App Store.
+Nothing is published to Google Play or the App Store. Release
+artifacts state their signing status: without signing secrets,
+Android artifacts are unsigned/debug, iOS is a labelled simulator
+build only, and desktop bundles are unsigned/unnotarized — none of
+those are production-signed builds. Branding is a generated
+placeholder icon and there are no screenshots yet.
 
 ## 🏗️ How it works
 
@@ -93,7 +104,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>streaming + final pass"]
     ASR --> Text["Punctuation · timestamps<br/>dictionary · normalization"]
     Text --> Out["⌨️ Insert into any app"]
-    Models["📦 Model pack ~36 MB<br/>pinned + SHA-256"] -.-> ASR
+    Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
 - **Engine:** TinyASR (vendored, GPL-3.0-or-later). Exactly one
@@ -107,8 +118,9 @@ flowchart LR
   it, tray, insertion with clipboard fallback. On **Wayland** global
   shortcuts are compositor-controlled — bind a compositor shortcut
   to `avatype --toggle` instead.
-- **Android:** native app plus a real voice keyboard you select in
-  system settings; dictated text commits into any field.
+- **Android:** native app plus a voice-dictation keyboard (not a
+  full QWERTY keyboard) you select in system settings; batch
+  dictation commits text into any field.
 - **iOS:** keyboard extensions cannot access the microphone (Apple
   restriction, never bypassed). Record in the AvaType app; the
   keyboard extension inserts the text via the shared App Group.
@@ -134,7 +146,8 @@ See [architecture](docs/en/architecture.md) and
 ## 📚 Documentation
 
 Full documentation in **all 73 languages** — open your language above,
-or start with English:
+or start with English. English and Persian are maintained; the other
+translations are preliminary/machine translations and may lag.
 
 - [Research: comparable projects](docs/en/research.md)
 - [Architecture](docs/en/architecture.md)

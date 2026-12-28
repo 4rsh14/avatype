@@ -25,7 +25,7 @@
 
 ---
 
-AvaType Linux، Windows، macOS، Android اور iOS کے لیے ایک مفت، اوپن سورس، **آف لائن اول آواز ٹائپنگ** ایپ ہے، جو Telegram کے [TinyASR](https://github.com/dkaraush/tinyasr) INT4 ماڈلز سے چلتی ہے۔ اپنی زبان منتخب کریں، اس کا ماڈل پیک ایک بار ڈاؤن لوڈ کریں (**~36 MB**، SHA-256 سے تصدیق شدہ)، اور کہیں بھی املا کریں — بغیر انٹرنیٹ، بغیر اکاؤنٹ اور بغیر ٹریکنگ کے۔ فارسی اور انگریزی ایک مشترکہ پیک میں آتی ہیں اور درجہ اول ہیں، مکمل RTL معاونت کے ساتھ۔
+AvaType Linux، Windows، macOS، Android اور iOS کے لیے ایک مفت، اوپن سورس، **آف لائن اول آواز ٹائپنگ** ایپ ہے، جو Telegram کے [TinyASR](https://github.com/dkaraush/tinyasr) INT4 ماڈلز سے چلتی ہے۔ اپنی زبان منتخب کریں، اس کا ماڈل پیک ایک بار ڈاؤن لوڈ کریں (**36.6–46.3 MB**، SHA-256 سے تصدیق شدہ)، اور کہیں بھی املا کریں — بغیر انٹرنیٹ، بغیر اکاؤنٹ اور بغیر ٹریکنگ کے۔ فارسی اور انگریزی ایک مشترکہ پیک میں آتی ہیں اور درجہ اول ہیں، مکمل RTL معاونت کے ساتھ۔
 
 ## ✨ نمایاں خصوصیات
 
@@ -52,7 +52,7 @@ Linux x86_64، مصنوعی صاف گفتگو (حقیقی مائیکروفون �
 
 ## 🖥️ پلیٹ فارم اور حالت
 
-ابتدائی ترقی (0.1.0، غیر جاری شدہ)۔ ٹیسٹ ثبوت ایمانداری سے لیبل شدہ ہے — کمپائل ہونا جسمانی ٹیسٹ جیسا نہیں۔
+ابتدائی ترقی (0.2.0، غیر جاری شدہ)۔ ٹیسٹ ثبوت ایمانداری سے لیبل شدہ ہے — کمپائل ہونا جسمانی ٹیسٹ جیسا نہیں۔
 
 | حصہ | حالت |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>اسٹریمنگ + حتمی پاس"]
     ASR --> Text["اوقاف · ٹائم اسٹیمپ<br/>لغت · معمول سازی"]
     Text --> Out["⌨️ کسی بھی ایپ میں داخل کریں"]
-    Models["📦 ماڈل پیک ~36 MB<br/>پن شدہ + SHA-256"] -.-> ASR
+    Models["📦 ماڈل پیک 36.6–46.3 MB<br/>پن شدہ + SHA-256"] -.-> ASR
 ```
 
 - **انجن:** TinyASR (شامل شدہ، GPL-3.0-or-later)۔ ہر شناخت کے لیے بالکل ایک زبان؛ "auto" پہلے زبان شناخت چلاتا ہے۔
@@ -125,3 +125,20 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE) دیکھیں)۔ TinyASR کوڈ اور
 [CONTRIBUTING.md](../../CONTRIBUTING.md) دیکھیں۔ 73 زبانوں میں سے کسی کے ترجمہ بہتری بہت خوش آمدید؛ پلیٹ فارم دعووں کو لیبل شدہ ٹیسٹ ثبوت درکار (کمپائل شدہ / یونٹ / انضمام / ایمولیٹر / جسمانی)۔
 
 _یہ ابتدائی/مشینی ترجمہ ہے؛ اس کی بہتری خوش آمدید ہے۔_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

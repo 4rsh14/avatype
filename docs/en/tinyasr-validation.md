@@ -49,5 +49,8 @@ are included; budget ~100 MB peak on desktop, measure again on Android.
 | models/tinylid.bin.gz | 3,877,996 | 40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876 |
 | models/tinypar.tpar.gz | 714,826 | cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50 |
 
-Default fa+en install ≈ 36.6 MB download total. Pin the HF revision and
-these checksums in `models/manifest.json`; re-verify on every manifest bump.
+Default fa+en install ≈ 36.6 MB download total. The HF revision and
+these checksums are pinned in `models/manifest.json` (38 packs,
+36.6–46.3 MB each); re-verify on every manifest bump. Measurements
+above cover fa/en synthetic speech only and do not establish equal
+quality for the other 71 language codes.

@@ -9,15 +9,30 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * AvaType voice keyboard: tap the mic, speak any of the 73 supported
- * languages, tap again and the text is committed into the focused
- * field. Recognition runs fully on-device through the Rust core.
+ * AvaType voice-dictation keyboard — not a full QWERTY keyboard.
+ *
+ * Batch dictation only: tap the mic, speak (at most
+ * [Recorder.MAX_SECONDS] seconds), tap again, and the complete
+ * recording is transcribed on-device and committed into the focused
+ * field. Nothing is transcribed live while speaking. Recognition
+ * runs fully on-device through the Rust core.
+ *
+ * No foreground service is used: recording only happens while this
+ * IME is visible and is discarded when input finishes. Language and
+ * model pack are chosen in the main app (pack download happens
+ * there); the IME only cycles languages within the selected pack.
+ * There is no default language: without a selection the IME asks
+ * the user to open the app first.
  */
 class AvaTypeImeService : InputMethodService() {
     private val recorder = Recorder()
-    private var lang = "fa"
+    private var lang: String? = null
     private lateinit var status: TextView
     private lateinit var micButton: Button
+
+    /** Guards against double-finish (tap + timeout racing). */
+    @Volatile
+    private var finishingRecording = false
 
     override fun onCreateInputView(): View {
         val root = LinearLayout(this).apply {
@@ -25,32 +40,43 @@ class AvaTypeImeService : InputMethodService() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(32, 24, 32, 24)
         }
+        lang = EngineHolder.selectionOrNull(this)?.language
+        val packLanguages = EngineHolder.packLanguages(this)
+        val modelReady = try {
+            lang != null && EngineHolder.isModelInstalled(this)
+        } catch (_: AvaTypeException) {
+            false
+        }
         status = TextView(this).apply {
-            text = if (EngineHolder.isModelInstalled(this@AvaTypeImeService)) {
-                "آواتایپ — آماده"
-            } else {
-                "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
+            text = when {
+                lang == null ->
+                    "اول برنامه آواتایپ را باز کنید و زبان را انتخاب کنید"
+                !modelReady ->
+                    "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
+                else -> "آواتایپ — آماده (ضبط، توقف، رونویسی)"
             }
             gravity = Gravity.CENTER
         }
         root.addView(status)
 
-        lang = EngineHolder.language(this)
         val langRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        // Cycle through the languages of the installed pack; choosing a
+        // Cycle through the languages of the selected pack; choosing a
         // language from another pack happens in the main app (it needs a
         // one-time model download).
-        val packLanguages = Languages.all.filter {
-            it.pack == EngineHolder.packFor(this@AvaTypeImeService)
-        }
         val langButton = Button(this).apply {
-            text = Languages.byCode(lang)?.native ?: lang
+            text = lang?.let { Languages.byCode(it)?.native } ?: "—"
+            isEnabled = packLanguages.size > 1
             setOnClickListener {
+                if (packLanguages.isEmpty()) return@setOnClickListener
                 val idx = packLanguages.indexOfFirst { it.code == lang }
                 val next = packLanguages[(idx + 1) % packLanguages.size]
-                lang = next.code
-                EngineHolder.setLanguage(this@AvaTypeImeService, lang)
-                text = next.native
+                try {
+                    EngineHolder.setLanguageInCurrentPack(this@AvaTypeImeService, next.code)
+                    lang = next.code
+                    text = next.native
+                } catch (e: AvaTypeException) {
+                    status.text = "خطا: $e"
+                }
             }
         }
         langRow.addView(langButton)
@@ -69,6 +95,7 @@ class AvaTypeImeService : InputMethodService() {
         micButton = Button(this).apply {
             text = "🎙 بگو"
             textSize = 22f
+            isEnabled = modelReady
             setOnClickListener { toggleRecording() }
         }
         root.addView(micButton)
@@ -77,37 +104,88 @@ class AvaTypeImeService : InputMethodService() {
 
     private fun toggleRecording() {
         if (recorder.isRecording) {
-            micButton.text = "در حال رونویسی…"
-            micButton.isEnabled = false
-            thread {
-                val audio = recorder.stop()
-                val text = EngineHolder.transcribe(this, audio, lang)
+            finishRecording()
+            return
+        }
+        val chosen = lang
+        if (chosen == null) {
+            status.text = "اول برنامه آواتایپ را باز کنید و زبان را انتخاب کنید"
+            return
+        }
+        val modelReady = try {
+            EngineHolder.isModelInstalled(this)
+        } catch (e: AvaTypeException) {
+            status.text = "خطا: $e"
+            return
+        }
+        if (!modelReady) {
+            status.text = "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
+            return
+        }
+        val started = recorder.start(
+            onTimeout = {
                 micButton.post {
-                    if (text.isNotEmpty()) {
-                        currentInputConnection?.commitText(text, 1)
-                        status.text = "آواتایپ — آماده"
-                    } else {
-                        status.text = "چیزی شنیده نشد"
-                    }
+                    status.text = "حداکثر ${Recorder.MAX_SECONDS} ثانیه رسید؛ در حال رونویسی…"
+                    finishRecording()
+                }
+            },
+            onError = { message ->
+                micButton.post {
+                    status.text = "خطای میکروفون: $message"
                     micButton.text = "🎙 بگو"
                     micButton.isEnabled = true
                 }
-            }
-        } else {
-            if (!EngineHolder.isModelInstalled(this)) {
-                status.text = "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
-                return
-            }
-            recorder.start()
+            },
+        )
+        if (started) {
             micButton.text = "⏹ توقف"
-            status.text = "در حال شنیدن…"
+            status.text = "در حال شنیدن… (حداکثر ${Recorder.MAX_SECONDS} ثانیه)"
+        }
+    }
+
+    private fun finishRecording() {
+        if (finishingRecording) return
+        finishingRecording = true
+        val chosen = lang ?: run { finishingRecording = false; return }
+        micButton.text = "در حال رونویسی…"
+        micButton.isEnabled = false
+        thread {
+            var error: AvaTypeException? = null
+            val text = try {
+                val audio = recorder.stop()
+                EngineHolder.transcribe(this, audio, chosen)
+            } catch (e: AvaTypeException) {
+                error = e
+                ""
+            }
+            micButton.post {
+                when {
+                    error != null -> status.text = "خطا: $error"
+                    text.isNotEmpty() -> {
+                        currentInputConnection?.commitText(text, 1)
+                        status.text = "آواتایپ — آماده"
+                    }
+                    else -> status.text = "چیزی شنیده نشد"
+                }
+                micButton.text = "🎙 بگو"
+                micButton.isEnabled = true
+                finishingRecording = false
+            }
         }
     }
 
     override fun onFinishInput() {
+        // No foreground service: leaving the field discards capture.
         if (recorder.isRecording) {
-            recorder.stop()
+            recorder.cancel()
         }
         super.onFinishInput()
+    }
+
+    override fun onDestroy() {
+        if (recorder.isRecording) {
+            recorder.cancel()
+        }
+        super.onDestroy()
     }
 }

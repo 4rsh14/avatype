@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::manifest::Pack;
 use crate::model_manager::ModelManager;
-use crate::{AsrEngine, Event, Result, Word};
+use crate::{AsrEngine, Error, Event, Result, Word};
 
 pub struct TinyAsrEngine {
     models: tinyasr::Models,
@@ -29,12 +29,22 @@ fn map_words(words: Vec<tinyasr::Word>) -> Vec<Word> {
 impl TinyAsrEngine {
     /// Load an installed pack from the model manager's directory.
     pub fn load(mm: &ModelManager, pack: &Pack, threads: usize) -> Result<Self> {
-        let asr = pack
-            .file_by_suffix(".tzf")
-            .ok_or("pack has no .tzf recognizer")?;
+        let asr = pack.file_by_suffix(".tzf").ok_or_else(|| {
+            Error::ModelMissing(format!("pack {} has no .tzf recognizer", pack.id))
+        })?;
         let vad = pack
             .file_by_suffix("silero_vad.onnx")
-            .ok_or("pack has no Silero VAD")?;
+            .ok_or_else(|| Error::ModelMissing(format!("pack {} has no Silero VAD", pack.id)))?;
+        // Missing required files are a model-missing error the shell can
+        // act on (offer download), distinct from a corrupt install.
+        for file in pack.files.iter().filter(|f| !f.optional) {
+            if !mm.installed_path(file).is_file() {
+                return Err(Error::ModelMissing(format!(
+                    "model file {} is not installed; download pack {} first",
+                    file.install_as, pack.id
+                )));
+            }
+        }
         Self::load_files(
             &mm.installed_path(asr),
             &mm.installed_path(vad),
@@ -55,8 +65,16 @@ impl TinyAsrEngine {
         para_tpar: Option<&Path>,
         threads: usize,
     ) -> Result<Self> {
+        for path in [asr_tzf, vad_onnx] {
+            if !path.is_file() {
+                return Err(Error::ModelMissing(format!(
+                    "model file {} is not installed",
+                    path.display()
+                )));
+            }
+        }
         let mut models = tinyasr::Models::load_file(asr_tzf, vad_onnx)
-            .map_err(|e| crate::Error::Msg(format!("tinyasr load: {e}")))?;
+            .map_err(|e| Error::EngineInit(format!("tinyasr load: {e}")))?;
         models.set_threads(threads.max(1));
         if let Some(para) = para_tpar {
             if para.is_file() {
@@ -68,9 +86,9 @@ impl TinyAsrEngine {
                 let bytes = std::fs::read(p)?;
                 let vad_bytes = std::fs::read(vad_onnx)?;
                 let mut lid = tinyasr::lid::Model::from_bytes(&bytes)
-                    .map_err(|e| crate::Error::Msg(format!("tinylid load: {e}")))?;
+                    .map_err(|e| Error::EngineInit(format!("tinylid load: {e}")))?;
                 lid.set_vad(&vad_bytes)
-                    .map_err(|e| crate::Error::Msg(format!("tinylid vad: {e}")))?;
+                    .map_err(|e| Error::EngineInit(format!("tinylid vad: {e}")))?;
                 Some(lid)
             }
             _ => None,
@@ -88,12 +106,14 @@ impl TinyAsrEngine {
 
     /// Start a streaming session in one language.
     pub fn session(&self, lang: &str, low_cpu: bool) -> Result<StreamingSession<'_>> {
+        let langs = self.languages();
+        crate::languages::resolve_language(&langs, Some(lang), None)?;
         let opt = tinyasr::Options {
             low_cpu,
             ..Default::default()
         };
         let mut inner =
-            tinyasr::Session::new(&self.models, lang, opt).map_err(crate::Error::Msg)?;
+            tinyasr::Session::new(&self.models, lang, opt).map_err(Error::EngineInit)?;
         if !self.context_phrases.is_empty() {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();
             inner.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);
@@ -149,6 +169,9 @@ impl AsrEngine for TinyAsrEngine {
         audio_16k_mono: &[f32],
         lang: &str,
     ) -> std::result::Result<Vec<Word>, String> {
+        crate::validate_audio(audio_16k_mono).map_err(|e| e.to_string())?;
+        let langs = self.languages();
+        crate::languages::resolve_language(&langs, Some(lang), None).map_err(|e| e.to_string())?;
         let mut tr = tinyasr::Transcription::new(&self.models, lang, tinyasr::DEFAULT_BEAM)?;
         if !self.context_phrases.is_empty() {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();
@@ -161,5 +184,44 @@ impl AsrEngine for TinyAsrEngine {
             words.extend(map_words(piece));
         }
         Ok(words)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn load_missing_model_is_model_missing() {
+        let dir = std::env::temp_dir().join(format!("avatype-engine-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let manifest = crate::manifest::Manifest::embedded().unwrap();
+        let pack = manifest.default_pack().unwrap().clone();
+        let mm = ModelManager::new(dir.clone(), manifest);
+        let err = match TinyAsrEngine::load(&mm, &pack, 1) {
+            Ok(_) => panic!("must fail"),
+            Err(e) => e,
+        };
+        assert_eq!(err.code(), 2, "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_corrupt_model_is_engine_init_failure() {
+        let dir =
+            std::env::temp_dir().join(format!("avatype-engine-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let asr = dir.join("en-fa.tzf");
+        let vad = dir.join("silero_vad.onnx");
+        std::fs::write(&asr, b"not a model at all").unwrap();
+        std::fs::write(&vad, b"also not a model").unwrap();
+        let err = match TinyAsrEngine::load_files(&asr, &vad, None, None, 1) {
+            Ok(_) => panic!("must fail"),
+            Err(e) => e,
+        };
+        assert_eq!(err.code(), 6, "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

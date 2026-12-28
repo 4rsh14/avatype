@@ -1,10 +1,126 @@
 import Foundation
 
+/// Typed error from the Rust core, mirroring the FFI error codes:
+/// 0 ok, 1 invalid argument, 2 model missing, 3 model
+/// corrupt/integrity, 4 download failure, 5 unsupported language,
+/// 6 engine init failure, 7 invalid audio, 8 transcription failure,
+/// 9 cancelled, 10 language detection failed, 11 unknown pack,
+/// 12 internal.
+enum AvaTypeError: Error, Equatable {
+    case invalidArgument(String)
+    case modelMissing(String)
+    case modelCorrupt(String)
+    case downloadFailure(String)
+    case unsupportedLanguage(String)
+    case engineInitFailure(String)
+    case invalidAudio(String)
+    case transcriptionFailure(String)
+    case cancelled(String)
+    case languageDetectionFailed(String)
+    case unknownPack(String)
+    case `internal`(String)
+
+    init(code: Int32, message: String) {
+        let text = message.isEmpty ? AvaTypeError.defaultMessage(code: code) : message
+        switch code {
+        case 1: self = .invalidArgument(text)
+        case 2: self = .modelMissing(text)
+        case 3: self = .modelCorrupt(text)
+        case 4: self = .downloadFailure(text)
+        case 5: self = .unsupportedLanguage(text)
+        case 6: self = .engineInitFailure(text)
+        case 7: self = .invalidAudio(text)
+        case 8: self = .transcriptionFailure(text)
+        case 9: self = .cancelled(text)
+        case 10: self = .languageDetectionFailed(text)
+        case 11: self = .unknownPack(text)
+        default: self = .internal(text)
+        }
+    }
+
+    var code: Int32 {
+        switch self {
+        case .invalidArgument: return 1
+        case .modelMissing: return 2
+        case .modelCorrupt: return 3
+        case .downloadFailure: return 4
+        case .unsupportedLanguage: return 5
+        case .engineInitFailure: return 6
+        case .invalidAudio: return 7
+        case .transcriptionFailure: return 8
+        case .cancelled: return 9
+        case .languageDetectionFailed: return 10
+        case .unknownPack: return 11
+        case .internal: return 12
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .invalidArgument(let m), .modelMissing(let m), .modelCorrupt(let m),
+             .downloadFailure(let m), .unsupportedLanguage(let m),
+             .engineInitFailure(let m), .invalidAudio(let m),
+             .transcriptionFailure(let m), .cancelled(let m),
+             .languageDetectionFailed(let m), .unknownPack(let m),
+             .internal(let m):
+            return m
+        }
+    }
+
+    static func defaultMessage(code: Int32) -> String {
+        switch code {
+        case 1: return "invalid argument"
+        case 2: return "model pack is not installed"
+        case 3: return "model pack is corrupt or failed integrity check"
+        case 4: return "model download failed"
+        case 5: return "unsupported language for the selected pack"
+        case 6: return "engine failed to initialise"
+        case 7: return "invalid or empty audio"
+        case 8: return "transcription failed"
+        case 9: return "operation cancelled"
+        case 10: return "no language selected or detection failed"
+        case 11: return "unknown model pack"
+        default: return "internal error"
+        }
+    }
+}
+
+extension AvaTypeError: LocalizedError {
+    var errorDescription: String? { "[\(code)] \(message)" }
+}
+
+/// A validated language + model-pack selection.
+struct AvaTypeSelection: Equatable {
+    let language: String
+    let pack: String
+}
+
 /// Swift wrapper over the avatype-ffi C ABI (Rust core + TinyASR).
+///
 /// The model lives in the App Group container so the containing app
-/// downloads it once; the keyboard extension only reads shared text.
+/// downloads it once; the keyboard extension only reads shared text
+/// (iOS keyboard extensions cannot access the microphone, so the
+/// containing app records). Transcription is batch mode: a complete
+/// recording is transcribed after the user stops. There is no live
+/// or streaming transcription.
+///
+/// Thread safety: all engine state and FFI calls are serialised on a
+/// private serial queue, so concurrent callers cannot race engine
+/// creation/free or interleave downloads. Blocking calls
+/// (`ensureModel`, `transcribe`) must be made off the main thread.
 enum AvaTypeBridge {
     static let appGroup = "group.app.avatype"
+
+    private static let queue = DispatchQueue(label: "app.avatype.bridge")
+
+    // Only touched on `queue`.
+    private static var engine: OpaquePointer?
+    private static var loadedPack = ""
+
+    // Download cancel-before-start flag; guarded by its own lock so
+    // it can be set while a download holds `queue`.
+    private static let cancelLock = NSLock()
+    private static var cancelRequested = false
 
     static var modelDir: String {
         let base = FileManager.default
@@ -15,52 +131,196 @@ enum AvaTypeBridge {
         return dir.path
     }
 
-    /// Selected dictation language (any of the 73), persisted in the
-    /// App Group so app and keyboard agree.
-    static var language: String {
-        get { sharedDefaults?.string(forKey: "language") ?? "fa" }
-        set { sharedDefaults?.set(newValue, forKey: "language") }
-    }
-
-    static var pack: String {
-        allLanguages.first { $0.code == language }?.pack ?? "en-fa"
-    }
-
-    static var isModelInstalled: Bool {
-        avatype_model_installed_pack(modelDir, pack) == 1
-    }
-
-    /// Blocking download; call off the main thread.
-    static func ensureModel() -> Bool {
-        avatype_ensure_model_pack(modelDir, pack, nil, nil) == 0
-    }
-
-    private static var engine: OpaquePointer?
-    private static var loadedPack = ""
-
-    static func transcribe(samples: [Float], lang: String) -> String {
-        if engine != nil && loadedPack != pack {
-            avatype_engine_free(engine)
-            engine = nil
-        }
-        if engine == nil {
-            engine = avatype_engine_create_pack(modelDir, pack, 4)
-            loadedPack = pack
-        }
-        guard let engine else { return "" }
-        let out = samples.withUnsafeBufferPointer { buf in
-            avatype_transcribe(engine, buf.baseAddress, buf.count, lang)
-        }
-        guard let out else { return "" }
-        defer { avatype_string_free(out) }
-        return String(cString: out)
-    }
-
-    // MARK: - Shared text handoff (app -> keyboard extension)
-
     private static var sharedDefaults: UserDefaults? {
         UserDefaults(suiteName: appGroup)
     }
+
+    // MARK: - Language / pack selection (no silent defaults)
+
+    /// Persisted language code, or nil when the user has not chosen.
+    static var selectedLanguage: String? {
+        let value = sharedDefaults?.string(forKey: "language")
+        return (value?.isEmpty == false) ? value : nil
+    }
+
+    /// Persisted model pack, or nil when the user has not chosen.
+    static var selectedPack: String? {
+        let value = sharedDefaults?.string(forKey: "pack")
+        return (value?.isEmpty == false) ? value : nil
+    }
+
+    /// The persisted selection, validated: the language must exist,
+    /// the pack must be known, and the language must belong to the
+    /// pack. Legacy installs that persisted only a language are
+    /// migrated by deriving (and persisting) that language's pack;
+    /// an unknown legacy language is an error, never a fallback.
+    static func selection() throws -> AvaTypeSelection {
+        guard let language = selectedLanguage else {
+            throw AvaTypeError.languageDetectionFailed(
+                "no dictation language selected yet")
+        }
+        guard let entry = allLanguages.first(where: { $0.code == language }) else {
+            throw AvaTypeError.unsupportedLanguage("unsupported language: \(language)")
+        }
+        guard let pack = selectedPack else {
+            try setLanguage(language)
+            return AvaTypeSelection(language: language, pack: entry.pack)
+        }
+        guard allLanguages.contains(where: { $0.pack == pack }) else {
+            throw AvaTypeError.unknownPack("unknown model pack: \(pack)")
+        }
+        guard entry.pack == pack else {
+            throw AvaTypeError.unsupportedLanguage(
+                "language \(language) does not belong to pack \(pack)")
+        }
+        return AvaTypeSelection(language: language, pack: pack)
+    }
+
+    /// Selection if one is validly persisted, else nil (for UI state).
+    static func selectionOrNil() -> AvaTypeSelection? {
+        try? selection()
+    }
+
+    /// Persist a language together with its model pack.
+    static func setLanguage(_ code: String) throws {
+        guard let entry = allLanguages.first(where: { $0.code == code }) else {
+            throw AvaTypeError.unsupportedLanguage("unsupported language: \(code)")
+        }
+        sharedDefaults?.set(entry.code, forKey: "language")
+        sharedDefaults?.set(entry.pack, forKey: "pack")
+    }
+
+    // MARK: - Last error
+
+    /// Typed error from the core's last-error state. Call immediately
+    /// after the failing FFI call, on the same thread (inside the
+    /// same `queue` block). `fallback` is used when the core
+    /// recorded no error.
+    private static func lastError(fallback: Int32) -> AvaTypeError {
+        let code = avatype_last_error_code()
+        var message = ""
+        if let raw = avatype_last_error_message() {
+            message = String(cString: raw)
+            avatype_string_free(raw)
+        }
+        return AvaTypeError(code: code != 0 ? code : fallback, message: message)
+    }
+
+    // MARK: - Model download
+
+    static func isModelInstalled() throws -> Bool {
+        let pack = try selection().pack
+        return queue.sync {
+            avatype_model_installed_pack(modelDir, pack) == 1
+        }
+    }
+
+    /// Ask a not-yet-started download to abort. A download already
+    /// inside the native call cannot be interrupted (the C ABI has
+    /// no cancellation), so callers should treat this as a guard
+    /// against starting stale work, not a mid-download cancel.
+    static func requestCancelDownload() {
+        cancelLock.lock()
+        cancelRequested = true
+        cancelLock.unlock()
+    }
+
+    private static func consumeCancelRequest() -> Bool {
+        cancelLock.lock()
+        defer { cancelLock.unlock() }
+        let value = cancelRequested
+        cancelRequested = false
+        return value
+    }
+
+    /// Blocking download; call off the main thread. Concurrent calls
+    /// are deduplicated by the serial queue and re-check
+    /// installation, so the pack is downloaded at most once.
+    /// `progress` receives (downloaded, total) byte counts from the
+    /// core on an unspecified thread.
+    static func ensureModel(
+        progress: ((UInt64, UInt64) -> Void)? = nil
+    ) throws {
+        let pack = try selection().pack
+        try queue.sync {
+            if avatype_model_installed_pack(modelDir, pack) == 1 { return }
+            if consumeCancelRequest() {
+                throw AvaTypeError.cancelled("model download cancelled")
+            }
+            let box = ProgressBox(progress)
+            let ctx = Unmanaged.passRetained(box).toOpaque()
+            defer { Unmanaged<ProgressBox>.fromOpaque(ctx).release() }
+            let rc = avatype_ensure_model_pack(
+                modelDir, pack,
+                { downloaded, total, rawCtx in
+                    guard let rawCtx else { return }
+                    let box = Unmanaged<ProgressBox>.fromOpaque(rawCtx)
+                        .takeUnretainedValue()
+                    box.progress?(downloaded, total)
+                },
+                ctx)
+            if rc != 0 {
+                throw lastError(fallback: 4)
+            }
+            _ = consumeCancelRequest()
+        }
+    }
+
+    private final class ProgressBox {
+        let progress: ((UInt64, UInt64) -> Void)?
+        init(_ progress: ((UInt64, UInt64) -> Void)?) { self.progress = progress }
+    }
+
+    // MARK: - Batch transcription
+
+    /// Batch-transcribe a complete recording. `lang` must belong to
+    /// the selected pack, or be "auto" for core-side detection.
+    /// Returns "" when nothing was heard. Blocking; call off the
+    /// main thread.
+    static func transcribe(samples: [Float], lang: String) throws -> String {
+        guard !samples.isEmpty else {
+            throw AvaTypeError.invalidAudio("empty recording")
+        }
+        let selection = try selection()
+        if lang != "auto" {
+            let entry = allLanguages.first(where: { $0.code == lang })
+            guard entry?.pack == selection.pack else {
+                throw AvaTypeError.unsupportedLanguage(
+                    "language \(lang) is not in pack \(selection.pack)")
+            }
+        }
+        return try queue.sync {
+            if engine != nil && loadedPack != selection.pack {
+                avatype_engine_free(engine)
+                engine = nil
+                loadedPack = ""
+            }
+            if engine == nil {
+                engine = avatype_engine_create_pack(modelDir, selection.pack, 4)
+                if engine == nil {
+                    throw lastError(fallback: 6)
+                }
+                loadedPack = selection.pack
+            }
+            guard let engine else {
+                throw lastError(fallback: 6)
+            }
+            let out = samples.withUnsafeBufferPointer { buf in
+                avatype_transcribe(engine, buf.baseAddress, buf.count, lang)
+            }
+            guard let out else {
+                throw lastError(fallback: 8)
+            }
+            defer { avatype_string_free(out) }
+            let text = String(cString: out)
+            if text.isEmpty && avatype_last_error_code() != 0 {
+                throw lastError(fallback: 8)
+            }
+            return text
+        }
+    }
+
+    // MARK: - Shared text handoff (app -> keyboard extension)
 
     static func storePendingText(_ text: String) {
         sharedDefaults?.set(text, forKey: "pendingText")

@@ -1,6 +1,6 @@
 # Technická zpráva — 2026-12-28
 
-Poctivý stav AvaType 0.1.0 (nevydáno). Označení důkazů:
+Poctivý stav AvaType 0.2.0 (nevydáno). Označení důkazů:
 compiled / unit / integration / emulator / physical.
 
 ## Implementováno
@@ -102,3 +102,20 @@ změřeny.
   `cargo license` by měl být pro každé vydání zkontrolován.
 
 _Tento překlad je předběžný/strojový a jeho vylepšení je vítáno._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

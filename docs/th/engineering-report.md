@@ -1,6 +1,6 @@
 # รายงานวิศวกรรม — 2026-12-28
 
-สถานะที่ซื่อสัตย์ของ AvaType 0.1.0 (ยังไม่เผยแพร่) ป้ายหลักฐาน:
+สถานะที่ซื่อสัตย์ของ AvaType 0.2.0 (ยังไม่เผยแพร่) ป้ายหลักฐาน:
 คอมไพล์ / หน่วย / รวมระบบ / อีมูเลเตอร์ / อุปกรณ์จริง
 
 ## ที่ทำเสร็จแล้ว
@@ -98,3 +98,20 @@
   ผลลัพธ์ `cargo license` ควรตรวจสอบทุกการเผยแพร่
 
 _คำแปลนี้เป็นการแปลเบื้องต้น/ด้วยเครื่อง และยินดีรับการปรับปรุง_
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

@@ -1,6 +1,6 @@
 # Báo cáo kỹ thuật — 2026-12-28
 
-Trạng thái trung thực của AvaType 0.1.0 (chưa phát hành). Các nhãn
+Trạng thái trung thực của AvaType 0.2.0 (chưa phát hành). Các nhãn
 bằng chứng: đã biên dịch / đơn vị / tích hợp / trình giả lập / thiết
 bị thật.
 
@@ -107,3 +107,20 @@ trường ồn, các bản ghi dài và nhiệt độ điện thoại chưa đư
   `cargo license` nên được xem xét cho mỗi bản phát hành.
 
 _Đây là bản dịch sơ bộ/dịch máy; mọi đóng góp cải thiện đều rất được hoan nghênh._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

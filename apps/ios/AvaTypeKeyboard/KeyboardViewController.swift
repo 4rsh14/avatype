@@ -1,11 +1,14 @@
 import UIKit
 
-/// AvaType keyboard extension.
+/// AvaType voice-dictation keyboard extension — not a full QWERTY
+/// keyboard.
 ///
 /// iOS does not allow keyboard extensions to access the microphone,
-/// so dictation happens in the containing app; this keyboard inserts
-/// the pending text from the shared App Group container. It also
-/// offers basic editing keys so it can stay the active keyboard.
+/// so batch dictation (record, stop, then transcribe; no live
+/// transcription) happens in the containing app; this keyboard
+/// inserts the pending text from the shared App Group container.
+/// It also offers basic editing keys so it can stay the active
+/// keyboard; switch keyboards for typing.
 final class KeyboardViewController: UIInputViewController {
     private let statusLabel = UILabel()
     private let insertButton = UIButton(type: .system)
@@ -68,7 +71,7 @@ final class KeyboardViewController: UIInputViewController {
             statusLabel.text = pending
             insertButton.isEnabled = true
         } else {
-            statusLabel.text = "متنی آماده نیست؛ در برنامه آواتایپ ضبط کنید."
+            statusLabel.text = "متنی آماده نیست؛ در برنامه آواتایپ ضبط کنید. (Batch dictation in the app; this is not a full QWERTY keyboard.)"
             insertButton.isEnabled = false
         }
     }

@@ -1,6 +1,6 @@
 # பொறியியல் அறிக்கை — 2026-12-28
 
-AvaType 0.1.0 இன் நேர்மையான நிலை (வெளியிடப்படவில்லை). சான்றுக் குறிகள்: தொகுக்கப்பட்டது / அலகு / ஒருங்கிணைப்பு / எமுலேட்டர் / உடல்.
+AvaType 0.2.0 இன் நேர்மையான நிலை (வெளியிடப்படவில்லை). சான்றுக் குறிகள்: தொகுக்கப்பட்டது / அலகு / ஒருங்கிணைப்பு / எமுலேட்டர் / உடல்.
 
 ## செயல்படுத்தப்பட்டது
 
@@ -58,3 +58,20 @@ AvaType 0.1.0 இன் நேர்மையான நிலை (வெளி�
 - NOTICE Silero VAD (MIT) மற்றும் YODAS v3 (CC BY 3.0) பண்புக்கூறைக் கொண்டுள்ளது. சார்பு உரிமங்கள் பாதுகாப்பு பணிஓட்டத்தில் சரிபார்க்கப்படுகின்றன; `cargo license` வெளியீடு ஒரு வெளியீட்டிற்கு மதிப்பாய்வு செய்யப்பட வேண்டும்.
 
 _இது ஆரம்ப/இயந்திர மொழிபெயர்ப்பு; மேம்பாடுகள் வரவேற்கப்படுகின்றன._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

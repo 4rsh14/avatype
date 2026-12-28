@@ -25,7 +25,7 @@
 
 ---
 
-Το AvaType είναι μια δωρεάν, ανοιχτού κώδικα εφαρμογή **φωνητικής πληκτρολόγησης με προτεραιότητα στη λειτουργία χωρίς σύνδεση** για Linux, Windows, macOS, Android και iOS, με βάση τα μοντέλα TinyASR INT4 του Telegram. Επιλέξτε τη γλώσσα σας, κατεβάστε το πακέτο μοντέλου της μία φορά (**~36 MB**, επαληθευμένο με SHA-256) και υπαγορεύστε οπουδήποτε — χωρίς internet, χωρίς λογαριασμό και χωρίς παρακολούθηση. Τα περσικά και τα αγγλικά παρέχονται σε ένα ενιαίο συνδυασμένο πακέτο και έχουν προτεραιότητα, με πλήρη υποστήριξη RTL.
+Το AvaType είναι μια δωρεάν, ανοιχτού κώδικα εφαρμογή **φωνητικής πληκτρολόγησης με προτεραιότητα στη λειτουργία χωρίς σύνδεση** για Linux, Windows, macOS, Android και iOS, με βάση τα μοντέλα TinyASR INT4 του Telegram. Επιλέξτε τη γλώσσα σας, κατεβάστε το πακέτο μοντέλου της μία φορά (**36.6–46.3 MB**, επαληθευμένο με SHA-256) και υπαγορεύστε οπουδήποτε — χωρίς internet, χωρίς λογαριασμό και χωρίς παρακολούθηση. Τα περσικά και τα αγγλικά παρέχονται σε ένα ενιαίο συνδυασμένο πακέτο και έχουν προτεραιότητα, με πλήρη υποστήριξη RTL.
 
 ## ✨ Κύρια χαρακτηριστικά
 
@@ -52,7 +52,7 @@ Linux x86_64, συνθετική καθαρή ομιλία (η ακρίβεια 
 
 ## 🖥️ Πλατφόρμες και κατάσταση
 
-Πρώιμη ανάπτυξη (0.1.0, δεν έχει κυκλοφορήσει). Οι αποδείξεις δοκιμών επισημαίνονται ειλικρινά — η μεταγλώττιση δεν είναι το ίδιο με τη φυσική δοκιμή.
+Πρώιμη ανάπτυξη (0.2.0, δεν έχει κυκλοφορήσει). Οι αποδείξεις δοκιμών επισημαίνονται ειλικρινά — η μεταγλώττιση δεν είναι το ίδιο με τη φυσική δοκιμή.
 
 | Τμήμα | Κατάσταση |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>ροή + τελικό πέρασμα"]
     ASR --> Text["Στίξη · χρονικές σημάνσεις<br/>λεξικό · κανονικοποίηση"]
     Text --> Out["⌨️ Εισαγωγή σε οποιαδήποτε εφαρμογή"]
-    Models["📦 Πακέτο μοντέλου ~36 MB<br/>καρφιτσωμένο + SHA-256"] -.-> ASR
+    Models["📦 Πακέτο μοντέλου 36.6–46.3 MB<br/>καρφιτσωμένο + SHA-256"] -.-> ASR
 ```
 
 - **Μηχανή:** TinyASR (ενσωματωμένο, GPL-3.0-or-later). Ακριβώς μία γλώσσα ανά αναγνώριση· το «auto» εκτελεί πρώτα αναγνώριση γλώσσας.
@@ -125,3 +125,20 @@ GPL-3.0-or-later (δείτε [LICENSE](../../LICENSE)). Ο κώδικας και
 Δείτε [CONTRIBUTING.md](../../CONTRIBUTING.md). Οι βελτιώσεις μετάφρασης για οποιαδήποτε από τις 73 γλώσσες είναι πολύ ευπρόσδεκτες· οι ισχυρισμοί για πλατφόρμες χρειάζονται επισημασμένες αποδείξεις δοκιμών (μεταγλωττισμένο / μονάδας / ενσωμάτωσης / εξομοιωτής / φυσικό).
 
 _Αυτή είναι μια αρχική/μηχανική μετάφραση και η βελτίωσή της είναι ευπρόσδεκτη._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

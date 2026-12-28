@@ -25,7 +25,7 @@
 
 ---
 
-AvaType е безплатно приложение с отворен код за **гласово писане с приоритет на офлайн работата** за Linux, Windows, macOS, Android и iOS, задвижвано от INT4 моделите [TinyASR](https://github.com/dkaraush/tinyasr) на Telegram. Изберете езика си, изтеглете неговия пакет с модели веднъж (**~36 MB**, проверен с SHA-256) и диктувайте навсякъде — без интернет, без акаунт и без проследяване. Персийският и английският се доставят в един комбиниран пакет и са първокласни, с пълна поддръжка на RTL.
+AvaType е безплатно приложение с отворен код за **гласово писане с приоритет на офлайн работата** за Linux, Windows, macOS, Android и iOS, задвижвано от INT4 моделите [TinyASR](https://github.com/dkaraush/tinyasr) на Telegram. Изберете езика си, изтеглете неговия пакет с модели веднъж (**36.6–46.3 MB**, проверен с SHA-256) и диктувайте навсякъде — без интернет, без акаунт и без проследяване. Персийският и английският се доставят в един комбиниран пакет и са първокласни, с пълна поддръжка на RTL.
 
 ## ✨ Акценти
 
@@ -52,7 +52,7 @@ Linux x86_64, синтетична чиста реч (точността с ре
 
 ## 🖥️ Платформи и състояние
 
-Ранна разработка (0.1.0, все още не е издадена). Доказателствата от тестове са обозначени честно — компилирано не е същото като физически тествано.
+Ранна разработка (0.2.0, все още не е издадена). Доказателствата от тестове са обозначени честно — компилирано не е същото като физически тествано.
 
 | Част | Състояние |
 |---|---|
@@ -75,7 +75,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>поточно + финален проход"]
     ASR --> Text["Пунктуация · времеви отметки<br/>речник · нормализация"]
     Text --> Out["⌨️ Вмъкване във всяко приложение"]
-    Models["📦 Пакет с модели ~36 MB<br/>фиксиран + SHA-256"] -.-> ASR
+    Models["📦 Пакет с модели 36.6–46.3 MB<br/>фиксиран + SHA-256"] -.-> ASR
 ```
 
 - **Двигател:** TinyASR (вграден, GPL-3.0-or-later). Точно един език на разпознаване; „auto“ първо изпълнява идентификация на езика.
@@ -125,3 +125,20 @@ GPL-3.0-or-later (вижте [LICENSE](../../LICENSE)). Кодът и модел
 Вижте [CONTRIBUTING.md](../../CONTRIBUTING.md). Подобрения на превода за всеки от 73-те езика са много добре дошли; твърденията за платформите се нуждаят от обозначени доказателства от тестове (компилирано / unit / интеграционно / емулатор / физическо устройство).
 
 _Това е първоначален/машинен превод; подобрения са добре дошли._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.

@@ -30,7 +30,7 @@ AvaType бол Linux, Windows, macOS, Android болон iOS-д зориулса
 бичих** програм бөгөөд Telegram-ийн
 [TinyASR](https://github.com/dkaraush/tinyasr) INT4 загваруудаар
 ажилладаг. Хэлээ сонгоод түүний загварын багцыг нэг удаа татаж авна
-(**~36 MB**, SHA-256-аар шалгагдсан), тэгээд хаана ч дикт хийж болно —
+(**36.6–46.3 MB**, SHA-256-аар шалгагдсан), тэгээд хаана ч дикт хийж болно —
 интернетгүй, бүртгэлгүй, хяналтгүй. Перс болон англи хэл нь нэг
 нэгдсэн багцаар ирдэг бөгөөд бүрэн RTL дэмжлэгтэйгээр тэргүүн
 зэрэглэлд байдаг.
@@ -72,7 +72,7 @@ WER 5.5, англи FLEURS WER 7.8. Дэлгэрэнгүй:
 
 ## 🖥️ Платформууд ба төлөв
 
-Эрт хөгжүүлэлт (0.1.0, хараахан гараагүй). Туршилтын нотолгоог
+Эрт хөгжүүлэлт (0.2.0, хараахан гараагүй). Туршилтын нотолгоог
 үнэнчээр шошголсон — эмхэтгэсэн нь биечлэн туршсантай адил биш.
 
 | Хэсэг | Төлөв |
@@ -96,7 +96,7 @@ flowchart LR
     LID --> ASR["TinyASR INT4<br/>урсгал + эцсийн дамжуулалт"]
     ASR --> Text["Цэг таслал · хугацааны тэмдэглэгээ<br/>толь бичиг · хэвийн болгох"]
     Text --> Out["⌨️ Аливаа програмд оруулах"]
-    Models["📦 Загварын багц ~36 MB<br/>бэхлэгдсэн + SHA-256"] -.-> ASR
+    Models["📦 Загварын багц 36.6–46.3 MB<br/>бэхлэгдсэн + SHA-256"] -.-> ASR
 ```
 
 - **Хөдөлгүүр:** TinyASR (суулгагдсан, GPL-3.0-or-later). Танин
@@ -171,3 +171,20 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE)-ийг үзнэ үү). TinyASR код
 (эмхэтгэсэн / нэгж / интеграц / эмулятор / биечилсэн).
 
 _Энэ орчуулга нь анхан шатны/машин орчуулга бөгөөд түүнийг сайжруулахад оруулах хувь нэмрийг талархан хүлээж авна._
+
+---
+
+> **AvaType 0.2.0 status note (English; this translation is
+> preliminary/machine-translated and may lag the maintained English
+> and Persian docs):** 73 language codes across 38 model packs,
+> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
+> mobile dictation is batch mode (record, then transcribe) with
+> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
+> extensions cannot access the microphone (Apple restriction):
+> record in the app, insert from the keyboard. Recognition quality
+> is not claimed to be equal for all 73 languages; measured evidence
+> covers Persian/English synthetic speech. Without signing secrets,
+> Android artifacts are unsigned/debug, iOS is a labelled simulator
+> build only, and desktop bundles are unsigned/unnotarized. Nothing
+> is published to Google Play or the App Store. The icon is a
+> generated placeholder; there are no screenshots yet.
