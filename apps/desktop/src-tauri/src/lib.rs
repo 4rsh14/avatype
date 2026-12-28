@@ -1159,7 +1159,25 @@ fn run_dictation(
     let text = avatype_core::text::normalize_spacing(&settings.dictionary.apply(&raw));
     if !text.is_empty() {
         if settings.insert_text {
-            insert_text(&text, settings.clipboard_fallback);
+            let outcome = insert_text(&text, settings.clipboard_fallback);
+            match &outcome {
+                InsertOutcome::Inserted | InsertOutcome::Pasted => {}
+                InsertOutcome::CopiedOnly => {
+                    eprintln!("avatype: text copied to clipboard only; user must press Ctrl+V");
+                }
+                InsertOutcome::Failed(reason) => {
+                    eprintln!("avatype: text insertion failed: {reason}");
+                }
+            }
+            // The frontend turns copied-only/failed into a visible,
+            // localized notice ("Copied — press Ctrl+V" etc.).
+            let _ = app.emit(
+                "insertion-result",
+                serde_json::json!({
+                    "outcome": outcome.kind(),
+                    "detail": outcome.detail(),
+                }),
+            );
         }
         let _ = storage().add_history(
             HistoryEntry {
@@ -1313,30 +1331,432 @@ fn paste_modifier() -> enigo::Key {
     }
 }
 
-/// Insert into the focused app. Primary: synthetic typing (enigo).
-/// Fallback: clipboard + paste shortcut (Cmd+V on macOS, Ctrl+V on
-/// Windows/Linux). On Wayland synthetic input is restricted by the
-/// compositor; clipboard is the reliable path there.
-fn insert_text(text: &str, clipboard_fallback: bool) {
+// ------------------------------------------------------- text insertion
+//
+// Session matters: on Wayland, enigo's synthetic typing reports
+// success but the compositor drops it (no global synthetic input
+// without a protocol grant), so "type first, clipboard on error"
+// silently loses the text. Wayland therefore never uses enigo: the
+// text goes on the clipboard (wl-copy preferred — it forks and holds
+// the selection; arboard otherwise) and a paste shortcut is injected
+// with wtype/ydotool when available. With no injection tool the text
+// is left on the clipboard and the UI says so — never claim the text
+// was inserted when it was only copied. X11/macOS/Windows keep the
+// enigo-typing path with clipboard+paste fallback.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SessionKind {
+    Wayland,
+    X11,
+    /// macOS / Windows: native synthetic input works.
+    Native,
+    /// Linux with no recognizable session, or another OS: keep the
+    /// historical enigo-first behaviour.
+    Unknown,
+}
+
+impl SessionKind {
+    fn as_str(&self) -> &'static str {
+        match self {
+            SessionKind::Wayland => "wayland",
+            SessionKind::X11 => "x11",
+            SessionKind::Native => "native",
+            SessionKind::Unknown => "unknown",
+        }
+    }
+}
+
+/// Pure session detection from the OS name and environment values, so
+/// it is unit-testable without touching the real environment.
+/// `WAYLAND_DISPLAY` set (non-empty) or `XDG_SESSION_TYPE=wayland`
+/// means Wayland — even when `DISPLAY` is also set (XWayland).
+/// `XDG_SESSION_TYPE=x11`, or `DISPLAY` without `WAYLAND_DISPLAY`,
+/// means X11.
+fn detect_session(
+    os: &str,
+    wayland_display: Option<&str>,
+    xdg_session_type: Option<&str>,
+    display: Option<&str>,
+) -> SessionKind {
+    match os {
+        "macos" | "windows" => return SessionKind::Native,
+        "linux" => {}
+        _ => return SessionKind::Unknown,
+    }
+    let set = |v: Option<&str>| v.map(|s| !s.trim().is_empty()).unwrap_or(false);
+    let xdg = xdg_session_type
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    if set(wayland_display) || xdg == "wayland" {
+        SessionKind::Wayland
+    } else if xdg == "x11" || set(display) {
+        SessionKind::X11
+    } else {
+        SessionKind::Unknown
+    }
+}
+
+fn current_session() -> SessionKind {
+    detect_session(
+        std::env::consts::OS,
+        std::env::var("WAYLAND_DISPLAY").ok().as_deref(),
+        std::env::var("XDG_SESSION_TYPE").ok().as_deref(),
+        std::env::var("DISPLAY").ok().as_deref(),
+    )
+}
+
+/// External Wayland insertion tools found on `PATH`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct InsertionTools {
+    wl_copy: bool,
+    wtype: bool,
+    ydotool: bool,
+}
+
+/// Is `name` an executable file in any of the `PATH`-style dirs?
+/// Pure apart from the injected existence check.
+fn tool_in_path(
+    name: &str,
+    path_var: Option<&std::ffi::OsStr>,
+    is_executable: impl Fn(&std::path::Path) -> bool,
+) -> bool {
+    let Some(path_var) = path_var else {
+        return false;
+    };
+    std::env::split_paths(path_var).any(|dir| is_executable(&dir.join(name)))
+}
+
+fn which(name: &str) -> bool {
+    tool_in_path(name, std::env::var_os("PATH").as_deref(), |p| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::metadata(p)
+                .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                .unwrap_or(false)
+        }
+        #[cfg(not(unix))]
+        {
+            p.is_file()
+        }
+    })
+}
+
+fn detect_insertion_tools() -> InsertionTools {
+    InsertionTools {
+        wl_copy: which("wl-copy"),
+        wtype: which("wtype"),
+        ydotool: which("ydotool"),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ClipboardVia {
+    WlCopy,
+    Arboard,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PasteVia {
+    Wtype,
+    Ydotool,
+}
+
+/// What insertion will attempt, decided purely from session + tools +
+/// the clipboard-fallback setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InsertionPlan {
+    /// enigo synthetic typing; on failure, clipboard+paste shortcut
+    /// iff `clipboard_fallback` is enabled.
+    EnigoType { clipboard_fallback: bool },
+    /// Wayland: clipboard, then inject Ctrl+V (tools tried in order;
+    /// if every injection fails the outcome degrades to CopiedOnly).
+    ClipboardAndPaste { clipboard: ClipboardVia },
+    /// Wayland with no paste-injection tool: clipboard only, and the
+    /// UI must tell the user to press Ctrl+V.
+    ClipboardOnly { clipboard: ClipboardVia },
+    /// Insertion is impossible under the current settings (Wayland
+    /// with clipboard fallback disabled: direct typing cannot work
+    /// and the user opted out of the clipboard). Reported visibly,
+    /// never silently dropped.
+    Unavailable,
+}
+
+fn plan_insertion(
+    session: SessionKind,
+    tools: InsertionTools,
+    clipboard_fallback: bool,
+) -> InsertionPlan {
+    match session {
+        SessionKind::Wayland => {
+            if !clipboard_fallback {
+                return InsertionPlan::Unavailable;
+            }
+            let clipboard = if tools.wl_copy {
+                ClipboardVia::WlCopy
+            } else {
+                ClipboardVia::Arboard
+            };
+            if tools.wtype || tools.ydotool {
+                InsertionPlan::ClipboardAndPaste { clipboard }
+            } else {
+                InsertionPlan::ClipboardOnly { clipboard }
+            }
+        }
+        SessionKind::X11 | SessionKind::Native | SessionKind::Unknown => {
+            InsertionPlan::EnigoType { clipboard_fallback }
+        }
+    }
+}
+
+/// Paste-injection tools to try, best first: wtype (virtual-keyboard
+/// protocol, no daemon) before ydotool (uinput, needs ydotoold).
+fn paste_tool_order(tools: InsertionTools) -> Vec<PasteVia> {
+    let mut order = Vec::new();
+    if tools.wtype {
+        order.push(PasteVia::Wtype);
+    }
+    if tools.ydotool {
+        order.push(PasteVia::Ydotool);
+    }
+    order
+}
+
+impl InsertionPlan {
+    /// Stable machine-readable id for diagnostics/UI.
+    fn as_str(&self, tools: InsertionTools) -> &'static str {
+        match self {
+            InsertionPlan::EnigoType { .. } => "enigo-type",
+            InsertionPlan::ClipboardAndPaste { .. } => {
+                if tools.wtype {
+                    "clipboard+wtype"
+                } else {
+                    "clipboard+ydotool"
+                }
+            }
+            InsertionPlan::ClipboardOnly { .. } => "clipboard-only",
+            InsertionPlan::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// Honest result of an insertion attempt. `CopiedOnly` means the text
+/// is on the clipboard and the user still has to paste it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum InsertOutcome {
+    Inserted,
+    Pasted,
+    CopiedOnly,
+    Failed(String),
+}
+
+impl InsertOutcome {
+    fn kind(&self) -> &'static str {
+        match self {
+            InsertOutcome::Inserted => "inserted",
+            InsertOutcome::Pasted => "pasted",
+            InsertOutcome::CopiedOnly => "copied-only",
+            InsertOutcome::Failed(_) => "failed",
+        }
+    }
+
+    fn detail(&self) -> Option<&str> {
+        match self {
+            InsertOutcome::Failed(reason) => Some(reason),
+            _ => None,
+        }
+    }
+}
+
+/// Keep the arboard clipboard alive after setting it: on Linux the
+/// selection is served by the owning process, so dropping the
+/// `Clipboard` can drop the copied text before the user pastes.
+/// Replacing the stored clipboard releases the previous selection
+/// (which we owned anyway).
+fn set_clipboard_arboard(text: &str) -> Result<(), String> {
+    static OWNER: std::sync::OnceLock<Mutex<Option<arboard::Clipboard>>> =
+        std::sync::OnceLock::new();
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard
+        .set_text(text.to_string())
+        .map_err(|e| e.to_string())?;
+    *OWNER.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(clipboard);
+    Ok(())
+}
+
+/// Put text on the Wayland clipboard via wl-copy. Plain `wl-copy`
+/// forks into the background and the child holds the selection, so
+/// we write the text to its stdin and wait briefly for the parent to
+/// exit (selection offered); if it stays in the foreground we leave
+/// it running detached — either way the selection is served.
+fn set_clipboard_wl_copy(text: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("wl-copy")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("wl-copy: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("wl-copy: {e}"))?;
+        // stdin closed on drop: wl-copy now offers the selection.
+    }
+    for _ in 0..50 {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("wl-copy exited with {status}"))
+                };
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(10)),
+            Err(e) => return Err(format!("wl-copy: {e}")),
+        }
+    }
+    // Still running after 500 ms: foreground selection server. Detach
+    // a reaper so it never becomes a zombie, and treat as copied.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+fn set_clipboard(via: ClipboardVia, text: &str) -> Result<(), String> {
+    match via {
+        ClipboardVia::WlCopy => {
+            // wl-copy can still fail at runtime (no compositor
+            // access); arboard is the second chance before giving up.
+            set_clipboard_wl_copy(text).or_else(|_| set_clipboard_arboard(text))
+        }
+        ClipboardVia::Arboard => set_clipboard_arboard(text),
+    }
+}
+
+/// Inject Ctrl+V with an external tool. Success means the tool ran
+/// cleanly; compositors without the virtual-keyboard protocol make
+/// wtype exit non-zero, in which case the caller tries the next tool
+/// and finally degrades to CopiedOnly.
+fn inject_paste(via: PasteVia) -> Result<(), String> {
+    let (program, args): (&str, &[&str]) = match via {
+        PasteVia::Wtype => ("wtype", &["-M", "ctrl", "-k", "v", "-m", "ctrl"]),
+        // Linux input event codes: 29 = KEY_LEFTCTRL, 47 = KEY_V.
+        PasteVia::Ydotool => ("ydotool", &["key", "29:1", "47:1", "47:0", "29:0"]),
+    };
+    let status = std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map_err(|e| format!("{program}: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program} exited with {status}"))
+    }
+}
+
+/// enigo typing, then (if allowed) clipboard + paste shortcut.
+/// X11/macOS/Windows only — never called on Wayland, where enigo
+/// reports success while the compositor drops the input.
+fn insert_via_enigo(text: &str, clipboard_fallback: bool) -> InsertOutcome {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
     let typed = match Enigo::new(&Settings::default()) {
         Ok(mut enigo) => enigo.text(text).is_ok(),
         Err(_) => false,
     };
     if typed {
-        return;
+        return InsertOutcome::Inserted;
     }
-    if clipboard_fallback {
-        if let Ok(mut clipboard) = arboard::Clipboard::new() {
-            if clipboard.set_text(text.to_string()).is_ok() {
-                if let Ok(mut enigo) = Enigo::new(&Settings::default()) {
-                    let modifier = paste_modifier();
-                    let _ = enigo.key(modifier, Direction::Press);
-                    let _ = enigo.key(Key::Unicode('v'), Direction::Click);
-                    let _ = enigo.key(modifier, Direction::Release);
+    if !clipboard_fallback {
+        return InsertOutcome::Failed(
+            "direct text insertion failed and clipboard fallback is disabled".into(),
+        );
+    }
+    if let Err(e) = set_clipboard_arboard(text) {
+        return InsertOutcome::Failed(format!("could not copy text to clipboard: {e}"));
+    }
+    // Give the clipboard owner a moment to offer the selection
+    // before the paste shortcut lands.
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    let pasted = match Enigo::new(&Settings::default()) {
+        Ok(mut enigo) => {
+            let modifier = paste_modifier();
+            enigo.key(modifier, Direction::Press).is_ok()
+                && enigo.key(Key::Unicode('v'), Direction::Click).is_ok()
+                && enigo.key(modifier, Direction::Release).is_ok()
+        }
+        Err(_) => false,
+    };
+    if pasted {
+        InsertOutcome::Pasted
+    } else {
+        InsertOutcome::CopiedOnly
+    }
+}
+
+/// Insert into the focused app according to the session-aware plan.
+/// Always returns an honest outcome; callers log it and surface
+/// `CopiedOnly`/`Failed` to the user.
+fn insert_text(text: &str, clipboard_fallback: bool) -> InsertOutcome {
+    let session = current_session();
+    let tools = detect_insertion_tools();
+    match plan_insertion(session, tools, clipboard_fallback) {
+        InsertionPlan::EnigoType { clipboard_fallback } => {
+            insert_via_enigo(text, clipboard_fallback)
+        }
+        InsertionPlan::ClipboardAndPaste { clipboard } => {
+            if let Err(e) = set_clipboard(clipboard, text) {
+                return InsertOutcome::Failed(format!("could not copy text to clipboard: {e}"));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            for via in paste_tool_order(tools) {
+                if inject_paste(via).is_ok() {
+                    return InsertOutcome::Pasted;
                 }
             }
+            // Clipboard holds the text; the user pastes manually.
+            InsertOutcome::CopiedOnly
         }
+        InsertionPlan::ClipboardOnly { clipboard } => match set_clipboard(clipboard, text) {
+            Ok(()) => InsertOutcome::CopiedOnly,
+            Err(e) => InsertOutcome::Failed(format!("could not copy text to clipboard: {e}")),
+        },
+        InsertionPlan::Unavailable => InsertOutcome::Failed(
+            "on Wayland text can only be inserted via the clipboard, \
+             but clipboard fallback is disabled in settings"
+                .into(),
+        ),
+    }
+}
+
+#[derive(Serialize)]
+struct InsertionDiagnostics {
+    session: &'static str,
+    wl_copy: bool,
+    wtype: bool,
+    ydotool: bool,
+    /// enigo is compiled in; it is used on X11/macOS/Windows only.
+    enigo: bool,
+    /// Planned insertion method under current settings.
+    method: &'static str,
+}
+
+#[tauri::command]
+fn insertion_diagnostics() -> InsertionDiagnostics {
+    let session = current_session();
+    let tools = detect_insertion_tools();
+    let clipboard_fallback = storage().settings().clipboard_fallback;
+    InsertionDiagnostics {
+        session: session.as_str(),
+        wl_copy: tools.wl_copy,
+        wtype: tools.wtype,
+        ydotool: tools.ydotool,
+        enigo: true,
+        method: plan_insertion(session, tools, clipboard_fallback).as_str(tools),
     }
 }
 
@@ -1418,7 +1838,8 @@ pub fn run() {
             clear_history,
             start_dictation,
             stop_dictation,
-            cancel_dictation
+            cancel_dictation,
+            insertion_diagnostics
         ])
         .setup(move |app| {
             // Tray: toggle (stored pack/language), cancel, show, quit.
@@ -1668,6 +2089,169 @@ mod tests {
         assert!(matches!(paste_modifier(), enigo::Key::Meta));
         #[cfg(not(target_os = "macos"))]
         assert!(matches!(paste_modifier(), enigo::Key::Control));
+    }
+
+    #[test]
+    fn session_detection_wayland_wins_over_xwayland_display() {
+        // WAYLAND_DISPLAY set => Wayland even with DISPLAY (XWayland).
+        assert_eq!(
+            detect_session("linux", Some("wayland-1"), None, Some(":0")),
+            SessionKind::Wayland
+        );
+        assert_eq!(
+            detect_session("linux", None, Some("wayland"), Some(":0")),
+            SessionKind::Wayland
+        );
+        assert_eq!(
+            detect_session("linux", Some("wayland-1"), Some("x11"), None),
+            SessionKind::Wayland
+        );
+        // Empty WAYLAND_DISPLAY does not count as set.
+        assert_eq!(
+            detect_session("linux", Some(""), None, Some(":0")),
+            SessionKind::X11
+        );
+    }
+
+    #[test]
+    fn session_detection_x11_native_and_unknown() {
+        assert_eq!(
+            detect_session("linux", None, Some("x11"), None),
+            SessionKind::X11
+        );
+        assert_eq!(
+            detect_session("linux", None, None, Some(":0")),
+            SessionKind::X11
+        );
+        assert_eq!(
+            detect_session("linux", None, Some("tty"), None),
+            SessionKind::Unknown
+        );
+        assert_eq!(
+            detect_session("linux", None, None, None),
+            SessionKind::Unknown
+        );
+        // macOS/Windows ignore Linux session env entirely.
+        assert_eq!(
+            detect_session("macos", Some("wayland-1"), Some("wayland"), None),
+            SessionKind::Native
+        );
+        assert_eq!(
+            detect_session("windows", None, None, None),
+            SessionKind::Native
+        );
+        assert_eq!(
+            detect_session("freebsd", None, None, Some(":0")),
+            SessionKind::Unknown
+        );
+    }
+
+    #[test]
+    fn insertion_plan_wayland_never_uses_enigo() {
+        let all = InsertionTools {
+            wl_copy: true,
+            wtype: true,
+            ydotool: true,
+        };
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, all, true),
+            InsertionPlan::ClipboardAndPaste {
+                clipboard: ClipboardVia::WlCopy
+            }
+        );
+        // No wl-copy: arboard clipboard, still paste injection.
+        let no_wl_copy = InsertionTools {
+            wl_copy: false,
+            ..all
+        };
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, no_wl_copy, true),
+            InsertionPlan::ClipboardAndPaste {
+                clipboard: ClipboardVia::Arboard
+            }
+        );
+        // No injection tool: clipboard only (UI tells user to paste).
+        let no_inject = InsertionTools {
+            wl_copy: true,
+            wtype: false,
+            ydotool: false,
+        };
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, no_inject, true),
+            InsertionPlan::ClipboardOnly {
+                clipboard: ClipboardVia::WlCopy
+            }
+        );
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, InsertionTools::default(), true),
+            InsertionPlan::ClipboardOnly {
+                clipboard: ClipboardVia::Arboard
+            }
+        );
+        // Clipboard fallback disabled on Wayland: visibly unavailable,
+        // never a silent enigo attempt the compositor would drop.
+        assert_eq!(
+            plan_insertion(SessionKind::Wayland, all, false),
+            InsertionPlan::Unavailable
+        );
+    }
+
+    #[test]
+    fn insertion_plan_x11_and_native_keep_enigo() {
+        for session in [SessionKind::X11, SessionKind::Native, SessionKind::Unknown] {
+            assert_eq!(
+                plan_insertion(session, InsertionTools::default(), true),
+                InsertionPlan::EnigoType {
+                    clipboard_fallback: true
+                }
+            );
+            assert_eq!(
+                plan_insertion(session, InsertionTools::default(), false),
+                InsertionPlan::EnigoType {
+                    clipboard_fallback: false
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn paste_tools_try_wtype_before_ydotool() {
+        let both = InsertionTools {
+            wl_copy: false,
+            wtype: true,
+            ydotool: true,
+        };
+        assert_eq!(
+            paste_tool_order(both),
+            vec![PasteVia::Wtype, PasteVia::Ydotool]
+        );
+        let only_ydotool = InsertionTools {
+            ydotool: true,
+            ..Default::default()
+        };
+        assert_eq!(paste_tool_order(only_ydotool), vec![PasteVia::Ydotool]);
+        assert!(paste_tool_order(InsertionTools::default()).is_empty());
+    }
+
+    #[test]
+    fn tool_lookup_searches_path_dirs() {
+        let path = std::ffi::OsString::from("/nope:/also-nope");
+        assert!(tool_in_path("wl-copy", Some(&path), |p| {
+            p == std::path::Path::new("/also-nope/wl-copy")
+        }));
+        assert!(!tool_in_path("wl-copy", Some(&path), |_| false));
+        assert!(!tool_in_path("wl-copy", None, |_| true));
+    }
+
+    #[test]
+    fn insert_outcome_kinds_are_stable_for_the_frontend() {
+        assert_eq!(InsertOutcome::Inserted.kind(), "inserted");
+        assert_eq!(InsertOutcome::Pasted.kind(), "pasted");
+        assert_eq!(InsertOutcome::CopiedOnly.kind(), "copied-only");
+        let failed = InsertOutcome::Failed("boom".into());
+        assert_eq!(failed.kind(), "failed");
+        assert_eq!(failed.detail(), Some("boom"));
+        assert_eq!(InsertOutcome::CopiedOnly.detail(), None);
     }
 
     #[test]
