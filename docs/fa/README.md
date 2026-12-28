@@ -176,6 +176,7 @@ cd apps/desktop && npm ci && npm run tauri dev
 - [حریم خصوصی](privacy.md)
 - [رفع اشکال](troubleshooting.md)
 - [گزارش مهندسی](engineering-report.md)
+- [چک‌لیست تست روی دستگاه واقعی](../../DEVICE_TESTING.md) (انگلیسی)
 
 ## 🔒 حریم خصوصی
 

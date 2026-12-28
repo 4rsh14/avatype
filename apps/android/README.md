@@ -124,3 +124,7 @@ if wired up later. If the core FFI gains real cancellation, wire
 the button to it and update this section. Until then the honest
 UI is indeterminate progress plus ignoring stale results when the
 selection changes mid-download (already implemented).
+
+Physical-device verification steps live in `DEVICE_TESTING.md`
+at the repo root; nothing there is physical-verified until run
+and recorded as such.
