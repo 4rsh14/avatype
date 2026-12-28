@@ -21,7 +21,8 @@ targets:
         INFOPLIST_FILE: AvaType/Info.plist
         CODE_SIGN_ENTITLEMENTS: AvaType/AvaType.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Shared/avatype_ffi.h
-        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../../target/aarch64-apple-ios/release $(SRCROOT)/../../target/aarch64-apple-ios-sim/release
+        LIBRARY_SEARCH_PATHS[sdk=iphoneos*]: $(SRCROOT)/../../target/aarch64-apple-ios/release
+        LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: $(SRCROOT)/../../target/aarch64-apple-ios-sim/release
         OTHER_LDFLAGS: -lavatype_ffi
         TARGETED_DEVICE_FAMILY: "1,2"
   AvaTypeKeyboard:
@@ -36,7 +37,8 @@ targets:
         INFOPLIST_FILE: AvaTypeKeyboard/Info.plist
         CODE_SIGN_ENTITLEMENTS: AvaTypeKeyboard/AvaTypeKeyboard.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Shared/avatype_ffi.h
-        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../../target/aarch64-apple-ios/release $(SRCROOT)/../../target/aarch64-apple-ios-sim/release
+        LIBRARY_SEARCH_PATHS[sdk=iphoneos*]: $(SRCROOT)/../../target/aarch64-apple-ios/release
+        LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: $(SRCROOT)/../../target/aarch64-apple-ios-sim/release
         OTHER_LDFLAGS: -lavatype_ffi
         TARGETED_DEVICE_FAMILY: "1,2"
         APPLICATION_EXTENSION_API_ONLY: YES

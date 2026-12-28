@@ -72,4 +72,6 @@ jobs:
         run: |
           xcodebuild -project AvaType.xcodeproj -scheme AvaType \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/xcodebuild.log | tail -50
+          test ${PIPESTATUS[0]} -eq 0
