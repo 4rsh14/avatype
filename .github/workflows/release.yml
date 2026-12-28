@@ -670,8 +670,9 @@ jobs:
 
           - Desktop (Linux AppImage/DEB/RPM, Windows MSI/NSIS, macOS
             arm64 + x86_64 DMG): streaming dictation with live partials.
-          - Android: batch dictation (record, then transcribe) in the
-            app and in a voice-dictation keyboard (IME). It is a voice
+          - Android: live streaming dictation (partials as you speak,
+            final text committed on stop; batch fallback) in the app
+            and in a voice-dictation keyboard (IME). It is a voice
             keyboard, not a full QWERTY keyboard.
           - iOS: keyboard extensions have no microphone access (Apple
             restriction, not bypassed); record in the AvaType app and

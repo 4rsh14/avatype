@@ -51,8 +51,8 @@ covers Persian and English (see below).
   keyboards are voice keyboards, not full QWERTY keyboards.
 - **Live text on desktop** — streaming partial results with
   punctuation, capitalization, word timestamps and end-of-turn
-  detection. Mobile dictation is batch mode (record, then
-  transcribe).
+  detection. Android dictation also streams live partials in the
+  app and IME (batch fallback); iOS is batch mode.
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
 
@@ -132,8 +132,9 @@ flowchart LR
   them AvaType falls back to clipboard-only and shows a notice
   saying so.
 - **Android:** native app plus a voice-dictation keyboard (not a
-  full QWERTY keyboard) you select in system settings; batch
-  dictation commits text into any field.
+  full QWERTY keyboard) you select in system settings; live
+  streaming partials via composing text, final text committed
+  into any field on stop (batch fallback).
 - **iOS:** keyboard extensions cannot access the microphone (Apple
   restriction, never bypassed). Record in the AvaType app; the
   keyboard extension inserts the text via the shared App Group.

@@ -51,8 +51,10 @@ claimed.
 - Native Kotlin app + voice-dictation IME (`InputMethodService`)
   selectable in Settings → Languages & input → On-screen keyboard.
   It is a voice keyboard, not a full QWERTY keyboard.
-- Dictation is batch mode (record, then transcribe), unlike desktop
-  streaming.
+- Dictation streams live: partial text updates as you speak
+  (composing text in the IME), final text is committed on stop;
+  batch transcription is the automatic fallback. Animated
+  recording bar in app and IME; no overlay permission.
 - Microphone permission required; model stored in app-private storage.
 - Which APK to install: the signed, self-signed release APK
   linked from the project page <https://4rsh14.github.io/avatype/>

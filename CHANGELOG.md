@@ -38,6 +38,23 @@ package"); that must never ship again.
   On Arch: `sudo pacman -S wl-clipboard wtype ydotool`.
 
 ### Added
+- Android live streaming dictation: new FFI streaming session API
+  (create/feed/poll-partial/finish/cancel/free, C + JNI, bounded,
+  typed errors) wired into the Android app and IME — partial text
+  updates live via composing text and the final text is committed
+  on stop; batch transcription remains as automatic fallback.
+  Streaming was previously desktop-only because the mobile FFI
+  exposed only batch transcription, not because Android cannot
+  stream. Evidence: unit + real-model local test + CI compile;
+  on-device verification pending.
+- Recording overlay: desktop shows a small always-on-top,
+  non-focus-stealing recording pill (pulsing dot, level-reactive
+  waveform, timer, inserted/copied state); Android shows an
+  animated recording bar in the IME and app (no overlay
+  permission). Wayland placement/focus remain compositor-controlled.
+- App theme now matches the project site (dark #0e1217 background,
+  #151a21 panels, #303947 borders, #ecf1f7 text, #42ddf4 turquoise
+  accent) on desktop, Android and iOS.
 - Telegram-style descriptive model list on desktop and Android:
   each language/pack is presented with a human-readable name and
   description instead of bare language codes.
