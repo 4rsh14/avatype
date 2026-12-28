@@ -20,7 +20,11 @@ You are probably on Wayland. Bind a compositor shortcut to
 **Text is not inserted**
 Some apps/compositors block synthetic input. AvaType falls back to
 clipboard + paste; if that is blocked too, copy from the app window
-or history. On macOS, grant Accessibility permission.
+or history. On macOS, grant Accessibility permission. On Wayland,
+install the insertion tools (Arch:
+`sudo pacman -S wl-clipboard wtype ydotool`); without them AvaType
+is clipboard-only and shows a notice that the text was copied, not
+inserted — paste it manually with Ctrl+V.
 
 **Wrong language in auto mode**
 Very short clips are hard to identify. Speak a full sentence, or pick
@@ -35,3 +39,30 @@ first so the model downloads.
 Correct — Apple does not allow keyboard extensions to use the
 microphone. Record in the AvaType app, then insert from the keyboard.
 Enable "Allow Full Access" for the handoff to work.
+
+**Android says "invalid package" / app not installed**
+You tried to install an unsigned APK (the 0.2.0 release had one by
+mistake). Android cannot install unsigned packages. Install the
+signed release APK linked from https://4rsh14.github.io/avatype/
+(certificate SHA-256 fingerprint
+`77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`),
+or the release's `-android-debug-installable-for-testing.apk`.
+If switching between the debug and signed builds, uninstall the
+old one first — their signatures differ.
+
+**macOS says the app is damaged / from an unidentified developer**
+The DMG is ad-hoc signed, not notarized (notarization needs a paid
+Apple Developer account). Right-click the app → Open, then confirm.
+Do not use `xattr` quarantine-stripping one-liners from random
+sites; verify the DMG against `SHA256SUMS.txt` instead.
+
+**Windows SmartScreen blocks the installer**
+Expected: the installers are unsigned (we do not fake-sign).
+Click More info → Run anyway, after verifying the file against
+`SHA256SUMS.txt` from the same release.
+
+**How do I install on iPhone?**
+Releases contain only a labelled simulator build, which cannot be
+installed on a device, and there is no signed IPA without an Apple
+Developer account. Sideload a build with AltStore or SideStore
+using a free Apple ID.
