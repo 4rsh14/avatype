@@ -75,7 +75,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.2.1, early development. Test evidence is labelled
+Version 0.2.2, early development. Test evidence is labelled
 honestly — compiled is not the same as physically tested.
 
 | Piece | State |
