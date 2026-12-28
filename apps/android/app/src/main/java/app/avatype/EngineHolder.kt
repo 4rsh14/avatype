@@ -39,6 +39,10 @@ object EngineHolder {
 
     private val cancelRequested = AtomicBoolean(false)
 
+    /** Native cancel token of the in-flight download, 0 when idle. */
+    @Volatile
+    private var activeCancelToken: Long = 0
+
     /** Live streaming sessions holding [handle]; guarded by this. */
     private var activeStreams = 0
 
@@ -162,14 +166,18 @@ object EngineHolder {
     fun isDownloading(): Boolean = downloadingPack != null
 
     /**
-     * Ask a not-yet-started download to abort. The JNI download call
-     * itself has no cancellation or progress callback, so a download
-     * already inside the native call cannot be interrupted and no
-     * percentage progress is available on Android; callers can only
-     * show indeterminate progress and ignore a stale result.
+     * Cancel the in-flight download (cooperative native cancel:
+     * stops between chunks/retries, partial files stay for resume,
+     * ensureModel throws code 9), or a not-yet-started one.
+     * Percentage progress is still unavailable on Android (no JNI
+     * progress callback); callers show indeterminate progress.
      */
     fun requestCancelDownload() {
         cancelRequested.set(true)
+        val token = activeCancelToken
+        if (token != 0L) {
+            runCatching { Native.requestCancel(token) }
+        }
     }
 
     /**
@@ -189,10 +197,17 @@ object EngineHolder {
                 throw AvaTypeException(AvaTypeException.CANCELLED, "model download cancelled")
             }
             downloadingPack = pack
+            val token = runCatching { Native.createCancelToken() }.getOrDefault(0L)
+            activeCancelToken = token
             try {
-                val rc = Native.ensureModel(modelDir(context), pack)
+                if (cancelRequested.get()) {
+                    runCatching { Native.requestCancel(token) }
+                }
+                val rc = Native.ensureModelCancellable(modelDir(context), pack, token)
                 if (rc != 0) throw Native.lastError(AvaTypeException.DOWNLOAD_FAILURE)
             } finally {
+                activeCancelToken = 0
+                if (token != 0L) runCatching { Native.freeCancelToken(token) }
                 downloadingPack = null
                 cancelRequested.set(false)
             }

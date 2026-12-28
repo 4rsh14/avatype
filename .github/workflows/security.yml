@@ -17,8 +17,11 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: cargo-audit
         uses: rustsec/audit-check@v2
@@ -26,6 +29,14 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           # RUSTSEC-2025-0134 (rustls-pemfile) was resolved in 0.2.0 by
           # dropping ureq native-certs; no advisory ignores remain.
+      # The action above audits only the root Cargo.lock. The desktop
+      # shell has its own lockfile (the whole Tauri tree) and must be
+      # audited too -- it previously was not, which hid real
+      # advisories. Fail-closed: a vulnerability here fails the job.
+      - name: cargo-audit (desktop lockfile)
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit --file apps/desktop/src-tauri/Cargo.lock
       # Fail-closed: if cargo-license cannot be installed or run, or a
       # dependency licence is unknown/incompatible, this job FAILS.
       # There is deliberately no `|| true` or skip path here.
@@ -62,8 +73,28 @@ jobs:
               sys.exit(1)
           print("licence check ok")
           PY
-      - name: No secrets in tree
+      - name: No secrets in tracked files
         run: |
-          ! grep -rInE "(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC )?PRIVATE KEY-----)" \
-            --exclude-dir=.git --exclude-dir=target --exclude-dir=node_modules . || \
-            (echo "possible secret found" && exit 1)
+          # High-precision patterns only (low false-positive): AWS,
+          # GitHub (classic + fine-grained + OAuth/app), Slack,
+          # Google API, npm, and PEM private keys. git grep scans
+          # tracked files only, so build output neither hides nor
+          # fabricates hits. This complements, not replaces, GitHub
+          # secret scanning / push protection (enable in repo settings).
+          if git grep -InE "(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)" -- . ':!.github/workflows/security.yml'; then
+            echo "possible secret found in tracked files"
+            exit 1
+          fi
+          echo "no secret patterns in tracked files"
+      # SBOM on every security run so the component inventory is
+      # inspectable between releases, not only at publish time.
+      - name: Generate SBOM (CycloneDX)
+        run: |
+          python3 scripts/generate-sbom.py --out avatype-sbom.cdx.json
+          python3 -m json.tool avatype-sbom.cdx.json > /dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: avatype-sbom
+          path: avatype-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30

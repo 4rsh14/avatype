@@ -9,6 +9,10 @@ android {
     defaultConfig {
         applicationId = "app.avatype"
         minSdk = 26
+        // Deliberately 34 for now; see "targetSdk" in
+        // apps/android/README.md. Raising to 35 enforces
+        // edge-to-edge on Android 15 and needs insets handling
+        // plus device/emulator visual verification first.
         targetSdk = 34
         versionCode = 3
         versionName = "0.2.1"

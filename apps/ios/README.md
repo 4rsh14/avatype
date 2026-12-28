@@ -49,3 +49,18 @@ xcodegen generate
 are placeholders (`0.1.0` / `1`) until the release bump. The
 SDK-conditional `LIBRARY_SEARCH_PATHS` (device vs. arm64 simulator)
 must be preserved.
+
+## App Group failures are explicit
+
+The model directory, language/pack selection and pending-text slot
+all live in the App Group (`group.app.avatype`, entitled in both
+targets). If the container or shared defaults are unavailable
+(missing/mismatched entitlement or provisioning, or Full Access off
+for the keyboard), `AvaTypeBridge` throws
+`AvaTypeError.appGroupUnavailable` and the app/keyboard show it —
+there is no silent fallback to Application Support and no silent
+no-op write. The transcribed text stays on screen for copy/share
+when the handoff fails. This is code-reviewed only: no Xcode is
+available in the dev environment, so it is uncompiled locally and
+must be verified by CI (simulator) and on a physical device (see
+`DEVICE_TESTING.md` at the repo root).

@@ -54,7 +54,9 @@ claimed.
 - Dictation streams live: partial text updates as you speak
   (composing text in the IME), final text is committed on stop;
   batch transcription is the automatic fallback. Animated
-  recording bar in app and IME; no overlay permission.
+  recording bar in app and IME; no foreground service and no
+  overlay permission — recording only while the activity or IME
+  is visible, and leaving either discards the partial recording.
 - Microphone permission required; model stored in app-private storage.
 - Which APK to install: the signed, self-signed release APK
   linked from the project page <https://4rsh14.github.io/avatype/>
@@ -75,7 +77,11 @@ claimed.
   AvaType does not bypass this: record in the containing app,
   transcribe on-device, and the keyboard extension inserts the text
   from the shared App Group. Copy/share fallback included.
-- The keyboard needs "Allow Full Access" for the App Group handoff.
+- Transcription is batch-only (record in the app, stop, then
+  transcribe; no live partials). The keyboard needs "Allow Full
+  Access" for the App Group handoff; if the App Group is
+  unavailable the app/keyboard now surface an explicit error
+  instead of silently losing the selection or pending text.
 - Unsigned simulator builds in CI and in releases, always labelled
   simulator; they cannot be installed on a device. There is no
   signed IPA without an Apple Developer account (certificate,

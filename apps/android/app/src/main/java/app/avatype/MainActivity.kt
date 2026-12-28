@@ -398,7 +398,9 @@ class MainActivity : AppCompatActivity() {
         if (ensuringModel) return
         val installed = try {
             EngineHolder.isModelInstalled(this)
-        } catch (e: AvaTypeException) {
+        } catch (e: Throwable) {
+            // Includes UnsatisfiedLinkError if the native library
+            // failed to load: surface it, never crash on startup.
             status.text = "خطا: $e"
             micButton.isEnabled = false
             return
@@ -425,6 +427,11 @@ class MainActivity : AppCompatActivity() {
                 null
             } catch (e: AvaTypeException) {
                 e
+            } catch (e: UnsatisfiedLinkError) {
+                // Native library missing/broken: without this the
+                // thread dies and ensuringModel stays true forever,
+                // leaving the UI stuck on "downloading".
+                e
             }
             runOnUiThread {
                 ensuringModel = false
@@ -449,6 +456,41 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_RECORD_AUDIO) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            status.text = "مجوز میکروفون داده شد؛ دوباره روی «شروع گفتن» بزنید"
+            micButton.isEnabled = lang != null
+        } else {
+            // Denied (possibly permanently): say so instead of
+            // silently doing nothing on the next tap.
+            status.text = "مجوز میکروفون داده نشد؛ برای دیکته در تنظیمات " +
+                "برنامه مجوز میکروفون را فعال کنید"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The IME can cycle language within the pack while this
+        // activity is paused; re-sync instead of dictating in the
+        // stale language. Only when it actually changed, so status
+        // messages (e.g. "recording cancelled") are not clobbered.
+        val persisted = EngineHolder.selectionOrNull(this)?.language
+        if (persisted != null && persisted != lang &&
+            !recorder.isRecording && !finishingRecording
+        ) {
+            lang = persisted
+            ensureGeneration++
+            refreshLanguageRows()
+            ensureModelAsync()
+        }
+    }
+
     private fun toggleRecording() {
         if (recorder.isRecording) {
             finishRecording()
@@ -463,7 +505,8 @@ class MainActivity : AppCompatActivity() {
             != PackageManager.PERMISSION_GRANTED
         ) {
             ActivityCompat.requestPermissions(
-                this, arrayOf(Manifest.permission.RECORD_AUDIO), 1,
+                this, arrayOf(Manifest.permission.RECORD_AUDIO),
+                REQUEST_RECORD_AUDIO,
             )
             return
         }
@@ -501,7 +544,10 @@ class MainActivity : AppCompatActivity() {
             },
             onError = { message ->
                 runOnUiThread {
-                    if (generation != dictationGeneration || finishingRecording) {
+                    // Note: finishingRecording is true here by
+                    // construction; only a generation bump (pause /
+                    // cancel) makes this result stale.
+                    if (generation != dictationGeneration) {
                         return@runOnUiThread
                     }
                     dictationGeneration++
@@ -596,5 +642,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val INSERTED_VISIBLE_MS = 1200L
+        private const val REQUEST_RECORD_AUDIO = 1
     }
 }

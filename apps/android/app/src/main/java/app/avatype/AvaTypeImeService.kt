@@ -1,5 +1,7 @@
 package app.avatype
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.view.Gravity
 import android.view.View
@@ -8,6 +10,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
 /**
@@ -38,6 +41,7 @@ class AvaTypeImeService : InputMethodService() {
     private var lang: String? = null
     private lateinit var status: TextView
     private lateinit var micButton: Button
+    private lateinit var langButton: Button
     private lateinit var recordingBar: RecordingBar
 
     /** Language/backspace/space buttons, disabled while dictating. */
@@ -73,7 +77,8 @@ class AvaTypeImeService : InputMethodService() {
         val packLanguages = EngineHolder.packLanguages(this)
         val modelReady = try {
             lang != null && EngineHolder.isModelInstalled(this)
-        } catch (_: AvaTypeException) {
+        } catch (_: Throwable) {
+            // Typed FFI error or native library load failure.
             false
         }
         status = TextView(this).apply {
@@ -108,7 +113,7 @@ class AvaTypeImeService : InputMethodService() {
         // Cycle through the languages of the selected pack; choosing a
         // language from another pack happens in the main app (it needs a
         // one-time model download).
-        val langButton = Button(this).apply {
+        langButton = Button(this).apply {
             text = lang?.let { Languages.byCode(it)?.native } ?: "—"
             isEnabled = packLanguages.size > 1
             AvaTheme.stylePillButton(this, filled = false)
@@ -133,7 +138,10 @@ class AvaTypeImeService : InputMethodService() {
             text = "⌫"
             AvaTheme.stylePillButton(this, filled = false)
             setOnClickListener {
-                currentInputConnection?.deleteSurroundingText(1, 0)
+                // Code points, not UTF-16 units, so emoji and
+                // other surrogate pairs delete as one character.
+                currentInputConnection
+                    ?.deleteSurroundingTextInCodePoints(1, 0)
             }
         }.also { editButtons.add(it) })
         langRow.addView(Button(this).apply {
@@ -164,6 +172,47 @@ class AvaTypeImeService : InputMethodService() {
             status.text = "در حال شنیدن… (حداکثر ${Recorder.MAX_SECONDS} ثانیه)"
         }
         return root
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        refreshState()
+    }
+
+    /**
+     * Re-read selection/model state. The system may cache the input
+     * view, so without this the IME could keep showing "open the
+     * app first" (mic disabled) after the user has selected a
+     * language and downloaded the model in the containing app.
+     */
+    private fun refreshState() {
+        if (!::status.isInitialized || !::micButton.isInitialized ||
+            !::langButton.isInitialized || recorder.isRecording ||
+            finishingRecording
+        ) {
+            return
+        }
+        lang = EngineHolder.selectionOrNull(this)?.language
+        val packLanguages = EngineHolder.packLanguages(this)
+        val modelReady = try {
+            lang != null && EngineHolder.isModelInstalled(this)
+        } catch (_: Throwable) {
+            false
+        }
+        langButton.text = lang?.let { Languages.byCode(it)?.native } ?: "—"
+        setEditButtonsEnabled(true)
+        micButton.isEnabled = modelReady
+        micButton.text = "🎙 بگو"
+        status.text = when {
+            lang == null ->
+                "اول برنامه آواتایپ را باز کنید و زبان را انتخاب کنید"
+            !modelReady ->
+                "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
+            else -> "آواتایپ — آماده"
+        }
+        // setEditButtonsEnabled restored the pack-size rule using a
+        // fresh packLanguages read; keep the local read authoritative.
+        langButton.isEnabled = packLanguages.size > 1
     }
 
     /** Stable-enough identity of the currently focused editor. */
@@ -209,12 +258,23 @@ class AvaTypeImeService : InputMethodService() {
         }
         val modelReady = try {
             EngineHolder.isModelInstalled(this)
-        } catch (e: AvaTypeException) {
+        } catch (e: Throwable) {
             status.text = "خطا: $e"
             return
         }
         if (!modelReady) {
             status.text = "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
+            return
+        }
+        if (ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECORD_AUDIO,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            // An IME cannot request runtime permissions itself;
+            // without this check AudioRecord fails (or captures
+            // silence) with only a generic microphone error.
+            status.text = "مجوز میکروفون داده نشده؛ اول برنامه آواتایپ را " +
+                "باز کنید و مجوز میکروفون را بدهید"
             return
         }
         val generation = ++dictationGeneration

@@ -10,6 +10,7 @@ extern "C" {
 
 typedef struct AvaTypeEngine AvaTypeEngine;
 typedef struct AvaTypeStream AvaTypeStream;
+typedef struct AvaTypeCancelToken AvaTypeCancelToken;
 
 int32_t avatype_ensure_model(const char *dir,
                              void (*progress)(uint64_t, uint64_t, void *),
@@ -17,6 +18,19 @@ int32_t avatype_ensure_model(const char *dir,
 int32_t avatype_ensure_model_pack(const char *dir, const char *pack_id,
                                   void (*progress)(uint64_t, uint64_t, void *),
                                   void *ctx);
+/*
+ * Cancellable download: create a token, pass it to
+ * avatype_ensure_model_pack_cancellable, request cancellation from
+ * any thread (cooperative; .part files stay for resume, the call
+ * fails with code 9), free the token after the call returns.
+ */
+AvaTypeCancelToken *avatype_cancel_token_create(void);
+void avatype_cancel_token_request(AvaTypeCancelToken *token);
+void avatype_cancel_token_free(AvaTypeCancelToken *token);
+int32_t avatype_ensure_model_pack_cancellable(
+    const char *dir, const char *pack_id,
+    void (*progress)(uint64_t, uint64_t, void *), void *ctx,
+    AvaTypeCancelToken *token);
 int32_t avatype_model_installed(const char *dir);
 int32_t avatype_model_installed_pack(const char *dir, const char *pack_id);
 AvaTypeEngine *avatype_engine_create(const char *dir, int32_t threads);

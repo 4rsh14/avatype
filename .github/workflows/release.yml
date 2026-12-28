@@ -5,8 +5,11 @@ on:
   push:
     tags: ["v*"]
 
+# Least privilege: read-only by default. Only the android job
+# (unsigned-handoff branch push) and publish (create the release)
+# override with contents: write.
 permissions:
-  contents: write
+  contents: read
 
 # Never cancel a release run in progress.
 concurrency:
@@ -17,6 +20,7 @@ jobs:
   verify:
     name: Verify tag, versions, languages (fail fast)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.meta.outputs.version }}
       android_signing: ${{ steps.meta.outputs.android_signing }}
@@ -24,6 +28,8 @@ jobs:
       apple_signing: ${{ steps.meta.outputs.apple_signing }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Tag must match every platform version field
         run: python3 scripts/check-versions.py "$GITHUB_REF_NAME"
       - name: 73-language / 38-pack parity
@@ -78,8 +84,11 @@ jobs:
           - os: windows-latest
             label: windows-x86_64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -153,9 +162,14 @@ jobs:
   android:
     name: Android APK/AAB
     needs: verify
+    permissions:
+      contents: write # unsigned-handoff branch push only
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -323,8 +337,11 @@ jobs:
     name: macOS DMGs + iOS (simulator; signed IPA only with secrets)
     needs: verify
     runs-on: macos-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
@@ -515,13 +532,33 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [verify, desktop, android, macos]
+    permissions:
+      contents: write # create the GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      # Checkout only for scripts/generate-sbom.py + the lockfiles it
+      # reads; the release assets themselves come from the artifacts.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # Download per-job (no merge) so name collisions across jobs are
       # detected instead of silently overwriting each other.
       - uses: actions/download-artifact@v8
         with:
           path: downloaded
+      # CycloneDX SBOM from the committed lockfiles. Generated into
+      # artifacts/ BEFORE the flatten/checksum step so it is covered
+      # by SHA256SUMS.txt and uploaded with the release. Coverage
+      # limits (no Android/iOS/system deps) are stated in the SBOM.
+      - name: Generate SBOM
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          mkdir -p artifacts
+          python3 scripts/generate-sbom.py --version "$VERSION" \
+            --out "artifacts/AvaType-${VERSION}-sbom.cdx.json"
+          python3 -m json.tool "artifacts/AvaType-${VERSION}-sbom.cdx.json" > /dev/null
       - name: Flatten, validate set, checksum
         env:
           VERSION: ${{ needs.verify.outputs.version }}
@@ -555,7 +592,8 @@ jobs:
             "AvaType-${VERSION}-windows-x86_64-setup.exe" \
             "AvaType-${VERSION}-macos-arm64.dmg" \
             "AvaType-${VERSION}-macos-x86_64.dmg" \
-            "AvaType-${VERSION}-ios-simulator.zip"; do
+            "AvaType-${VERSION}-ios-simulator.zip" \
+            "AvaType-${VERSION}-sbom.cdx.json"; do
             if [ ! -s "artifacts/$expected" ]; then
               echo "::error::missing expected release artifact: $expected"
               exit 1
@@ -687,7 +725,7 @@ jobs:
             Changes in this version: see CHANGELOG.md in the
             repository.
 
-          Verify downloads against SHA256SUMS.txt. Test evidence is
+          Verify downloads against SHA256SUMS.txt. A CycloneDX SBOM (`-sbom.cdx.json`, generated from the committed Cargo/npm lockfiles; Android/iOS/system dependencies not included) is attached. Test evidence is
           labelled compiled / unit / integration / emulator / physical
           in the engineering report; several platforms are
           compile-gated only and real-microphone accuracy is not yet
