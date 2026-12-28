@@ -74,6 +74,14 @@ export const strings = {
       "کیفیت تشخیص بین زبان‌ها فرق می‌کند؛ فارسی و انگلیسی بهترین پشتیبانی را دارند و بقیهٔ زبان‌ها ممکن است خطای بیشتری داشته باشند.",
     packNoResults: "پکیجی با این جستجو پیدا نشد.",
     megabytes: "مگابایت",
+    overlayRecording: "در حال ضبط…",
+    overlayTranscribing: "در حال تبدیل به متن…",
+    overlayInserted: "درج شد ✓",
+    overlayCopied: "کپی شد ✓ — Ctrl+V بزن",
+    overlayFailed: "درج متن انجام نشد",
+    overlayCancelled: "لغو شد",
+    overlayHint:
+      "هنگام ضبط، یک نشان کوچک پایین صفحه نشان داده می‌شود و فوکوس برنامهٔ فعال را نمی‌گیرد. روی ویلند جای دقیق آن را کامپوزیتور تعیین می‌کند و ممکن است بعضی کامپوزیتورها فوکوس را جابه‌جا کنند؛ اگر متن درج نشد، Ctrl+V بزن.",
   },
   en: {
     appName: "AvaType",
@@ -148,6 +156,14 @@ export const strings = {
       "Recognition quality varies by language; Persian and English have the best support, other languages may have more errors.",
     packNoResults: "No pack matches this search.",
     megabytes: "MB",
+    overlayRecording: "Recording…",
+    overlayTranscribing: "Transcribing…",
+    overlayInserted: "Inserted ✓",
+    overlayCopied: "Copied ✓ — press Ctrl+V",
+    overlayFailed: "Text insertion failed",
+    overlayCancelled: "Cancelled",
+    overlayHint:
+      "While recording, a small pill appears at the bottom of the screen without taking focus from the active app. On Wayland the compositor decides its exact position and some compositors may still move focus; if the text was not inserted, press Ctrl+V.",
   },
 } as const;
 

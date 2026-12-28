@@ -38,6 +38,12 @@ struct AppState {
     download_cancel: Mutex<Option<Arc<AtomicBool>>>,
     push_to_talk: AtomicBool,
     registered_hotkey: Mutex<Option<String>>,
+    /// Current recording-overlay snapshot (for `get_overlay_state`,
+    /// so a late-loading overlay webview never renders blank).
+    overlay: Mutex<OverlaySnapshot>,
+    /// Bumped on every overlay transition; a pending auto-hide only
+    /// fires if its generation is still current.
+    overlay_gen: AtomicU64,
 }
 
 #[derive(Serialize)]
@@ -902,6 +908,228 @@ fn clear_history() -> Result<(), String> {
     storage().clear_history().map_err(|e| e.to_string())
 }
 
+// ---------------------------------------------------- recording overlay
+//
+// A small always-on-top pill (second window, label "overlay", see
+// tauri.conf.json + overlay.html) shown while dictating so hotkey /
+// `--toggle` users get feedback without the main window. It must
+// NEVER steal focus — the insertion target has to keep it — so the
+// window is created `focusable: false`, shown without `set_focus`,
+// and made click-through. Wayland limitation: positioning and
+// focusability are requests the compositor may ignore (clients
+// cannot place windows or guarantee focus policy there); this is
+// documented in the settings hint, never bypassed. On macOS the
+// transparent background needs the private API (not enabled, to
+// stay App-Store eligible), so the pill simply paints its own
+// opaque rounded background everywhere.
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum OverlayState {
+    #[default]
+    Hidden,
+    Recording,
+    Transcribing,
+    Inserted,
+    Copied,
+    Failed,
+    Cancelled,
+}
+
+impl OverlayState {
+    fn as_str(&self) -> &'static str {
+        match self {
+            OverlayState::Hidden => "hidden",
+            OverlayState::Recording => "recording",
+            OverlayState::Transcribing => "transcribing",
+            OverlayState::Inserted => "inserted",
+            OverlayState::Copied => "copied",
+            OverlayState::Failed => "failed",
+            OverlayState::Cancelled => "cancelled",
+        }
+    }
+
+    /// How long a terminal state stays visible before auto-hide.
+    /// `None` = stays until the next transition.
+    fn auto_hide_ms(&self) -> Option<u64> {
+        match self {
+            OverlayState::Inserted | OverlayState::Copied => Some(1200),
+            OverlayState::Failed => Some(2000),
+            OverlayState::Cancelled => Some(700),
+            _ => None,
+        }
+    }
+
+    fn is_terminal(&self) -> bool {
+        self.auto_hide_ms().is_some()
+    }
+}
+
+/// Map an insertion outcome kind (see `InsertOutcome::kind`) to the
+/// overlay state that reports it. Unknown kinds map to `None` so a
+/// future outcome never shows a wrong pill.
+fn overlay_state_for_insertion_kind(kind: &str) -> Option<OverlayState> {
+    match kind {
+        "inserted" | "pasted" => Some(OverlayState::Inserted),
+        "copied-only" => Some(OverlayState::Copied),
+        "failed" => Some(OverlayState::Failed),
+        _ => None,
+    }
+}
+
+/// After `run_dictation` returns, a pill still in Recording/
+/// Transcribing got no terminal outcome (empty transcript, insertion
+/// disabled, or an early error) and must not linger.
+fn overlay_needs_cleanup(state: OverlayState) -> bool {
+    state != OverlayState::Hidden && !state.is_terminal()
+}
+
+/// Bottom-center position (physical px) for the overlay on a monitor,
+/// `margin` px above the bottom edge. Clamped inside the monitor so
+/// a small display never pushes the pill off-screen. Pure.
+fn overlay_position(
+    mon_x: i32,
+    mon_y: i32,
+    mon_w: u32,
+    mon_h: u32,
+    win_w: u32,
+    win_h: u32,
+    margin: i32,
+) -> (i32, i32) {
+    let x = mon_x + (mon_w as i32 - win_w as i32) / 2;
+    let y = mon_y + mon_h as i32 - win_h as i32 - margin;
+    (
+        x.clamp(mon_x, mon_x + (mon_w as i32 - win_w as i32).max(0)),
+        y.clamp(mon_y, mon_y + (mon_h as i32 - win_h as i32).max(0)),
+    )
+}
+
+/// Mic-level events are capped at ~20 Hz: cpal chunks arrive far
+/// more often, and both windows only render a glow / waveform.
+fn should_emit_level(last_ms: Option<u64>, now_ms: u64) -> bool {
+    match last_ms {
+        None => true,
+        Some(last) => now_ms.saturating_sub(last) >= 50,
+    }
+}
+
+#[derive(Default)]
+struct OverlaySnapshot {
+    state: OverlayState,
+    lang: String,
+    started: Option<std::time::Instant>,
+}
+
+#[derive(Clone, Serialize)]
+struct OverlayPayload {
+    state: String,
+    lang: String,
+    elapsed_ms: u64,
+}
+
+fn overlay_payload(snapshot: &OverlaySnapshot) -> OverlayPayload {
+    OverlayPayload {
+        state: snapshot.state.as_str().to_string(),
+        lang: if snapshot.lang == "en" { "en" } else { "fa" }.to_string(),
+        elapsed_ms: snapshot
+            .started
+            .map(|t| t.elapsed().as_millis() as u64)
+            .unwrap_or(0),
+    }
+}
+
+/// Current overlay snapshot for a freshly loaded overlay webview
+/// (first launch via `--toggle` can start dictation before the
+/// overlay frontend is listening).
+#[tauri::command]
+fn get_overlay_state(state: State<'_, AppState>) -> OverlayPayload {
+    overlay_payload(&state.overlay.lock().unwrap())
+}
+
+/// Drive the overlay to `next`: update the snapshot, notify the
+/// overlay frontend, and show/hide the window. Showing never calls
+/// `set_focus`; the window is focusable(false) + click-through.
+fn set_overlay(app: &AppHandle, next: OverlayState) {
+    let state = app.state::<AppState>();
+    let gen = state.overlay_gen.fetch_add(1, Ordering::Relaxed) + 1;
+    let payload = {
+        let mut snap = state.overlay.lock().unwrap();
+        snap.state = next;
+        snap.lang = storage().settings().ui_language;
+        match next {
+            OverlayState::Recording => snap.started = Some(std::time::Instant::now()),
+            OverlayState::Hidden => snap.started = None,
+            _ => {}
+        }
+        overlay_payload(&snap)
+    };
+    let _ = app.emit("overlay-state", payload);
+    if let Some(window) = app.get_webview_window("overlay") {
+        if next == OverlayState::Hidden {
+            let _ = window.hide();
+        } else {
+            position_overlay(&window);
+            // Click-through: clicks land on the app below and can
+            // never focus the pill.
+            let _ = window.set_ignore_cursor_events(true);
+            let _ = window.show();
+        }
+    }
+    if let Some(ms) = next.auto_hide_ms() {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            // Only hide if no newer transition superseded this one
+            // (e.g. the user already started dictating again).
+            if app.state::<AppState>().overlay_gen.load(Ordering::Relaxed) == gen {
+                set_overlay(&app, OverlayState::Hidden);
+            }
+        });
+    }
+}
+
+/// Emit a throttled (~20 Hz) mic level for the main-window glow and
+/// the overlay waveform. `app.emit` reaches every window.
+fn emit_mic_level(
+    app: &AppHandle,
+    chunk: &[f32],
+    started: std::time::Instant,
+    last_ms: &mut Option<u64>,
+) {
+    let now_ms = started.elapsed().as_millis() as u64;
+    if should_emit_level(*last_ms, now_ms) {
+        *last_ms = Some(now_ms);
+        let _ = app.emit("mic-level", audio::rms_level(chunk).min(1.0));
+    }
+}
+
+/// Bottom-center of the primary monitor. On Wayland the compositor
+/// decides placement and this is effectively a no-op request.
+fn position_overlay(window: &tauri::WebviewWindow) {
+    let monitor = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.current_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let scale = monitor.scale_factor();
+    let (win_w, win_h) = window
+        .outer_size()
+        .map(|s| (s.width, s.height))
+        .unwrap_or(((320.0 * scale) as u32, (64.0 * scale) as u32));
+    let pos = monitor.position();
+    let size = monitor.size();
+    let (x, y) = overlay_position(
+        pos.x,
+        pos.y,
+        size.width,
+        size.height,
+        win_w,
+        win_h,
+        (48.0 * scale) as i32,
+    );
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
 #[tauri::command]
 fn start_dictation(
     app: AppHandle,
@@ -957,9 +1185,26 @@ fn start_if_idle(app: &AppHandle) {
     let cancel_flag = state.cancel_flag.clone();
     let app = app.clone();
     let _ = app.emit("dictation-state", true);
+    // Immediate feedback for hotkey/tray/--toggle, without raising
+    // or focusing any window.
+    set_overlay(&app, OverlayState::Recording);
     std::thread::spawn(move || {
-        if let Err(e) = run_dictation(&app, &sel, &stop_flag, &cancel_flag) {
-            let _ = app.emit("dictation-error", e);
+        let result = run_dictation(&app, &sel, &stop_flag, &cancel_flag);
+        // Terminal overlay states (inserted/copied/failed/cancelled)
+        // auto-hide themselves; anything else must not linger.
+        let overlay_state = app.state::<AppState>().overlay.lock().unwrap().state;
+        match result {
+            Err(e) => {
+                let _ = app.emit("dictation-error", e);
+                if overlay_needs_cleanup(overlay_state) {
+                    set_overlay(&app, OverlayState::Failed);
+                }
+            }
+            Ok(()) => {
+                if overlay_needs_cleanup(overlay_state) {
+                    set_overlay(&app, OverlayState::Hidden);
+                }
+            }
         }
         dictating.store(false, Ordering::Relaxed);
         let _ = app.emit("dictation-state", false);
@@ -1025,6 +1270,7 @@ fn run_dictation(
     };
 
     let started = std::time::Instant::now();
+    let mut last_level_ms: Option<u64> = None;
     let mut buffered: Vec<f32> = Vec::new();
     let mut lang = if sel.lang == "auto" {
         String::new()
@@ -1044,7 +1290,7 @@ fn run_dictation(
         }
         match rx.recv_timeout(std::time::Duration::from_millis(100)) {
             Ok(chunk) => {
-                let _ = app.emit("mic-level", audio::rms_level(&chunk).min(1.0));
+                emit_mic_level(app, &chunk, started, &mut last_level_ms);
                 buffered.extend_from_slice(&chunk);
                 if buffered.len() >= 32_000 {
                     let detected = engine.detect_language(&buffered).map(|(l, _)| l);
@@ -1096,7 +1342,7 @@ fn run_dictation(
                 }
                 match rx.recv_timeout(std::time::Duration::from_millis(100)) {
                     Ok(chunk) => {
-                        let _ = app.emit("mic-level", audio::rms_level(&chunk).min(1.0));
+                        emit_mic_level(app, &chunk, started, &mut last_level_ms);
                         handle_events(app, sess.push(&chunk), &mut committed);
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => continue,
@@ -1125,8 +1371,11 @@ fn run_dictation(
             "dictation-text",
             serde_json::json!({ "kind": "cancelled", "text": "" }),
         );
+        set_overlay(app, OverlayState::Cancelled);
         return Ok(());
     }
+    // Recording stopped; final recognition + insertion run now.
+    set_overlay(app, OverlayState::Transcribing);
     // Drain whatever arrived while stopping.
     while let Ok(chunk) = rx.try_recv() {
         if session.is_none() {
@@ -1178,6 +1427,9 @@ fn run_dictation(
                     "detail": outcome.detail(),
                 }),
             );
+            if let Some(overlay) = overlay_state_for_insertion_kind(outcome.kind()) {
+                set_overlay(app, overlay);
+            }
         }
         let _ = storage().add_history(
             HistoryEntry {
@@ -1824,6 +2076,8 @@ pub fn run() {
             download_cancel: Mutex::new(None),
             push_to_talk: AtomicBool::new(settings.push_to_talk),
             registered_hotkey: Mutex::new(None),
+            overlay: Mutex::new(OverlaySnapshot::default()),
+            overlay_gen: AtomicU64::new(0),
         })
         .invoke_handler(tauri::generate_handler![
             list_packs,
@@ -1839,9 +2093,15 @@ pub fn run() {
             start_dictation,
             stop_dictation,
             cancel_dictation,
-            insertion_diagnostics
+            insertion_diagnostics,
+            get_overlay_state
         ])
         .setup(move |app| {
+            // Recording overlay starts hidden (tauri.conf.json) and
+            // click-through; set_overlay shows it per dictation.
+            if let Some(w) = app.get_webview_window("overlay") {
+                let _ = w.set_ignore_cursor_events(true);
+            }
             // Tray: toggle (stored pack/language), cancel, show, quit.
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
@@ -2258,5 +2518,80 @@ mod tests {
     fn autostart_entries_start_hidden() {
         assert!(linux_autostart_entry("/usr/bin/avatype").contains("--hide"));
         assert!(macos_launch_agent("/Applications/AvaType").contains("--hide"));
+    }
+
+    #[test]
+    fn overlay_maps_insertion_outcomes_and_auto_hides() {
+        assert_eq!(
+            overlay_state_for_insertion_kind("inserted"),
+            Some(OverlayState::Inserted)
+        );
+        assert_eq!(
+            overlay_state_for_insertion_kind("pasted"),
+            Some(OverlayState::Inserted)
+        );
+        assert_eq!(
+            overlay_state_for_insertion_kind("copied-only"),
+            Some(OverlayState::Copied)
+        );
+        assert_eq!(
+            overlay_state_for_insertion_kind("failed"),
+            Some(OverlayState::Failed)
+        );
+        assert_eq!(overlay_state_for_insertion_kind("whatever"), None);
+        // Every InsertOutcome kind has an overlay mapping.
+        for outcome in [
+            InsertOutcome::Inserted,
+            InsertOutcome::Pasted,
+            InsertOutcome::CopiedOnly,
+            InsertOutcome::Failed("x".into()),
+        ] {
+            assert!(overlay_state_for_insertion_kind(outcome.kind()).is_some());
+        }
+        assert_eq!(OverlayState::Inserted.auto_hide_ms(), Some(1200));
+        assert_eq!(OverlayState::Copied.auto_hide_ms(), Some(1200));
+        assert_eq!(OverlayState::Cancelled.auto_hide_ms(), Some(700));
+        assert!(OverlayState::Failed.is_terminal());
+        assert_eq!(OverlayState::Recording.auto_hide_ms(), None);
+        assert_eq!(OverlayState::Transcribing.auto_hide_ms(), None);
+        assert_eq!(OverlayState::Hidden.as_str(), "hidden");
+        assert_eq!(OverlayState::Recording.as_str(), "recording");
+    }
+
+    #[test]
+    fn overlay_cleanup_only_for_non_terminal_states() {
+        assert!(overlay_needs_cleanup(OverlayState::Recording));
+        assert!(overlay_needs_cleanup(OverlayState::Transcribing));
+        for state in [
+            OverlayState::Hidden,
+            OverlayState::Inserted,
+            OverlayState::Copied,
+            OverlayState::Failed,
+            OverlayState::Cancelled,
+        ] {
+            assert!(!overlay_needs_cleanup(state));
+        }
+    }
+
+    #[test]
+    fn overlay_position_is_bottom_center_and_clamped() {
+        // 1920x1080 monitor at origin, 320x64 pill, 48px margin.
+        assert_eq!(overlay_position(0, 0, 1920, 1080, 320, 64, 48), (800, 968));
+        // Second monitor offset to the right.
+        assert_eq!(
+            overlay_position(1920, 0, 1280, 720, 320, 64, 48),
+            (2400, 608)
+        );
+        // Tiny monitor: pill clamped inside, never off-screen.
+        assert_eq!(overlay_position(0, 0, 300, 100, 320, 64, 48), (0, 0));
+    }
+
+    #[test]
+    fn mic_level_emits_are_throttled_to_20hz() {
+        assert!(should_emit_level(None, 0));
+        assert!(!should_emit_level(Some(100), 120));
+        assert!(!should_emit_level(Some(100), 149));
+        assert!(should_emit_level(Some(100), 150));
+        assert!(should_emit_level(Some(100), 5000));
     }
 }
