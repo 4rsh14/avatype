@@ -170,6 +170,7 @@ translations are preliminary/machine translations and may lag.
 - [Privacy](docs/en/privacy.md)
 - [Troubleshooting](docs/en/troubleshooting.md)
 - [Engineering report](docs/en/engineering-report.md)
+- [Physical-device testing checklists](DEVICE_TESTING.md)
 
 ## 🔒 Privacy
 

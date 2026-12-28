@@ -19,6 +19,9 @@ enum AvaTypeError: Error, Equatable {
     case languageDetectionFailed(String)
     case unknownPack(String)
     case `internal`(String)
+    /// App Group container/defaults unavailable (provisioning or
+    /// Full Access problem). Not an FFI code; `code` reports 12.
+    case appGroupUnavailable(String)
 
     init(code: Int32, message: String) {
         let text = message.isEmpty ? AvaTypeError.defaultMessage(code: code) : message
@@ -51,7 +54,7 @@ enum AvaTypeError: Error, Equatable {
         case .cancelled: return 9
         case .languageDetectionFailed: return 10
         case .unknownPack: return 11
-        case .internal: return 12
+        case .internal, .appGroupUnavailable: return 12
         }
     }
 
@@ -62,7 +65,7 @@ enum AvaTypeError: Error, Equatable {
              .engineInitFailure(let m), .invalidAudio(let m),
              .transcriptionFailure(let m), .cancelled(let m),
              .languageDetectionFailed(let m), .unknownPack(let m),
-             .internal(let m):
+             .internal(let m), .appGroupUnavailable(let m):
             return m
         }
     }
@@ -122,17 +125,50 @@ enum AvaTypeBridge {
     private static let cancelLock = NSLock()
     private static var cancelRequested = false
 
-    static var modelDir: String {
-        let base = FileManager.default
+    /// Model directory inside the App Group container.
+    ///
+    /// Throws `appGroupUnavailable` when the container is nil
+    /// (missing/mismatched App Group entitlement or provisioning)
+    /// instead of silently falling back to Application Support,
+    /// which the keyboard extension could never see and which
+    /// would split model/selection state between the two targets.
+    static func modelDir() throws -> String {
+        guard let base = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        else {
+            throw AvaTypeError.appGroupUnavailable(
+                "App Group \(appGroup) container unavailable; "
+                + "check the App Group entitlement/provisioning "
+                + "for both the app and the keyboard extension")
+        }
         let dir = base.appendingPathComponent("models", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(
+                at: dir, withIntermediateDirectories: true)
+        } catch {
+            throw AvaTypeError.appGroupUnavailable(
+                "cannot create model directory in App Group "
+                + "\(appGroup): \(error.localizedDescription)")
+        }
         return dir.path
     }
 
     private static var sharedDefaults: UserDefaults? {
         UserDefaults(suiteName: appGroup)
+    }
+
+    /// Shared defaults, or an explicit error. A nil suite means
+    /// the App Group is not provisioned for this target; writing
+    /// through `sharedDefaults?.set` would silently no-op and the
+    /// selection/pending text would vanish without any signal.
+    private static func requireSharedDefaults() throws -> UserDefaults {
+        guard let defaults = sharedDefaults else {
+            throw AvaTypeError.appGroupUnavailable(
+                "App Group \(appGroup) defaults unavailable; "
+                + "check the App Group entitlement/provisioning "
+                + "and Allow Full Access for the keyboard")
+        }
+        return defaults
     }
 
     // MARK: - Language / pack selection (no silent defaults)
@@ -155,6 +191,10 @@ enum AvaTypeBridge {
     /// migrated by deriving (and persisting) that language's pack;
     /// an unknown legacy language is an error, never a fallback.
     static func selection() throws -> AvaTypeSelection {
+        // Distinguish "App Group broken" from "nothing chosen yet":
+        // the former is a provisioning error, not a prompt to pick
+        // a language that then cannot be persisted.
+        _ = try requireSharedDefaults()
         guard let language = selectedLanguage else {
             throw AvaTypeError.languageDetectionFailed(
                 "no dictation language selected yet")
@@ -186,8 +226,9 @@ enum AvaTypeBridge {
         guard let entry = allLanguages.first(where: { $0.code == code }) else {
             throw AvaTypeError.unsupportedLanguage("unsupported language: \(code)")
         }
-        sharedDefaults?.set(entry.code, forKey: "language")
-        sharedDefaults?.set(entry.pack, forKey: "pack")
+        let defaults = try requireSharedDefaults()
+        defaults.set(entry.code, forKey: "language")
+        defaults.set(entry.pack, forKey: "pack")
     }
 
     // MARK: - Last error
@@ -210,8 +251,9 @@ enum AvaTypeBridge {
 
     static func isModelInstalled() throws -> Bool {
         let pack = try selection().pack
+        let dir = try modelDir()
         return queue.sync {
-            avatype_model_installed_pack(modelDir, pack) == 1
+            avatype_model_installed_pack(dir, pack) == 1
         }
     }
 
@@ -242,8 +284,9 @@ enum AvaTypeBridge {
         progress: ((UInt64, UInt64) -> Void)? = nil
     ) throws {
         let pack = try selection().pack
+        let dir = try modelDir()
         try queue.sync {
-            if avatype_model_installed_pack(modelDir, pack) == 1 { return }
+            if avatype_model_installed_pack(dir, pack) == 1 { return }
             if consumeCancelRequest() {
                 throw AvaTypeError.cancelled("model download cancelled")
             }
@@ -251,7 +294,7 @@ enum AvaTypeBridge {
             let ctx = Unmanaged.passRetained(box).toOpaque()
             defer { Unmanaged<ProgressBox>.fromOpaque(ctx).release() }
             let rc = avatype_ensure_model_pack(
-                modelDir, pack,
+                dir, pack,
                 { downloaded, total, rawCtx in
                     guard let rawCtx else { return }
                     let box = Unmanaged<ProgressBox>.fromOpaque(rawCtx)
@@ -289,6 +332,7 @@ enum AvaTypeBridge {
                     "language \(lang) is not in pack \(selection.pack)")
             }
         }
+        let dir = try modelDir()
         return try queue.sync {
             if engine != nil && loadedPack != selection.pack {
                 avatype_engine_free(engine)
@@ -296,7 +340,7 @@ enum AvaTypeBridge {
                 loadedPack = ""
             }
             if engine == nil {
-                engine = avatype_engine_create_pack(modelDir, selection.pack, 4)
+                engine = avatype_engine_create_pack(dir, selection.pack, 4)
                 if engine == nil {
                     throw lastError(fallback: 6)
                 }
@@ -322,14 +366,29 @@ enum AvaTypeBridge {
 
     // MARK: - Shared text handoff (app -> keyboard extension)
 
-    static func storePendingText(_ text: String) {
-        sharedDefaults?.set(text, forKey: "pendingText")
+    /// Store text for the keyboard extension. Throws when the
+    /// App Group is unavailable so the caller can tell the user
+    /// to copy/share instead of claiming the keyboard has it.
+    static func storePendingText(_ text: String) throws {
+        try requireSharedDefaults().set(text, forKey: "pendingText")
     }
 
-    static func takePendingText() -> String? {
-        guard let text = sharedDefaults?.string(forKey: "pendingText"),
+    /// Pending text without consuming it (keyboard status peek).
+    /// Throws when the App Group is unavailable, so "no text" and
+    /// "cannot read the shared slot" are distinguishable in UI.
+    static func peekPendingText() throws -> String? {
+        let text = try requireSharedDefaults()
+            .string(forKey: "pendingText")
+        return (text?.isEmpty == false) ? text : nil
+    }
+
+    /// Consume the pending text. Throws when the App Group is
+    /// unavailable; returns nil only when the slot is empty.
+    static func takePendingText() throws -> String? {
+        let defaults = try requireSharedDefaults()
+        guard let text = defaults.string(forKey: "pendingText"),
               !text.isEmpty else { return nil }
-        sharedDefaults?.removeObject(forKey: "pendingText")
+        defaults.removeObject(forKey: "pendingText")
         return text
     }
 }

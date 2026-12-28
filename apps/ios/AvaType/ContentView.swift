@@ -88,7 +88,7 @@ struct ContentView: View {
                         Text("اشتراک‌گذاری")
                     }
                 }
-                Text("متن آمادهٔ درج با کیبورد آواتایپ است؛ به برنامهٔ مقصد بروید و روی «درج متن» بزنید.")
+                Text("اگر تحویل به کیبورد موفق بود، در برنامهٔ مقصد روی «درج متن» بزنید؛ وگرنه متن را کپی کنید.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -218,10 +218,21 @@ struct ContentView: View {
                     samples: samples, lang: chosenLang)
                 await MainActor.run {
                     text = result
-                    if !result.isEmpty {
-                        AvaTypeBridge.storePendingText(result)
+                    if result.isEmpty {
+                        status = "چیزی شنیده نشد"
+                    } else {
+                        do {
+                            try AvaTypeBridge.storePendingText(result)
+                            status = "آماده"
+                        } catch {
+                            // App Group handoff failed: the text is
+                            // still on screen for copy/share, but do
+                            // not claim the keyboard can insert it.
+                            status = "متن آماده است اما تحویل به کیبورد "
+                                + "ناموفق بود؛ کپی کنید. "
+                                + "(\(error.localizedDescription))"
+                        }
                     }
-                    status = result.isEmpty ? "چیزی شنیده نشد" : "آماده"
                     finishingRecording = false
                 }
             } catch {

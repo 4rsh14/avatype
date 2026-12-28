@@ -68,29 +68,49 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refreshStatus() {
         // Peek without consuming: the insert button consumes.
-        let pending = UserDefaults(suiteName: AvaTypeBridge.appGroup)?
-            .string(forKey: "pendingText")
-        if let pending, !pending.isEmpty {
-            statusLabel.text = pending
-            insertButton.isEnabled = true
-        } else {
-            statusLabel.text = "متنی آماده نیست؛ در برنامه آواتایپ ضبط کنید. (Batch dictation in the app; this is not a full QWERTY keyboard.)"
+        // An unavailable App Group (provisioning / Full Access)
+        // is shown explicitly instead of looking like "no text".
+        do {
+            if let pending = try AvaTypeBridge.peekPendingText() {
+                statusLabel.text = pending
+                insertButton.isEnabled = true
+            } else {
+                statusLabel.text = "متنی آماده نیست؛ در برنامه آواتایپ ضبط کنید. (Batch dictation in the app; this is not a full QWERTY keyboard.)"
+                insertButton.isEnabled = false
+            }
+        } catch {
+            statusLabel.text = "دسترسی به App Group ممکن نیست؛ "
+                + "Allow Full Access را فعال کنید. "
+                + "(\(error.localizedDescription))"
             insertButton.isEnabled = false
         }
     }
 
     @objc private func insertPendingText() {
-        guard let text = AvaTypeBridge.takePendingText() else {
+        do {
+            guard let text = try AvaTypeBridge.takePendingText() else {
+                refreshStatus()
+                return
+            }
+            textDocumentProxy.insertText(text)
             refreshStatus()
-            return
+        } catch {
+            statusLabel.text = "خواندن متن آماده ناموفق بود؛ "
+                + "Allow Full Access را بررسی کنید. "
+                + "(\(error.localizedDescription))"
+            insertButton.isEnabled = false
         }
-        textDocumentProxy.insertText(text)
-        refreshStatus()
     }
 
     @objc private func openContainingApp() {
         guard let url = URL(string: "avatype://dictate") else { return }
-        extensionContext?.open(url, completionHandler: nil)
+        extensionContext?.open(url) { [weak self] success in
+            guard !success else { return }
+            DispatchQueue.main.async {
+                self?.statusLabel.text =
+                    "باز کردن برنامه آواتایپ ممکن نشد؛ دستی بازش کنید."
+            }
+        }
     }
 
     @objc private func deleteBackward() {
