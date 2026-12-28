@@ -775,6 +775,7 @@ fn save_settings(
                 .cloned()
                 .collect(),
         },
+        ..Settings::default()
     };
     st.save_settings(&core).map_err(|e| e.to_string())?;
     save_desktop_settings(&DesktopSettings {
