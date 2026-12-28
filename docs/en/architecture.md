@@ -12,8 +12,12 @@
   Mobile shells are native (Kotlin Android, Swift iOS) over the Rust
   FFI, because the keyboards need platform IME/extension APIs.
 - **Native bridges where Tauri cannot go**:
-  - Android: Kotlin `InputMethodService` keyboard + foreground service,
-    calling the Rust core through JNI/UniFFI-style bindings.
+  - Android: native Kotlin app + `InputMethodService` voice keyboard,
+    calling the Rust core through JNI. There is **no foreground
+    service** and no overlay permission: live streaming dictation
+    (batch fallback) only runs while the activity or IME is visible,
+    and leaving either discards the partial recording (see
+    `apps/android/README.md`).
   - iOS: Swift containing app records (microphone), keyboard extension only
     inserts text shared through an App Group. No attempt to bypass the
     documented lack of microphone access in keyboard extensions.
