@@ -124,6 +124,9 @@ enum AvaTypeBridge {
     // it can be set while a download holds `queue`.
     private static let cancelLock = NSLock()
     private static var cancelRequested = false
+    /// Native cancel token of the in-flight download, nil when idle.
+    /// Guarded by cancelLock.
+    private static var activeCancelToken: OpaquePointer?
 
     /// Model directory inside the App Group container.
     ///
@@ -257,14 +260,18 @@ enum AvaTypeBridge {
         }
     }
 
-    /// Ask a not-yet-started download to abort. A download already
-    /// inside the native call cannot be interrupted (the C ABI has
-    /// no cancellation), so callers should treat this as a guard
-    /// against starting stale work, not a mid-download cancel.
+    /// Cancel the in-flight download via the native cancel token
+    /// (cooperative: stops between chunks/retries, partial files
+    /// stay for resume, ensureModel throws code 9), or a
+    /// not-yet-started one.
     static func requestCancelDownload() {
         cancelLock.lock()
         cancelRequested = true
+        let token = activeCancelToken
         cancelLock.unlock()
+        if let token {
+            avatype_cancel_token_request(token)
+        }
     }
 
     private static func consumeCancelRequest() -> Bool {
@@ -293,7 +300,21 @@ enum AvaTypeBridge {
             let box = ProgressBox(progress)
             let ctx = Unmanaged.passRetained(box).toOpaque()
             defer { Unmanaged<ProgressBox>.fromOpaque(ctx).release() }
-            let rc = avatype_ensure_model_pack(
+            let token = avatype_cancel_token_create()
+            cancelLock.lock()
+            activeCancelToken = token
+            let preCancelled = cancelRequested
+            cancelLock.unlock()
+            defer {
+                cancelLock.lock()
+                activeCancelToken = nil
+                cancelLock.unlock()
+                avatype_cancel_token_free(token)
+            }
+            if preCancelled {
+                avatype_cancel_token_request(token)
+            }
+            let rc = avatype_ensure_model_pack_cancellable(
                 dir, pack,
                 { downloaded, total, rawCtx in
                     guard let rawCtx else { return }
@@ -301,7 +322,7 @@ enum AvaTypeBridge {
                         .takeUnretainedValue()
                     box.progress?(downloaded, total)
                 },
-                ctx)
+                ctx, token)
             if rc != 0 {
                 throw lastError(fallback: 4)
             }
