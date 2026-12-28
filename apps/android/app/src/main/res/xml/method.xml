@@ -3,7 +3,7 @@
     android:settingsActivity="app.avatype.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
     <subtype
-        android:label="فارسی / English voice"
+        android:label="AvaType voice dictation (batch)"
         android:imeSubtypeLocale="fa_IR"
         android:imeSubtypeMode="voice" />
 </input-method>
