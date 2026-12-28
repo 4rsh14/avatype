@@ -27,6 +27,18 @@ char *avatype_transcribe(AvaTypeEngine *engine, const float *audio, size_t len,
                          const char *lang);
 void avatype_string_free(char *s);
 
+/*
+ * Last-error reporting for the most recent failed call on this
+ * thread. Codes: 0 ok, 1 invalid argument, 2 model missing,
+ * 3 model corrupt/integrity, 4 download failure,
+ * 5 unsupported language, 6 engine init failure, 7 invalid audio,
+ * 8 transcription failure, 9 cancelled,
+ * 10 language detection failed, 11 unknown pack, 12 internal.
+ * The message is heap-allocated; free it with avatype_string_free.
+ */
+int32_t avatype_last_error_code(void);
+char *avatype_last_error_message(void);
+
 #ifdef __cplusplus
 }
 #endif
