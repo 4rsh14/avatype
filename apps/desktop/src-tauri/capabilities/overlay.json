@@ -1,0 +1,12 @@
+{
+    "$schema": "../gen/schemas/desktop-schema.json",
+    "description": "AvaType recording overlay: event listen only. The window is shown/hidden/positioned from Rust and never takes focus; it has no shell, filesystem, HTTP or window-control permissions.",
+    "identifier": "overlay",
+    "permissions": [
+        "core:event:allow-listen",
+        "core:event:allow-unlisten"
+    ],
+    "windows": [
+        "overlay"
+    ]
+}

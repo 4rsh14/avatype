@@ -639,6 +639,7 @@ export default function App() {
           {diag?.session === "wayland" && (
             <p className="hint">{t.waylandInsertionHint}</p>
           )}
+          <p className="hint">{t.overlayHint}</p>
           <label className="field">
             {t.dictionary}
             <textarea
