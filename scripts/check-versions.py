@@ -144,16 +144,46 @@ def main(argv):
         notes.append(f"ok  apps/ios CURRENT_PROJECT_VERSION: {builds[0]} "
                      f"({len(builds)} target(s); must increase every release)")
 
-    # Cargo.lock entries for our own crates (tinyasr excluded, see above).
-    for rel in ("Cargo.lock", "apps/desktop/src-tauri/Cargo.lock"):
+    # Cargo.lock entries for our own crates (tinyasr excluded, see
+    # above). Required per lockfile: a missing entry is an error, not
+    # a silent skip (a renamed crate would otherwise drop coverage).
+    required_lock_packages = {
+        "Cargo.lock": ("avatype-core", "avatype-cli", "avatype-ffi"),
+        "apps/desktop/src-tauri/Cargo.lock": ("avatype-core",
+                                              "avatype-desktop"),
+    }
+    for rel, names in required_lock_packages.items():
         text = read(rel)
-        for name in ("avatype-core", "avatype-cli", "avatype-ffi",
-                     "avatype-desktop"):
+        for name in names:
             m = re.search(
                 r'\[\[package\]\]\s*\nname = "' + name + r'"\s*\nversion = "([^"]+)"',
                 text)
-            if m:
-                check(f"{rel} package {name}", m.group(1), expected)
+            check(f"{rel} package {name}",
+                  m.group(1) if m else None, expected)
+
+    # iOS Info.plists must keep deferring to the XcodeGen build
+    # settings checked above; a hardcoded version there would drift.
+    for rel in ("apps/ios/AvaType/Info.plist",
+                "apps/ios/AvaTypeKeyboard/Info.plist"):
+        plist = read(rel)
+        for key, placeholder in (
+                ("CFBundleShortVersionString", "$(MARKETING_VERSION)"),
+                ("CFBundleVersion", "$(CURRENT_PROJECT_VERSION)")):
+            m = re.search(r"<key>" + key + r"</key>\s*<string>([^<]*)</string>",
+                          plist)
+            if m and m.group(1) == placeholder:
+                notes.append(f"ok  {rel} {key}: {placeholder}")
+            else:
+                errors.append(
+                    f"{rel} {key}: expected placeholder {placeholder}, "
+                    f"found {m.group(1)!r}" if m else
+                    f"{rel} {key}: not found")
+
+    # README states the current version in prose; keep it honest.
+    readme = read("README.md")
+    m = re.search(r"^Version (\d+\.\d+\.\d+),", readme, re.M)
+    check("README.md 'Version X.Y.Z' line",
+          m.group(1) if m else None, expected)
 
     # Changelog must carry a section for the version being verified.
     changelog = read("CHANGELOG.md")
