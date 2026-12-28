@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 typedef struct AvaTypeEngine AvaTypeEngine;
+typedef struct AvaTypeStream AvaTypeStream;
 
 int32_t avatype_ensure_model(const char *dir,
                              void (*progress)(uint64_t, uint64_t, void *),
@@ -26,6 +27,36 @@ char *avatype_detect_language(AvaTypeEngine *engine, const float *audio, size_t 
 char *avatype_transcribe(AvaTypeEngine *engine, const float *audio, size_t len,
                          const char *lang);
 void avatype_string_free(char *s);
+
+/*
+ * Streaming session: one language per stream, fixed at create time
+ * and validated against the loaded pack ("auto"/empty/NULL resolves
+ * only on a single-language pack; on a multilingual pack detect
+ * first and pass the explicit language, else creation fails with
+ * code 10). Feed 16 kHz mono float chunks; each feed is processed
+ * synchronously and bounded (chunk at most
+ * AVATYPE_STREAM_MAX_CHUNK_SAMPLES, stream at most
+ * AVATYPE_STREAM_MAX_TOTAL_SAMPLES; a rejected chunk is not
+ * processed at all). Poll returns the full current hypothesis text
+ * when it changed since the last poll, or NULL when no new partial
+ * is ready (error code 0; poll never blocks behind an in-progress
+ * feed). Finish flushes and returns the final text (NULL on
+ * failure) and does not free the handle. Cancel discards the stream
+ * and is idempotent. Feed/cancel return 0 or the typed error code
+ * directly. Returned strings are freed with avatype_string_free.
+ * Feed/poll/finish/cancel may be called from different threads
+ * (serialized internally); avatype_stream_free must not race other
+ * calls on the same stream. A stream keeps the engine's models
+ * alive, so the engine may be freed before its streams.
+ */
+#define AVATYPE_STREAM_MAX_CHUNK_SAMPLES 480000
+#define AVATYPE_STREAM_MAX_TOTAL_SAMPLES 28800000
+AvaTypeStream *avatype_stream_create(AvaTypeEngine *engine, const char *lang);
+int32_t avatype_stream_feed(AvaTypeStream *stream, const float *pcm, size_t len);
+char *avatype_stream_poll_partial(AvaTypeStream *stream);
+char *avatype_stream_finish(AvaTypeStream *stream);
+int32_t avatype_stream_cancel(AvaTypeStream *stream);
+void avatype_stream_free(AvaTypeStream *stream);
 
 /*
  * Last-error reporting for the most recent failed call on this
