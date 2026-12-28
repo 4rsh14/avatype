@@ -75,13 +75,6 @@ jobs:
             label: linux-x86_64
           - os: windows-latest
             label: windows-x86_64
-          - os: macos-latest
-            label: macos-arm64
-            target: aarch64-apple-darwin
-          # No retired Intel runners: cross-compile x86_64 on macos-latest.
-          - os: macos-latest
-            label: macos-x86_64
-            target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -278,16 +271,53 @@ jobs:
           path: release-artifacts/*
           if-no-files-found: error
 
-  ios:
-    name: iOS (simulator; signed IPA only with secrets)
+  # One macOS job for both desktop DMGs (arm64 native + x86_64
+  # cross-compile; no retired Intel runners) and iOS: three separate
+  # macos-latest jobs repeatedly died on runner-capacity queue
+  # timeouts, blocking otherwise-complete releases.
+  macos:
+    name: macOS DMGs + iOS (simulator; signed IPA only with secrets)
     needs: verify
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Build desktop DMGs (arm64 + x86_64 cross-compile)
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD \
+                   APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v:-}" ]; then unset "$v"; fi
+          done
+          npm ci
+          python3 ../../scripts/generate-icon.py
+          for pair in "aarch64-apple-darwin macos-arm64" "x86_64-apple-darwin macos-x86_64"; do
+            set -- $pair
+            npx tauri build --target "$1"
+            python3 ../../scripts/collect-desktop-artifacts.py \
+              --bundle-root "src-tauri/target/$1/release/bundle" \
+              --label "$2" --version "$VERSION" --out ../../release-artifacts
+          done
+          ls -la ../../release-artifacts
       - name: Build Rust FFI for iOS
         run: |
           cargo build --release -p avatype-ffi --target aarch64-apple-ios
@@ -399,13 +429,23 @@ jobs:
           ls -la ../../release-artifacts
       - uses: actions/upload-artifact@v7
         with:
+          name: release-macos-arm64
+          path: release-artifacts/*macos-arm64*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos-x86_64
+          path: release-artifacts/*macos-x86_64*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
           name: release-ios
-          path: release-artifacts/*
+          path: release-artifacts/*ios*
           if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
-    needs: [verify, desktop, android, ios]
+    needs: [verify, desktop, android, macos]
     runs-on: ubuntu-latest
     steps:
       # Download per-job (no merge) so name collisions across jobs are
