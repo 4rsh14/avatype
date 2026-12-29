@@ -63,6 +63,17 @@ covers Persian and English (see below).
 - **Optional MCP server (0.3.0)** — `avatype-mcp`, a separate STDIO
   binary for external AI agents, off by default, no daemon/listener.
   See [docs/en/mcp-integration.md](docs/en/mcp-integration.md).
+- **Redesign + identity (0.4.0)** — voiceprint logo and design
+  system, Voice Studio desktop with floating Mini Studio, redesigned
+  Android/iOS apps, skippable onboarding everywhere, interface in
+  Persian/English/Arabic (auto-detected, RTL-aware) separate from the
+  spoken language. See [docs/en/design-system.md](docs/en/design-system.md)
+  and [docs/en/localization.md](docs/en/localization.md).
+- **Opt-in update checks (0.4.0)** — manual check against update
+  metadata you configure; no telemetry, no background checks in this
+  build, nothing downloads or installs from a check, and signatures
+  are reported unverified until a signing key is configured. See
+  [docs/en/updates.md](docs/en/updates.md).
 
 ## 📊 Measured performance
 
@@ -83,7 +94,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.3.0, early development. Test evidence is labelled
+Version 0.4.0, early development. Test evidence is labelled
 honestly — compiled is not the same as physically tested.
 
 | Piece | State |
@@ -91,13 +102,14 @@ honestly — compiled is not the same as physically tested.
 | TinyASR engine validation (fa/en) | ✅ measured on Linux x86_64 |
 | Rust core (model manager, audio, text, storage) | ✅ unit + integration tests |
 | CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ end-to-end on Linux |
-| Desktop app (Tauri 2, dark fa/en RTL UI, all-language picker) | ✅ builds in CI; real mic/insertion testing pending |
-| Android app + voice IME keyboard | 🟡 code complete, CI compile gate |
-| iOS app + keyboard extension | 🟡 code complete, unsigned simulator build in CI |
+| Desktop app (Tauri 2, Voice Studio + Mini Studio, fa/en/ar RTL UI, all-language picker) | ✅ builds in CI; real mic/insertion testing pending |
+| Android app + voice IME keyboard (0.4.0 redesign) | 🟡 code complete, CI compile gate |
+| iOS app + keyboard extension (0.4.0 redesign) | 🟡 code complete, unsigned simulator build in CI |
 | CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
 Nothing is published to Google Play or the App Store. Branding is
-a generated placeholder icon and there are no screenshots yet.
+the voiceprint logo (0.4.0, `brand/`); marketing screenshots are
+not published yet.
 
 ### Signing status & which file to install
 
