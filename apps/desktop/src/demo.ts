@@ -34,13 +34,15 @@ export function demoParams(search: string = window.location.search): DemoParams 
   };
 }
 
+/* Pack sizes are the real pinned-manifest totals (models/manifest.json),
+   not invented round numbers — screenshots must not misstate downloads. */
 export const DEMO_PACKS: PackInfo[] = [
-  { id: "en-fa", languages: ["en", "fa"], total_bytes: 148_000_000, installed: true, default: true },
-  { id: "ar", languages: ["ar"], total_bytes: 96_000_000, installed: true, default: false },
-  { id: "fa", languages: ["fa"], total_bytes: 92_000_000, installed: false, default: false },
-  { id: "en-es-it-pt", languages: ["en", "es", "it", "pt"], total_bytes: 210_000_000, installed: false, default: false },
-  { id: "fr-de", languages: ["fr", "de"], total_bytes: 164_000_000, installed: false, default: false },
-  { id: "tr-az", languages: ["tr", "az"], total_bytes: 121_000_000, installed: false, default: false },
+  { id: "en-fa", languages: ["en", "fa"], total_bytes: 36_641_314, installed: true, default: true },
+  { id: "ar", languages: ["ar"], total_bytes: 37_817_863, installed: true, default: false },
+  { id: "fa", languages: ["fa"], total_bytes: 42_345_373, installed: false, default: false },
+  { id: "en-es-it-pt", languages: ["en", "es", "it", "pt"], total_bytes: 38_731_524, installed: false, default: false },
+  { id: "fr-de", languages: ["fr", "de"], total_bytes: 38_804_276, installed: false, default: false },
+  { id: "tr-az", languages: ["tr", "az"], total_bytes: 37_843_179, installed: false, default: false },
 ];
 
 export const DEMO_SETTINGS: SettingsDto = {

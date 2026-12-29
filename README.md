@@ -1,8 +1,13 @@
 <div align="center">
 
-# 🎙️ AvaType
+<img src="brand/png/logo-primary-256.png" alt="AvaType voiceprint logo" width="128" height="128">
 
-### Offline voice typing for 73 languages — free, open source, private by design
+# AvaType · آواتایپ
+
+### Speak. It types — fully offline, in 73 languages
+
+Free, open source, private by design. No account, no cloud, no
+telemetry: your voice never leaves your device.
 
 [![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
@@ -34,6 +39,38 @@ no account and no tracking. Persian and English also ship in a single
 combined pack with full RTL support. Recognition quality is **not**
 claimed to be equal for all 73 languages; measured evidence so far
 covers Persian and English (see below).
+
+## 📸 See it
+
+[![AvaType 0.4.0 promo video (22 seconds, silent)](docs/assets/video/poster.png)](docs/assets/video/avatype-0.4.0-promo.mp4)
+
+▶️ **[Watch the 22-second promo](docs/assets/video/avatype-0.4.0-promo.mp4)**
+(silent, Persian + English captions).
+
+| Voice Studio — Persian, recording (RTL, dark) | Voice Studio — English, done (LTR, dark) |
+|---|---|
+| ![Voice Studio in Persian while recording](docs/assets/screenshots/01-voice-studio-fa-recording.png) | ![Voice Studio in English after dictation](docs/assets/screenshots/02-voice-studio-en-completed.png) |
+| **Media Studio — file → transcript & subtitles** | **Speech models — 73 languages, 38 packs** |
+| ![Media Studio in Persian](docs/assets/screenshots/03-media-studio-fa.png) | ![Speech model packs](docs/assets/screenshots/04-models-en.png) |
+| **Onboarding (Persian)** | **Floating Mini Studio (Persian)** |
+| ![Onboarding in Persian](docs/assets/screenshots/05-onboarding-fa.png) | ![Mini Studio while recording](docs/assets/screenshots/08-mini-studio-fa-recording.png) |
+
+More: [History](docs/assets/screenshots/06-history-fa.png) ·
+[light theme](docs/assets/screenshots/07-voice-studio-en-light.png) ·
+[Settings](docs/assets/screenshots/09-settings-en.png).
+
+> **Honest label:** these are the real 0.4.0 desktop UI rendered in
+> its built-in demo mode (sample data, visible "Demo data" badge, no
+> backend running) on the build host — not photos of a phone, and
+> 0.4.0 is **not released yet** and has **not been physically tested
+> on the maintainer's devices**. The latest published release is
+> 0.2.2; see platform status below.
+
+## 🇮🇷 فارسی
+
+آواتایپ تایپ صوتی کاملاً آفلاین است: حرف بزنید، روی همان دستگاه به
+متن تبدیل می‌شود و هیچ‌جا ارسال نمی‌شود — بدون حساب، بدون ابر، بدون
+تله‌متری. مستندات کامل فارسی: **[docs/fa/README.md](docs/fa/README.md)**.
 
 ## ✨ Highlights
 
@@ -108,8 +145,10 @@ honestly — compiled is not the same as physically tested.
 | CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
 Nothing is published to Google Play or the App Store. Branding is
-the voiceprint logo (0.4.0, `brand/`); marketing screenshots are
-not published yet.
+the voiceprint logo (0.4.0, `brand/`). The screenshots and promo
+video above show the real 0.4.0 UI in demo mode with sample data,
+rendered on the build host; 0.4.0 itself is unreleased and not yet
+physically tested on the maintainer's phone or computer.
 
 ### Signing status & which file to install
 
