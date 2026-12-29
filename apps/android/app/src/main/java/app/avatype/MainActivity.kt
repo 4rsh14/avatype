@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -36,10 +38,12 @@ import kotlin.concurrent.thread
  * (returning users are never forced through it).
  *
  * Dictation is live when the core offers a streaming session for
- * the selected language, with batch transcription of the complete
- * recording as the honest fallback (the status line says which).
- * The AvaType keyboard is a voice-dictation keyboard, not a full
- * QWERTY keyboard.
+ * the selected language, with segmented batch transcription as
+ * the honest fallback (the status line says which). Recording
+ * is long-form (0.5.0): no fixed cap, user max duration plus a
+ * storage guard, pause/resume, interruption recovery. The
+ * AvaType keyboard is voice-primary with a full fa/en typing
+ * keyboard underneath (see AvaTypeImeService).
  *
  * Design tokens: dark by default (#101117 / #191A24 / #A78BFA,
  * recording mint #5EEAD4 sparingly), light and system themes in
@@ -48,8 +52,8 @@ import kotlin.concurrent.thread
  * language > English), RTL for fa/ar. Every touch target is at
  * least 44dp. No new permissions and no foreground service:
  * recording only happens while this activity (or the IME) is
- * visible, capped at [Recorder.MAX_SECONDS] seconds, and leaving
- * discards the partial recording. Rotation does not discard it
+ * visible, and leaving discards the partial recording.
+ * Rotation does not discard it
  * (configChanges), because the activity stays visible.
  *
  * Model downloads never start silently: selecting a language
@@ -76,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     // Home views, rebuilt on each render; null on other tabs.
     private var status: TextView? = null
     private var micButton: Button? = null
+    private var pauseButton: Button? = null
     private var cancelButton: Button? = null
     private var cancelDownloadButton: Button? = null
     private var recordingBar: RecordingBar? = null
@@ -93,7 +98,12 @@ class MainActivity : AppCompatActivity() {
     /** Dedupe guard for [ensureModelAsync]; UI thread only. */
     private var ensuringModel = false
 
-    /** Guards against double-finish (tap + timeout racing). */
+    private var longDictation: LongDictation? = null
+    private var focusGuard: AudioFocusGuard? = null
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var elapsedTicker: Runnable? = null
+
+    /** Guards against double-finish (tap + limit racing). */
     @Volatile
     private var finishingRecording = false
 
@@ -398,6 +408,14 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { toggleRecording() }
         }
         content.addView(micButton)
+        pauseButton = pillButton(
+            getString(
+                if (recorder.isPaused) R.string.ime_resume
+                else R.string.ime_pause,
+            ),
+            filled = false,
+        ) { togglePause() }.apply { visibility = View.GONE }
+        content.addView(pauseButton)
         cancelButton = pillButton(
             getString(R.string.mic_cancel), filled = false,
         ) { cancelRecording() }.apply { visibility = View.GONE }
@@ -443,6 +461,7 @@ class MainActivity : AppCompatActivity() {
         updateMicButton()
         if (recorder.isRecording) {
             recordingBar?.showRecording()
+            pauseButton?.visibility = View.VISIBLE
             cancelButton?.visibility = View.VISIBLE
         }
     }
@@ -472,8 +491,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun homeStatusText(): String = when {
-        recorder.isRecording ->
-            getString(R.string.status_listening, Recorder.MAX_SECONDS)
+        recorder.isRecording -> getString(
+            if (recorder.isPaused) R.string.status_paused_elapsed
+            else R.string.status_listening_elapsed,
+            RecordingGuard.formatDuration(recorder.elapsedSeconds),
+        )
         finishingRecording -> getString(R.string.status_transcribing)
         lang == null -> getString(R.string.status_choose_language)
         downloadingPack != null -> getString(R.string.status_downloading_model)
@@ -504,6 +526,12 @@ class MainActivity : AppCompatActivity() {
                 AvaTheme.stylePillButton(button, filled = true)
             }
         }
+        pauseButton?.visibility =
+            if (recorder.isRecording) View.VISIBLE else View.GONE
+        pauseButton?.text = getString(
+            if (recorder.isPaused) R.string.ime_resume
+            else R.string.ime_pause,
+        )
         cancelButton?.visibility =
             if (recorder.isRecording) View.VISIBLE else View.GONE
         cancelDownloadButton?.visibility =
@@ -916,7 +944,70 @@ class MainActivity : AppCompatActivity() {
         dictation.addView(pillButton(
             getString(R.string.action_enable_keyboard), filled = false,
         ) { openKeyboardSettings() })
+        dictation.addView(body(
+            getString(R.string.settings_max_duration), 15f,
+        ).apply { setPadding(0, dp(14), 0, 0) })
+        val maxDuration = KeyboardStore.maxDurationSeconds(this)
+        for (seconds in RecordingGuard.DURATION_CHOICES_SECONDS) {
+            dictation.addView(optionRow(
+                durationLabel(seconds), maxDuration == seconds,
+            ) {
+                KeyboardStore.setMaxDurationSeconds(this, seconds)
+                render()
+            })
+        }
+        dictation.addView(muted(
+            getString(R.string.settings_max_duration_note), 12f,
+        ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(dictation)
+
+        val keyboard = card()
+        keyboard.addView(body(getString(R.string.card_keyboard), 16f))
+        keyboard.addView(muted(
+            getString(R.string.settings_keyboard_full_note), 13f,
+        ).apply { setPadding(0, dp(6), 0, 0) })
+        keyboard.addView(body(
+            getString(R.string.settings_keyboard_height), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        val height = KeyboardStore.height(this)
+        keyboard.addView(optionRow(
+            getString(R.string.kb_height_compact),
+            height == KeyboardHeight.COMPACT,
+        ) { KeyboardStore.setHeight(this, KeyboardHeight.COMPACT); render() })
+        keyboard.addView(optionRow(
+            getString(R.string.kb_height_normal),
+            height == KeyboardHeight.NORMAL,
+        ) { KeyboardStore.setHeight(this, KeyboardHeight.NORMAL); render() })
+        keyboard.addView(optionRow(
+            getString(R.string.kb_height_tall),
+            height == KeyboardHeight.TALL,
+        ) { KeyboardStore.setHeight(this, KeyboardHeight.TALL); render() })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_suggestions,
+            KeyboardStore.suggestionsEnabled(this),
+        ) { KeyboardStore.setSuggestionsEnabled(this, it) })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_clipboard_history,
+            KeyboardStore.clipboardHistoryEnabled(this),
+        ) { KeyboardStore.setClipboardHistoryEnabled(this, it) })
+        keyboard.addView(muted(
+            getString(R.string.settings_clipboard_note), 12f,
+        ))
+        keyboard.addView(pillButton(
+            getString(R.string.kb_clipboard_clear), filled = false,
+        ) { KeyboardStore.clearClipboardHistory(this) })
+        keyboard.addView(stateRow(
+            "settings-personal",
+            getString(R.string.settings_personal_dict),
+            KeyboardStore.personalWords(this).size.toString(),
+        ))
+        keyboard.addView(pillButton(
+            getString(R.string.settings_personal_clear), filled = false,
+        ) {
+            KeyboardStore.clearPersonalWords(this)
+            render()
+        })
+        content.addView(keyboard)
 
         val privacy = card()
         privacy.addView(body(getString(R.string.settings_history_privacy), 16f))
@@ -959,9 +1050,31 @@ class MainActivity : AppCompatActivity() {
         about.addView(muted(getString(R.string.about_version, version), 14f)
             .apply { setPadding(0, dp(6), 0, 0) })
         about.addView(muted(
-            getString(R.string.about_limits, Recorder.MAX_SECONDS), 13f,
+            getString(R.string.about_limits), 13f,
         ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(about)
+    }
+
+    /** A settings switch row (≥48dp), like the history toggle. */
+    private fun settingsSwitch(
+        labelRes: Int,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit,
+    ): Switch = Switch(this).apply {
+        text = getString(labelRes)
+        textSize = 15f
+        setTextColor(AvaTheme.text)
+        isChecked = checked
+        minHeight = dp(48)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
+        ).apply { topMargin = dp(6) }
+        setOnCheckedChangeListener { _, value -> onChange(value) }
+    }
+
+    private fun durationLabel(seconds: Int): String = when (seconds) {
+        0 -> getString(R.string.duration_unlimited)
+        else -> getString(R.string.duration_minutes, seconds / 60)
     }
 
     private fun nativeUiName(code: String): String = when (code) {
@@ -1391,37 +1504,73 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val generation = ++dictationGeneration
+        val session = LongDictation(this, chosen) { done, total ->
+            runOnUiThread {
+                if (generation == dictationGeneration &&
+                    recorder.isRecording
+                ) {
+                    setStatus(getString(
+                        R.string.ime_segment_progress, done, total,
+                    ))
+                }
+            }
+        }
+        longDictation = session
+        val guard = AudioFocusGuard(this) {
+            runOnUiThread {
+                if (generation == dictationGeneration &&
+                    recorder.isRecording
+                ) {
+                    setStatus(getString(R.string.ime_interrupted))
+                    finishRecording()
+                }
+            }
+        }
+        focusGuard = guard
+        guard.request()
         // Open the live session first so no chunk is missed; if it
-        // cannot open, onFallback says so and batch takes over.
+        // cannot open, onFallback says so and segmented batch
+        // transcription takes over (see LongDictation).
         live.start(
             lang = chosen,
             onPartial = { partial ->
                 runOnUiThread {
-                    if (generation == dictationGeneration && recorder.isRecording) {
+                    if (generation == dictationGeneration &&
+                        recorder.isRecording
+                    ) {
                         recentText?.text = partial
                         recentText?.setTextColor(AvaTheme.text)
                     }
                 }
             },
             onFallback = {
+                session.enableFallback()
                 runOnUiThread {
-                    if (generation == dictationGeneration && recorder.isRecording) {
-                        setStatus(getString(R.string.status_live_unavailable))
+                    if (generation == dictationGeneration &&
+                        recorder.isRecording
+                    ) {
+                        setStatus(getString(
+                            R.string.status_live_unavailable,
+                        ))
                     }
                 }
             },
         )
         val started = recorder.start(
-            onTimeout = {
+            maxDurationSeconds = KeyboardStore.maxDurationSeconds(this),
+            onLimit = { reason ->
                 runOnUiThread {
+                    if (generation != dictationGeneration) return@runOnUiThread
                     setStatus(getString(
-                        R.string.status_timeout, Recorder.MAX_SECONDS,
+                        if (reason ==
+                            RecordingLimitReason.STORAGE_GUARD
+                        ) {
+                            R.string.ime_storage_limit
+                        } else {
+                            R.string.status_timeout
+                        },
                     ))
-                    if (generation == dictationGeneration &&
-                        recorder.isRecording
-                    ) {
-                        finishRecording()
-                    }
+                    if (recorder.isRecording) finishRecording()
                 }
             },
             onError = { message ->
@@ -1429,33 +1578,87 @@ class MainActivity : AppCompatActivity() {
                     if (generation != dictationGeneration) {
                         return@runOnUiThread
                     }
-                    dictationGeneration++
-                    live.cancel()
-                    recordingBar?.hideBar()
-                    setStatus(getString(R.string.status_mic_error, message))
-                    updateMicButton()
+                    if (recorder.elapsedSeconds >= 2 ||
+                        session.segmentCount > 0
+                    ) {
+                        session.enableFallback()
+                        setStatus(getString(R.string.ime_interrupted))
+                        finishRecording()
+                    } else {
+                        dictationGeneration++
+                        live.cancel()
+                        session.cancel()
+                        longDictation = null
+                        focusGuard?.abandon()
+                        focusGuard = null
+                        recordingBar?.hideBar()
+                        setStatus(getString(
+                            R.string.status_mic_error, message,
+                        ))
+                        updateMicButton()
+                    }
                 }
             },
             onChunk = { chunk -> live.feed(chunk) },
+            onSegment = { samples, index ->
+                session.onSegment(samples, index)
+            },
             onLevel = { level ->
                 recordingBar?.post { recordingBar?.setLevel(level) }
             },
         )
         if (started) {
             recordingBar?.showRecording()
-            setStatus(getString(
-                R.string.status_listening, Recorder.MAX_SECONDS,
-            ))
+            setStatus(homeStatusText())
             updateMicButton()
+            startElapsedTicker(generation)
         } else {
             live.cancel()
+            session.cancel()
+            longDictation = null
+            guard.abandon()
+            focusGuard = null
         }
+    }
+
+    private fun togglePause() {
+        if (!recorder.isRecording) return
+        if (recorder.isPaused) recorder.resume() else recorder.pause()
+        setStatus(homeStatusText())
+        updateMicButton()
+    }
+
+    private fun startElapsedTicker(generation: Int) {
+        stopElapsedTicker()
+        val ticker = object : Runnable {
+            override fun run() {
+                if (generation != dictationGeneration ||
+                    !recorder.isRecording
+                ) {
+                    return
+                }
+                setStatus(homeStatusText())
+                uiHandler.postDelayed(this, ELAPSED_TICK_MS)
+            }
+        }
+        elapsedTicker = ticker
+        uiHandler.postDelayed(ticker, ELAPSED_TICK_MS)
+    }
+
+    private fun stopElapsedTicker() {
+        elapsedTicker?.let { uiHandler.removeCallbacks(it) }
+        elapsedTicker = null
     }
 
     /** Discard the partial recording; nothing is transcribed/kept. */
     private fun cancelRecording(showStatus: Boolean = true) {
         dictationGeneration++
+        stopElapsedTicker()
+        focusGuard?.abandon()
+        focusGuard = null
         live.cancel()
+        longDictation?.cancel()
+        longDictation = null
         recorder.cancel()
         finishingRecording = false
         recordingBar?.hideBar()
@@ -1470,87 +1673,104 @@ class MainActivity : AppCompatActivity() {
         finishingRecording = true
         val chosen = lang ?: run { finishingRecording = false; return }
         val generation = dictationGeneration
+        stopElapsedTicker()
+        focusGuard?.abandon()
+        focusGuard = null
         updateMicButton()
         setStatus(getString(R.string.status_transcribing))
         recordingBar?.showTranscribing()
+        val session = longDictation
         thread {
             // Stop first: joining the recorder worker guarantees
             // every chunk is queued to the live session before
             // finish runs behind them on the stream thread.
             val audio = recorder.stop()
             live.finish { finalText ->
-                // Stream thread: batch fallback also runs here, off UI.
-                var error: AvaTypeException? = null
-                var usedFallback = false
-                val outcome = if (finalText != null) {
-                    finalText
+                if (finalText != null) {
+                    session?.cancel()
+                    postDictationResult(
+                        generation, chosen, finalText, null,
+                        usedFallback = false,
+                    )
+                } else if (session != null) {
+                    session.enableFallback()
+                    session.finish(audio) { merged, error ->
+                        postDictationResult(
+                            generation, chosen, merged ?: "", error,
+                            usedFallback = true,
+                        )
+                    }
                 } else {
-                    usedFallback = true
-                    try {
-                        EngineHolder.transcribe(this, audio, chosen)
-                    } catch (e: AvaTypeException) {
-                        error = e
-                        ""
-                    }
-                }
-                runOnUiThread {
-                    // Stale only when the generation moved on
-                    // (pause/cancel). finishingRecording is true by
-                    // construction here and must not discard the
-                    // result — that was a real 0.3.0 bug.
-                    if (generation != dictationGeneration) {
-                        return@runOnUiThread
-                    }
-                    finishingRecording = false
-                    when {
-                        error != null -> {
-                            setStatus(getString(
-                                R.string.status_error, error.toString(),
-                            ))
-                            recordingBar?.hideBar()
-                        }
-                        outcome.isNotEmpty() -> {
-                            lastTranscript = outcome
-                            HistoryStore.add(
-                                this,
-                                HistoryEntry(
-                                    text = outcome,
-                                    language = chosen,
-                                    timestampMillis = System.currentTimeMillis(),
-                                    source = HistorySource.DICTATION,
-                                ),
-                            )
-                            setStatus(getString(
-                                if (usedFallback) {
-                                    R.string.status_live_unavailable_done
-                                } else {
-                                    R.string.status_ready_offline
-                                },
-                            ))
-                            recordingBar?.showInserted()
-                            recordingBar?.postDelayed(
-                                {
-                                    if (generation == dictationGeneration) {
-                                        recordingBar?.hideBar()
-                                    }
-                                },
-                                INSERTED_VISIBLE_MS,
-                            )
-                        }
-                        else -> {
-                            setStatus(getString(R.string.status_nothing_heard))
-                            recordingBar?.hideBar()
-                        }
-                    }
-                    updateMicButton()
-                    if (tab == Tab.HOME && onboardingStep < 0) render()
+                    postDictationResult(
+                        generation, chosen, "", null,
+                        usedFallback = true,
+                    )
                 }
             }
         }
     }
 
+    private fun postDictationResult(
+        generation: Int,
+        chosen: String,
+        outcome: String,
+        error: AvaTypeException?,
+        usedFallback: Boolean,
+    ) {
+        runOnUiThread {
+            // Stale only when the generation moved on
+            // (pause/cancel). finishingRecording is true by
+            // construction here and must not discard the result.
+            if (generation != dictationGeneration) {
+                return@runOnUiThread
+            }
+            finishingRecording = false
+            longDictation = null
+            when {
+                error != null -> {
+                    setStatus(getString(
+                        R.string.status_error, error.toString(),
+                    ))
+                    recordingBar?.hideBar()
+                }
+                outcome.isNotEmpty() -> {
+                    lastTranscript = outcome
+                    HistoryStore.add(
+                        this,
+                        HistoryEntry(
+                            text = outcome,
+                            language = chosen,
+                            timestampMillis =
+                                System.currentTimeMillis(),
+                            source = HistorySource.DICTATION,
+                        ),
+                    )
+                    setStatus(getString(
+                        if (usedFallback) {
+                            R.string.status_live_unavailable_done
+                        } else {
+                            R.string.status_ready_offline
+                        },
+                    ))
+                    recordingBar?.showInserted()
+                    recordingBar?.postDelayed(
+                        { recordingBar?.hideBar() },
+                        INSERTED_VISIBLE_MS,
+                    )
+                }
+                else -> {
+                    setStatus(getString(R.string.status_nothing_heard))
+                    recordingBar?.hideBar()
+                }
+            }
+            updateMicButton()
+            if (tab == Tab.HOME && onboardingStep < 0) render()
+        }
+    }
+
     companion object {
         private const val INSERTED_VISIBLE_MS = 1200L
+        private const val ELAPSED_TICK_MS = 500L
         private const val REQUEST_RECORD_AUDIO = 1
     }
 }
