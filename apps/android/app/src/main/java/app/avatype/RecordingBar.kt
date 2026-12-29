@@ -87,7 +87,7 @@ class RecordingBar(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        background = AvaTheme.card(context, radiusDp = 28)
+        background = AvaTheme.card(context, radiusDp = 20)
         setPadding(context.dp(16), context.dp(10), context.dp(16), context.dp(10))
         visibility = View.GONE
         addView(dot)
@@ -99,8 +99,8 @@ class RecordingBar(context: Context) : LinearLayout(context) {
     /** Show the bar in the recording state and (re)start the timer. */
     fun showRecording() {
         visibility = View.VISIBLE
-        label.text = "در حال ضبط…"
-        contentDescription = "Recording"
+        label.text = context.getString(R.string.recording_label)
+        contentDescription = context.getString(R.string.recording_label)
         startedAtElapsed = SystemClock.elapsedRealtime()
         timer.text = "00:00"
         handler.removeCallbacks(tick)
@@ -111,18 +111,18 @@ class RecordingBar(context: Context) : LinearLayout(context) {
     /** Recording stopped; recognition is finishing. Timer freezes. */
     fun showTranscribing() {
         visibility = View.VISIBLE
-        label.text = "در حال رونویسی…"
-        contentDescription = "Transcribing"
+        label.text = context.getString(R.string.transcribing_label)
+        contentDescription = context.getString(R.string.transcribing_label)
         handler.removeCallbacks(tick)
         stopPulse()
         bars.setLevel(0f)
     }
 
     /** Final text landed; caller hides the bar after a short delay. */
-    fun showInserted(text: String = "درج شد ✓") {
+    fun showInserted(text: String = context.getString(R.string.inserted_label)) {
         visibility = View.VISIBLE
         label.text = text
-        contentDescription = "Inserted"
+        contentDescription = context.getString(R.string.inserted_label)
         handler.removeCallbacks(tick)
         stopPulse()
         bars.setLevel(0f)
@@ -166,14 +166,14 @@ class RecordingBar(context: Context) : LinearLayout(context) {
         super.onDetachedFromWindow()
     }
 
-    /** Five accent bars showing recent microphone levels. */
+    /** Five mint voiceprint bars showing recent microphone levels. */
     private class LevelBarsView(
         context: Context,
         private val reducedMotion: Boolean,
     ) : View(context) {
         private val levels = FloatArray(BAR_COUNT) { MIN_FRACTION }
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = AvaTheme.accent
+            color = AvaTheme.recording
             style = Paint.Style.FILL
         }
         private val rect = RectF()

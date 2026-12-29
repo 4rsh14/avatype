@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AvaType site theme; keep in sync with AvaTheme in Theme.kt. -->
+<!-- AvaType 0.4.0 dark tokens; keep in sync with AvaTheme.DARK
+     in Theme.kt. Light tokens live in Theme.kt (the in-app theme
+     preference, dark by default, decides the palette). -->
 <resources>
-    <color name="avatype_background">#0e1217</color>
-    <color name="avatype_panel">#151a21</color>
-    <color name="avatype_border">#303947</color>
-    <color name="avatype_text">#ecf1f7</color>
-    <color name="avatype_muted">#9fb0c0</color>
-    <color name="avatype_accent">#42ddf4</color>
+    <color name="avatype_background">#101117</color>
+    <color name="avatype_surface">#191A24</color>
+    <color name="avatype_border">#2A2B3A</color>
+    <color name="avatype_text">#F2F0FA</color>
+    <color name="avatype_muted">#A7A3BC</color>
+    <color name="avatype_accent">#A78BFA</color>
+    <color name="avatype_recording">#5EEAD4</color>
 </resources>
