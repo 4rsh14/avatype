@@ -86,13 +86,20 @@ impl Dictionary {
 ///   («می‌ خواهم» / «می ‌خواهم» → «می‌خواهم»); ZWNJ itself is kept.
 /// - No space just inside «» quotes.
 pub fn normalize_spacing(text: &str) -> String {
+    normalize_spacing_with(text, true)
+}
+
+/// [`normalize_spacing`] with the Persian ي/ك→ی/ک conversion optional.
+/// Arabic-language text keeps its own ي/ك spelling (conversion is a
+/// Persian orthography fix, not a universal Arabic-script one).
+pub fn normalize_spacing_with(text: &str, persian_letters: bool) -> String {
     // Character-level fixes first.
     let mut stage = String::with_capacity(text.len());
     let mut prev_zwnj = false;
     for c in text.chars() {
         let c = match c {
-            '\u{064A}' => '\u{06CC}', // ي -> ی
-            '\u{0643}' => '\u{06A9}', // ك -> ک
+            '\u{064A}' if persian_letters => '\u{06CC}', // ي -> ی
+            '\u{0643}' if persian_letters => '\u{06A9}', // ك -> ک
             other => other,
         };
         if c == '\u{200C}' {
