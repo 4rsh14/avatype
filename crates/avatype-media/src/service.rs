@@ -873,6 +873,43 @@ impl AvaTypeService {
 
     // ---- export / mux / extract ------------------------------------------
 
+    pub fn export_document(
+        &self,
+        document: &SubtitleDocument,
+        profile_name: &str,
+        format: SubtitleFormat,
+        output_path: Option<&str>,
+        bilingual: bool,
+        overwrite: bool,
+    ) -> Result<PathBuf> {
+        let profile = Profile::parse(profile_name).unwrap_or(Profile::General);
+        let cfg = profile.config();
+        let content = subtitles::export(
+            document,
+            format,
+            &ExportOptions {
+                bilingual,
+                prefer_translated: document.translated_language.is_some() && !bilingual,
+                wrap_chars: cfg.max_chars_per_line,
+                wrap_lines: cfg.max_lines,
+            },
+        )?;
+        let out = match output_path {
+            Some(p) => media::validate_output_path(
+                Path::new(p),
+                &self.config.allowed_roots,
+                overwrite,
+            )?,
+            None => self.config.data_dir.join("exports").join(format!(
+                "{}-export.{}",
+                new_id("subtitles"),
+                format.extension()
+            )),
+        };
+        std::fs::write(&out, content)?;
+        Ok(out)
+    }
+
     pub fn export_subtitles(
         &self,
         stored: &StoredSubtitles,

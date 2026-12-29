@@ -69,6 +69,27 @@ footer { color: var(--muted); font-size: 12.5px; text-align: center; }
 .pack-action { display: grid; gap: 6px; flex-shrink: 0; }
 .pack-action button { padding: 8px 14px; white-space: nowrap; }
 .diag { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--bg); }
+/* Media Studio + MCP settings */
+h3 { margin: 4px 0 0; font-size: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
+.media-drop { border: 1.5px dashed var(--border); border-radius: 12px; padding: 18px 12px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.8; background: var(--bg); }
+.media-drop.dragging { border-color: var(--accent); color: var(--accent); background: var(--panel-2); }
+.media-info, .media-job { display: grid; gap: 8px; }
+.stream-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stream-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.bar.indeterminate > div { width: 35%; animation: bar-slide 1.2s ease-in-out infinite alternate; }
+@keyframes bar-slide { from { margin-inline-start: 0; } to { margin-inline-start: 65%; } }
+.media-video { width: 100%; max-height: 320px; background: #000; border: 1px solid var(--border); border-radius: 12px; }
+.cue-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.cue-table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 13px; }
+.cue-table th, .cue-table td { padding: 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; }
+.cue-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.cue-table tbody tr:last-child td { border-bottom: 0; }
+.cue-time { width: 92px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px; font: inherit; font-size: 12.5px; }
+.cue-text { width: 100%; min-width: 130px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font: inherit; line-height: 1.7; resize: vertical; }
+.code-block { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.6; text-align: left; }
 @media (prefers-reduced-motion: reduce) {
   .mic, .bar > div { transition: none; }
+  .bar.indeterminate > div { animation: none; }
 }
