@@ -218,7 +218,7 @@ pub fn default_model_dir() -> PathBuf {
 }
 
 /// In-process registry of per-directory install locks.
-fn dir_lock(dir: &Path) -> Arc<Mutex<()>> {
+pub(crate) fn dir_lock(dir: &Path) -> Arc<Mutex<()>> {
     static REGISTRY: OnceLock<Mutex<HashMap<PathBuf, Weak<Mutex<()>>>>> = OnceLock::new();
     let key = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let mut registry = REGISTRY
@@ -233,7 +233,7 @@ fn dir_lock(dir: &Path) -> Arc<Mutex<()>> {
     lock
 }
 
-fn unique_tmp_path(dir: &Path, install_as: &str) -> PathBuf {
+pub(crate) fn unique_tmp_path(dir: &Path, install_as: &str) -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     dir.join(format!(".{install_as}.tmp-{}-{n}", std::process::id()))
@@ -246,7 +246,7 @@ fn unique_tmp_path(dir: &Path, install_as: &str) -> PathBuf {
 /// running engine mapping the model) is retried with backoff before
 /// giving up — the old remove-then-rename fallback is gone because
 /// its crash window left *no* file at `dest` (A11).
-fn atomic_replace(tmp: &Path, dest: &Path) -> Result<()> {
+pub(crate) fn atomic_replace(tmp: &Path, dest: &Path) -> Result<()> {
     let mut last_err = None;
     for attempt in 0..5 {
         match std::fs::rename(tmp, dest) {
@@ -266,7 +266,7 @@ fn atomic_replace(tmp: &Path, dest: &Path) -> Result<()> {
 /// `<dir>/.avatype-install.lock`, held for the whole install.
 /// Waits (polling `cancel`) while another process installs; the OS
 /// releases it if the holder dies, so no stale-lock cleanup exists.
-fn acquire_install_lock(dir: &Path, cancel: &AtomicBool) -> Result<std::fs::File> {
+pub(crate) fn acquire_install_lock(dir: &Path, cancel: &AtomicBool) -> Result<std::fs::File> {
     let path = dir.join(".avatype-install.lock");
     let file = std::fs::OpenOptions::new()
         .create(true)
@@ -476,6 +476,16 @@ impl ModelManager {
             }
             // Missing, corrupt or unverified: (re)download and repair.
             self.install_file(file, cancel, on_progress)?;
+        }
+        // One registry record per pack (0.5.0): registering is
+        // idempotent and keyed by pack id, so ensuring a second
+        // language of the same pack never creates a duplicate record.
+        // Best-effort: availability is always derived from verified
+        // files on disk, so a registry-write failure must not fail an
+        // otherwise verified install; it is logged, and the next
+        // sync_registry_file() rebuilds the index.
+        if let Err(e) = self.register_pack_unlocked(pack) {
+            eprintln!("avatype: could not update model registry: {e}");
         }
         Ok(())
     }

@@ -9,6 +9,7 @@ pub mod audio;
 pub mod dictation;
 pub mod manifest;
 pub mod model_manager;
+pub mod registry;
 pub mod storage;
 pub mod text;
 
