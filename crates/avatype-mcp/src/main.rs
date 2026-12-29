@@ -15,12 +15,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
-    GetPromptRequestParams, GetPromptResponse, GetPromptResult, Implementation,
-    ListPromptsResult, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
-    Prompt, PromptArgument, PromptMessage, ReadResourceRequestParams, ReadResourceResponse,
-    ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities, ServerConfig,
-    Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetPromptRequestParams,
+    GetPromptResponse, GetPromptResult, Implementation, ListPromptsResult, ListResourcesResult,
+    ListToolsResult, PaginatedRequestParams, Prompt, PromptArgument, PromptMessage,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, Role, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
@@ -110,10 +109,15 @@ impl Args {
             .get(key)
             .and_then(|v| v.as_str())
             .map(|s| s.to_string())
-            .ok_or_else(|| MediaError::InvalidArgument(format!("missing required string argument {key}")))
+            .ok_or_else(|| {
+                MediaError::InvalidArgument(format!("missing required string argument {key}"))
+            })
     }
     fn opt_str(&self, key: &str) -> Option<String> {
-        self.0.get(key).and_then(|v| v.as_str()).map(|s| s.to_string())
+        self.0
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
     }
     fn opt_u32(&self, key: &str) -> Option<u32> {
         self.0.get(key).and_then(|v| v.as_u64()).map(|v| v as u32)
@@ -168,8 +172,10 @@ impl AvaTypeMcp {
                 )?)
             }
             "transcribe_audio" | "transcribe_media" => {
-                let mut req: PipelineRequest = serde_json::from_value(Value::Object(args.0.clone()))
-                    .map_err(|e| MediaError::InvalidArgument(format!("invalid arguments: {e}")))?;
+                let mut req: PipelineRequest =
+                    serde_json::from_value(Value::Object(args.0.clone())).map_err(|e| {
+                        MediaError::InvalidArgument(format!("invalid arguments: {e}"))
+                    })?;
                 if name == "transcribe_audio" && args.opt_bool("create_subtitles").is_none() {
                     req.create_subtitles = false;
                 }
@@ -205,9 +211,8 @@ impl AvaTypeMcp {
             "edit_subtitle_cue" => {
                 let stored = s.edit_cue(
                     &args.req_str("subtitle_id")?,
-                    args.opt_u64("cue_id").ok_or_else(|| {
-                        MediaError::InvalidArgument("missing cue_id".into())
-                    })?,
+                    args.opt_u64("cue_id")
+                        .ok_or_else(|| MediaError::InvalidArgument("missing cue_id".into()))?,
                     args.opt_u64("start_ms"),
                     args.opt_u64("end_ms"),
                     args.opt_str("original"),
@@ -225,16 +230,19 @@ impl AvaTypeMcp {
                     .transpose()
                     .map_err(|e| MediaError::InvalidArgument(format!("terminology: {e}")))?
                     .unwrap_or_default();
-                job_to_json(&s.submit_translate(
-                    &args.req_str("subtitle_id")?,
-                    &args.req_str("target_language")?,
-                    &args.req_str("translation_provider")?,
-                    args.opt_str("translation_endpoint"),
-                    args.opt_str("translation_model"),
-                    args.opt_str("translation_api_key_env"),
-                    args.opt_bool("confirm_external_translation").unwrap_or(false),
-                    terminology,
-                )?)
+                job_to_json(
+                    &s.submit_translate(
+                        &args.req_str("subtitle_id")?,
+                        &args.req_str("target_language")?,
+                        &args.req_str("translation_provider")?,
+                        args.opt_str("translation_endpoint"),
+                        args.opt_str("translation_model"),
+                        args.opt_str("translation_api_key_env"),
+                        args.opt_bool("confirm_external_translation")
+                            .unwrap_or(false),
+                        terminology,
+                    )?,
+                )
             }
             "export_subtitles" => {
                 if args.opt_str("output_path").is_some() {
@@ -262,26 +270,20 @@ impl AvaTypeMcp {
                 )?)
             }
             "get_job_status" => job_to_json(&s.job_status(&args.req_str("job_id")?)?),
-            "list_jobs" => json!({"jobs": s.list_jobs().iter().map(job_to_json).collect::<Vec<_>>() }),
+            "list_jobs" => {
+                json!({"jobs": s.list_jobs().iter().map(job_to_json).collect::<Vec<_>>() })
+            }
             "cancel_job" => job_to_json(&s.cancel_job(&args.req_str("job_id")?)?),
             "retry_job" => job_to_json(&s.retry_job(&args.req_str("job_id")?)?),
-            other => {
-                return Err(MediaError::InvalidArgument(format!(
-                    "unknown tool {other}"
-                )))
-            }
+            other => return Err(MediaError::InvalidArgument(format!("unknown tool {other}"))),
         })
     }
 
     fn resource_content(&self, uri: &str) -> Result<String, MediaError> {
         let s = &self.service;
         Ok(match uri {
-            "avatype://capabilities" => {
-                serde_json::to_string_pretty(&s.capabilities())?
-            }
-            "avatype://supported-languages" => {
-                serde_json::to_string_pretty(&s.list_languages()?)?
-            }
+            "avatype://capabilities" => serde_json::to_string_pretty(&s.capabilities())?,
+            "avatype://supported-languages" => serde_json::to_string_pretty(&s.list_languages()?)?,
             "avatype://model-catalog" => serde_json::to_string_pretty(&s.list_models()?)?,
             "avatype://subtitle-formats" => serde_json::to_string_pretty(&json!({
                 "export": ["srt", "vtt", "txt", "json"],
@@ -291,14 +293,8 @@ impl AvaTypeMcp {
                 "cue_model": "integer milliseconds, original + optional translated text, speaker, style (ASS-ready)",
             }))?,
             "avatype://workflow/transcription" => WORKFLOW_TRANSCRIPTION.to_string(),
-            "avatype://workflow/subtitle-translation" => {
-                WORKFLOW_SUBTITLE_TRANSLATION.to_string()
-            }
-            other => {
-                return Err(MediaError::NotFound(format!(
-                    "unknown resource {other}"
-                )))
-            }
+            "avatype://workflow/subtitle-translation" => WORKFLOW_SUBTITLE_TRANSLATION.to_string(),
+            other => return Err(MediaError::NotFound(format!("unknown resource {other}"))),
         })
     }
 }
@@ -326,11 +322,47 @@ fn prompt_defs() -> Vec<Prompt> {
             .with_required(required)
     };
     vec![
-        Prompt::new("transcribe_media", Some("Transcribe a media file offline with AvaType"), Some(vec![arg("path", "Media file path", true), arg("language", "Language code or auto", false)])),
-        Prompt::new("create_movie_subtitles", Some("Create movie-profile subtitles for a video"), Some(vec![arg("path", "Video file path", true), arg("language", "Language code or auto", false)])),
-        Prompt::new("translate_subtitles", Some("Translate existing subtitles with a user-configured provider"), Some(vec![arg("subtitle_id", "Subtitle id", true), arg("target_language", "Target language code", true)])),
-        Prompt::new("create_bilingual_subtitles", Some("Transcribe, translate and export bilingual subtitles"), Some(vec![arg("path", "Media file path", true), arg("source_language", "Source language or auto", false), arg("target_language", "Target language code", true)])),
-        Prompt::new("transcribe_meeting", Some("Transcribe a meeting recording into a readable transcript"), Some(vec![arg("path", "Recording path", true), arg("language", "Language code or auto", false)])),
+        Prompt::new(
+            "transcribe_media",
+            Some("Transcribe a media file offline with AvaType"),
+            Some(vec![
+                arg("path", "Media file path", true),
+                arg("language", "Language code or auto", false),
+            ]),
+        ),
+        Prompt::new(
+            "create_movie_subtitles",
+            Some("Create movie-profile subtitles for a video"),
+            Some(vec![
+                arg("path", "Video file path", true),
+                arg("language", "Language code or auto", false),
+            ]),
+        ),
+        Prompt::new(
+            "translate_subtitles",
+            Some("Translate existing subtitles with a user-configured provider"),
+            Some(vec![
+                arg("subtitle_id", "Subtitle id", true),
+                arg("target_language", "Target language code", true),
+            ]),
+        ),
+        Prompt::new(
+            "create_bilingual_subtitles",
+            Some("Transcribe, translate and export bilingual subtitles"),
+            Some(vec![
+                arg("path", "Media file path", true),
+                arg("source_language", "Source language or auto", false),
+                arg("target_language", "Target language code", true),
+            ]),
+        ),
+        Prompt::new(
+            "transcribe_meeting",
+            Some("Transcribe a meeting recording into a readable transcript"),
+            Some(vec![
+                arg("path", "Recording path", true),
+                arg("language", "Language code or auto", false),
+            ]),
+        ),
     ]
 }
 
@@ -441,12 +473,36 @@ impl ServerHandler for AvaTypeMcp {
         _context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
         let defs = [
-            ("avatype://capabilities", "capabilities", "AvaType + system FFmpeg preflight capabilities"),
-            ("avatype://supported-languages", "supported-languages", "73 ASR languages and packs"),
-            ("avatype://model-catalog", "model-catalog", "38 pinned model packs"),
-            ("avatype://subtitle-formats", "subtitle-formats", "Subtitle formats and profiles"),
-            ("avatype://workflow/transcription", "workflow-transcription", "High-level transcription workflow"),
-            ("avatype://workflow/subtitle-translation", "workflow-subtitle-translation", "Subtitle translation workflow"),
+            (
+                "avatype://capabilities",
+                "capabilities",
+                "AvaType + system FFmpeg preflight capabilities",
+            ),
+            (
+                "avatype://supported-languages",
+                "supported-languages",
+                "73 ASR languages and packs",
+            ),
+            (
+                "avatype://model-catalog",
+                "model-catalog",
+                "38 pinned model packs",
+            ),
+            (
+                "avatype://subtitle-formats",
+                "subtitle-formats",
+                "Subtitle formats and profiles",
+            ),
+            (
+                "avatype://workflow/transcription",
+                "workflow-transcription",
+                "High-level transcription workflow",
+            ),
+            (
+                "avatype://workflow/subtitle-translation",
+                "workflow-subtitle-translation",
+                "Subtitle translation workflow",
+            ),
         ];
         Ok(ListResourcesResult {
             resources: defs
@@ -467,10 +523,11 @@ impl ServerHandler for AvaTypeMcp {
         _context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
         match self.resource_content(&request.uri) {
-            Ok(text) => Ok(ReadResourceResult::new(vec![
-                ResourceContents::text(text, request.uri.clone())
-                    .with_mime_type("application/json"),
-            ])
+            Ok(text) => Ok(ReadResourceResult::new(vec![ResourceContents::text(
+                text,
+                request.uri.clone(),
+            )
+            .with_mime_type("application/json")])
             .into()),
             Err(e) => Err(ErrorData::invalid_params(e.to_string(), None)),
         }
@@ -494,11 +551,9 @@ impl ServerHandler for AvaTypeMcp {
     ) -> Result<GetPromptResponse, ErrorData> {
         let args = request.arguments.unwrap_or_default();
         match prompt_text(&request.name, &args) {
-            Ok(text) => Ok(GetPromptResult::new(vec![PromptMessage::new_text(
-                Role::User,
-                text,
-            )])
-            .into()),
+            Ok(text) => {
+                Ok(GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).into())
+            }
             Err(e) => Err(ErrorData::invalid_params(e.to_string(), None)),
         }
     }
@@ -546,7 +601,7 @@ fn parse_args() -> Result<ServiceConfig, String> {
     Ok(config)
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() {
     let config = match parse_args() {
         Ok(c) => c,

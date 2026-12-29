@@ -48,11 +48,21 @@ jobs:
       # Vendored TinyASR (crates/tinyasr) is unmodified upstream and is
       # excluded from fmt/clippy; it is still built and tested below.
       - name: Format
-        run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -- --check
+        run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-mcp -- --check
       - name: Clippy
-        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi --all-targets --no-deps -- -D warnings
-      - name: Test workspace (core, CLI, FFI, vendored TinyASR)
+        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-mcp --all-targets --no-deps -- -D warnings
+      # FFmpeg is a test dependency only (system tool, never bundled):
+      # media integration tests use it when present and skip otherwise.
+      - name: Install FFmpeg (test dependency, Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Test workspace (core, CLI, FFI, media, MCP, vendored TinyASR)
         run: cargo test --workspace --release
+      - name: Artifact size budget report
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --release -p avatype-cli -p avatype-mcp
+          python3 scripts/check-sizes.py
 
   frontend:
     name: Desktop frontend (typecheck + build)
