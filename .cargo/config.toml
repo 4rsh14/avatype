@@ -4,3 +4,12 @@
 # on Android armeabi-v7a devices in practice (CDD), so enable it here.
 [target.armv7-linux-androideabi]
 rustflags = ["-C", "target-feature=+neon"]
+
+# 16 KB page-size alignment (targetSdk 35+): rustc's lld does not
+# inherit the NDK r28+ clang default, so request it explicitly for
+# the 64-bit Android targets. Verified in CI (ELF LOAD alignment).
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384", "-C", "link-arg=-Wl,-z,common-page-size=16384"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384", "-C", "link-arg=-Wl,-z,common-page-size=16384"]

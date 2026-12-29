@@ -27,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity
 class ShareActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         AvaTheme.apply(this)
         val shared = extractSharedText(intent)
         val resolution = AppPrefs.resolveUiLanguage(this)
@@ -69,10 +70,7 @@ class ShareActivity : AppCompatActivity() {
             root.addView(actionButton(getString(R.string.share_discard), true) {
                 finish()
             })
-            setContentView(ScrollView(this).apply {
-                setBackgroundColor(AvaTheme.background)
-                addView(root)
-            })
+            setContentView(edgeToEdgeScroll(root))
             return
         }
 
@@ -139,11 +137,17 @@ class ShareActivity : AppCompatActivity() {
         root.addView(actionButton(getString(R.string.share_discard), false) {
             finish()
         })
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(AvaTheme.background)
-            addView(root)
-        })
+        setContentView(edgeToEdgeScroll(root))
     }
+
+    /** Scroll container padded by the system-bar insets. */
+    private fun edgeToEdgeScroll(root: View): ScrollView =
+        ScrollView(this).apply {
+            setBackgroundColor(AvaTheme.background)
+            clipToPadding = false
+            addView(root)
+            applySystemBarInsets()
+        }
 
     private fun actionButton(
         label: String,

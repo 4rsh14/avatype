@@ -13,6 +13,15 @@ standalone `avatype-agent`, redesigned download page and full
 0.5.0 documentation. Not tagged or published yet; entries are
 completed as each phase lands.
 
+### Changed
+- Android upgraded to compileSdk/targetSdk 37 (Android 17),
+  minSdk unchanged at 26: edge-to-edge insets in MainActivity,
+  ShareActivity and the IME, explicit predictive-back opt-in,
+  NDK r30 for 16 KB page-size alignment (verified in CI),
+  core-ktx 1.18.0 → 1.20.0 (appcompat 1.8.0, AGP 9.5.3, Gradle
+  9.9.4 and JUnit 4.13.2 were already the latest stable).
+  Emulator/physical verification on Android 17 is still pending.
+
 ## [0.4.0] - Unreleased
 
 Visual identity, redesign and update-systems release. Not tagged or

@@ -121,6 +121,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         AvaTheme.apply(this)
         live = LiveTranscriber(this)
         lang = EngineHolder.selectionOrNull(this)?.language
@@ -191,6 +192,11 @@ class MainActivity : AppCompatActivity() {
             bottomNav.addView(button)
         }
         root.addView(bottomNav)
+        // targetSdk 37 edge-to-edge: keep the scroll content below
+        // the status bar/cutout and the bottom nav above the
+        // navigation bar (gesture and 3-button alike).
+        content.applySystemBarInsets(bottom = false)
+        bottomNav.applySystemBarInsets(top = false)
         setContentView(root)
     }
 
