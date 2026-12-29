@@ -207,6 +207,7 @@ physical).
 - [یکپارچه‌سازی MCP](mcp-integration.md)
 - [مرجع ابزارهای MCP](mcp-tool-reference.md)
 - [مدیریت مدل](model-management.md)
+- [به‌روزرسانی برنامه و مدل](updates.md)
 - [مجوزها](licensing.md)
 - [تست](testing.md)
 - [پشتیبانی سکوها](platform-support.md)
