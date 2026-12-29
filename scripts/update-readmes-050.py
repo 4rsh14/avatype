@@ -63,7 +63,7 @@ NOTE = """
 
 def targets():
     for readme in sorted((ROOT / "docs").glob("*/README.md")):
-        if readme.parent.name in ("en", "fa", "assets"):
+        if readme.parent.name in ("en", "fa", "assets", "agent-integration"):
             continue
         yield readme
 
