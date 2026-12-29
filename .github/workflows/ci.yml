@@ -114,7 +114,7 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Generate placeholder icon
+      - name: Ensure real logo icons (committed; fallback redraw only if missing)
         run: python3 scripts/generate-icon.py
       - name: Format (Tauri shell)
         run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check

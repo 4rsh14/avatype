@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Regenerate the AvaType desktop icons (no dependencies).
+"""Ensure the AvaType desktop logo icons exist (no dependencies).
 
-Draws the real "voiceprint" logo (see brand/README.md and
-brand/build_assets.py for the canonical geometry) with a tiny
-pure-Python rasterizer, because CI runs this before packaging and
-Pillow is not guaranteed there. Committed icons in
-apps/desktop/src-tauri/icons/ are the same artwork rendered by
-brand/build_assets.py; this script exists so a clean checkout can
-rebuild them identically in shape.
+The committed icons in apps/desktop/src-tauri/icons/ are the real
+"voiceprint" logo rendered by brand/build_assets.py (see
+brand/README.md) and are what ships. This script is only a fallback:
+CI runs it before packaging, and if the committed icons are present
+it leaves them untouched. Only when they are missing (or with
+--force) does it redraw the same geometry with a tiny pure-Python
+rasterizer, because Pillow is not guaranteed in CI. The fallback
+render is the same shape but not byte-identical to the committed
+artwork, which is exactly why it must not overwrite it.
 """
 import pathlib
 import struct
+import sys
 import zlib
 
 # Geometry on a 512-unit canvas; keep in sync with brand/build_assets.py.
@@ -108,6 +111,11 @@ def icns(png512):
 out_dir = (pathlib.Path(__file__).resolve().parent.parent
            / "apps/desktop/src-tauri/icons")
 out_dir.mkdir(parents=True, exist_ok=True)
+targets = ["icon.png", "icon.ico", "icon.icns"]
+if "--force" not in sys.argv and all((out_dir / n).exists() for n in targets):
+    print(f"committed logo icons present in {out_dir}; keeping them "
+          "(pass --force to redraw with the fallback rasterizer)")
+    raise SystemExit(0)
 for name, data in [("icon.png", png(512)), ("icon.ico", ico(png(256))),
                    ("icon.icns", icns(png(512)))]:
     out = out_dir / name

@@ -729,7 +729,7 @@ jobs:
           labelled compiled / unit / integration / emulator / physical
           in the engineering report; several platforms are
           compile-gated only and real-microphone accuracy is not yet
-          measured. Branding is a placeholder icon.
+          measured. Branding is the voiceprint logo (0.4.0).
           """
           open("release-notes.md", "w").write(notes)
           print(notes)
