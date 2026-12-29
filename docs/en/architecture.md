@@ -60,3 +60,15 @@
 5. iOS app + keyboard extension.
 6. CI matrix, packaging, release automation, docs in English and
    Persian maintained, other languages preliminary/machine-translated.
+
+## 0.3.0 media/MCP layer
+
+`crates/avatype-media` is the shared service layer (media inspect/
+extract/mux via the user's system FFmpeg, subtitle engine,
+translation abstraction, persistent jobs) used identically by the
+CLI, desktop Media Studio and the optional `avatype-mcp` STDIO
+server. `avatype-core` and mobile do not depend on it, so voice
+typing and Android/iOS carry no media/MCP/FFmpeg weight. FFmpeg is
+detected/probed, never bundled or auto-installed; WAV transcription
+works without it. See media-processing.md, mcp-integration.md and
+dependency-diet.md.

@@ -55,6 +55,14 @@ covers Persian and English (see below).
   app and IME (batch fallback); iOS is batch mode.
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
+- **Media + subtitles (0.3.0, desktop/CLI)** — transcribe audio/video
+  files, generate/edit/export SRT/WebVTT subtitles, optional
+  translation via a provider *you* configure (disabled by default).
+  Uses your system FFmpeg (≥4.4, not bundled, never auto-installed);
+  WAV transcription works without it. Mobile stays voice-typing only.
+- **Optional MCP server (0.3.0)** — `avatype-mcp`, a separate STDIO
+  binary for external AI agents, off by default, no daemon/listener.
+  See [docs/en/mcp-integration.md](docs/en/mcp-integration.md).
 
 ## 📊 Measured performance
 
@@ -75,7 +83,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.2.2, early development. Test evidence is labelled
+Version 0.3.0, early development. Test evidence is labelled
 honestly — compiled is not the same as physically tested.
 
 | Piece | State |
