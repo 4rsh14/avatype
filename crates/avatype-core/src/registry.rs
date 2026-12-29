@@ -812,14 +812,15 @@ mod tests {
         }
     }
 
-    fn manager(dir: &PathBuf, packs: Vec<Pack>, server: Option<&Server>) -> ModelManager {
-        let mut mm =
-            ModelManager::new(dir.clone(), manifest(packs)).with_download_config(DownloadConfig {
+    fn manager(dir: &std::path::Path, packs: Vec<Pack>, server: Option<&Server>) -> ModelManager {
+        let mut mm = ModelManager::new(dir.to_path_buf(), manifest(packs)).with_download_config(
+            DownloadConfig {
                 max_attempts: 2,
                 connect_timeout: Duration::from_secs(5),
                 read_timeout: Duration::from_secs(5),
                 backoff_base: Duration::from_millis(1),
-            });
+            },
+        );
         if let Some(s) = server {
             mm = mm.with_base_url(s.base_url());
         }

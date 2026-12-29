@@ -25,7 +25,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::codeswitch::{analyze_mix, preserve_code_switch, Script};
+use crate::codeswitch::{preserve_code_switch, Script};
 use crate::text::Dictionary;
 
 /// What the dictated text is for. `Verbatim` is the true raw mode.
@@ -60,7 +60,7 @@ impl Intent {
         }
     }
 
-    pub fn from_str(s: &str) -> Option<Intent> {
+    pub fn parse(s: &str) -> Option<Intent> {
         Some(match s.trim().to_lowercase().replace('-', "_").as_str() {
             "casual" => Intent::Casual,
             "formal" => Intent::Formal,
@@ -523,7 +523,7 @@ pub fn split_sentences(text: &str) -> Vec<String> {
             let next = chars.get(j).copied();
             let boundary = match next {
                 None => true,
-                Some(n) if n == '\n' => true,
+                Some('\n') => true,
                 Some(n) if n.is_whitespace() => {
                     // Decimal/abbreviation guard: "3. 14" is a
                     // boundary, "e.g. this" is not ideal but accepted;
@@ -598,8 +598,6 @@ fn ensure_terminal_punctuation(text: &str) -> String {
                 '.' | '!' | '?' | '؟' | '…' | ':' | '؛' | ';' | '»' | '"'
             ) {
                 trimmed.to_string()
-            } else if analyze_mix(trimmed).dominant == Some(Script::Arabic) {
-                format!("{trimmed}.")
             } else {
                 format!("{trimmed}.")
             }
@@ -881,6 +879,7 @@ pub fn extractive_summary(text: &str, max_sentences: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::codeswitch::analyze_mix;
 
     fn profile(intent: Intent) -> FormatProfile {
         FormatProfile::with_intent(intent)
@@ -1102,10 +1101,10 @@ mod tests {
         assert_eq!(p.intent, Some(Intent::TechnicalReport));
         assert_eq!(p.summary_max_sentences, 5);
         for intent in Intent::ALL {
-            assert_eq!(Intent::from_str(intent.as_str()), Some(*intent));
+            assert_eq!(Intent::parse(intent.as_str()), Some(*intent));
         }
-        assert_eq!(Intent::from_str("raw"), Some(Intent::Verbatim));
-        assert_eq!(Intent::from_str("nope"), None);
+        assert_eq!(Intent::parse("raw"), Some(Intent::Verbatim));
+        assert_eq!(Intent::parse("nope"), None);
     }
 
     #[test]
