@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 512" role="img" aria-label="AvaType — آواتایپ">
+  <title>AvaType — آواتایپ</title>
+  <g transform="translate(0,44) scale(0.82)"><rect x="90" y="172" width="52" height="120" rx="26" fill="#A78BFA"/>
+  <rect x="160" y="128" width="52" height="208" rx="26" fill="#A78BFA"/>
+  <rect x="230" y="80" width="52" height="304" rx="26" fill="#C4B5FD"/>
+  <rect x="300" y="128" width="52" height="208" rx="26" fill="#A78BFA"/>
+  <rect x="370" y="172" width="52" height="120" rx="26" fill="#A78BFA"/>
+  <rect x="90" y="408" width="210" height="30" rx="15" fill="#8B87A3"/>
+  <circle cx="345" cy="423" r="17" fill="#5EEAD4"/></g>
+  <text x="470" y="238" font-family="Inter, system-ui, sans-serif" font-size="150" font-weight="700" letter-spacing="-3" fill="#F4F2FA">AvaType</text>
+  <text x="474" y="368" font-family="Vazirmatn, Tahoma, sans-serif" font-size="96" font-weight="600" fill="#B6B3C6">آواتایپ</text>
+</svg>
