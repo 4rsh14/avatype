@@ -40,8 +40,15 @@ fn mcp_stdio_end_to_end() {
             .unwrap()
             .as_millis()
     ));
+    // Portable fixtures: a real allowed root and a real file outside it
+    // (Unix-only paths like /tmp and /etc/hostname do not exist on Windows).
+    let root_dir = data_dir.join("root");
+    std::fs::create_dir_all(&root_dir).unwrap();
+    let outside_path = data_dir.join("outside.mp4");
+    std::fs::write(&outside_path, b"not media").unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_avatype-mcp"))
-        .args(["--root", "/tmp"])
+        .arg("--root")
+        .arg(&root_dir)
         .env("AVATYPE_DATA_DIR", &data_dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -114,7 +121,7 @@ fn mcp_stdio_end_to_end() {
     // Path outside configured roots must be refused.
     let outside = client.request(
         "tools/call",
-        serde_json::json!({"name": "inspect_media", "arguments": {"path": "/etc/hostname"}}),
+        serde_json::json!({"name": "inspect_media", "arguments": {"path": outside_path.to_str().unwrap()}}),
     );
     assert_eq!(outside["result"]["isError"], true);
     assert!(outside["result"]["content"][0]["text"]
