@@ -91,3 +91,21 @@ syntax with simulator compile in CI, never launched. No emulator
 or physical evidence for 0.4.0 yet. Mini Studio placement and
 always-on-top on Wayland are compositor decisions. See
 [engineering-report-0.4.0.md](engineering-report-0.4.0.md).
+
+## 0.5.0 scope by platform (in development, unpublished)
+
+| Capability | Linux | Windows | macOS | Android | iOS |
+|---|---|---|---|---|---|
+| Multilingual pack registry (one pack, many languages) | yes | yes | yes | yes | yes |
+| Code-switching post-processing (fa/en) | yes | yes | yes | yes | yes |
+| Intent-aware formatting | yes | yes | yes | yes | yes |
+| Full keyboard (QWERTY + Persian, clipboard, emoji, suggestions) | n/a | n/a | n/a | yes (IME) | no (extension limits) |
+| Long/streaming recording (no fixed 120 s cap) | yes | yes | yes | yes | batch, app-side |
+| `avatype-agent` (MCP stdio + CLI, no GUI) | yes | yes | yes | no | no |
+| Local HTTP API | **not built** (MCP+CLI suffice; see agent docs) | — | — | — | — |
+
+Evidence labels at draft time: core/agent unit+integration tests
+on Linux; Android CI compile/lint/unit (emulator where run);
+Windows/macOS/iOS CI-compiled only. No physical-device evidence
+for 0.5.0 yet. FFmpeg remains an optional system dependency,
+never bundled; Android/iOS remain media-free in 0.5.0.

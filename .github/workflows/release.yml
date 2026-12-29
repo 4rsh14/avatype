@@ -529,9 +529,85 @@ jobs:
           path: release-artifacts/*ios*
           if-no-files-found: error
 
+  # Standalone avatype-agent (0.5.0): GUI-free MCP stdio + CLI
+  # binary, packaged separately from the desktop app per OS.
+  # Archives are covered by SHA256SUMS.txt in the publish job and
+  # are part of its expected set, so a release cannot silently
+  # ship without them.
+  agent:
+    name: Agent ${{ matrix.label }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: linux-x86_64
+            target: ""
+          - os: windows-latest
+            label: windows-x86_64
+            target: ""
+          - os: macos-latest
+            label: macos-arm64
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            label: macos-x86_64
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Add cross-compile target
+        if: matrix.target != ''
+        run: rustup target add ${{ matrix.target }}
+      - name: Build avatype-agent (release)
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TARGET" ]; then
+            cargo build --release -p avatype-agent --target "$TARGET"
+          else
+            cargo build --release -p avatype-agent
+          fi
+      - name: Package agent archive
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          LABEL: ${{ matrix.label }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          if [ -n "$TARGET" ]; then
+            BIN_DIR="target/$TARGET/release"
+          else
+            BIN_DIR="target/release"
+          fi
+          mkdir -p release-artifacts stage
+          cp LICENSE NOTICE stage/
+          if [ "$LABEL" = "windows-x86_64" ]; then
+            cp "$BIN_DIR/avatype-agent.exe" stage/
+            cp "$BIN_DIR/avatype-mcp.exe" stage/ || true
+            powershell -Command "Compress-Archive -Path stage/* -DestinationPath release-artifacts/AvaType-Agent-${VERSION}-${LABEL}.zip"
+          else
+            cp "$BIN_DIR/avatype-agent" stage/
+            cp "$BIN_DIR/avatype-mcp" stage/ || true
+            tar -czf "release-artifacts/AvaType-Agent-${VERSION}-${LABEL}.tar.gz" -C stage .
+          fi
+          ls -la release-artifacts
+          test -s release-artifacts/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-agent-${{ matrix.label }}
+          path: release-artifacts/*
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: [verify, desktop, android, macos]
+    needs: [verify, desktop, android, macos, agent]
     permissions:
       contents: write # create the GitHub Release
     runs-on: ubuntu-latest
@@ -593,6 +669,10 @@ jobs:
             "AvaType-${VERSION}-macos-arm64.dmg" \
             "AvaType-${VERSION}-macos-x86_64.dmg" \
             "AvaType-${VERSION}-ios-simulator.zip" \
+            "AvaType-Agent-${VERSION}-linux-x86_64.tar.gz" \
+            "AvaType-Agent-${VERSION}-windows-x86_64.zip" \
+            "AvaType-Agent-${VERSION}-macos-arm64.tar.gz" \
+            "AvaType-Agent-${VERSION}-macos-x86_64.tar.gz" \
             "AvaType-${VERSION}-sbom.cdx.json"; do
             if [ ! -s "artifacts/$expected" ]; then
               echo "::error::missing expected release artifact: $expected"

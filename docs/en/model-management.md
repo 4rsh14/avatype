@@ -162,3 +162,12 @@ session-scoped temp chunk files with orphan listing. Removing
 Android's 120 s recorder cap and wiring capture/audio-focus is the
 Android phase; multi-hour stability on a physical device is
 **untested** here. Evidence label: **unit**.
+## 0.5.0: multilingual packs & code-switching
+
+A multilingual pack (e.g. en-fa) is one registry record serving
+all its languages: download/register once, no duplicates,
+update/delete syncs every dependent language. Mixed
+Persian/English dictation is preserved in one sentence by
+language-aware post-processing; the acoustic model still runs
+one pack at a time and its limits are documented here as phases
+land. See [release-notes-0.5.0.md](release-notes-0.5.0.md).
