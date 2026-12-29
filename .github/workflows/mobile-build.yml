@@ -53,6 +53,13 @@ jobs:
       - name: Unit tests and lint
         working-directory: apps/android
         run: ./gradlew testDebugUnitTest lintDebug
+      - name: Show lint report on failure
+        if: failure()
+        shell: bash
+        run: |
+          cat apps/android/app/build/reports/lint-results-debug.txt 2>/dev/null \
+            || echo "no lint text report"
+          ls apps/android/app/build/reports/ 2>/dev/null || true
       - name: Build APK and AAB
         working-directory: apps/android
         run: ./gradlew assembleDebug assembleRelease bundleRelease
