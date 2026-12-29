@@ -722,8 +722,15 @@ jobs:
           - {apple_line}
           - {windows_line}
           - Nothing is published to Google Play or the App Store.
-            Changes in this version: see CHANGELOG.md in the
-            repository.
+            Changes in this version: see CHANGELOG.md and
+            docs/en/release-notes-0.4.0.md in the repository.
+            0.4.0 adds the voiceprint identity/design system,
+            desktop Voice Studio + floating Mini Studio, Android
+            and iOS redesigns, automatic fa/en/ar interface
+            language, onboarding, media/subtitle/MCP from 0.3.0,
+            and opt-in update checks. No physical-device testing
+            yet; updater auto-install is inactive until signing
+            keys are configured.
 
           Verify downloads against SHA256SUMS.txt. A CycloneDX SBOM (`-sbom.cdx.json`, generated from the committed Cargo/npm lockfiles; Android/iOS/system dependencies not included) is attached. Test evidence is
           labelled compiled / unit / integration / emulator / physical

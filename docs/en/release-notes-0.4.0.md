@@ -1,8 +1,7 @@
-# AvaType 0.4.0 release notes (unreleased)
+# AvaType 0.4.0 release notes
 
-Status: **not tagged, not published.** Prepared on branch
-`feat/avatype-0.4.0-redesign` for review. No store submission, no
-update signing key configured, physical-device testing pending.
+Status: released as v0.4.0. No store submission, no update signing
+key configured, physical-device testing pending.
 Evidence labels: compiled / unit / integration / emulator /
 physical — see [engineering-report-0.4.0.md](engineering-report-0.4.0.md).
 
@@ -51,5 +50,6 @@ physical — see [engineering-report-0.4.0.md](engineering-report-0.4.0.md).
 - 0.4.0 redesigns are compiled/unit-checked as documented; no
   emulator or physical-device claim is made yet. Android Gradle
   and iOS simulator builds run in CI, not on the dev host.
-- Marketing screenshots/video are not produced yet (demo mode
-  exists to capture the real UI).
+- Marketing screenshots and a promo video were captured from the
+  real desktop UI in labelled demo mode on the maintainer's host
+  (not a physical device) and are in the README/project page.
