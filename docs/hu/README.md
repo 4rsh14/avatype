@@ -170,19 +170,36 @@ platformokra vonatkozó állításokhoz felcímkézett tesztbizonyíték kell
 
 _Ez egy kezdeti/gépi fordítás; a javítására tett hozzájárulásokat szívesen fogadjuk._
 
+
 ---
 
-> **AvaType 0.2.0 status note (English; this translation is
+> **AvaType 0.5.0 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** 73 language codes across 38 model packs,
-> 36.6-46.3 MB per pack download. Desktop dictation is streaming;
-> mobile dictation is batch mode (record, then transcribe) with
-> voice-dictation keyboards, not full QWERTY keyboards. iOS keyboard
-> extensions cannot access the microphone (Apple restriction):
-> record in the app, insert from the keyboard. Recognition quality
-> is not claimed to be equal for all 73 languages; measured evidence
-> covers Persian/English synthetic speech. Without signing secrets,
-> Android artifacts are unsigned/debug, iOS is a labelled simulator
-> build only, and desktop bundles are unsigned/unnotarized. Nothing
-> is published to Google Play or the App Store. The icon is a
-> generated placeholder; there are no screenshots yet.
+> and Persian docs):** 0.5.0 is in development and **not published
+> yet**; the current published release is **v0.4.0** — download it
+> from <https://github.com/4rsh14/avatype/releases> or the project
+> page <https://4rsh14.github.io/avatype/>. What 0.5.0 adds:
+> multilingual model packs registered once for all their languages
+> (e.g. one en-fa pack serves English and Persian; 73 language
+> codes across 38 packs, 36.6-46.3 MB per pack), mixed
+> Persian/English code-switching preserved in one sentence,
+> intent-aware local formatting (casual/formal/email/notes/bullets/
+> verbatim and more, no cloud LLM), a full Android keyboard
+> (English QWERTY + Persian layout, clipboard, emoji, suggestions)
+> with voice dictation still primary, long/streaming recording
+> without the old fixed 120-second cap, and `avatype-agent`, a
+> standalone no-GUI binary exposing AvaType over MCP (stdio) and a
+> CLI for AI agents (the previous `avatype-mcp` name keeps working
+> as an alias). Desktop installs get three paths on the download
+> page: a copyable AI-agent install prompt, a verified one-line
+> installer, and direct release downloads with SHA-256 checksums.
+> Honest limits: recognition quality is not claimed equal for all
+> 73 languages (measured evidence covers Persian/English synthetic
+> speech); iOS keyboard extensions cannot access the microphone
+> (Apple restriction) and iOS ships as a labelled simulator build
+> only; Android's signed APK is self-signed and hosted on the
+> project page; macOS is ad-hoc signed/not notarized and Windows
+> is unsigned; nothing is published to Google Play or the App
+> Store; physical-device testing of 0.5.0 is still pending.
+> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> [Persian](../fa/README.md).
