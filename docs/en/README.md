@@ -14,6 +14,7 @@ The main English README lives at the repository root:
 - [Subtitle engine](subtitle-engine.md)
 - [MCP integration](mcp-integration.md)
 - [MCP tool reference](mcp-tool-reference.md)
+- [AI-agent MCP setup tutorial](../agent-integration/README.md)
 - [Model management](model-management.md)
 - [App and model updates](updates.md)
 - [Localization](localization.md)
