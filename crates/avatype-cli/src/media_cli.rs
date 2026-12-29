@@ -17,9 +17,7 @@ fn service() -> Result<Arc<AvaTypeService>, Box<dyn std::error::Error>> {
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
-    args.windows(2)
-        .find(|w| w[0] == name)
-        .map(|w| w[1].clone())
+    args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone())
 }
 
 fn has(args: &[String], name: &str) -> bool {
@@ -30,8 +28,14 @@ pub fn doctor_ffmpeg() {
     let status = MediaTools::preflight();
     println!("\nFFmpeg (optional system dependency, not bundled):");
     if status.present {
-        println!("  ffmpeg:  {}", status.ffmpeg_path.as_deref().unwrap_or("?"));
-        println!("  ffprobe: {}", status.ffprobe_path.as_deref().unwrap_or("?"));
+        println!(
+            "  ffmpeg:  {}",
+            status.ffmpeg_path.as_deref().unwrap_or("?")
+        );
+        println!(
+            "  ffprobe: {}",
+            status.ffprobe_path.as_deref().unwrap_or("?")
+        );
         println!("  version: {}", status.version.as_deref().unwrap_or("?"));
         println!(
             "  version_ok: {} (minimum {})",

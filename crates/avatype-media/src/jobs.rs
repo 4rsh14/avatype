@@ -64,7 +64,10 @@ impl JobStatus {
     pub fn is_terminal(&self) -> bool {
         matches!(
             self,
-            JobStatus::Succeeded | JobStatus::Failed | JobStatus::Cancelled | JobStatus::Interrupted
+            JobStatus::Succeeded
+                | JobStatus::Failed
+                | JobStatus::Cancelled
+                | JobStatus::Interrupted
         )
     }
 }
@@ -159,9 +162,8 @@ impl JobManager {
                 for mut job in list {
                     if matches!(job.status, JobStatus::Queued | JobStatus::Running) {
                         job.status = JobStatus::Interrupted;
-                        job.error = Some(
-                            "process restarted while job was running; retry to resume".into(),
-                        );
+                        job.error =
+                            Some("process restarted while job was running; retry to resume".into());
                         job.updated_at_ms = now_ms();
                     }
                     jobs.insert(job.id.clone(), job);
@@ -405,10 +407,14 @@ mod tests {
         let dir = tmpdir("lifecycle");
         let m = JobManager::open(dir.clone()).unwrap();
         let job = m
-            .submit(JobKind::Transcribe, serde_json::json!({"path": "x.wav"}), |ctx| {
-                ctx.report("transcribing", Some(0.5));
-                Ok(serde_json::json!({"transcript_id": "t1"}))
-            })
+            .submit(
+                JobKind::Transcribe,
+                serde_json::json!({"path": "x.wav"}),
+                |ctx| {
+                    ctx.report("transcribing", Some(0.5));
+                    Ok(serde_json::json!({"transcript_id": "t1"}))
+                },
+            )
             .unwrap();
         let done = wait_terminal(&m, &job.id);
         assert_eq!(done.status, JobStatus::Succeeded);

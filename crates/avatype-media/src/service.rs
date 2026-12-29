@@ -248,28 +248,29 @@ impl AvaTypeService {
         let service = self.clone();
         let pack_id = pack_id.to_string();
         let request = serde_json::json!({"pack_id": pack_id});
-        self.jobs.submit(JobKind::ModelInstall, request, move |ctx| {
-            let mm = service.model_manager()?;
-            let pack = mm
-                .manifest
-                .pack(&pack_id)
-                .cloned()
-                .ok_or_else(|| MediaError::NotFound(format!("unknown pack {pack_id}")))?;
-            ctx.report("downloading_model", Some(0.0));
-            let mut aggregator = ProgressAggregator::new(&pack, false);
-            let cancel = ctx.cancel_flag();
-            mm.ensure_pack(&pack, &cancel, &mut |p| {
-                let _ = aggregator.observe(&p);
-                ctx.report("downloading_model", Some(aggregator.percent() / 100.0));
-            })?;
-            ctx.report("verifying_model", None);
-            if !mm.is_installed(&pack) {
-                return Err(MediaError::ProcessFailed(format!(
-                    "pack {pack_id} downloaded but failed integrity verification"
-                )));
-            }
-            Ok(serde_json::json!({"pack_id": pack_id, "installed": true}))
-        })
+        self.jobs
+            .submit(JobKind::ModelInstall, request, move |ctx| {
+                let mm = service.model_manager()?;
+                let pack = mm
+                    .manifest
+                    .pack(&pack_id)
+                    .cloned()
+                    .ok_or_else(|| MediaError::NotFound(format!("unknown pack {pack_id}")))?;
+                ctx.report("downloading_model", Some(0.0));
+                let mut aggregator = ProgressAggregator::new(&pack, false);
+                let cancel = ctx.cancel_flag();
+                mm.ensure_pack(&pack, &cancel, &mut |p| {
+                    let _ = aggregator.observe(&p);
+                    ctx.report("downloading_model", Some(aggregator.percent() / 100.0));
+                })?;
+                ctx.report("verifying_model", None);
+                if !mm.is_installed(&pack) {
+                    return Err(MediaError::ProcessFailed(format!(
+                        "pack {pack_id} downloaded but failed integrity verification"
+                    )));
+                }
+                Ok(serde_json::json!({"pack_id": pack_id, "installed": true}))
+            })
     }
 
     /// Remove a pack's files. Files shared with another installed pack
@@ -458,7 +459,10 @@ impl AvaTypeService {
                     if !info.audio_tracks().iter().any(|t| t.index == idx) {
                         return Err(MediaError::InvalidArgument(format!(
                             "audio track {idx} not found; available: {:?}",
-                            info.audio_tracks().iter().map(|t| t.index).collect::<Vec<_>>()
+                            info.audio_tracks()
+                                .iter()
+                                .map(|t| t.index)
+                                .collect::<Vec<_>>()
                         )));
                     }
                     Some(idx)
@@ -636,10 +640,7 @@ impl AvaTypeService {
                 w.end += offset_s;
                 all_words.push(w);
             }
-            ctx.report(
-                "transcribing",
-                Some((i + 1) as f64 / total_chunks as f64),
-            );
+            ctx.report("transcribing", Some((i + 1) as f64 / total_chunks as f64));
         }
         Ok((language, all_words))
     }
@@ -740,6 +741,7 @@ impl AvaTypeService {
         )
     }
 
+    #[allow(clippy::too_many_arguments)] // service API mirrors MCP/desktop args
     pub fn edit_cue(
         &self,
         subtitle_id: &str,
@@ -814,6 +816,7 @@ impl AvaTypeService {
         Ok(out)
     }
 
+    #[allow(clippy::too_many_arguments)] // service API mirrors MCP/desktop args
     pub fn submit_translate(
         self: &Arc<Self>,
         subtitle_id: &str,
@@ -850,25 +853,26 @@ impl AvaTypeService {
             "confirm_external_translation": confirm_external,
             "terminology": terminology,
         });
-        self.jobs.submit(JobKind::Translate, request_json, move |ctx| {
-            let stored = service.get_subtitles(&subtitle_id)?;
-            let provider = service
-                .translation_provider(&request)?
-                .ok_or_else(|| MediaError::InvalidArgument("no translation provider".into()))?;
-            let out = service.translate_stored(
-                &stored,
-                provider.as_ref(),
-                &target_language,
-                &request.terminology,
-                ctx,
-            )?;
-            Ok(serde_json::json!({
-                "subtitle_id": out.id,
-                "source_subtitle_id": subtitle_id,
-                "target_language": target_language,
-                "cue_count": out.document.cues.len(),
-            }))
-        })
+        self.jobs
+            .submit(JobKind::Translate, request_json, move |ctx| {
+                let stored = service.get_subtitles(&subtitle_id)?;
+                let provider = service
+                    .translation_provider(&request)?
+                    .ok_or_else(|| MediaError::InvalidArgument("no translation provider".into()))?;
+                let out = service.translate_stored(
+                    &stored,
+                    provider.as_ref(),
+                    &target_language,
+                    &request.terminology,
+                    ctx,
+                )?;
+                Ok(serde_json::json!({
+                    "subtitle_id": out.id,
+                    "source_subtitle_id": subtitle_id,
+                    "target_language": target_language,
+                    "cue_count": out.document.cues.len(),
+                }))
+            })
     }
 
     // ---- export / mux / extract ------------------------------------------
@@ -895,11 +899,9 @@ impl AvaTypeService {
             },
         )?;
         let out = match output_path {
-            Some(p) => media::validate_output_path(
-                Path::new(p),
-                &self.config.allowed_roots,
-                overwrite,
-            )?,
+            Some(p) => {
+                media::validate_output_path(Path::new(p), &self.config.allowed_roots, overwrite)?
+            }
             None => self.config.data_dir.join("exports").join(format!(
                 "{}-export.{}",
                 new_id("subtitles"),
@@ -931,11 +933,9 @@ impl AvaTypeService {
             },
         )?;
         let out = match output_path {
-            Some(p) => media::validate_output_path(
-                Path::new(p),
-                &self.config.allowed_roots,
-                overwrite,
-            )?,
+            Some(p) => {
+                media::validate_output_path(Path::new(p), &self.config.allowed_roots, overwrite)?
+            }
             None => self.config.data_dir.join("exports").join(format!(
                 "{}.{}",
                 stored.id,
@@ -963,11 +963,9 @@ impl AvaTypeService {
             }
         };
         let out = match output_path {
-            Some(p) => media::validate_output_path(
-                Path::new(p),
-                &self.config.allowed_roots,
-                overwrite,
-            )?,
+            Some(p) => {
+                media::validate_output_path(Path::new(p), &self.config.allowed_roots, overwrite)?
+            }
             None => self
                 .config
                 .data_dir
@@ -1091,10 +1089,10 @@ impl AvaTypeService {
             JobKind::Translate => self.submit_translate(
                 request["subtitle_id"].as_str().unwrap_or_default(),
                 request["target_language"].as_str().unwrap_or_default(),
-                request["translation_provider"]
+                request["translation_provider"].as_str().unwrap_or("none"),
+                request["translation_endpoint"]
                     .as_str()
-                    .unwrap_or("none"),
-                request["translation_endpoint"].as_str().map(|s| s.to_string()),
+                    .map(|s| s.to_string()),
                 request["translation_model"].as_str().map(|s| s.to_string()),
                 request["translation_api_key_env"]
                     .as_str()

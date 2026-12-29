@@ -180,12 +180,12 @@ fn parse_provider_cues(content: &str) -> Result<TranslationResponse> {
     })?;
     let mut cues = Vec::new();
     for item in parsed {
-        let id = item["id"].as_u64().ok_or_else(|| {
-            MediaError::Translation("provider cue missing numeric id".into())
-        })?;
-        let text = item["text"].as_str().ok_or_else(|| {
-            MediaError::Translation("provider cue missing text".into())
-        })?;
+        let id = item["id"]
+            .as_u64()
+            .ok_or_else(|| MediaError::Translation("provider cue missing numeric id".into()))?;
+        let text = item["text"]
+            .as_str()
+            .ok_or_else(|| MediaError::Translation("provider cue missing text".into()))?;
         cues.push((id, text.to_string()));
     }
     Ok(TranslationResponse { cues })
@@ -197,8 +197,7 @@ pub fn validate_response(
     request: &TranslationRequest,
     response: &TranslationResponse,
 ) -> Result<()> {
-    let wanted: std::collections::HashSet<u64> =
-        request.cues.iter().map(|(id, _)| *id).collect();
+    let wanted: std::collections::HashSet<u64> = request.cues.iter().map(|(id, _)| *id).collect();
     let mut seen = std::collections::HashSet::new();
     for (id, text) in &response.cues {
         if !wanted.contains(id) {

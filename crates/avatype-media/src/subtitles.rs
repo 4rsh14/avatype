@@ -350,7 +350,10 @@ pub fn parse_timestamp(s: &str) -> Result<u64> {
                 b.push('0');
             }
             b.truncate(3);
-            (a.to_string(), b.parse::<u64>().map_err(|_| bad_ts(s.clone()))?)
+            (
+                a.to_string(),
+                b.parse::<u64>().map_err(|_| bad_ts(s.clone()))?,
+            )
         }
         None => (s.clone(), 0),
     };
@@ -401,7 +404,11 @@ fn cue_export_text(cue: &Cue, opts: &ExportOptions) -> String {
     format!("{speaker_prefix}{wrapped}")
 }
 
-pub fn export(doc: &SubtitleDocument, format: SubtitleFormat, opts: &ExportOptions) -> Result<String> {
+pub fn export(
+    doc: &SubtitleDocument,
+    format: SubtitleFormat,
+    opts: &ExportOptions,
+) -> Result<String> {
     doc.validate()?;
     Ok(match format {
         SubtitleFormat::Srt => {
@@ -485,7 +492,7 @@ fn parse_timed(content: &str, language: &str) -> Result<SubtitleDocument> {
             .ok_or_else(|| MediaError::InvalidArgument(format!("bad timing line {timing:?}")))?;
         let start_ms = parse_timestamp(a)?;
         // VTT timing may carry cue settings after the end time.
-        let end_token = b.trim().split_whitespace().next().unwrap_or("");
+        let end_token = b.split_whitespace().next().unwrap_or("");
         let end_ms = parse_timestamp(end_token)?;
         let text = text_lines.join("\n").trim().to_string();
         if text.is_empty() {
@@ -587,7 +594,10 @@ mod tests {
         assert!(vtt.contains("Hello world"));
         let json = export(&doc, SubtitleFormat::Json, &ExportOptions::default()).unwrap();
         let back = parse(&json, SubtitleFormat::Json, "fa").unwrap();
-        assert_eq!(back.cues[0].translated.as_deref(), Some("Hello world, this is a test."));
+        assert_eq!(
+            back.cues[0].translated.as_deref(),
+            Some("Hello world, this is a test.")
+        );
     }
 
     #[test]
@@ -599,8 +609,24 @@ mod tests {
             language: "en".into(),
             translated_language: None,
             cues: vec![
-                Cue { id: 1, start_ms: 0, end_ms: 2000, original: "a".into(), translated: None, speaker: None, style: None },
-                Cue { id: 2, start_ms: 1000, end_ms: 3000, original: "b".into(), translated: None, speaker: None, style: None },
+                Cue {
+                    id: 1,
+                    start_ms: 0,
+                    end_ms: 2000,
+                    original: "a".into(),
+                    translated: None,
+                    speaker: None,
+                    style: None,
+                },
+                Cue {
+                    id: 2,
+                    start_ms: 1000,
+                    end_ms: 3000,
+                    original: "b".into(),
+                    translated: None,
+                    speaker: None,
+                    style: None,
+                },
             ],
         };
         assert!(bad.validate().is_err());
@@ -608,9 +634,7 @@ mod tests {
 
     #[test]
     fn short_form_profile_breaks_earlier() {
-        let words: Vec<TimedWord> = (0..20)
-            .map(|i| w("word", i * 300, i * 300 + 250))
-            .collect();
+        let words: Vec<TimedWord> = (0..20).map(|i| w("word", i * 300, i * 300 + 250)).collect();
         let general = segment(&words, &Profile::General.config());
         let short = segment(&words, &Profile::ShortForm.config());
         assert!(short.len() >= general.len());

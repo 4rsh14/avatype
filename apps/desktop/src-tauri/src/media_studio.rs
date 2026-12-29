@@ -44,9 +44,7 @@ fn job_dto(job: &avatype_media::jobs::Job) -> JobDto {
 
 #[tauri::command]
 pub fn media_inspect(path: String) -> Result<serde_json::Value, String> {
-    let info = service()?
-        .inspect_media(&path)
-        .map_err(|e| e.to_string())?;
+    let info = service()?.inspect_media(&path).map_err(|e| e.to_string())?;
     serde_json::to_value(info).map_err(|e| e.to_string())
 }
 
@@ -176,7 +174,11 @@ pub fn media_mux_subtitles(
             &input_path,
             &subtitle_path,
             &output_path,
-            if language.is_empty() { "und" } else { &language },
+            if language.is_empty() {
+                "und"
+            } else {
+                &language
+            },
             true,
         )
         .map_err(|e| e.to_string())?;

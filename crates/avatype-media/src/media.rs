@@ -77,10 +77,7 @@ impl MediaTools {
                 let mut parts = line.split_whitespace();
                 let flags = parts.next().unwrap_or("");
                 let name = parts.next().unwrap_or("");
-                flags.contains('D')
-                    && name
-                        .split(',')
-                        .any(|n| names.contains(&n))
+                flags.contains('D') && name.split(',').any(|n| names.contains(&n))
             })
         };
         let mut out = Vec::new();
@@ -322,15 +319,23 @@ impl MediaTools {
             &AtomicBool::new(false),
         )
         .unwrap_or_default();
-        ["pcm_s16le", "mov_text", "srt", "aac", "libmp3lame", "flac", "libopus", "libvorbis"]
-            .iter()
-            .filter(|name| {
-                out.lines().any(|line| {
-                    line.split_whitespace().nth(1) == Some(name)
-                })
-            })
-            .map(|s| s.to_string())
-            .collect()
+        [
+            "pcm_s16le",
+            "mov_text",
+            "srt",
+            "aac",
+            "libmp3lame",
+            "flac",
+            "libopus",
+            "libvorbis",
+        ]
+        .iter()
+        .filter(|name| {
+            out.lines()
+                .any(|line| line.split_whitespace().nth(1) == Some(name))
+        })
+        .map(|s| s.to_string())
+        .collect()
     }
 
     pub fn require_version(&self) -> Result<()> {
@@ -375,9 +380,8 @@ pub fn validate_input_path(path: &Path, roots: &[PathBuf]) -> Result<PathBuf> {
     if path.as_os_str().is_empty() {
         return Err(MediaError::InvalidPath("empty path".into()));
     }
-    let canonical = std::fs::canonicalize(path).map_err(|e| {
-        MediaError::InvalidPath(format!("cannot open {}: {e}", path.display()))
-    })?;
+    let canonical = std::fs::canonicalize(path)
+        .map_err(|e| MediaError::InvalidPath(format!("cannot open {}: {e}", path.display())))?;
     let meta = std::fs::metadata(&canonical)?;
     if !meta.is_file() {
         return Err(MediaError::InvalidPath(format!(
@@ -403,10 +407,7 @@ pub fn validate_output_path(path: &Path, roots: &[PathBuf], overwrite: bool) -> 
     if path.as_os_str().is_empty() {
         return Err(MediaError::InvalidPath("empty output path".into()));
     }
-    if path
-        .components()
-        .any(|c| matches!(c, Component::ParentDir))
-    {
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(MediaError::InvalidPath(format!(
             "output path {} contains '..' traversal",
             path.display()
@@ -694,7 +695,9 @@ pub fn mux_subtitles(
     tools.require_encoder(sub_codec)?;
     if language.is_empty()
         || language.len() > 16
-        || !language.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || !language
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
     {
         return Err(MediaError::InvalidArgument(format!(
             "invalid subtitle language tag {language:?}"
@@ -757,8 +760,9 @@ pub fn run_capture(
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 MediaError::FfmpegMissing(format!(
-                    "{} not found; install FFmpeg or set AVATYPE_FFMPEG/AVATYPE_FFPROBE",
-                    program.display()
+                    "{} not found; AvaType does not bundle or auto-install FFmpeg. Install it yourself or set AVATYPE_FFMPEG/AVATYPE_FFPROBE:\n{}",
+                    program.display(),
+                    install_instructions_text()
                 ))
             } else {
                 MediaError::Io(e)
@@ -872,7 +876,9 @@ mod tests {
         assert!(validate_input_path(&inside, std::slice::from_ref(&dir)).is_ok());
         let outside_root = std::env::temp_dir().join("definitely-not-the-root-xyz");
         assert_eq!(
-            validate_input_path(&inside, &[outside_root]).unwrap_err().kind(),
+            validate_input_path(&inside, &[outside_root])
+                .unwrap_err()
+                .kind(),
             "path_not_allowed"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -892,12 +898,20 @@ mod tests {
         assert!(info.has_video());
     }
 
-
     #[test]
     fn ffmpeg_version_parsing() {
-        assert_eq!(parse_ffmpeg_version("ffmpeg version 6.1.1 Copyright"), Some((6, 1, 1)));
-        assert_eq!(parse_ffmpeg_version("ffmpeg version n7.1 Copyright"), Some((7, 1, 0)));
-        assert_eq!(parse_ffmpeg_version("ffmpeg version 4.4.2-0ubuntu0.22.04.1"), Some((4, 4, 2)));
+        assert_eq!(
+            parse_ffmpeg_version("ffmpeg version 6.1.1 Copyright"),
+            Some((6, 1, 1))
+        );
+        assert_eq!(
+            parse_ffmpeg_version("ffmpeg version n7.1 Copyright"),
+            Some((7, 1, 0))
+        );
+        assert_eq!(
+            parse_ffmpeg_version("ffmpeg version 4.4.2-0ubuntu0.22.04.1"),
+            Some((4, 4, 2))
+        );
         assert_eq!(parse_ffmpeg_version("not ffmpeg"), None);
         assert!((4, 4, 0) >= MIN_FFMPEG_VERSION);
         assert!((4, 2, 0) < MIN_FFMPEG_VERSION);
