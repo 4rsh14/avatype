@@ -25,16 +25,17 @@ dependencies = [
 
 [[package]]
 name = "avatype-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "avatype-core",
  "avatype-media",
+ "avatype-update",
  "serde_json",
 ]
 
 [[package]]
 name = "avatype-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "flate2",
  "native-tls",
@@ -47,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-ffi"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "avatype-core",
  "jni",
@@ -55,7 +56,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-mcp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "avatype-media",
  "rmcp",
@@ -65,11 +66,23 @@ dependencies = [
 
 [[package]]
 name = "avatype-media"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "avatype-core",
  "serde",
  "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "avatype-update"
+version = "0.4.0"
+dependencies = [
+ "avatype-core",
+ "native-tls",
+ "serde",
+ "serde_json",
+ "sha2",
  "ureq",
 ]
 

@@ -260,6 +260,16 @@ enum AvaTypeBridge {
         }
     }
 
+    /// Whether an arbitrary pack is installed, for the Models
+    /// list. Needs no selection and never throws: an unavailable
+    /// App Group or unknown pack reads as "not downloaded".
+    static func isPackInstalled(_ pack: String) -> Bool {
+        guard let dir = try? modelDir() else { return false }
+        return queue.sync {
+            avatype_model_installed_pack(dir, pack) == 1
+        }
+    }
+
     /// Cancel the in-flight download via the native cancel token
     /// (cooperative: stops between chunks/retries, partial files
     /// stay for resume, ensureModel throws code 9), or a

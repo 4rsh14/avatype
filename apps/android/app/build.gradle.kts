@@ -14,8 +14,8 @@ android {
         // edge-to-edge on Android 15 and needs insets handling
         // plus device/emulator visual verification first.
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "0.4.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -42,6 +42,8 @@ dependencies {
     // released yet; 1.18.0 is the last release for compileSdk 36.
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
+    // JVM unit tests for the pure locale/history logic only.
+    testImplementation("junit:junit:4.13.2")
 }
 
 // AGP 9 built-in Kotlin: compiler options live outside the android block.

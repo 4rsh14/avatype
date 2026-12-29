@@ -1,170 +1,55 @@
-export type UiLang = "fa" | "en";
+// Interface-language plumbing. Strings live in src/locales/{fa,en,ar}.ts
+// (stable keys, fa is the key source of truth). The interface language
+// is separate from the spoken/dictation language: a Persian interface
+// can dictate English and vice versa.
+import { ar } from "./locales/ar";
+import { en } from "./locales/en";
+import { fa, type LocaleStrings } from "./locales/fa";
 
-export const strings = {
-  fa: {
-    appName: "آواتایپ",
-    tagline: "تایپ صوتی آفلاین، فارسی و انگلیسی",
-    start: "شروع گفتن",
-    stop: "توقف",
-    cancel: "لغو",
-    listening: "در حال شنیدن…",
-    ready: "آماده",
-    modelMissing: "مدل هنوز دانلود نشده",
-    downloadModel: "دانلود مدل",
-    downloading: "در حال دانلود…",
-    cancelDownload: "لغو دانلود",
-    retryDownload: "تلاش دوبارهٔ دانلود",
-    firstRunTitle: "راه‌اندازی اولیه",
-    firstRunBody:
-      "یک پکیج مدل انتخاب کنید و دانلودش کنید. بعد از نصب، آواتایپ کاملاً آفلاین کار می‌کند؛ صدا هرگز از دستگاه خارج نمی‌شود.",
-    language: "زبان گفتار",
-    modelPack: "پکیج مدل",
-    auto: "خودکار",
-    persian: "فارسی",
-    english: "English",
-    history: "تاریخچه",
-    historyOff: "نگهداری تاریخچه خاموش است.",
-    clearHistory: "پاک کردن",
-    settings: "تنظیمات",
-    saveSettings: "ذخیرهٔ تنظیمات",
-    settingsSaved: "تنظیمات ذخیره شد.",
-    hotkey: "میان‌بر سراسری (مثل Alt+Space)",
-    pushToTalk: "فشار برای صحبت (نگه داشتن میان‌بر)",
-    insertText: "درج متن در برنامهٔ فعال",
-    clipboardFallback: "جایگزین کلیپ‌بورد اگر درج مستقیم نشد",
-    startOnLogin: "شروع هنگام ورود به سیستم",
-    keepHistory: "نگهداری تاریخچه",
-    microphone: "میکروفون",
-    defaultMicrophone: "میکروفون پیش‌فرض سیستم",
-    dictionary: "واژه‌نامه (هر خط: گفته‌شده => نوشته‌شده)",
-    selectionLocked: "هنگام ضبط نمی‌شود پکیج یا زبان را عوض کرد.",
-    hotkeyHint:
-      "میان‌بر سراسری در تنظیمات قابل تغییر است — روی ویلند، میان‌بر را در تنظیمات کامپوزیتور به دستور avatype --toggle وصل کنید (بدون باز شدن پنجره).",
-    privacy: "صدا هرگز از دستگاه خارج نمی‌شود. بدون حساب، بدون ابر، بدون ردیابی.",
-    copy: "کپی",
-    uiLanguage: "زبان برنامه",
-    copiedPressPaste: "متن کپی شد — Ctrl+V بزن",
-    insertFailed: "درج متن انجام نشد",
-    insertion: "درج متن",
-    sessionWayland: "ویلند (Wayland)",
-    sessionX11: "ایکس۱۱ (X11)",
-    sessionNative: "بومی سیستم‌عامل",
-    sessionUnknown: "نشست نامشخص",
-    methodEnigoType: "تایپ مستقیم",
-    methodClipboardWtype: "کلیپ‌بورد + چسباندن با wtype",
-    methodClipboardYdotool: "کلیپ‌بورد + چسباندن با ydotool",
-    methodClipboardOnly: "فقط کلیپ‌بورد — چسباندن با Ctrl+V",
-    methodUnavailable: "در دسترس نیست",
-    waylandInsertionHint:
-      "روی ویلند تایپ مصنوعی ممکن نیست؛ متن در کلیپ‌بورد قرار می‌گیرد و با wtype یا ydotool چسبانده می‌شود. اگر هیچ‌کدام نصب نباشد، خودت Ctrl+V بزن. نصب ابزارها: wl-clipboard و wtype",
-    packSearch: "جستجوی زبان یا پکیج…",
-    packDownloaded: "دانلود شده",
-    packSelect: "انتخاب",
-    packSelected: "انتخاب شده ✓",
-    packDownload: "دانلود",
-    packRecommended: "پیشنهاد پیش‌فرض",
-    packDescDefault:
-      "فارسی و انگلیسی در یک مدل — بهترین انتخاب برای بیشتر کاربرها؛ این دو زبان در آواتایپ درجه‌یک‌اند.",
-    packDescPersianOnly:
-      "فقط فارسی، بدون انگلیسی — اگر همیشه فقط فارسی می‌گویی. فارسی در آواتایپ درجه‌یک است.",
-    packDescSingle: "مدل تک‌زبانهٔ {name} — فقط همین زبان.",
-    packDescMulti: "یک مدل برای {n} زبان: {langs}.",
-    packDescWithEnglish: " انگلیسی هم دارد.",
-    packQualityNote:
-      "کیفیت تشخیص بین زبان‌ها فرق می‌کند؛ فارسی و انگلیسی بهترین پشتیبانی را دارند و بقیهٔ زبان‌ها ممکن است خطای بیشتری داشته باشند.",
-    packNoResults: "پکیجی با این جستجو پیدا نشد.",
-    megabytes: "مگابایت",
-    overlayRecording: "در حال ضبط…",
-    overlayTranscribing: "در حال تبدیل به متن…",
-    overlayInserted: "درج شد ✓",
-    overlayCopied: "کپی شد ✓ — Ctrl+V بزن",
-    overlayFailed: "درج متن انجام نشد",
-    overlayCancelled: "لغو شد",
-    overlayHint:
-      "هنگام ضبط، یک نشان کوچک پایین صفحه نشان داده می‌شود و فوکوس برنامهٔ فعال را نمی‌گیرد. روی ویلند جای دقیق آن را کامپوزیتور تعیین می‌کند و ممکن است بعضی کامپوزیتورها فوکوس را جابه‌جا کنند؛ اگر متن درج نشد، Ctrl+V بزن.",
-  },
-  en: {
-    appName: "AvaType",
-    tagline: "Offline voice typing, Persian and English",
-    start: "Start dictating",
-    stop: "Stop",
-    cancel: "Cancel",
-    listening: "Listening…",
-    ready: "Ready",
-    modelMissing: "Model not downloaded yet",
-    downloadModel: "Download model",
-    downloading: "Downloading…",
-    cancelDownload: "Cancel download",
-    retryDownload: "Retry download",
-    firstRunTitle: "First-run setup",
-    firstRunBody:
-      "Choose a model pack and download it. After install, AvaType works fully offline; audio never leaves your device.",
-    language: "Dictation language",
-    modelPack: "Model pack",
-    auto: "Auto",
-    persian: "فارسی",
-    english: "English",
-    history: "History",
-    historyOff: "History keeping is off.",
-    clearHistory: "Clear",
-    settings: "Settings",
-    saveSettings: "Save settings",
-    settingsSaved: "Settings saved.",
-    hotkey: "Global shortcut (e.g. Alt+Space)",
-    pushToTalk: "Push to talk (hold the shortcut)",
-    insertText: "Insert text into the focused app",
-    clipboardFallback: "Clipboard fallback if direct insertion fails",
-    startOnLogin: "Start on login",
-    keepHistory: "Keep history",
-    microphone: "Microphone",
-    defaultMicrophone: "System default microphone",
-    dictionary: "Dictionary (one per line: spoken => written)",
-    selectionLocked: "Pack and language cannot change while recording.",
-    hotkeyHint:
-      "The global shortcut is configurable in Settings — on Wayland, bind a compositor shortcut to `avatype --toggle` instead (it does not raise the window).",
-    privacy: "Audio never leaves your device. No account, no cloud, no tracking.",
-    copy: "Copy",
-    uiLanguage: "Interface language",
-    copiedPressPaste: "Copied — press Ctrl+V",
-    insertFailed: "Text insertion failed",
-    insertion: "Text insertion",
-    sessionWayland: "Wayland",
-    sessionX11: "X11",
-    sessionNative: "Native",
-    sessionUnknown: "Unknown session",
-    methodEnigoType: "direct typing",
-    methodClipboardWtype: "clipboard + paste via wtype",
-    methodClipboardYdotool: "clipboard + paste via ydotool",
-    methodClipboardOnly: "clipboard only — paste with Ctrl+V",
-    methodUnavailable: "unavailable",
-    waylandInsertionHint:
-      "Synthetic typing is not possible on Wayland; text goes to the clipboard and is pasted with wtype or ydotool. If neither is installed, press Ctrl+V yourself. Tools: wl-clipboard and wtype.",
-    packSearch: "Search language or pack…",
-    packDownloaded: "Downloaded",
-    packSelect: "Select",
-    packSelected: "Selected ✓",
-    packDownload: "Download",
-    packRecommended: "Recommended default",
-    packDescDefault:
-      "Persian + English in one model — the best choice for most people; these two languages are first-class in AvaType.",
-    packDescPersianOnly:
-      "Persian only, no English — if you always dictate in Persian. Persian is first-class in AvaType.",
-    packDescSingle: "Single-language {name} model — just this language.",
-    packDescMulti: "One model covering {n} languages: {langs}.",
-    packDescWithEnglish: " English included.",
-    packQualityNote:
-      "Recognition quality varies by language; Persian and English have the best support, other languages may have more errors.",
-    packNoResults: "No pack matches this search.",
-    megabytes: "MB",
-    overlayRecording: "Recording…",
-    overlayTranscribing: "Transcribing…",
-    overlayInserted: "Inserted ✓",
-    overlayCopied: "Copied ✓ — press Ctrl+V",
-    overlayFailed: "Text insertion failed",
-    overlayCancelled: "Cancelled",
-    overlayHint:
-      "While recording, a small pill appears at the bottom of the screen without taking focus from the active app. On Wayland the compositor decides its exact position and some compositors may still move focus; if the text was not inserted, press Ctrl+V.",
-  },
-} as const;
+export type UiLang = "fa" | "en" | "ar";
+export type UiLangPref = UiLang | "auto";
+export type Strings = LocaleStrings;
 
-export type Strings = (typeof strings)["fa"];
+export const strings: Record<UiLang, LocaleStrings> = { fa, en, ar };
+
+export function isUiLang(value: string | null | undefined): value is UiLang {
+  return value === "fa" || value === "en" || value === "ar";
+}
+
+export function isRtlLang(lang: UiLang): boolean {
+  return lang === "fa" || lang === "ar";
+}
+
+/** Automatic interface-language detection from the platform locale
+ *  (navigator.languages in the webview). Persian/Arabic systems get
+ *  their language; anything else falls back to English. */
+export function detectUiLang(
+  locales: readonly string[] = typeof navigator !== "undefined"
+    ? navigator.languages?.length
+      ? navigator.languages
+      : [navigator.language]
+    : [],
+): UiLang {
+  for (const locale of locales) {
+    const base = locale.toLowerCase().split("-")[0];
+    if (isUiLang(base)) return base;
+  }
+  return "en";
+}
+
+export function resolveUiLang(pref: UiLangPref): UiLang {
+  return pref === "auto" ? detectUiLang() : pref;
+}
+
+/** Apply lang/dir to the document (RTL for fa/ar, LTR for en). */
+export function applyDocumentLang(lang: UiLang): void {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = isRtlLang(lang) ? "rtl" : "ltr";
+}
+
+/** Fill {name}-style placeholders in a locale string. */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in values ? String(values[key]) : match,
+  );
+}

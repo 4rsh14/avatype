@@ -1,10 +1,11 @@
-# Platform support (0.3.0)
+# Platform support (0.3.0 media/MCP, 0.4.0 redesign/updates)
 
-What 0.3.0 supports where, with evidence labels: **compiled /
+What AvaType supports where, with evidence labels: **compiled /
 unit / integration / emulator / physical**. A feature is only
 "supported" at the level actually evidenced. General platform notes
 and dictation limits remain in [platforms.md](platforms.md); this
-page covers the 0.3.0 media/subtitle/MCP scope.
+page covers the 0.3.0 media/subtitle/MCP scope and the 0.4.0
+redesign/update scope below.
 
 ## Scope by platform
 
@@ -73,3 +74,20 @@ particular build surface as FFmpeg errors, not silent failures.
   exercised against multiple real MCP clients.
 - Anything not listed here or in release notes at a stated level
   should be assumed untested, not working.
+
+## 0.4.0 scope by platform
+
+| Capability | Linux | Windows | macOS | Android | iOS |
+|---|---|---|---|---|---|
+| Voice Studio redesign + onboarding | yes | yes | yes | yes (native) | yes (native) |
+| Floating Mini Studio | yes | yes | yes | no | no |
+| Interface fa/en/ar | yes | yes | yes | yes | yes |
+| Manual update check (configured metadata URL) | yes (desktop + CLI) | yes (desktop + CLI) | yes (desktop + CLI) | no (logic only) | no (logic only) |
+| Automatic update checks / in-app install | **no** | **no** | **no** | **no** | **no** |
+
+Evidence: desktop compiled + unit (shell tests run in CI);
+Android phase compile/JVM tests with Gradle in CI; iOS strings/
+syntax with simulator compile in CI, never launched. No emulator
+or physical evidence for 0.4.0 yet. Mini Studio placement and
+always-on-top on Wayland are compositor decisions. See
+[engineering-report-0.4.0.md](engineering-report-0.4.0.md).

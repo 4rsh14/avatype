@@ -66,6 +66,19 @@ default, per the offline-first rule:
   order, count) is never modified by a provider; a provider that
   returns a different cue count is rejected.
 
+- Whether an endpoint counts as external is decided by exact URL
+  host comparison (`localhost`, 127.0.0.0/8, `::1` are local;
+  anything else, including `localhost.<domain>`, is external).
+  External endpoints need explicit per-job confirmation before any
+  subtitle text is sent, and credentials in the endpoint URL are
+  rejected.
+- In the desktop Media Studio you enter the endpoint and model and
+  tick the per-job confirmation. The API key itself is never typed
+  into or stored by AvaType: you name the environment variable
+  holding it, and the app must have been launched with that
+  variable set. Only the endpoint, model and variable name are
+  remembered.
+
 With no provider configured, every other step works fully offline.
 
 ## Jobs

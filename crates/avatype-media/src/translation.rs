@@ -79,13 +79,115 @@ pub struct OpenAiCompatibleProvider {
     pub api_key_env: Option<String>,
 }
 
+/// Parsed endpoint authority: scheme + host, nothing else trusted.
+/// Hand-rolled (no `url` dependency) but strict: the host is taken
+/// from the authority component only, so `localhost` appearing in a
+/// subdomain, path, query or userinfo never counts as loopback.
+struct EndpointAuthority {
+    scheme: String,
+    host: String,
+    has_userinfo: bool,
+}
+
+fn parse_endpoint_authority(endpoint: &str) -> Option<EndpointAuthority> {
+    let (scheme, rest) = endpoint.trim().split_once("://")?;
+    if scheme.is_empty()
+        || !scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+    {
+        return None;
+    }
+    // Authority ends at the first path/query/fragment delimiter.
+    let authority = rest
+        .split(['/', '?', '#'])
+        .next()
+        .filter(|a| !a.is_empty())?;
+    // Userinfo, if present, is everything before the LAST '@'
+    // (RFC 3986); the host is what follows it.
+    let (has_userinfo, host_port) = match authority.rsplit_once('@') {
+        Some((_, after)) => (true, after),
+        None => (false, authority),
+    };
+    let host = if let Some(bracketed) = host_port.strip_prefix('[') {
+        // IPv6 literal: [::1] or [::1]:port. Zone ids are rejected
+        // by the Ipv6Addr parse in host_is_loopback.
+        let (addr, tail) = bracketed.split_once(']')?;
+        if !tail.is_empty() {
+            let port = tail.strip_prefix(':')?;
+            if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+        }
+        addr.to_string()
+    } else {
+        let (host, port) = match host_port.split_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (host_port, None),
+        };
+        if let Some(port) = port {
+            if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+        }
+        if host.is_empty()
+            || host
+                .bytes()
+                .any(|b| b.is_ascii_whitespace() || matches!(b, b'%' | b'\\'))
+        {
+            return None;
+        }
+        host.to_string()
+    };
+    Some(EndpointAuthority {
+        scheme: scheme.to_ascii_lowercase(),
+        host,
+        has_userinfo,
+    })
+}
+
+/// True only for an exact loopback host: `localhost` (optional
+/// trailing dot, any case), an IPv4 address in 127.0.0.0/8, or the
+/// IPv6 loopback `::1`. Non-canonical numeric forms (`2130706433`,
+/// `0x7f000001`, `127.1`) deliberately do NOT count: they are
+/// treated as external, the safe direction for consent checks.
+fn host_is_loopback(host: &str) -> bool {
+    let host = host.trim_end_matches('.');
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        return ip.is_loopback();
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        return ip.is_loopback();
+    }
+    false
+}
+
+fn endpoint_is_loopback(endpoint: &str) -> bool {
+    parse_endpoint_authority(endpoint)
+        .map(|a| host_is_loopback(&a.host))
+        .unwrap_or(false)
+}
+
 impl OpenAiCompatibleProvider {
     pub fn new(endpoint: &str, model: &str, api_key_env: Option<String>) -> Result<Self> {
         let endpoint = endpoint.trim().trim_end_matches('/').to_string();
-        let loopback = endpoint.starts_with("http://127.0.0.1")
-            || endpoint.starts_with("http://localhost")
-            || endpoint.starts_with("http://[::1]");
-        if !endpoint.starts_with("https://") && !loopback {
+        let authority = parse_endpoint_authority(&endpoint).ok_or_else(|| {
+            MediaError::InvalidArgument(
+                "translation endpoint is not a valid http(s) URL with a host".into(),
+            )
+        })?;
+        if authority.has_userinfo {
+            return Err(MediaError::InvalidArgument(
+                "translation endpoint must not contain userinfo/credentials in the URL; \
+                 pass the API key via the named environment variable instead"
+                    .into(),
+            ));
+        }
+        let loopback = host_is_loopback(&authority.host);
+        if authority.scheme != "https" && !(authority.scheme == "http" && loopback) {
             return Err(MediaError::InvalidArgument(
                 "translation endpoint must be https:// (http only for loopback local servers)"
                     .into(),
@@ -109,9 +211,12 @@ impl TranslationProvider for OpenAiCompatibleProvider {
         "openai_compatible"
     }
     fn is_external(&self) -> bool {
-        !(self.endpoint.contains("127.0.0.1")
-            || self.endpoint.contains("localhost")
-            || self.endpoint.contains("[::1]"))
+        // Exact host comparison on the parsed authority — never a
+        // substring search. An unparseable endpoint counts as
+        // external (consent required), the safe direction. This
+        // must hold even for a provider built via the pub fields
+        // without going through `new`.
+        !endpoint_is_loopback(&self.endpoint)
     }
     fn translate_batch(&self, request: &TranslationRequest) -> Result<TranslationResponse> {
         let items: Vec<serde_json::Value> = request
@@ -418,5 +523,71 @@ mod tests {
         assert!(OpenAiCompatibleProvider::new("http://example.com/v1", "m", None).is_err());
         assert!(OpenAiCompatibleProvider::new("http://127.0.0.1:11434/v1", "m", None).is_ok());
         assert!(OpenAiCompatibleProvider::new("https://api.example.com/v1", "m", None).is_ok());
+        // Prefix tricks must not turn a remote host into "loopback".
+        assert!(
+            OpenAiCompatibleProvider::new("http://localhost.attacker.example/v1", "m", None)
+                .is_err()
+        );
+        assert!(
+            OpenAiCompatibleProvider::new("http://127.0.0.1.attacker.example/v1", "m", None)
+                .is_err()
+        );
+        assert!(OpenAiCompatibleProvider::new("http://[::1]:11434/v1", "m", None).is_ok());
+        assert!(OpenAiCompatibleProvider::new("http://LOCALHOST:11434/v1", "m", None).is_ok());
+        // Credentials in the URL are refused outright.
+        assert!(
+            OpenAiCompatibleProvider::new("https://user:pass@api.example.com/v1", "m", None)
+                .is_err()
+        );
+        assert!(OpenAiCompatibleProvider::new("not a url", "m", None).is_err());
+    }
+
+    #[test]
+    fn is_external_uses_exact_host_not_substring() {
+        let external = [
+            // Codex regression: localhost as a subdomain label.
+            "https://localhost.attacker.example/v1",
+            "https://127.0.0.1.attacker.example/v1",
+            // localhost only in path/query.
+            "https://attacker.example/localhost",
+            "https://attacker.example/?next=localhost",
+            // Userinfo tricks: real host is after the last '@'.
+            "https://localhost@attacker.example/v1",
+            "https://127.0.0.1@attacker.example/v1",
+            // Lookalike / non-canonical numeric forms.
+            "https://localhostx.example/v1",
+            "https://2130706433/v1",
+            "https://0x7f000001/v1",
+            "https://127.1/v1",
+            "https://[::2]/v1",
+            "https://api.example.com/v1",
+            // Unparseable counts as external (safe direction).
+            "localhost",
+            "",
+        ];
+        for endpoint in external {
+            // Built via pub fields on purpose: is_external must be
+            // safe even when `new` validation was bypassed.
+            let p = OpenAiCompatibleProvider {
+                endpoint: endpoint.into(),
+                model: "m".into(),
+                api_key_env: None,
+            };
+            assert!(p.is_external(), "{endpoint} must be external");
+        }
+        let local = [
+            "http://localhost:11434/v1",
+            "http://LOCALHOST/v1",
+            "http://localhost./v1",
+            "http://127.0.0.1:11434/v1",
+            "http://127.5.0.9/v1", // whole 127/8 is loopback
+            "http://[::1]:11434/v1",
+            "http://[0:0:0:0:0:0:0:1]/v1",
+            "https://localhost:8443/v1",
+        ];
+        for endpoint in local {
+            let p = OpenAiCompatibleProvider::new(endpoint, "m", None).unwrap();
+            assert!(!p.is_external(), "{endpoint} must be local");
+        }
     }
 }

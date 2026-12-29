@@ -78,7 +78,7 @@ def main(argv):
     check("Cargo.toml [workspace.package] version", workspace_version, expected)
 
     # Workspace member crates must inherit the workspace version.
-    for crate in ("avatype-core", "avatype-cli", "avatype-ffi", "avatype-media", "avatype-mcp"):
+    for crate in ("avatype-core", "avatype-cli", "avatype-ffi", "avatype-media", "avatype-mcp", "avatype-update"):
         rel = f"crates/{crate}/Cargo.toml"
         found = toml_package_version(read(rel))
         if found == "workspace":
@@ -148,9 +148,9 @@ def main(argv):
     # above). Required per lockfile: a missing entry is an error, not
     # a silent skip (a renamed crate would otherwise drop coverage).
     required_lock_packages = {
-        "Cargo.lock": ("avatype-core", "avatype-cli", "avatype-ffi", "avatype-media", "avatype-mcp"),
+        "Cargo.lock": ("avatype-core", "avatype-cli", "avatype-ffi", "avatype-media", "avatype-mcp", "avatype-update"),
         "apps/desktop/src-tauri/Cargo.lock": ("avatype-core", "avatype-media",
-                                              "avatype-desktop"),
+                                              "avatype-update", "avatype-desktop"),
     }
     for rel, names in required_lock_packages.items():
         text = read(rel)

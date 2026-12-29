@@ -1,14 +1,14 @@
 /* Recording overlay pill. Separate vite entry from the main window,
-   so theme tokens are duplicated from styles.css — keep in sync.
-   The window itself is transparent; only the pill paints. */
+   so the 0.4.0 dark tokens are duplicated from styles.css — keep in
+   sync. The window itself is transparent; only the pill paints. */
 :root {
   color-scheme: dark;
-  --panel: #151a21;
-  --border: #303947;
-  --text: #ecf1f7;
-  --muted: #9db0c4;
-  --accent: #42ddf4;
-  --recording: #ff5c7a;
+  --panel: #191a24;
+  --border: #2e3042;
+  --text: #f2f1f8;
+  --muted: #b3b0c4;
+  --accent: #a78bfa;
+  --recording: #5eead4;
   font-family: Vazirmatn, system-ui, "Segoe UI", Tahoma, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -50,12 +50,12 @@ body { margin: 0; background: transparent; overflow: hidden; color: var(--text);
 .pill.inserted .dot, .pill.copied .dot { background: var(--accent); }
 .pill.failed .dot { background: var(--recording); }
 @keyframes pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(255, 92, 122, .45); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(94, 234, 212, .45); }
   50% { opacity: .55; box-shadow: 0 0 0 6px rgba(255, 92, 122, 0); }
 }
 .pill.transcribing .dot { animation-name: pulse-accent; }
 @keyframes pulse-accent {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(66, 221, 244, .45); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(167, 139, 250, .45); }
   50% { opacity: .55; box-shadow: 0 0 0 6px rgba(66, 221, 244, 0); }
 }
 .bars {
@@ -65,6 +65,7 @@ body { margin: 0; background: transparent; overflow: hidden; color: var(--text);
   height: 22px;
   flex-shrink: 0;
 }
+.pill.recording .bars .bar { background: var(--recording); }
 .bars .bar {
   width: 3px;
   height: 4px;
@@ -91,5 +92,6 @@ body { margin: 0; background: transparent; overflow: hidden; color: var(--text);
   .pill { animation: none; }
   .dot { animation: none !important; }
   .bars.busy .bar { animation: none; height: 10px; }
-  .bars .bar { transition: none; }
+  .pill.recording .bars .bar { background: var(--recording); }
+.bars .bar { transition: none; }
 }

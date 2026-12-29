@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "AvaType main window: core IPC + event listen only. No shell, filesystem, HTTP or global-shortcut JS permissions; the shortcut is registered from Rust.",
+  "description": "AvaType main + mini windows: core IPC + event listen only. No shell, filesystem, HTTP or global-shortcut JS permissions; the shortcut is registered from Rust. The mini window gets the same minimal set so it can listen to mini-pin/mini-visibility events; it still polls get_mini_state for elapsed/level sampling (see MiniStudio.tsx).",
   "windows": [
-    "main"
+    "main",
+    "mini"
   ],
   "permissions": [
     "core:default",

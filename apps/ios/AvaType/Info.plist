@@ -4,6 +4,15 @@
 <dict>
     <key>CFBundleDisplayName</key>
     <string>آواتایپ</string>
+    <!-- Interface localizations; English first so an unsupported
+         system language falls back to English (see
+         InterfaceLanguage.currentResolution). -->
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>fa</string>
+        <string>ar</string>
+    </array>
     <key>NSMicrophoneUsageDescription</key>
     <string>آواتایپ برای تایپ صوتی آفلاین به میکروفون نیاز دارد. صدا هرگز از گوشی خارج نمی‌شود.</string>
     <key>CFBundleURLTypes</key>
