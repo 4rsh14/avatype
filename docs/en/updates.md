@@ -266,15 +266,20 @@ and `avatype-core` without the TinyASR engine feature). It adds
 **no new transitive dependency tree**; a signature-crypto crate
 (e.g. Ed25519) was deliberately not added while verification is
 delegated to Tauri/Android/OS mechanisms. The crate is a library:
-it adds weight only to binaries that link it (CLI today; shells
-when they wire the UI), never to the voice-typing core path.
+it adds weight only to binaries that link it (CLI and the desktop
+shell's manual check today; mobile shells do not link it), never
+to the voice-typing core path.
 
 ## Limitations / deferred
 
-- Desktop in-app install is not wired (no updater plugin/public
-  key yet) and no install flow is verified end-to-end until the
-  signing checklist above is done and tested with a real signed
-  release on each platform. Label: unit-tested logic,
+- Desktop manual check is wired (Settings → Updates →
+  `check_for_updates`, metadata URL from Settings or
+  `AVATYPE_UPDATE_METADATA_URL`; no URL = no network request),
+  but desktop in-app install is not wired (no updater plugin/
+  public key yet), automatic checks are not scheduled, and no
+  install flow is verified end-to-end until the signing checklist
+  above is done and tested with a real signed release on each
+  platform. Label: unit-tested logic + wired manual check,
   architecture-only install.
 - No built-in signature verification crypto; unverified status is
   explicit and blocks automatic handoff by default.

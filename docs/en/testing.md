@@ -1,6 +1,6 @@
-# Testing (0.3.0)
+# Testing (0.3.0 media/MCP, 0.4.0 redesign/updates)
 
-How 0.3.0 media, subtitle and MCP work is tested, and how evidence
+How media, subtitle, MCP, redesign and update work is tested, and how evidence
 is labelled. Project rule, unchanged: never claim a platform or
 feature works without test evidence labelled **compiled / unit /
 integration / emulator / physical**. No fabricated numbers:
@@ -68,3 +68,27 @@ that produced them.
   multiple real clients.
 - Long-form media (multi-hour files) performance is not benchmarked
   in 0.3.0; no numbers are claimed for it.
+
+## 0.4.0 additions
+
+- **Update logic** (`crates/avatype-update`, 35 unit tests):
+  metadata validation/evaluation, rollout bucketing, withdrawn/
+  rollback, preferences/no-nag logic, resumable verified download,
+  handoff plans, model-update consent/cleanup, path guards. The
+  desktop `check_for_updates` mapping (not-configured honesty,
+  never-verified signature) has 4 shell unit tests; the CLI
+  `update-check` was run against a fixture metadata file in
+  integration. No live HTTPS endpoint, download or install flow is
+  integration-tested yet.
+- **Localization parity**: desktop locale keys are type-checked
+  (fa source of truth); Android/iOS string tables are gated by
+  `check-strings.py` scripts, wired into CI in integration.
+- **Redesign shells**: frontend typecheck+build and demo-mode
+  rendering; Android kotlinc/aapt2 + 10 JVM unit tests (phase
+  evidence, Gradle is CI-only); iOS syntax parse + strings parity
+  (simulator compile is CI-only, never launched). No emulator,
+  simulator-run or physical evidence exists for 0.4.0 yet.
+- **Accessibility/i18n QA** is code inspection only so far; the
+  findings and flagged risks live in `TESTING_MATRIX.md`.
+- Full gate results with exact counts:
+  [engineering-report-0.4.0.md](engineering-report-0.4.0.md).

@@ -72,3 +72,25 @@ typing and Android/iOS carry no media/MCP/FFmpeg weight. FFmpeg is
 detected/probed, never bundled or auto-installed; WAV transcription
 works without it. See media-processing.md, mcp-integration.md and
 dependency-diet.md.
+
+## 0.4.0 identity, shells and update layer
+
+Identity and design tokens live in `brand/` (voiceprint logo,
+`tokens.json`/`tokens.css`); shells consume the tokens, dark by
+default. Desktop gained a second window (floating Mini Studio,
+label `mini`, same minimal event-listen capability as `main`;
+snapshot polling retained for elapsed/level sampling) and
+fa/en/ar locale files with frontend-only prefs — backend settings
+storage is untouched, so existing installs migrate as-is. Android
+and iOS shells were redesigned natively over the same FFI, with
+the same interface-language resolution order everywhere
+([localization.md](localization.md)).
+
+`crates/avatype-update` is a separate opt-in layer (metadata,
+preferences, manager, model updates) linked by the CLI and the
+desktop shell's manual `check_for_updates` command only. The
+voice-typing core path and mobile shells carry no update weight,
+checks make no network request without a configured metadata
+URL, and nothing downloads or installs from a check. See
+[updates.md](updates.md) and
+[engineering-report-0.4.0.md](engineering-report-0.4.0.md).
