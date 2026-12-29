@@ -119,6 +119,12 @@ struct Inner {
 pub struct JobManager {
     path: PathBuf,
     inner: Mutex<Inner>,
+    /// Serializes mutation+persist and reads that must observe the
+    /// persisted state. Without it, concurrent progress/terminal
+    /// updates could rename an older snapshot over a newer one, and a
+    /// reader could observe `Succeeded` in memory before `jobs.json`
+    /// contained it (a reopened manager then marked it interrupted).
+    persist_lock: Mutex<()>,
 }
 
 pub struct JobContext {
@@ -176,12 +182,19 @@ impl JobManager {
                 jobs,
                 cancels: HashMap::new(),
             }),
+            persist_lock: Mutex::new(()),
         });
         manager.persist();
         Ok(manager)
     }
 
     fn persist(&self) {
+        let _guard = self.persist_lock.lock().unwrap_or_else(|e| e.into_inner());
+        self.persist_locked();
+    }
+
+    /// Caller must hold `persist_lock`.
+    fn persist_locked(&self) {
         let list: Vec<Job> = {
             let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             let mut v: Vec<Job> = inner.jobs.values().cloned().collect();
@@ -189,14 +202,22 @@ impl JobManager {
             v
         };
         if let Ok(raw) = serde_json::to_string_pretty(&list) {
-            let tmp = self.path.with_extension("json.tmp");
-            if std::fs::write(&tmp, raw).is_ok() {
-                let _ = std::fs::rename(&tmp, &self.path);
+            // Unique temp name: two managers/processes over the same
+            // directory must not write through one shared temp file.
+            let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+            let tmp = PathBuf::from(format!(
+                "{}.tmp-{}-{n}",
+                self.path.display(),
+                std::process::id()
+            ));
+            if std::fs::write(&tmp, raw).is_ok() && std::fs::rename(&tmp, &self.path).is_err() {
+                let _ = std::fs::remove_file(&tmp);
             }
         }
     }
 
     fn update(&self, id: &str, f: impl FnOnce(&mut Job)) {
+        let _guard = self.persist_lock.lock().unwrap_or_else(|e| e.into_inner());
         {
             let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(job) = inner.jobs.get_mut(id) {
@@ -204,10 +225,13 @@ impl JobManager {
                 job.updated_at_ms = now_ms();
             }
         }
-        self.persist();
+        self.persist_locked();
     }
 
     pub fn get(&self, id: &str) -> Result<Job> {
+        // Wait out any in-flight update so an observed terminal state
+        // is already the persisted state.
+        let _guard = self.persist_lock.lock().unwrap_or_else(|e| e.into_inner());
         self.inner
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -218,6 +242,7 @@ impl JobManager {
     }
 
     pub fn list(&self) -> Vec<Job> {
+        let _guard = self.persist_lock.lock().unwrap_or_else(|e| e.into_inner());
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let mut v: Vec<Job> = inner.jobs.values().cloned().collect();
         v.sort_by_key(|j| std::cmp::Reverse(j.created_at_ms));
@@ -240,6 +265,7 @@ impl JobManager {
             result: None,
             attempts: 0,
         };
+        let _guard = self.persist_lock.lock().unwrap_or_else(|e| e.into_inner());
         {
             let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             inner
@@ -247,7 +273,7 @@ impl JobManager {
                 .insert(job.id.clone(), Arc::new(AtomicBool::new(false)));
             inner.jobs.insert(job.id.clone(), job.clone());
         }
-        self.persist();
+        self.persist_locked();
         job
     }
 
