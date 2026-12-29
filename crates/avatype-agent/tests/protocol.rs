@@ -89,7 +89,7 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         .iter()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 24, "tools: {names:?}");
+    assert_eq!(names.len(), 27, "tools: {names:?}");
     for expected in [
         "transcribe_media",
         "create_subtitles",
@@ -99,6 +99,9 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         "get_job_status",
         "cancel_job",
         "retry_job",
+        "format_text",
+        "detect_intent",
+        "language_availability",
     ] {
         assert!(names.contains(&expected), "missing tool {expected}");
     }
@@ -129,6 +132,40 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         serde_json::json!({"name": "list_supported_languages", "arguments": {}}),
     );
     assert_ne!(langs["result"]["isError"], true, "languages: {langs}");
+
+    // 0.5.0 core tools: verbatim is byte-identical, intent
+    // detection and registry availability answer read-only.
+    let raw = "سلام API  test\nline two";
+    let verbatim = client.request(
+        "tools/call",
+        serde_json::json!({"name": "format_text", "arguments": {"text": raw, "intent": "verbatim"}}),
+    );
+    assert_ne!(verbatim["result"]["isError"], true, "format_text: {verbatim}");
+    let verbatim_text = verbatim["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        verbatim_text.contains("سلام API  test"),
+        "verbatim must be byte-identical: {verbatim_text}"
+    );
+    let detected = client.request(
+        "tools/call",
+        serde_json::json!({"name": "detect_intent", "arguments": {"text": "hello world"}}),
+    );
+    assert_ne!(detected["result"]["isError"], true, "detect_intent: {detected}");
+    let avail = client.request(
+        "tools/call",
+        serde_json::json!({"name": "language_availability", "arguments": {"language": "fa"}}),
+    );
+    assert_ne!(avail["result"]["isError"], true, "availability: {avail}");
+    let avail_text = avail["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        avail_text.contains("en-fa"),
+        "fa must be covered by en-fa pack: {avail_text}"
+    );
+    let bad_intent = client.request(
+        "tools/call",
+        serde_json::json!({"name": "format_text", "arguments": {"text": "x", "intent": "poem"}}),
+    );
+    assert_eq!(bad_intent["result"]["isError"], true);
 
     // Destructive tool without confirm must be refused.
     let refused = client.request(

@@ -27,6 +27,7 @@ dependencies = [
 name = "avatype-agent"
 version = "0.5.0"
 dependencies = [
+ "avatype-core",
  "avatype-media",
  "rmcp",
  "serde_json",

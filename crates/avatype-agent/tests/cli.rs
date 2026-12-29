@@ -206,3 +206,50 @@ fn config_file_and_flag_precedence() {
     assert_eq!(malformed.status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&data);
 }
+
+#[test]
+fn format_and_registry_commands() {
+    let data = data_dir("format");
+    let agent = env!("CARGO_BIN_EXE_avatype-agent");
+
+    // Verbatim is byte-identical (human mode prints text only).
+    let raw = "سلام API  test";
+    let verbatim = run(agent, &["format", "--intent", "verbatim", raw], &data);
+    assert!(verbatim.status.success(), "stderr: {}", stderr(&verbatim));
+    assert_eq!(stdout(&verbatim).trim_end_matches('\n'), raw);
+
+    // JSON envelope carries intent/detected/note.
+    let bullets = run(
+        agent,
+        &["--json", "format", "--intent", "bullets", "one. two."],
+        &data,
+    );
+    assert!(bullets.status.success(), "stderr: {}", stderr(&bullets));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&bullets)).unwrap();
+    assert_eq!(v["command"], "format");
+    assert_eq!(v["data"]["intent"], "bullets");
+    assert_eq!(v["data"]["detected"], false);
+
+    // Unknown intent is a usage error.
+    let bad = run(agent, &["format", "--intent", "poem", "x"], &data);
+    assert_eq!(bad.status.code(), Some(2));
+
+    // Registry: 38 packs, fa covered by en-fa.
+    let registry = run(agent, &["--json", "registry"], &data);
+    assert!(registry.status.success(), "stderr: {}", stderr(&registry));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&registry)).unwrap();
+    assert_eq!(v["data"]["packs"].as_array().unwrap().len(), 38);
+    let fa = run(agent, &["--json", "registry", "--language", "fa"], &data);
+    assert!(fa.status.success(), "stderr: {}", stderr(&fa));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&fa)).unwrap();
+    assert_eq!(v["data"]["code"], "fa");
+    assert!(
+        v["data"]["covering_packs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p == "en-fa"),
+        "fa covering packs: {v}"
+    );
+    let _ = std::fs::remove_dir_all(&data);
+}

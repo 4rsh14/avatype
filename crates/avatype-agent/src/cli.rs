@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use avatype_core::format::{format_text, FormatProfile, Intent};
 use avatype_media::error::MediaError;
 use avatype_media::jobs::JobStatus;
 use avatype_media::service::{job_to_json, wait_for_job, PipelineRequest};
@@ -67,6 +68,13 @@ COMMANDS:
       [--profile general|movie|education|short_form] [--subtitles] [--no-wait]
   inspect <file>           Media format/duration/streams (needs system FFmpeg)
   languages                List supported languages and model packs
+  format [--intent <i>] [--stdin | <text...>]
+                           Intent-aware local formatting (no LLM);
+                           intents: casual|formal|email|technical_report|
+                           notes|bullets|numbered_list|summary|verbatim|prose
+                           (default: detect; verbatim is byte-identical)
+  registry [--language <code>]
+                           Multilingual pack registry / language availability
   models list              List model packs with install status
   models status <pack>     Per-file integrity status of one pack
   models download <pack>   Download a pack (pinned manifest, SHA-256 verified)
@@ -297,6 +305,8 @@ fn run_inner(mode: Mode, args: &[String]) -> AgentResult<i32> {
         Some("transcribe") => cmd_transcribe(mode, &parsed),
         Some("inspect") => cmd_inspect(mode, &parsed),
         Some("languages") => cmd_languages(mode, &parsed),
+        Some("format") => cmd_format(&parsed),
+        Some("registry") => cmd_registry(mode, &parsed),
         Some("models") => cmd_models(mode, &parsed),
         Some("status") | Some("doctor") => cmd_status(mode, &parsed),
         Some("config") => cmd_config(mode, &parsed),
@@ -415,6 +425,127 @@ fn cmd_inspect(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
     Output {
         json: parsed.json,
         command: "inspect",
+    }
+    .emit(data, human);
+    Ok(0)
+}
+
+fn cmd_format(parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    reject_unknown_flags(args, &["--intent", "--stdin"])?;
+    if has_flag(args, "--intent") && flag_value(args, "--intent").is_none() {
+        return Err(usage_err("--intent needs a value"));
+    }
+    let mut profile = FormatProfile::default();
+    if let Some(intent) = flag_value(args, "--intent") {
+        profile.intent = Some(Intent::parse(intent).ok_or_else(|| {
+            usage_err(format!(
+                "unknown intent {intent:?}; expected one of {}",
+                Intent::ALL
+                    .iter()
+                    .map(|i| i.as_str())
+                    .collect::<Vec<_>>()
+                    .join("|")
+            ))
+        })?);
+    }
+    let text = if has_flag(args, "--stdin") {
+        use std::io::Read;
+        let mut buf = String::new();
+        std::io::stdin()
+            .read_to_string(&mut buf)
+            .map_err(|e| usage_err(format!("reading stdin: {e}")))?;
+        buf
+    } else {
+        let words: Vec<&str> = {
+            let mut out = Vec::new();
+            let mut iter = args.iter();
+            while let Some(arg) = iter.next() {
+                if arg == "--intent" {
+                    iter.next();
+                } else if !arg.starts_with("--") {
+                    out.push(arg.as_str());
+                }
+            }
+            out
+        };
+        if words.is_empty() {
+            return Err(usage_err(
+                "usage: avatype-agent format [--intent <intent>] [--stdin | <text...>]",
+            ));
+        }
+        words.join(" ")
+    };
+    if text.len() > 100_000 {
+        return Err(usage_err("format input exceeds 100000 chars"));
+    }
+    let result = format_text(&text, &profile);
+    Output {
+        json: parsed.json,
+        command: "format",
+    }
+    .emit(
+        json!({
+            "text": result.text,
+            "intent": result.intent.as_str(),
+            "detected": result.detected,
+            "note": result.note,
+        }),
+        result.text.clone(),
+    );
+    Ok(0)
+}
+
+fn cmd_registry(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    reject_unknown_flags(args, &["--language"])?;
+    if has_flag(args, "--language") && flag_value(args, "--language").is_none() {
+        return Err(usage_err("--language needs a value"));
+    }
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    let mm = svc.model_manager()?;
+    let (data, human) = match flag_value(args, "--language") {
+        Some(code) => {
+            let avail = mm.language_availability(code);
+            let human = format!(
+                "{}: {} (installed packs: {}; covering packs: {})\n",
+                avail.code,
+                if avail.available { "available" } else { "not installed" },
+                if avail.installed_packs.is_empty() {
+                    "-".to_string()
+                } else {
+                    avail.installed_packs.join(", ")
+                },
+                avail.covering_packs.join(", ")
+            );
+            (serde_json::to_value(&avail).unwrap_or_default(), human)
+        }
+        None => {
+            let packs = mm.registry_snapshot();
+            let mut human = String::new();
+            for pack in &packs {
+                human.push_str(&format!(
+                    "{:16} {:28} {}\n",
+                    pack.pack_id,
+                    pack.languages.join("+"),
+                    if pack.installed { "installed" } else { "-" }
+                ));
+            }
+            human.push_str(&format!("{} packs (one record per pack)\n", packs.len()));
+            (
+                json!({
+                    "packs": serde_json::to_value(&packs).unwrap_or_default(),
+                    "languages": serde_json::to_value(mm.all_language_availability())
+                        .unwrap_or_default(),
+                }),
+                human,
+            )
+        }
+    };
+    Output {
+        json: parsed.json,
+        command: "registry",
     }
     .emit(data, human);
     Ok(0)

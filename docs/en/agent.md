@@ -53,6 +53,8 @@ avatype-agent [--json] [--config <path>] [--data-dir <dir>]
 | `transcribe <file> [--lang fa\|en\|auto] [--pack <id>] [--track <n>] [--profile general\|movie\|education\|short_form] [--subtitles] [--no-wait]` | Transcribe audio/video offline; waits for the job and prints the transcript (`--no-wait` returns the job immediately) |
 | `inspect <file>` | Media format, duration, streams (needs system FFmpeg) |
 | `languages` | The 73 supported languages and their model packs |
+| `format [--intent <i>] [--stdin \| <text...>]` | Intent-aware local formatting (deterministic, no LLM; verbatim byte-identical, summary extractive; default intent = detect) |
+| `registry [--language <code>]` | Multilingual pack registry snapshot / one language's availability (one pack, many languages) |
 | `models list` | The 38 pinned model packs with install status |
 | `models status <pack>` | Per-file integrity status of one pack |
 | `models download <pack>` | Download a pack (pinned manifest, SHA-256 verified) |
@@ -158,8 +160,10 @@ third-party MCP clients in 0.5.0, so no per-client compatibility
 is claimed; the server implements the standard MCP stdio
 transport via the official Rust SDK (`rmcp`).
 
-The MCP surface is unchanged from 0.3.0: 24 tools, 6 resources,
-5 prompts — see [mcp-tool-reference.md](mcp-tool-reference.md)
+The MCP surface keeps the 0.3.0 tools and adds three 0.5.0 core
+tools (`format_text`, `detect_intent`, `language_availability`):
+27 tools, 6 resources, 5 prompts — see
+[mcp-tool-reference.md](mcp-tool-reference.md)
 and [mcp-integration.md](mcp-integration.md). Long operations
 return job IDs; poll `get_job_status`.
 
@@ -207,7 +211,7 @@ validated and versioned — and opt-in.
 
 - Existing client configs keep working: bare `avatype-mcp`
   (optionally `--root`/`--data-dir`, now also `--model-dir`/
-  `--config`) still serves the same 24 tools / 6 resources /
+  `--config`) still serves the same 27 tools / 6 resources /
   5 prompts over STDIO, with the same defaults (roots = cwd,
   `AVATYPE_MCP_ROOTS` honoured).
 - Recommended: change the client config to
@@ -227,8 +231,8 @@ validated and versioned — and opt-in.
   there is no always-on service and no remote/multi-user mode.
 - Media tools need your system FFmpeg/FFprobe (WAV excepted).
 - Job progress is polled; no unsolicited push notifications.
-- Intent-aware text formatting and code-switching helpers from
-  the 0.5.0 core work are exposed through transcription results
-  once integrated; there is no separate formatting tool yet.
+- Intent-aware formatting is exposed as CLI `format` and MCP
+  `format_text`/`detect_intent`; it is deterministic heuristics
+  (extractive summary, marker-based detection), not an LLM.
 - Third-party MCP client compatibility is untested (see above);
   physical-device testing of release artifacts is pending.

@@ -30,6 +30,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{json, Map, Value};
 
+use avatype_core::format::{detect_intent, format_text, FormatProfile, Intent};
 use avatype_media::error::MediaError;
 use avatype_media::service::{job_to_json, PipelineRequest};
 use avatype_media::subtitles::SubtitleFormat;
@@ -88,6 +89,9 @@ fn tool_defs() -> Vec<Tool> {
         Tool::new("list_jobs", "List recent jobs (persisted across restarts)", schema(json!({}), &[])),
         Tool::new("cancel_job", "Cancel a running job", schema(json!({"job_id": prop("string", "Job id")}), &["job_id"])),
         Tool::new("retry_job", "Retry a failed/cancelled/interrupted job; returns the new job", schema(json!({"job_id": prop("string", "Job id")}), &["job_id"])),
+        Tool::new("format_text", "Intent-aware local formatting of dictated text (deterministic, no LLM, never invents facts). intent: casual|formal|email|technical_report|notes|bullets|numbered_list|summary|verbatim|prose; omit to detect. verbatim is byte-identical; summary is extractive only.", schema(json!({"text": prop("string", "Text to format (max 100000 chars)"), "intent": prop("string", "Formatting intent; omit to detect from markers"), "profile": {"type": "object", "description": "Optional FormatProfile overrides (dictionary, vocabulary, normalize_persian, capitalize_sentences, terminal_punctuation, summary_max_sentences, digit_style)"}}), &["text"])),
+        Tool::new("detect_intent", "Detect the formatting intent of dictated text from explicit markers (never returns verbatim; ambiguous text is prose)", schema(json!({"text": prop("string", "Text to classify")}), &["text"])),
+        Tool::new("language_availability", "Multilingual model registry: one pack serves many languages. With language: availability of that language (installed/covering packs). Without: full pack registry snapshot + all-language availability. Read-only.", schema(json!({"language": prop("string", "Optional language code, e.g. fa")}), &[])),
     ]
 }
 
@@ -158,6 +162,9 @@ enum ArgType {
     /// like 2^32 can never silently truncate to track 0.
     Int(u64),
     Object,
+    /// Arbitrary JSON object, size-bounded; deserialized into a
+    /// typed struct by the handler (e.g. FormatProfile).
+    Json,
 }
 
 /// Allowed arguments per tool. Anything else is rejected: silently
@@ -236,6 +243,9 @@ fn arg_spec(name: &str) -> Option<&'static [(&'static str, ArgType)]> {
             ("confirm", Bool),
         ],
         "get_job_status" | "cancel_job" | "retry_job" => &[("job_id", Str)],
+        "format_text" => &[("text", Str), ("intent", Str), ("profile", Json)],
+        "detect_intent" => &[("text", Str)],
+        "language_availability" => &[("language", Str)],
         _ => return None,
     })
 }
@@ -260,6 +270,9 @@ fn validate_args(name: &str, args: &Map<String, Value>) -> Result<(), MediaError
                     && o.values()
                         .all(|v| v.as_str().is_some_and(|s| s.len() <= 10_000))
             }),
+            ArgType::Json => value
+                .as_object()
+                .is_some_and(|o| o.len() <= 64 && value.to_string().len() <= 100_000),
         };
         if !ok {
             return Err(MediaError::InvalidArgument(format!(
@@ -407,6 +420,48 @@ impl AvaTypeMcp {
             }
             "cancel_job" => job_to_json(&s.cancel_job(&args.req_str("job_id")?)?),
             "retry_job" => job_to_json(&s.retry_job(&args.req_str("job_id")?)?),
+            "format_text" => {
+                let text = args.req_str("text")?;
+                let mut profile: FormatProfile = match args.0.get("profile") {
+                    Some(v) => serde_json::from_value(v.clone()).map_err(|e| {
+                        MediaError::InvalidArgument(format!("profile: {e}"))
+                    })?,
+                    None => FormatProfile::default(),
+                };
+                if let Some(intent) = args.opt_str("intent") {
+                    profile.intent = Some(Intent::parse(&intent).ok_or_else(|| {
+                        MediaError::InvalidArgument(format!(
+                            "unknown intent {intent:?}; expected one of {}",
+                            Intent::ALL
+                                .iter()
+                                .map(|i| i.as_str())
+                                .collect::<Vec<_>>()
+                                .join("|")
+                        ))
+                    })?);
+                }
+                let result = format_text(&text, &profile);
+                json!({
+                    "text": result.text,
+                    "intent": result.intent.as_str(),
+                    "detected": result.detected,
+                    "note": result.note,
+                })
+            }
+            "detect_intent" => {
+                let text = args.req_str("text")?;
+                json!({"intent": detect_intent(&text).as_str()})
+            }
+            "language_availability" => {
+                let mm = s.model_manager()?;
+                match args.opt_str("language") {
+                    Some(code) => serde_json::to_value(mm.language_availability(&code))?,
+                    None => json!({
+                        "packs": serde_json::to_value(mm.registry_snapshot())?,
+                        "languages": serde_json::to_value(mm.all_language_availability())?,
+                    }),
+                }
+            }
             other => return Err(MediaError::InvalidArgument(format!("unknown tool {other}"))),
         })
     }
@@ -847,8 +902,8 @@ mod tests {
     }
 
     #[test]
-    fn tool_surface_is_24_tools_6_resources_5_prompts() {
-        assert_eq!(tool_defs().len(), 24);
+    fn tool_surface_is_27_tools_6_resources_5_prompts() {
+        assert_eq!(tool_defs().len(), 27);
         assert_eq!(prompt_defs().len(), 5);
         for tool in tool_defs() {
             assert!(

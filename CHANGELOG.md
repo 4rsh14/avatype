@@ -13,6 +13,17 @@ standalone `avatype-agent`, redesigned download page and full
 0.5.0 documentation. Not tagged or published yet; entries are
 completed as each phase lands.
 
+### Added (integration)
+- Agent exposes the 0.5.0 core: MCP tools `format_text`,
+  `detect_intent`, `language_availability` (27 tools total;
+  verbatim byte-identical, registry read-only) and CLI
+  `avatype-agent format [--intent <i>] [--stdin | <text...>]` +
+  `avatype-agent registry [--language <code>]`, with protocol/CLI
+  tests. Desktop MCP status now prefers `avatype-agent mcp` and
+  falls back to the `avatype-mcp` alias.
+- Android 17/sdk37 absorbed from PR #23 (head 2257d1a): the full
+  keyboard and long recording land on compileSdk/targetSdk 37.
+
 ### Changed
 - Android upgraded to compileSdk/targetSdk 37 (Android 17),
   minSdk unchanged at 26: edge-to-edge insets in MainActivity,

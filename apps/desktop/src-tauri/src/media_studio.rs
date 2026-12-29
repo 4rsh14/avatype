@@ -247,7 +247,13 @@ pub fn media_mux_subtitles(
 fn find_mcp_executable() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
+    // 0.5.0: prefer the standalone avatype-agent binary; the
+    // deprecated avatype-mcp alias keeps working as fallback.
     let candidates = [
+        dir.join("avatype-agent"),
+        dir.join("avatype-agent.exe"),
+        dir.join("../avatype-agent"),
+        dir.join("../../avatype-agent"),
         dir.join("avatype-mcp"),
         dir.join("avatype-mcp.exe"),
         dir.join("../avatype-mcp"),
@@ -262,7 +268,7 @@ pub fn mcp_status() -> Result<serde_json::Value, String> {
     let path = found
         .as_ref()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|| "avatype-mcp".to_string());
+        .unwrap_or_else(|| "avatype-agent".to_string());
     let ffmpeg = MediaTools::preflight();
     let ffmpeg_note = if ffmpeg.present && ffmpeg.version_ok {
         format!(
@@ -279,10 +285,15 @@ pub fn mcp_status() -> Result<serde_json::Value, String> {
         "executable_path": found.as_ref().map(|p| p.to_string_lossy().to_string()),
         "exists": found.is_some(),
         "config_snippet": format!(
-            "{{\n  \"mcpServers\": {{\n    \"avatype\": {{\n      \"command\": \"{path}\",\n      \"args\": [\"--root\", \"/path/to/your/media\"]\n    }}\n  }}\n}}"
+            "{{\n  \"mcpServers\": {{\n    \"avatype\": {{\n      \"command\": \"{path}\",\n      \"args\": [{args}]\n    }}\n  }}\n}}",
+            args = if path.contains("avatype-mcp") {
+                "\"--root\", \"/path/to/your/media\"".to_string()
+            } else {
+                "\"mcp\", \"--root\", \"/path/to/your/media\"".to_string()
+            }
         ),
         "notes": format!(
-            "Optional and off by default. Your MCP client launches avatype-mcp over STDIO; \
+            "Optional and off by default. Your MCP client launches avatype-agent (mcp subcommand; avatype-mcp alias still works) over STDIO; \
              there is no daemon, listener or polling, and it exits on disconnect. \
              AvaType never edits other apps' configs. Remove the config entry to disable. {ffmpeg_note}"
         ),
