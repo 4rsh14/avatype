@@ -66,3 +66,15 @@ Releases contain only a labelled simulator build, which cannot be
 installed on a device, and there is no signed IPA without an Apple
 Developer account. Sideload a build with AltStore or SideStore
 using a free Apple ID.
+
+## 0.5.0 topics
+
+- **Agent/MCP client sees no tools:** absolute path + executable
+  bit; smoke test in [agent-integration/](agent-integration/README.md).
+- **Keyboard not offered on Android:** enable AvaType under
+  Settings → System → Languages & input → On-screen keyboard →
+  Manage keyboards; see [install.md](install.md) and
+  [android-keyboard.md](android-keyboard.md).
+- **Long recording interrupted (call/audio focus):** transcribed
+  chunks are kept; resume from the app/IME — see
+  [android-keyboard.md](android-keyboard.md).

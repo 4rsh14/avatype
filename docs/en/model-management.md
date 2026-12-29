@@ -61,3 +61,13 @@ MCP tools over the same manager (see
 TinyASR code and models are GPL-3.0-or-later, which is why the whole
 AvaType distribution is GPL-3.0-or-later. Attribution is in NOTICE.
 Model packs must not be relabelled under a different licence.
+
+## 0.5.0: multilingual packs & code-switching
+
+A multilingual pack (e.g. en-fa) is one registry record serving
+all its languages: download/register once, no duplicates,
+update/delete syncs every dependent language. Mixed
+Persian/English dictation is preserved in one sentence by
+language-aware post-processing; the acoustic model still runs
+one pack at a time and its limits are documented here as phases
+land. See [release-notes-0.5.0.md](release-notes-0.5.0.md).

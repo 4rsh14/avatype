@@ -85,3 +85,11 @@ contain instructions, not credentials or file contents.
   unsolicited notifications beyond what the MCP transport carries.
 - Experimental until exercised against multiple real MCP clients;
   labelled as such in release notes.
+
+## 0.5.0: avatype-agent
+
+The MCP server evolves into the standalone `avatype-agent`
+binary (MCP stdio + CLI); `avatype-mcp` keeps working as a
+deprecated alias, so existing client configs are unchanged.
+Guide: [agent-integration/](agent-integration/README.md);
+binary reference: [agent.md](agent.md).
