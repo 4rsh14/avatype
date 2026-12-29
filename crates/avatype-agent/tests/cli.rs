@@ -138,12 +138,15 @@ fn config_file_and_flag_precedence() {
     let data = data_dir("config");
     let agent = env!("CARGO_BIN_EXE_avatype-agent");
     let cfg = data.join("agent.json");
+    // Serialize properly: a raw Windows path (C:\Users\...) is
+    // not valid JSON string content.
     std::fs::write(
         &cfg,
-        format!(
-            r#"{{"data_dir": "{}", "roots": ["/media"]}}"#,
-            data.join("from-file").display()
-        ),
+        serde_json::json!({
+            "data_dir": data.join("from-file").to_string_lossy(),
+            "roots": ["/media"],
+        })
+        .to_string(),
     )
     .unwrap();
 
