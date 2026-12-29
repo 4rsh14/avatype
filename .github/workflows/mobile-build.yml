@@ -68,7 +68,7 @@ jobs:
       - name: Verify 16 KB page-size alignment
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
           "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" | tail -5
           READELF=$(find "$ANDROID_HOME/ndk/30.0.16248370" -name llvm-readelf -type f | head -1)
@@ -85,6 +85,8 @@ jobs:
               print(so, [hex(a) for a in aligns])
               if not aligns or min(aligns) < 16384:
                   bad.append(so)
+          if bad:
+              print(f"::error::16KB alignment failed: {bad}")
           sys.exit(1 if bad else 0)
           PY
       # CI artifacts are unsigned (release) / debug-signed (debug) and
