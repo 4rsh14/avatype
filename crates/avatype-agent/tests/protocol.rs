@@ -140,7 +140,10 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         "tools/call",
         serde_json::json!({"name": "format_text", "arguments": {"text": raw, "intent": "verbatim"}}),
     );
-    assert_ne!(verbatim["result"]["isError"], true, "format_text: {verbatim}");
+    assert_ne!(
+        verbatim["result"]["isError"], true,
+        "format_text: {verbatim}"
+    );
     let verbatim_text = verbatim["result"]["content"][0]["text"].as_str().unwrap();
     assert!(
         verbatim_text.contains("سلام API  test"),
@@ -150,7 +153,10 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         "tools/call",
         serde_json::json!({"name": "detect_intent", "arguments": {"text": "hello world"}}),
     );
-    assert_ne!(detected["result"]["isError"], true, "detect_intent: {detected}");
+    assert_ne!(
+        detected["result"]["isError"], true,
+        "detect_intent: {detected}"
+    );
     let avail = client.request(
         "tools/call",
         serde_json::json!({"name": "language_availability", "arguments": {"language": "fa"}}),

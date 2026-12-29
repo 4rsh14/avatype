@@ -511,7 +511,11 @@ fn cmd_registry(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             let human = format!(
                 "{}: {} (installed packs: {}; covering packs: {})\n",
                 avail.code,
-                if avail.available { "available" } else { "not installed" },
+                if avail.available {
+                    "available"
+                } else {
+                    "not installed"
+                },
                 if avail.installed_packs.is_empty() {
                     "-".to_string()
                 } else {

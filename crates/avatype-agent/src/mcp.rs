@@ -423,9 +423,8 @@ impl AvaTypeMcp {
             "format_text" => {
                 let text = args.req_str("text")?;
                 let mut profile: FormatProfile = match args.0.get("profile") {
-                    Some(v) => serde_json::from_value(v.clone()).map_err(|e| {
-                        MediaError::InvalidArgument(format!("profile: {e}"))
-                    })?,
+                    Some(v) => serde_json::from_value(v.clone())
+                        .map_err(|e| MediaError::InvalidArgument(format!("profile: {e}")))?,
                     None => FormatProfile::default(),
                 };
                 if let Some(intent) = args.opt_str("intent") {
