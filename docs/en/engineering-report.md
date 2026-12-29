@@ -1,7 +1,45 @@
-# Engineering report — 2026-12-28
+# Engineering report — 2026-12-29
 
-Honest state of AvaType 0.2.1. Evidence labels:
+Honest state of AvaType 0.2.2. Evidence labels:
 compiled / unit / integration / emulator / physical.
+
+## Status check — 2026-12-29 09:00 Asia/Tehran
+
+- `main` and `dev` at `a38876f` ("merge: AvaType 0.2.2 hardening");
+  release `v0.2.2` published 2026-12-29 with 13 assets including
+  CycloneDX SBOM and `SHA256SUMS.txt`. Signed Android APK/AAB (same
+  self-signed certificate as 0.2.1) are hosted on the project page.
+- GitHub Actions on `main` at `a38876f`: CI #64, Code quality #65,
+  Security #65 and Mobile build #29 succeeded; Release #7 (tag
+  `v0.2.2`) succeeded. Desktop build #32 failed only because the
+  macOS x86_64 job was never acquired by a hosted runner (GitHub
+  infrastructure error, no failing step; Linux, macOS arm64, Windows
+  and artifact collection succeeded, and the Release workflow built
+  the same commit green). No runs in progress; no open pull
+  requests (Dependabot included).
+- 0.2.2 hardening (audit items A01–A38, see `ENGINEERING_AUDIT.md`):
+  WAV validation, sample-rate/OOM guards, corrupt settings/history
+  quarantine instead of silent reset, FFI panic guards and batch
+  cap, anti-alias resampling, fixed ring buffer, cross-process model
+  install lock, Windows atomic replace, native download cancellation
+  (Android/iOS), LID confidence threshold 0.40 (uncalibrated),
+  whole-phrase dictionary matching, Persian ZWNJ rules, explicit iOS
+  App Group failure, Android dictation finish-guard fix, dependency
+  advisories cleared (memmap2/zbus), desktop lockfile audit and SBOM
+  in CI. A30 (undo) was not built; remaining items are partial or
+  documented in the audit.
+- Tests: Rust 87 passing, desktop shell 23 passing, `cargo fmt` /
+  clippy clean, frontend build green, both `cargo audit` runs clean
+  (unit/compiled evidence). `scripts/check-languages.py`: 38 packs /
+  73 codes parity across manifest, Rust, TypeScript, Kotlin and Swift
+  registries. `scripts/check-versions.py`: all version fields 0.2.2.
+  Docs: 73 language directories × 8 pages = 584 files.
+- Still pending (physical evidence): device testing per
+  `DEVICE_TESTING.md` (Android signed-APK install and Persian IME
+  streaming, Linux insertion into other apps), the four `ANDROID_*`
+  GitHub secrets for automatic CI signing, and the ydotool decision
+  (remove, or keep as explicit opt-in with docs amended). Nothing is
+  published to Google Play or the App Store.
 
 ## Implemented
 
@@ -31,8 +69,9 @@ compiled / unit / integration / emulator / physical.
   MSI/NSIS, DMG), mobile (APK/AAB via cargo-ndk, iOS simulator),
   tagged releases with SHA256SUMS, code-quality and security
   workflows, dependabot, issue/PR templates.
-- **Docs:** bilingual README, research, architecture, validation,
-  platforms, privacy, troubleshooting; CONTRIBUTING, SECURITY,
+- **Docs:** full 8-page documentation set in all 73 languages
+  (584 files, initial/machine translations marked as such);
+  CONTRIBUTING, SECURITY,
   CODE_OF_CONDUCT, CHANGELOG, LICENSE, NOTICE.
 
 ## Actually tested
@@ -68,15 +107,15 @@ environments, long recordings and phone thermals are unmeasured.
 - **CI evidence:** workflows are the compile gate for
   Windows/macOS/Android/iOS; a green run on the release commit is
   required before tagging (labelled compiled, not physical).
-- **Android:** not compiled locally (no SDK/NDK in dev environment);
-  Kotlin + Gradle + JNI are written against documented APIs. Emulator
-  and physical (Galaxy A52s) testing pending.
+- **Android:** compiled in CI (Mobile build green); streaming IME
+  with composing text and batch fallback landed in 0.2.1. Emulator
+  and physical (Galaxy A52s) testing of 0.2.2 pending.
 - **iOS:** not compiled locally (no Xcode); unsigned simulator build
   is in CI. Signed IPA requires signing secrets.
 - **Desktop real use:** microphone capture, global shortcut and text
   insertion need physical testing on Arch/Wayland, Windows and macOS.
-  Overlay window and per-app settings are not built yet; settings UI
-  is minimal (language + history).
+  The floating recording overlay landed in 0.2.1; per-app settings
+  are not built yet.
 - **Model download over real HTTPS** was not exercised from the dev
   sandbox (egress proxy rejects the HTTP client); the same code path
   is covered by local-server resume tests and seeded-file installs.
