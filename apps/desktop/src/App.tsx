@@ -1,1301 +1,182 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+// AvaType desktop shell (0.4.0 redesign).
+//
+// Views: Studio / Media / History / Models / Dictionary / Settings,
+// plus a skippable first-run onboarding and the floating Mini Studio
+// route (?window=mini, see MiniStudio.tsx). All backend contracts
+// are the pre-existing Tauri commands/events — recording, live
+// partial/commit/final text, mic-level, model download progress,
+// insertion-result, Media Studio and MCP are preserved as-is.
+//
+// Interface language (fa/en/ar, auto-detected with a persisted
+// override) is separate from the spoken/dictation language.
+// Demo mode (?demo=…, see demo.ts) renders these same screens with
+// labelled sample data and invokes no backend command.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { strings, UiLang } from "./i18n";
+import {
+  DEMO_HISTORY,
+  DEMO_LEVELS,
+  DEMO_PACKS,
+  DEMO_SETTINGS,
+  DEMO_STATUS,
+  DEMO_TRANSCRIPT,
+  demoParams,
+} from "./demo";
+import {
+  applyDocumentLang,
+  fill,
+  isUiLang,
+  resolveUiLang,
+  strings,
+  type Strings,
+  type UiLang,
+  type UiLangPref,
+} from "./i18n";
 import { DICTATION_LANGUAGES } from "./languages";
+import { McpSettings, MediaStudio } from "./MediaStudio";
+import MiniStudio from "./MiniStudio";
+import { LANG_BY_CODE, formatPackSize, orderedPackLanguages, packDescription, packTitle } from "./packs";
+import { applyTheme, loadPrefs, savePrefs, type Prefs, type ThemePref, type UpdateCheckPref } from "./prefs";
+import type {
+  DictationPhase,
+  HistoryEntry,
+  InsertionDiagnostics,
+  InsertionResult,
+  PackInfo,
+  ProgressPayload,
+  SettingsDto,
+  Status,
+} from "./types";
 
-interface Status {
-  model_installed: boolean;
-  model_dir: string;
-  dictating: boolean;
-  pack_id: string;
-  lang: string;
-  downloading: boolean;
+type View = "studio" | "media" | "history" | "models" | "dictionary" | "settings";
+const VIEWS: View[] = ["studio", "media", "history", "models", "dictionary", "settings"];
+const BAR_COUNT = 48;
+
+function formatElapsed(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-interface PackInfo {
-  id: string;
-  languages: string[];
-  total_bytes: number;
-  installed: boolean;
-  default: boolean;
-}
-
-interface HistoryEntry {
-  at: number;
-  language: string;
-  text: string;
-  duration_s: number;
-}
-
-interface SettingsDto {
-  ui_language: string;
-  dictation_language: string;
-  model_pack: string;
-  hotkey: string;
-  push_to_talk: boolean;
-  insert_text: boolean;
-  clipboard_fallback: boolean;
-  start_on_login: boolean;
-  keep_history: boolean;
-  dictionary: [string, string][];
-  mic_device: string | null;
-}
-
-interface ProgressPayload {
-  done: number;
-  total: number;
-  percent: number;
-  phase: string;
-  file: string;
-}
-
-interface InsertionDiagnostics {
-  session: string;
-  wl_copy: boolean;
-  wtype: boolean;
-  ydotool: boolean;
-  enigo: boolean;
-  method: string;
-}
-
-interface InsertionResult {
-  outcome: "inserted" | "pasted" | "copied-only" | "failed";
-  detail: string | null;
-}
-
-const LANG_BY_CODE = new Map(DICTATION_LANGUAGES.map((l) => [l.code, l]));
-
-/** Pack languages in display order: Persian first, then English,
- *  then the rest in manifest order (fa/en are first-class here). */
-function orderedPackLanguages(pack: PackInfo): string[] {
-  const rank = (code: string) => (code === "fa" ? 0 : code === "en" ? 1 : 2);
-  return [...pack.languages].sort((a, b) => rank(a) - rank(b));
-}
-
-function packTitle(pack: PackInfo, uiLang: UiLang): string {
-  return orderedPackLanguages(pack)
-    .map((code) => {
-      const l = LANG_BY_CODE.get(code);
-      if (!l) return code;
-      return uiLang === "fa" ? l.native : l.english;
-    })
-    .join(" + ");
-}
-
-/** Human description derived from pack composition (the manifest
- *  carries no description metadata). */
-function packDescription(pack: PackInfo, uiLang: UiLang): string {
-  const t = strings[uiLang];
-  const codes = orderedPackLanguages(pack);
-  const names = codes.map((code) => {
-    const l = LANG_BY_CODE.get(code);
-    return l ? (uiLang === "fa" ? l.native : l.english) : code;
-  });
-  if (pack.default) return t.packDescDefault;
-  if (codes.length === 1 && codes[0] === "fa") return t.packDescPersianOnly;
-  if (codes.length === 1) return t.packDescSingle.replace("{name}", names[0]);
-  let desc = t.packDescMulti
-    .replace("{n}", String(codes.length))
-    .replace("{langs}", names.join(uiLang === "fa" ? "، " : ", "));
-  if (codes.includes("en") && !codes.includes("fa")) desc += t.packDescWithEnglish;
-  return desc;
-}
-
-/* ------------------------------------------------------------------ */
-/* Media Studio + MCP settings (0.3.0).                                */
-/* Labels live inline here (fa/en, same shape as src/i18n.ts) because  */
-/* this change is scoped to App.tsx/styles.css; move them into        */
-/* i18n.ts when that file is next touched.                             */
-/* ------------------------------------------------------------------ */
-
-const mediaStrings = {
-  fa: {
-    mediaTitle: "استودیو رسانه",
-    mediaIntro:
-      "یک فایل صوتی یا ویدیویی را روی همین دستگاه به متن و زیرنویس تبدیل کنید. فایل از دستگاه خارج نمی‌شود.",
-    filePath: "مسیر کامل فایل",
-    filePathPlaceholder: "/home/user/movie.mkv",
-    dropHere: "فایل را اینجا رها کنید، یا مسیر کاملش را بالا بچسبانید",
-    dropNoPath:
-      "فقط نام فایل در دسترس بود؛ محیط وب‌ویو مسیر کامل را نمی‌دهد. لطفاً مسیر کامل فایل را دستی بچسبانید.",
-    inspect: "بررسی فایل",
-    inspecting: "در حال بررسی…",
-    format: "قالب",
-    duration: "مدت",
-    size: "حجم",
-    streams: "جریان‌ها",
-    noStreams: "جریانی گزارش نشد.",
-    streamAudio: "صدا",
-    streamVideo: "ویدیو",
-    streamSubtitle: "زیرنویس",
-    streamOther: "دیگر",
-    streamDefault: "پیش‌فرض",
-    channels: "کانال",
-    audioTrack: "ترک صوتی",
-    audioTrackAuto: "خودکار (پیش‌فرض فایل)",
-    inspectAgainHint: "مسیر عوض شده؛ برای انتخاب ترک صوتی دوباره بررسی کنید.",
-    sourceLanguage: "زبان گفتار فایل",
-    auto: "خودکار",
-    persian: "فارسی",
-    english: "English",
-    customCode: "کد زبان دیگر…",
-    customCodePlaceholder: "مثل ar یا de",
-    modelPack: "پکیج مدل",
-    packCurrent: "پکیج فعلی تایپ صوتی",
-    packNotInstalled: "دانلود نشده",
-    packHint:
-      "اگر پکیج دانلود نشده باشد، اول از بخش پکیج مدل بالا دانلودش کنید؛ شروع کار ممکن است با خطا برگردد.",
-    profile: "پروفایل زیرنویس",
-    profileGeneral: "عمومی",
-    profileMovie: "فیلم و سریال",
-    profileEducation: "آموزشی",
-    profileShortForm: "ویدیوی کوتاه",
-    targetLanguage: "زبان مقصد ترجمه (اختیاری)",
-    targetNone: "بدون ترجمه",
-    translationProvider: "ارائه‌دهندهٔ ترجمه",
-    providerNone: "هیچ‌کدام",
-    providerMock: "آزمایشی (mock — ترجمهٔ واقعی نیست)",
-    providerExternal: "سازگار با OpenAI (بیرونی)",
-    translationNote:
-      "ترجمهٔ بیرونی به‌صورت پیش‌فرض غیرفعال است و فقط اگر خودتان بیرون از این صفحه پیکربندی‌اش کرده باشید کار می‌کند. اینجا هیچ کلید API خواسته یا ذخیره نمی‌شود؛ اگر پیکربندی نشده باشد، کار با خطا برمی‌گردد و متن اصلی همچنان قابل استفاده است.",
-    needTarget: "برای ترجمه، اول زبان مقصد را انتخاب کنید.",
-    needPath: "اول مسیر کامل فایل را وارد کنید.",
-    needLanguageCode: "کد زبان را وارد کنید (مثل fa یا en).",
-    startTranscription: "شروع تبدیل به متن",
-    starting: "در حال شروع…",
-    cancelJob: "لغو کار",
-    jobQueued: "در صف",
-    jobRunning: "در حال انجام",
-    jobSucceeded: "تمام شد ✓",
-    jobFailed: "ناموفق",
-    jobCancelled: "لغو شد",
-    jobStage: "مرحله",
-    progressUnknown: "پیشرفت دقیق در این مرحله معلوم نیست؛ درصدی ساخته نمی‌شود.",
-    loadResult: "بارگذاری نتیجه",
-    transcript: "متن کامل",
-    copy: "کپی",
-    cues: "خط‌های زیرنویس",
-    cueStart: "شروع",
-    cueEnd: "پایان",
-    cueOriginal: "متن اصلی",
-    cueTranslated: "ترجمه",
-    cueSpeaker: "گوینده",
-    cueTimeHint:
-      "زمان‌ها را می‌توانید ویرایش کنید: به شکل mm:ss.mmm یا عدد میلی‌ثانیه. ویرایش‌ها فقط در خروجی همین صفحه اعمال می‌شوند.",
-    noCues: "خط زیرنویسی برگردانده نشد.",
-    videoPreview: "پیش‌نمایش ویدیو",
-    videoFailed:
-      "پخش ویدیو در این پنجره نشد؛ ممکن است پروتکل فایل (asset protocol) یا کدک ویدیو اجازه ندهد. زیرنویس و خروجی همچنان کار می‌کنند؛ فایل را در پخش‌کنندهٔ خودتان باز کنید.",
-    exportTitle: "خروجی زیرنویس",
-    exportFormat: "قالب خروجی",
-    exportPath: "مسیر فایل خروجی",
-    bilingual: "دوزبانه (اصلی + ترجمه، اگر ترجمه‌ای باشد)",
-    exportButton: "نوشتن فایل زیرنویس",
-    exporting: "در حال نوشتن…",
-    exportedTo: "نوشته شد:",
-    muxTitle: "چسباندن زیرنویس به ویدیو (mux)",
-    muxIntro:
-      "یک فایل ویدیویی تازه با زیرنویسِ جاسازی‌شده ساخته می‌شود؛ فایل اصلی دست نمی‌خورد. مسیر خروجی باید با فایل اصلی فرق داشته باشد.",
-    muxSubtitlePath: "مسیر فایل زیرنویس",
-    muxOutputPath: "مسیر ویدیوی خروجی",
-    muxLanguage: "زبان زیرنویس",
-    muxButton: "ساختن ویدیوی زیرنویس‌دار",
-    muxConfirm: "مطمئنید؟ فایل خروجی ساخته می‌شود و اگر از قبل باشد ممکن است بازنویسی شود.",
-    muxConfirmYes: "بله، بساز",
-    muxCancel: "انصراف",
-    muxing: "در حال ساختن…",
-    muxedTo: "ساخته شد:",
-    muxSamePath: "مسیر خروجی نباید همان فایل اصلی باشد.",
-    megabytes: "مگابایت",
-    kilobytes: "کیلوبایت",
-    bytes: "بایت",
-    mcpTitle: "سرور MCP (اختیاری)",
-    mcpIntro:
-      "آواتایپ می‌تواند به‌عنوان یک سرور MCP محلی برای ابزارهای هوش مصنوعی روی همین دستگاه کار کند. این قابلیت اختیاری و به‌صورت پیش‌فرض خاموش است: هیچ سرویس پس‌زمینه یا شنوندهٔ شبکه‌ای اجرا نمی‌شود؛ برنامهٔ مشتری (مثل ویرایشگر یا دستیار شما) خودش فایل اجرایی را با STDIO اجرا و متوقف می‌کند.",
-    mcpExecutable: "فایل اجرایی",
-    mcpExists: "موجود است ✓",
-    mcpMissing: "پیدا نشد — در این ساخت در دسترس نیست",
-    mcpUnknownPath: "مسیر گزارش نشد",
-    mcpSnippet: "پیکربندی نمونه برای برنامهٔ مشتری",
-    mcpCopy: "کپی پیکربندی",
-    mcpCopied: "کپی شد ✓",
-    mcpCopyFailed: "کپی خودکار نشد؛ متن را دستی انتخاب و کپی کنید.",
-    mcpHowTo:
-      "این متن را خودتان در پیکربندی MCP برنامهٔ مشتری‌تان بچسبانید. آواتایپ پیکربندی هیچ برنامهٔ دیگری را ویرایش نمی‌کند و تا وقتی مشتری آن را اجرا نکند، چیزی در حال اجرا نیست.",
-    mcpRemove:
-      "برای حذف: همان ورودی آواتایپ را از پیکربندی برنامهٔ مشتری پاک کنید. چیزی برای خاموش کردن در پس‌زمینه وجود ندارد.",
-    mcpRefresh: "بررسی دوباره",
-    mcpLoading: "در حال بررسی وضعیت…",
-    mcpNotes: "یادداشت وضعیت",
-  },
-  en: {
-    mediaTitle: "Media Studio",
-    mediaIntro:
-      "Turn an audio or video file into a transcript and subtitles on this device. The file never leaves your device.",
-    filePath: "Full file path",
-    filePathPlaceholder: "/home/user/movie.mkv",
-    dropHere: "Drop a file here, or paste its full path above",
-    dropNoPath:
-      "Only the file name was available; the webview does not expose full paths. Please paste the full path yourself.",
-    inspect: "Inspect file",
-    inspecting: "Inspecting…",
-    format: "Format",
-    duration: "Duration",
-    size: "Size",
-    streams: "Streams",
-    noStreams: "No streams reported.",
-    streamAudio: "Audio",
-    streamVideo: "Video",
-    streamSubtitle: "Subtitle",
-    streamOther: "Other",
-    streamDefault: "default",
-    channels: "ch",
-    audioTrack: "Audio track",
-    audioTrackAuto: "Auto (file default)",
-    inspectAgainHint: "Path changed; inspect again to choose an audio track.",
-    sourceLanguage: "Spoken language in file",
-    auto: "Auto",
-    persian: "فارسی",
-    english: "English",
-    customCode: "Other language code…",
-    customCodePlaceholder: "e.g. ar or de",
-    modelPack: "Model pack",
-    packCurrent: "Current voice-typing pack",
-    packNotInstalled: "not downloaded",
-    packHint:
-      "If the pack is not downloaded, download it in the model-pack section above first; starting may otherwise fail.",
-    profile: "Subtitle profile",
-    profileGeneral: "General",
-    profileMovie: "Movie / series",
-    profileEducation: "Education",
-    profileShortForm: "Short-form video",
-    targetLanguage: "Translation target language (optional)",
-    targetNone: "No translation",
-    translationProvider: "Translation provider",
-    providerNone: "None",
-    providerMock: "Mock (placeholder — not a real translation)",
-    providerExternal: "OpenAI-compatible (external)",
-    translationNote:
-      "External translation is disabled by default and only works if you configured it yourself outside this screen. No API key is asked for or stored here; if it is not configured, the job will fail and the original transcript remains usable.",
-    needTarget: "Choose a target language first to translate.",
-    needPath: "Enter the full file path first.",
-    needLanguageCode: "Enter a language code (e.g. fa or en).",
-    startTranscription: "Start transcription",
-    starting: "Starting…",
-    cancelJob: "Cancel job",
-    jobQueued: "Queued",
-    jobRunning: "Running",
-    jobSucceeded: "Done ✓",
-    jobFailed: "Failed",
-    jobCancelled: "Cancelled",
-    jobStage: "Stage",
-    progressUnknown: "Exact progress is not known for this stage; no percentage is invented.",
-    loadResult: "Load result",
-    transcript: "Full transcript",
-    copy: "Copy",
-    cues: "Subtitle cues",
-    cueStart: "Start",
-    cueEnd: "End",
-    cueOriginal: "Original text",
-    cueTranslated: "Translation",
-    cueSpeaker: "Speaker",
-    cueTimeHint:
-      "Times are editable as mm:ss.mmm or a millisecond number. Edits apply to exports from this screen only.",
-    noCues: "No subtitle cues were returned.",
-    videoPreview: "Video preview",
-    videoFailed:
-      "Video playback did not work in this window; the asset protocol scope or the video codec may block it. Subtitles and export still work; open the file in your own player.",
-    exportTitle: "Export subtitles",
-    exportFormat: "Export format",
-    exportPath: "Output file path",
-    bilingual: "Bilingual (original + translation, when a translation exists)",
-    exportButton: "Write subtitle file",
-    exporting: "Writing…",
-    exportedTo: "Written to:",
-    muxTitle: "Embed subtitles into video (mux)",
-    muxIntro:
-      "Creates a new video file with the subtitle embedded; the original file is untouched. The output path must differ from the input file.",
-    muxSubtitlePath: "Subtitle file path",
-    muxOutputPath: "Output video path",
-    muxLanguage: "Subtitle language",
-    muxButton: "Create subtitled video",
-    muxConfirm: "Are you sure? The output file will be created and may overwrite an existing file.",
-    muxConfirmYes: "Yes, create it",
-    muxCancel: "Cancel",
-    muxing: "Creating…",
-    muxedTo: "Created:",
-    muxSamePath: "The output path must not be the input file itself.",
-    megabytes: "MB",
-    kilobytes: "KB",
-    bytes: "B",
-    mcpTitle: "MCP server (optional)",
-    mcpIntro:
-      "AvaType can act as a local MCP server for AI tools on this device. It is optional and off by default: no background daemon or network listener runs; your client app (editor or assistant) launches the executable itself over STDIO and stops it.",
-    mcpExecutable: "Executable",
-    mcpExists: "present ✓",
-    mcpMissing: "not found — not available in this build",
-    mcpUnknownPath: "No path reported",
-    mcpSnippet: "Example configuration for your client app",
-    mcpCopy: "Copy configuration",
-    mcpCopied: "Copied ✓",
-    mcpCopyFailed: "Automatic copy failed; select the text and copy it manually.",
-    mcpHowTo:
-      "Paste this into your client app's MCP configuration yourself. AvaType never edits another app's configuration, and nothing runs until the client launches it.",
-    mcpRemove:
-      "To remove it: delete the AvaType entry from your client app's configuration. There is no background service to stop.",
-    mcpRefresh: "Check again",
-    mcpLoading: "Checking status…",
-    mcpNotes: "Status notes",
-  },
-} as const;
-
-type MediaStrings = { [K in keyof (typeof mediaStrings)["fa"]]: string };
-
-interface MediaStreamInfo {
-  index: number;
-  kind: "audio" | "video" | "subtitle" | "other";
-  codec: string | null;
-  language: string | null;
-  title: string | null;
-  channels: number | null;
-  sample_rate: number | null;
-  width: number | null;
-  height: number | null;
-  is_default: boolean;
-}
-
-interface MediaInfo {
-  path: string;
-  format_name: string | null;
-  duration_ms: number | null;
-  size_bytes: number;
-  streams: MediaStreamInfo[];
-}
-
-type JobStatusKind = "queued" | "running" | "succeeded" | "failed" | "cancelled";
-
-interface MediaJobStatus {
-  id: string;
-  kind: string;
-  status: JobStatusKind;
-  stage: string;
-  progress: number | null;
-  error: string | null;
-}
-
-interface SubtitleCue {
-  id: number | string;
-  start_ms: number;
-  end_ms: number;
-  original: string;
-  translated: string | null;
-  speaker: string | null;
-}
-
-interface MediaJobResult {
-  transcript: string;
-  language: string;
-  cues: SubtitleCue[];
-}
-
-interface McpStatus {
-  executable_path: string | null;
-  exists: boolean;
-  config_snippet: string;
-  notes: string;
-}
-
-function formatClock(ms: number): string {
-  const total = Math.max(0, Math.round(ms));
-  const h = Math.floor(total / 3_600_000);
-  const min = Math.floor((total % 3_600_000) / 60_000);
-  const sec = Math.floor((total % 60_000) / 1000);
-  const milli = total % 1000;
-  const mm = h > 0 ? String(min).padStart(2, "0") : String(min);
-  const ss = String(sec).padStart(2, "0");
-  const base = h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-  return `${base}.${String(milli).padStart(3, "0")}`;
-}
-
-/** Accepts a plain millisecond number or [hh:]mm:ss[.mmm]. */
-function parseClock(text: string): number | null {
-  const s = text.trim();
-  if (/^\d+$/.test(s)) return Number(s);
-  const match = /^(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?$/.exec(s);
-  if (!match) return null;
-  const [, h, min, sec, milli] = match;
+/** Voiceprint bars: heights come from real mic-level events while
+ *  recording. Idle bars sit flat — no invented waveform. */
+function Waveform({ levels, phase, label }: { levels: number[]; phase: DictationPhase; label: string }) {
   return (
-    Number(h ?? 0) * 3_600_000 +
-    Number(min) * 60_000 +
-    Number(sec) * 1000 +
-    Number((milli ?? "0").padEnd(3, "0"))
-  );
-}
-
-function formatBytes(bytes: number, m: MediaStrings): string {
-  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} ${m.megabytes}`;
-  if (bytes >= 1e3) return `${(bytes / 1e3).toFixed(1)} ${m.kilobytes}`;
-  return `${bytes} ${m.bytes}`;
-}
-
-function deriveOutputPath(path: string, suffix: string): string {
-  const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  const dot = path.lastIndexOf(".");
-  const stem = dot > slash ? path.slice(0, dot) : path;
-  return `${stem}${suffix}`;
-}
-
-const VIDEO_EXTENSIONS = [".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi"];
-
-function looksLikeVideo(path: string): boolean {
-  const lower = path.toLowerCase();
-  return VIDEO_EXTENSIONS.some((ext) => lower.endsWith(ext));
-}
-
-function CueTimeInput({
-  value,
-  label,
-  onCommit,
-}: {
-  value: number;
-  label: string;
-  onCommit: (ms: number) => void;
-}) {
-  const [text, setText] = useState(() => formatClock(value));
-  return (
-    <input
-      className="cue-time"
-      value={text}
-      dir="ltr"
-      aria-label={label}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => {
-        const parsed = parseClock(text);
-        if (parsed === null) {
-          setText(formatClock(value));
-        } else {
-          onCommit(parsed);
-          setText(formatClock(parsed));
-        }
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-      }}
-    />
-  );
-}
-
-function MediaStudio({
-  uiLang,
-  packs,
-  currentPackId,
-}: {
-  uiLang: UiLang;
-  packs: PackInfo[];
-  currentPackId: string;
-}) {
-  const m = mediaStrings[uiLang];
-  const [path, setPath] = useState("");
-  const [dragging, setDragging] = useState(false);
-  const [dropWarning, setDropWarning] = useState<string | null>(null);
-  const [info, setInfo] = useState<MediaInfo | null>(null);
-  const [inspecting, setInspecting] = useState(false);
-  const [audioTrack, setAudioTrack] = useState("");
-  const [sourceSel, setSourceSel] = useState("auto");
-  const [sourceCode, setSourceCode] = useState("");
-  const [packSel, setPackSel] = useState("");
-  const [profile, setProfile] = useState("general");
-  const [targetSel, setTargetSel] = useState("");
-  const [targetCode, setTargetCode] = useState("");
-  const [provider, setProvider] = useState("none");
-  const [job, setJob] = useState<MediaJobStatus | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [pollingStopped, setPollingStopped] = useState(false);
-  const [result, setResult] = useState<MediaJobResult | null>(null);
-  const [cues, setCues] = useState<SubtitleCue[]>([]);
-  const [mediaError, setMediaError] = useState<string | null>(null);
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
-  const [exportFormat, setExportFormat] = useState("srt");
-  const [exportPath, setExportPath] = useState("");
-  const [bilingual, setBilingual] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [muxSubtitlePath, setMuxSubtitlePath] = useState("");
-  const [muxOutputPath, setMuxOutputPath] = useState("");
-  const [muxLanguage, setMuxLanguage] = useState("fa");
-  const [muxConfirm, setMuxConfirm] = useState(false);
-  const [muxing, setMuxing] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const resultFetchedFor = useRef<string | null>(null);
-
-  const trimmedPath = path.trim();
-  const pathMatchesInfo = info !== null && info.path === trimmedPath;
-  const audioStreams = info?.streams.filter((s) => s.kind === "audio") ?? [];
-  const jobActive = job?.status === "queued" || job?.status === "running";
-  const activeJobId = jobActive && job ? job.id : null;
-
-  const loadResult = useCallback(async (jobId: string) => {
-    const res = await invoke<MediaJobResult>("media_job_result", { jobId });
-    setResult(res);
-    setCues(res.cues);
-    setVideoFailed(false);
-  }, []);
-
-  // Poll real job status while a job is active; progress is shown
-  // only when the backend reports a number (never invented here).
-  useEffect(() => {
-    if (!activeJobId || pollingStopped) return;
-    let cancelled = false;
-    const tick = async () => {
-      try {
-        const status = await invoke<MediaJobStatus>("media_job_status", {
-          jobId: activeJobId,
-        });
-        if (cancelled) return;
-        setJob(status);
-        if (status.status === "succeeded" && resultFetchedFor.current !== status.id) {
-          resultFetchedFor.current = status.id;
-          await loadResult(status.id);
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setMediaError(String(e));
-          setPollingStopped(true);
-        }
-      }
-    };
-    tick();
-    const timer = setInterval(tick, 900);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [activeJobId, pollingStopped, loadResult]);
-
-  const onDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-    // Tauri's webview usually hides full paths; some builds expose
-    // a non-standard `path` on File. Use it when present, else be
-    // honest and ask for the pasted path.
-    const fullPath = (file as File & { path?: string }).path;
-    if (fullPath) {
-      setPath(fullPath);
-      setDropWarning(null);
-    } else {
-      setPath(file.name);
-      setDropWarning(m.dropNoPath);
-    }
-  };
-
-  const inspect = async () => {
-    if (!trimmedPath) {
-      setMediaError(m.needPath);
-      return;
-    }
-    setMediaError(null);
-    setActionMsg(null);
-    setInspecting(true);
-    try {
-      const res = await invoke<MediaInfo>("media_inspect", { path: trimmedPath });
-      setInfo(res);
-      setAudioTrack("");
-      setJob(null);
-      setResult(null);
-      setCues([]);
-      resultFetchedFor.current = null;
-      setVideoFailed(false);
-      if (!exportPath) setExportPath(deriveOutputPath(res.path, `.${exportFormat}`));
-      if (!muxOutputPath) {
-        const ext = VIDEO_EXTENSIONS.find((e) => res.path.toLowerCase().endsWith(e));
-        setMuxOutputPath(deriveOutputPath(res.path, `.subtitled${ext ?? ".mkv"}`));
-      }
-    } catch (e) {
-      setMediaError(String(e));
-    } finally {
-      setInspecting(false);
-    }
-  };
-
-  const start = async () => {
-    if (!trimmedPath) {
-      setMediaError(m.needPath);
-      return;
-    }
-    const language = sourceSel === "custom" ? sourceCode.trim() : sourceSel;
-    if (!language) {
-      setMediaError(m.needLanguageCode);
-      return;
-    }
-    const targetLanguage =
-      targetSel === "" ? null : targetSel === "custom" ? targetCode.trim() || null : targetSel;
-    if (provider !== "none" && !targetLanguage) {
-      setMediaError(m.needTarget);
-      return;
-    }
-    setMediaError(null);
-    setActionMsg(null);
-    setStarting(true);
-    setPollingStopped(false);
-    setResult(null);
-    setCues([]);
-    resultFetchedFor.current = null;
-    try {
-      const { job_id } = await invoke<{ job_id: string }>("media_start_transcription", {
-        path: trimmedPath,
-        // A track picked for a different file must not leak into
-        // this job; fall back to the file default instead.
-        audioTrack: pathMatchesInfo && audioTrack !== "" ? Number(audioTrack) : null,
-        language,
-        packId: packSel || currentPackId || null,
-        profile,
-        targetLanguage,
-        translationProvider: provider,
-      });
-      setJob({
-        id: job_id,
-        kind: "transcription",
-        status: "queued",
-        stage: "",
-        progress: null,
-        error: null,
-      });
-    } catch (e) {
-      setMediaError(String(e));
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const cancelJob = async () => {
-    if (!job) return;
-    try {
-      setJob(await invoke<MediaJobStatus>("media_cancel_job", { jobId: job.id }));
-    } catch (e) {
-      setMediaError(String(e));
-    }
-  };
-
-  const patchCue = (index: number, patch: Partial<SubtitleCue>) =>
-    setCues((prev) => prev.map((c, i) => (i === index ? { ...c, ...patch } : c)));
-
-  const changeExportFormat = (format: string) => {
-    setExportFormat(format);
-    setExportPath((prev) =>
-      /\.(srt|vtt|txt|json)$/i.test(prev) ? deriveOutputPath(prev, `.${format}`) : prev,
-    );
-  };
-
-  const exportSubtitles = async () => {
-    if (!exportPath.trim()) {
-      setMediaError(m.needPath);
-      return;
-    }
-    setMediaError(null);
-    setExporting(true);
-    try {
-      const res = await invoke<{ output_path: string }>("media_export_subtitles", {
-        cues,
-        format: exportFormat,
-        outputPath: exportPath.trim(),
-        bilingual,
-      });
-      setActionMsg(`${m.exportedTo} ${res.output_path}`);
-      if (!muxSubtitlePath) setMuxSubtitlePath(res.output_path);
-    } catch (e) {
-      setMediaError(String(e));
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const muxSubtitles = async () => {
-    if (!trimmedPath || !muxSubtitlePath.trim() || !muxOutputPath.trim()) {
-      setMediaError(m.needPath);
-      return;
-    }
-    if (muxOutputPath.trim() === trimmedPath) {
-      setMediaError(m.muxSamePath);
-      return;
-    }
-    setMediaError(null);
-    setMuxing(true);
-    try {
-      const res = await invoke<{ output_path: string }>("media_mux_subtitles", {
-        inputPath: trimmedPath,
-        subtitlePath: muxSubtitlePath.trim(),
-        outputPath: muxOutputPath.trim(),
-        language: muxLanguage.trim() || "fa",
-      });
-      setActionMsg(`${m.muxedTo} ${res.output_path}`);
-      setMuxConfirm(false);
-    } catch (e) {
-      setMediaError(String(e));
-    } finally {
-      setMuxing(false);
-    }
-  };
-
-  const streamKindLabel = (kind: MediaStreamInfo["kind"]) =>
-    kind === "audio"
-      ? m.streamAudio
-      : kind === "video"
-        ? m.streamVideo
-        : kind === "subtitle"
-          ? m.streamSubtitle
-          : m.streamOther;
-
-  const streamDetail = (s: MediaStreamInfo): string => {
-    const parts: string[] = [];
-    if (s.codec) parts.push(s.codec);
-    if (s.language) parts.push(s.language);
-    if (s.title) parts.push(s.title);
-    if (s.channels) parts.push(`${s.channels} ${m.channels}`);
-    if (s.sample_rate) parts.push(`${s.sample_rate} Hz`);
-    if (s.width && s.height) parts.push(`${s.width}×${s.height}`);
-    if (s.is_default) parts.push(m.streamDefault);
-    return parts.join(" · ");
-  };
-
-  const jobStatusLabel = (status: JobStatusKind) =>
-    status === "queued"
-      ? m.jobQueued
-      : status === "running"
-        ? m.jobRunning
-        : status === "succeeded"
-          ? m.jobSucceeded
-          : status === "failed"
-            ? m.jobFailed
-            : m.jobCancelled;
-
-  const videoPath = info?.path ?? trimmedPath;
-
-  return (
-    <section className="card">
-      <h2>{m.mediaTitle}</h2>
-      <p className="hint">{m.mediaIntro}</p>
-
-      <label className="field">
-        {m.filePath}
-        <input
-          value={path}
-          onChange={(e) => setPath(e.target.value)}
-          placeholder={m.filePathPlaceholder}
-          dir="ltr"
+    <div className={`waveform phase-${phase}`} role="img" aria-label={label}>
+      {levels.map((v, i) => (
+        <span
+          key={i}
+          style={{ height: `${phase === "recording" || phase === "completed" ? 5 + Math.round(Math.min(1, v) * 52) : 5}px` }}
         />
-      </label>
-      <div
-        className={dragging ? "media-drop dragging" : "media-drop"}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-      >
-        {m.dropHere}
-      </div>
-      {dropWarning && <p className="hint">{dropWarning}</p>}
-      <div className="row">
-        <button className="ghost" onClick={inspect} disabled={inspecting || !trimmedPath}>
-          {inspecting ? m.inspecting : m.inspect}
-        </button>
-      </div>
-
-      {info && (
-        <div className="media-info">
-          <p className="hint" dir="auto">
-            {m.format}: <span dir="ltr">{info.format_name ?? "—"}</span>
-            {" · "}
-            {m.duration}:{" "}
-            <span dir="ltr">
-              {info.duration_ms !== null ? formatClock(info.duration_ms) : "—"}
-            </span>
-            {" · "}
-            {m.size}: {formatBytes(info.size_bytes, m)}
-          </p>
-          <h3>{m.streams}</h3>
-          {info.streams.length === 0 ? (
-            <p className="hint">{m.noStreams}</p>
-          ) : (
-            <ul className="stream-list">
-              {info.streams.map((s) => (
-                <li key={s.index} className="stream-row">
-                  <span className="badge">
-                    #{s.index} {streamKindLabel(s.kind)}
-                  </span>
-                  <span dir="auto">{streamDetail(s) || "—"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {info && !pathMatchesInfo && <p className="hint">{m.inspectAgainHint}</p>}
-
-      <div className="grid2">
-        <label className="field">
-          {m.audioTrack}
-          <select
-            value={audioTrack}
-            onChange={(e) => setAudioTrack(e.target.value)}
-            disabled={!pathMatchesInfo || audioStreams.length === 0}
-          >
-            <option value="">{m.audioTrackAuto}</option>
-            {audioStreams.map((s) => (
-              <option key={s.index} value={s.index}>
-                #{s.index}
-                {streamDetail(s) ? ` — ${streamDetail(s)}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {m.sourceLanguage}
-          <select value={sourceSel} onChange={(e) => setSourceSel(e.target.value)}>
-            <option value="auto">{m.auto}</option>
-            <option value="fa">{m.persian}</option>
-            <option value="en">{m.english}</option>
-            <option value="custom">{m.customCode}</option>
-          </select>
-        </label>
-        {sourceSel === "custom" && (
-          <label className="field">
-            {m.customCode}
-            <input
-              value={sourceCode}
-              onChange={(e) => setSourceCode(e.target.value)}
-              placeholder={m.customCodePlaceholder}
-              dir="ltr"
-            />
-          </label>
-        )}
-        <label className="field">
-          {m.modelPack}
-          <select value={packSel} onChange={(e) => setPackSel(e.target.value)}>
-            <option value="">{m.packCurrent}</option>
-            {packs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {packTitle(p, uiLang)}
-                {p.installed ? "" : ` (${m.packNotInstalled})`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {m.profile}
-          <select value={profile} onChange={(e) => setProfile(e.target.value)}>
-            <option value="general">{m.profileGeneral}</option>
-            <option value="movie">{m.profileMovie}</option>
-            <option value="education">{m.profileEducation}</option>
-            <option value="short_form">{m.profileShortForm}</option>
-          </select>
-        </label>
-        <label className="field">
-          {m.targetLanguage}
-          <select value={targetSel} onChange={(e) => setTargetSel(e.target.value)}>
-            <option value="">{m.targetNone}</option>
-            <option value="fa">{m.persian}</option>
-            <option value="en">{m.english}</option>
-            <option value="custom">{m.customCode}</option>
-          </select>
-        </label>
-        {targetSel === "custom" && (
-          <label className="field">
-            {m.customCode}
-            <input
-              value={targetCode}
-              onChange={(e) => setTargetCode(e.target.value)}
-              placeholder={m.customCodePlaceholder}
-              dir="ltr"
-            />
-          </label>
-        )}
-        <label className="field">
-          {m.translationProvider}
-          <select value={provider} onChange={(e) => setProvider(e.target.value)}>
-            <option value="none">{m.providerNone}</option>
-            <option value="mock">{m.providerMock}</option>
-            <option value="openai_compatible">{m.providerExternal}</option>
-          </select>
-        </label>
-      </div>
-      <p className="hint">{m.packHint}</p>
-      <p className="hint">{m.translationNote}</p>
-
-      <div className="row">
-        <button onClick={start} disabled={starting || jobActive || !trimmedPath}>
-          {starting ? m.starting : m.startTranscription}
-        </button>
-        {jobActive && (
-          <button className="ghost" onClick={cancelJob}>
-            {m.cancelJob}
-          </button>
-        )}
-      </div>
-
-      {job && (
-        <div className="media-job">
-          <p className="hint" dir="auto">
-            {jobStatusLabel(job.status)}
-            {job.stage ? ` · ${m.jobStage}: ${job.stage}` : ""}
-            {job.progress !== null
-              ? ` · ${Math.round(Math.max(0, Math.min(1, job.progress)) * 100)}%`
-              : ""}
-          </p>
-          {jobActive &&
-            (job.progress !== null ? (
-              <div
-                className="bar"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(Math.max(0, Math.min(1, job.progress)) * 100)}
-              >
-                <div
-                  style={{
-                    width: `${Math.max(0, Math.min(1, job.progress)) * 100}%`,
-                  }}
-                />
-              </div>
-            ) : (
-              <>
-                <div className="bar indeterminate" role="progressbar" aria-label={jobStatusLabel(job.status)}>
-                  <div />
-                </div>
-                <p className="hint">{m.progressUnknown}</p>
-              </>
-            ))}
-          {job.error && <p className="error">{job.error}</p>}
-          {job.status === "succeeded" && !result && (
-            <button
-              className="ghost"
-              onClick={() =>
-                loadResult(job.id).catch((e) => setMediaError(String(e)))
-              }
-            >
-              {m.loadResult}
-            </button>
-          )}
-        </div>
-      )}
-
-      {result && (
-        <>
-          {looksLikeVideo(videoPath) &&
-            (videoFailed ? (
-              <p className="hint">{m.videoFailed}</p>
-            ) : (
-              <div className="field">
-                <span>{m.videoPreview}</span>
-                <video
-                  key={videoPath}
-                  className="media-video"
-                  src={convertFileSrc(videoPath)}
-                  controls
-                  preload="metadata"
-                  onError={() => setVideoFailed(true)}
-                />
-              </div>
-            ))}
-          <h3>{m.transcript}</h3>
-          <div className="transcript" dir="auto">
-            {result.transcript || "…"}
-          </div>
-          {result.transcript && (
-            <div className="row">
-              <button
-                className="ghost"
-                onClick={() => navigator.clipboard.writeText(result.transcript)}
-              >
-                {m.copy}
-              </button>
-            </div>
-          )}
-
-          <h3>{m.cues}</h3>
-          <p className="hint">{m.cueTimeHint}</p>
-          {cues.length === 0 ? (
-            <p className="hint">{m.noCues}</p>
-          ) : (
-            <div className="cue-table-wrap">
-              <table className="cue-table">
-                <thead>
-                  <tr>
-                    <th>{m.cueStart}</th>
-                    <th>{m.cueEnd}</th>
-                    <th>{m.cueSpeaker}</th>
-                    <th>{m.cueOriginal}</th>
-                    <th>{m.cueTranslated}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cues.map((cue, i) => (
-                    <tr key={String(cue.id)}>
-                      <td>
-                        <CueTimeInput
-                          key={`start-${cue.start_ms}`}
-                          value={cue.start_ms}
-                          label={m.cueStart}
-                          onCommit={(ms) => patchCue(i, { start_ms: ms })}
-                        />
-                      </td>
-                      <td>
-                        <CueTimeInput
-                          key={`end-${cue.end_ms}`}
-                          value={cue.end_ms}
-                          label={m.cueEnd}
-                          onCommit={(ms) => patchCue(i, { end_ms: ms })}
-                        />
-                      </td>
-                      <td dir="auto">{cue.speaker ?? "—"}</td>
-                      <td>
-                        <textarea
-                          className="cue-text"
-                          value={cue.original}
-                          dir="auto"
-                          rows={2}
-                          aria-label={m.cueOriginal}
-                          onChange={(e) => patchCue(i, { original: e.target.value })}
-                        />
-                      </td>
-                      <td>
-                        <textarea
-                          className="cue-text"
-                          value={cue.translated ?? ""}
-                          dir="auto"
-                          rows={2}
-                          aria-label={m.cueTranslated}
-                          onChange={(e) =>
-                            patchCue(i, { translated: e.target.value || null })
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <h3>{m.exportTitle}</h3>
-          <div className="grid2">
-            <label className="field">
-              {m.exportFormat}
-              <select
-                value={exportFormat}
-                onChange={(e) => changeExportFormat(e.target.value)}
-              >
-                <option value="srt">SRT</option>
-                <option value="vtt">WebVTT</option>
-                <option value="txt">TXT</option>
-                <option value="json">JSON</option>
-              </select>
-            </label>
-            <label className="field">
-              {m.exportPath}
-              <input
-                value={exportPath}
-                onChange={(e) => setExportPath(e.target.value)}
-                dir="ltr"
-              />
-            </label>
-          </div>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={bilingual}
-              onChange={(e) => setBilingual(e.target.checked)}
-            />
-            {m.bilingual}
-          </label>
-          <div className="row">
-            <button onClick={exportSubtitles} disabled={exporting || !exportPath.trim()}>
-              {exporting ? m.exporting : m.exportButton}
-            </button>
-          </div>
-
-          <h3>{m.muxTitle}</h3>
-          <p className="hint">{m.muxIntro}</p>
-          <label className="field">
-            {m.muxSubtitlePath}
-            <input
-              value={muxSubtitlePath}
-              onChange={(e) => {
-                setMuxSubtitlePath(e.target.value);
-                setMuxConfirm(false);
-              }}
-              dir="ltr"
-            />
-          </label>
-          <label className="field">
-            {m.muxOutputPath}
-            <input
-              value={muxOutputPath}
-              onChange={(e) => {
-                setMuxOutputPath(e.target.value);
-                setMuxConfirm(false);
-              }}
-              dir="ltr"
-            />
-          </label>
-          <label className="field">
-            {m.muxLanguage}
-            <input
-              value={muxLanguage}
-              onChange={(e) => setMuxLanguage(e.target.value)}
-              dir="ltr"
-            />
-          </label>
-          {muxConfirm ? (
-            <>
-              <p className="hint">{m.muxConfirm}</p>
-              <div className="row">
-                <button onClick={muxSubtitles} disabled={muxing}>
-                  {muxing ? m.muxing : m.muxConfirmYes}
-                </button>
-                <button className="ghost" onClick={() => setMuxConfirm(false)}>
-                  {m.muxCancel}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="row">
-              <button
-                className="ghost"
-                onClick={() => setMuxConfirm(true)}
-                disabled={!muxSubtitlePath.trim() || !muxOutputPath.trim()}
-              >
-                {m.muxButton}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-
-      {actionMsg && (
-        <p className="hint" dir="auto">
-          {actionMsg}
-        </p>
-      )}
-      {mediaError && <p className="error">{mediaError}</p>}
-    </section>
+      ))}
+    </div>
   );
 }
 
-function McpSettings({ uiLang }: { uiLang: UiLang }) {
-  const m = mediaStrings[uiLang];
-  const [status, setStatus] = useState<McpStatus | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [copyMsg, setCopyMsg] = useState<string | null>(null);
-  const snippetRef = useRef<HTMLTextAreaElement | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setStatus(await invoke<McpStatus>("mcp_status"));
-      setError(null);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const copySnippet = async () => {
-    if (!status) return;
-    try {
-      await navigator.clipboard.writeText(status.config_snippet);
-      setCopyMsg(m.mcpCopied);
-    } catch {
-      snippetRef.current?.select();
-      setCopyMsg(m.mcpCopyFailed);
-    }
-  };
-
+function VoiceprintMark() {
   return (
-    <section className="card">
-      <h2>{m.mcpTitle}</h2>
-      <p className="hint">{m.mcpIntro}</p>
-      {loading && !status ? (
-        <p className="hint">{m.mcpLoading}</p>
-      ) : status ? (
-        <>
-          <p className="hint" dir="auto">
-            {m.mcpExecutable}:{" "}
-            <span dir="ltr">{status.executable_path ?? m.mcpUnknownPath}</span>
-            {" · "}
-            {status.exists ? m.mcpExists : m.mcpMissing}
-          </p>
-          <label className="field">
-            {m.mcpSnippet}
-            <textarea
-              ref={snippetRef}
-              className="code-block"
-              value={status.config_snippet}
-              readOnly
-              rows={8}
-              dir="ltr"
-            />
-          </label>
-          <div className="row">
-            <button className="ghost" onClick={copySnippet}>
-              {m.mcpCopy}
-            </button>
-            <button className="ghost" onClick={load} disabled={loading}>
-              {m.mcpRefresh}
-            </button>
-          </div>
-          {copyMsg && <p className="hint">{copyMsg}</p>}
-          {status.notes && (
-            <p className="hint" dir="auto">
-              {m.mcpNotes}: {status.notes}
-            </p>
-          )}
-        </>
-      ) : null}
-      <p className="hint">{m.mcpHowTo}</p>
-      <p className="hint">{m.mcpRemove}</p>
-      {error && <p className="error">{error}</p>}
-    </section>
+    <span className="voiceprint" aria-hidden="true">
+      <i /><i /><i /><i /><i />
+    </span>
   );
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<SettingsDto | null>(null);
-  const uiLang: UiLang = settings?.ui_language === "en" ? "en" : "fa";
-  const t = strings[uiLang];
-  const [status, setStatus] = useState<Status | null>(null);
-  const [dictating, setDictating] = useState(false);
-  const [liveText, setLiveText] = useState("");
-  const [finalText, setFinalText] = useState("");
-  const [level, setLevel] = useState(0);
-  const [packs, setPacks] = useState<PackInfo[]>([]);
-  const [mics, setMics] = useState<string[]>([]);
+  if (new URLSearchParams(window.location.search).get("window") === "mini") {
+    return <MiniStudio />;
+  }
+  return <MainApp />;
+}
+
+function MainApp() {
+  const demo = demoParams();
+  const [prefs, setPrefsState] = useState<Prefs>(() => loadPrefs().prefs);
+  const prefsExisted = useRef(loadPrefs().existed);
+  const setPrefs = useCallback((patch: Partial<Prefs>) => {
+    setPrefsState((prev) => {
+      const next = { ...prev, ...patch };
+      if (!demo) savePrefs(next);
+      return next;
+    });
+  }, [demo]);
+
+  const uiLang: UiLang = demo?.lang ?? resolveUiLang(prefs.uiLang);
+  const t: Strings = strings[uiLang];
+  const uiLangRef = useRef(uiLang);
+  uiLangRef.current = uiLang;
+
+  const initialView: View =
+    demo && VIEWS.includes(demo.view as View) ? (demo.view as View) : "studio";
+  const [view, setView] = useState<View>(initialView);
+  const [settings, setSettings] = useState<SettingsDto | null>(demo ? DEMO_SETTINGS : null);
+  const [status, setStatus] = useState<Status | null>(demo ? DEMO_STATUS : null);
+  const [packs, setPacks] = useState<PackInfo[]>(demo ? DEMO_PACKS : []);
+  const [packsLoaded, setPacksLoaded] = useState(Boolean(demo));
+  const [history, setHistory] = useState<HistoryEntry[]>(demo ? DEMO_HISTORY : []);
+  const [mics, setMics] = useState<string[]>(demo ? ["USB Microphone"] : []);
+  const [diag, setDiag] = useState<InsertionDiagnostics | null>(
+    demo ? { session: "wayland", wl_copy: true, wtype: true, ydotool: false, enigo: false, method: "clipboard+wtype" } : null,
+  );
+  const [phase, setPhase] = useState<DictationPhase>(
+    demo?.state === "recording" || demo?.state === "transcribing" ||
+      demo?.state === "completed" || demo?.state === "error"
+      ? demo.state
+      : "idle",
+  );
+  const [dictating, setDictating] = useState(demo?.state === "recording");
+  const [liveText, setLiveText] = useState(
+    demo && (demo.state === "recording" || demo.state === "transcribing")
+      ? DEMO_TRANSCRIPT[demo.lang ?? "fa"]
+      : "",
+  );
+  const [finalText, setFinalText] = useState(
+    demo && demo.state === "completed" ? DEMO_TRANSCRIPT[demo.lang ?? "fa"] : "",
+  );
+  const [levels, setLevels] = useState<number[]>(
+    demo?.state === "recording" || demo?.state === "completed"
+      ? DEMO_LEVELS
+      : Array(BAR_COUNT).fill(0),
+  );
+  const [elapsed, setElapsed] = useState(0);
+  const [insertion, setInsertion] = useState<InsertionResult | null>(
+    demo?.state === "completed" ? { outcome: "inserted", detail: null } : null,
+  );
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
+  const [pendingDownload, setPendingDownload] = useState<PackInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dictText, setDictText] = useState("");
-  const [diag, setDiag] = useState<InsertionDiagnostics | null>(null);
+  const [dictRows, setDictRows] = useState<[string, string][]>(
+    demo ? DEMO_SETTINGS.dictionary : [],
+  );
   const [packQuery, setPackQuery] = useState("");
-  const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
+  const [appVersion, setAppVersion] = useState<string>(demo ? "0.3.0" : "…");
+  const [updateResult, setUpdateResult] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [obDone, setObDone] = useState(false);
+
   const committed = useRef("");
   const peakPct = useRef(0);
-  const uiLangRef = useRef<UiLang>(uiLang);
-  uiLangRef.current = uiLang;
+  const startedAt = useRef<number | null>(
+    demo?.state === "recording" ? Date.now() - 42_000 : null,
+  );
+  const stopRequested = useRef(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedSnapshot = useRef<string>(demo ? JSON.stringify(DEMO_SETTINGS) : "");
+  const syncedLangFor = useRef<string | null>(null);
+  const migrated = useRef(false);
 
-  // Transient notice (e.g. "Copied — press Ctrl+V"); auto-clears so a
-  // stale message never claims a later dictation was only copied.
+  const packId = settings?.model_pack ?? "";
+  const lang = settings?.dictation_language ?? "auto";
+  const anyInstalled = packs.some((p) => p.installed);
+  const activePack = packs.find((p) => p.id === packId) ?? null;
+  const showOnboarding =
+    (demo?.view === "onboarding" && !obDone) ||
+    (!demo && packsLoaded && settings !== null && !prefs.onboarded &&
+      (prefsExisted.current || !anyInstalled));
+
   const showNotice = useCallback((text: string | null, sticky = false) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = null;
@@ -1305,12 +186,19 @@ export default function App() {
     }
   }, []);
 
-  const packId = settings?.model_pack ?? "";
-  const lang = settings?.dictation_language ?? "auto";
-  const anyInstalled = packs.some((p) => p.installed);
-  const firstRun = packs.length > 0 && !anyInstalled;
+  // Theme + document language/direction.
+  useEffect(() => {
+    applyTheme(demo?.theme ?? prefs.theme);
+    if ((demo?.theme ?? prefs.theme) !== "system") return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => applyTheme("system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [prefs.theme, demo?.theme]);
+  useEffect(() => applyDocumentLang(uiLang), [uiLang]);
 
   const refresh = useCallback(async () => {
+    if (demo) return;
     try {
       const [st, pk, hist, m, d] = await Promise.all([
         invoke<Status>("get_status"),
@@ -1322,32 +210,60 @@ export default function App() {
       setStatus(st);
       setDictating(st.dictating);
       setPacks(pk);
+      setPacksLoaded(true);
       setHistory(hist);
       setMics(m);
       setDiag(d);
     } catch (e) {
       setError(String(e));
+      setPacksLoaded(true);
     }
-  }, []);
+  }, [demo]);
 
   const loadSettings = useCallback(async () => {
+    if (demo) return;
     try {
       const s = await invoke<SettingsDto>("get_settings");
       setSettings(s);
-      setDictText(s.dictionary.map(([a, b]) => `${a} => ${b}`).join("\n"));
+      setDictRows(s.dictionary);
+      savedSnapshot.current = JSON.stringify(s);
     } catch (e) {
       setError(String(e));
     }
-  }, []);
+  }, [demo]);
+
+  // Returning-user migration + backend ui_language sync (so the
+  // overlay pill and tray speak the interface language too).
+  useEffect(() => {
+    if (demo || !settings || !packsLoaded) return;
+    if (!prefsExisted.current && !migrated.current && anyInstalled) {
+      // Existing install from before 0.4.0: keep their stored
+      // interface language as the explicit override and never
+      // force onboarding on them.
+      migrated.current = true;
+      setPrefs({
+        onboarded: true,
+        uiLang: isUiLang(settings.ui_language) ? settings.ui_language : "auto",
+      });
+      return;
+    }
+    if (settings.ui_language !== uiLang && syncedLangFor.current !== uiLang) {
+      syncedLangFor.current = uiLang;
+      const next = { ...settings, ui_language: uiLang };
+      invoke<SettingsDto>("save_settings", { settings: next })
+        .then((s) => {
+          setSettings(s);
+          savedSnapshot.current = JSON.stringify(s);
+        })
+        .catch((e) => setError(String(e)));
+    }
+  }, [demo, settings, packsLoaded, anyInstalled, uiLang, setPrefs]);
 
   useEffect(() => {
-    document.documentElement.lang = uiLang;
-    document.documentElement.dir = uiLang === "fa" ? "rtl" : "ltr";
-  }, [uiLang]);
-
-  useEffect(() => {
+    if (demo) return;
     loadSettings();
     refresh();
+    invoke<string>("app_version").then(setAppVersion).catch(() => setAppVersion("—"));
     const unlisteners = [
       listen<{ kind: string; text: string }>("dictation-text", (e) => {
         if (e.payload.kind === "commit") {
@@ -1358,60 +274,93 @@ export default function App() {
             committed.current ? `${committed.current} ${e.payload.text}` : e.payload.text,
           );
         } else if (e.payload.kind === "final" || e.payload.kind === "cancelled") {
-          if (e.payload.kind === "final") setFinalText(e.payload.text);
+          if (e.payload.kind === "final") {
+            setFinalText(e.payload.text);
+            setPhase("completed");
+          } else {
+            setPhase("idle");
+          }
           setLiveText("");
           committed.current = "";
+          stopRequested.current = false;
           setDictating(false);
           refresh();
         }
       }),
-      listen<boolean>("dictation-state", (e) => setDictating(e.payload)),
-      listen<number>("mic-level", (e) => setLevel(e.payload)),
+      listen<boolean>("dictation-state", (e) => {
+        setDictating(e.payload);
+        if (e.payload) {
+          if (!startedAt.current) startedAt.current = Date.now();
+          setPhase(stopRequested.current ? "transcribing" : "recording");
+        }
+      }),
+      listen<number>("mic-level", (e) => {
+        setLevels((prev) => [...prev.slice(1), Math.min(1, Math.max(0, e.payload))]);
+      }),
+      listen<{ state: string }>("overlay-state", (e) => {
+        // Hotkey/tray stop: mirror the backend's transcribing phase.
+        if (e.payload.state === "transcribing") {
+          stopRequested.current = true;
+          setPhase("transcribing");
+        }
+      }),
       listen<ProgressPayload>("model-progress", (e) => {
-        // Rust reports monotonic percent; clamp + never regress here too.
         const pct = Math.max(0, Math.min(100, e.payload.percent));
         peakPct.current = Math.max(peakPct.current, pct);
         setDownloadPct(peakPct.current);
       }),
       listen<string>("dictation-error", (e) => {
         setError(e.payload);
+        setPhase("error");
+        stopRequested.current = false;
         setDictating(false);
       }),
       listen<string>("dictation-warning", (e) => showNotice(e.payload, true)),
       listen<string>("settings-warning", (e) => showNotice(e.payload, true)),
       listen<InsertionResult>("insertion-result", (e) => {
+        setInsertion(e.payload);
         const s = strings[uiLangRef.current];
         if (e.payload.outcome === "copied-only") {
-          // Never claim inserted when only copied (Wayland without
-          // a paste-injection tool).
           showNotice(s.copiedPressPaste);
         } else if (e.payload.outcome === "failed") {
           showNotice(
-            e.payload.detail
-              ? `${s.insertFailed}: ${e.payload.detail}`
-              : s.insertFailed,
+            e.payload.detail ? `${s.insertFailed}: ${e.payload.detail}` : s.insertFailed,
             true,
           );
         } else {
           showNotice(null);
         }
       }),
+      listen<boolean>("mini-visibility", (e) => setPrefs({ miniEnabled: e.payload })),
+      listen<boolean>("mini-pin", (e) => setPrefs({ miniPinned: e.payload })),
     ];
     return () => {
       unlisteners.forEach((p) => p.then((f) => f()));
     };
-  }, [refresh, loadSettings, showNotice]);
+  }, [demo, refresh, loadSettings, showNotice, setPrefs]);
 
-  // Pack/language selection is persisted in Rust immediately, so the
-  // hotkey, tray and --toggle use exactly what is shown here.
+  // Recording duration (frontend clock from dictation start; the
+  // backend overlay keeps its own elapsed for the pill/mini).
+  useEffect(() => {
+    if (phase !== "recording" && phase !== "transcribing") return;
+    const tick = () => {
+      if (startedAt.current) setElapsed(Date.now() - startedAt.current);
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
   const changeSelection = async (nextPack: string, nextLang: string) => {
+    if (demo) {
+      setSettings((s) => (s ? { ...s, model_pack: nextPack, dictation_language: nextLang } : s));
+      return;
+    }
     setError(null);
     try {
-      const s = await invoke<SettingsDto>("set_selection", {
-        packId: nextPack,
-        lang: nextLang,
-      });
+      const s = await invoke<SettingsDto>("set_selection", { packId: nextPack, lang: nextLang });
       setSettings(s);
+      savedSnapshot.current = JSON.stringify(s);
       refresh();
     } catch (e) {
       setError(String(e));
@@ -1421,25 +370,64 @@ export default function App() {
 
   const toggle = async () => {
     setError(null);
+    if (demo) {
+      if (phase === "recording") {
+        setPhase("completed");
+        setDictating(false);
+        setFinalText(DEMO_TRANSCRIPT[uiLang]);
+        setLiveText("");
+        setInsertion({ outcome: "inserted", detail: null });
+      } else {
+        setPhase("recording");
+        setDictating(true);
+        startedAt.current = Date.now();
+        setLevels(DEMO_LEVELS);
+        setLiveText(DEMO_TRANSCRIPT[uiLang]);
+        setFinalText("");
+        setInsertion(null);
+      }
+      return;
+    }
     try {
       if (dictating) {
+        stopRequested.current = true;
+        setPhase("transcribing");
         await invoke("stop_dictation");
       } else {
         committed.current = "";
         setLiveText("");
+        setFinalText("");
+        setInsertion(null);
+        setLevels(Array(BAR_COUNT).fill(0));
+        startedAt.current = Date.now();
+        setElapsed(0);
         await invoke("start_dictation", {});
         setDictating(true);
+        setPhase("recording");
       }
     } catch (e) {
       setError(String(e));
+      setPhase("error");
     }
   };
 
-  // Download a specific pack without changing the selection; the row
-  // then offers Select. Only one download runs at a time (Rust also
-  // rejects duplicates).
+  const cancelDictation = () => {
+    if (demo) {
+      setPhase("idle");
+      setDictating(false);
+      setLiveText("");
+      return;
+    }
+    invoke("cancel_dictation").catch((e) => setError(String(e)));
+  };
+
   const downloadPack = async (id: string) => {
-    if (downloadPct !== null) return; // no duplicate downloads
+    setPendingDownload(null);
+    if (demo) {
+      showNotice(t.demoNote);
+      return;
+    }
+    if (downloadPct !== null) return;
     setError(null);
     setDownloadFailed(false);
     peakPct.current = 0;
@@ -1458,22 +446,26 @@ export default function App() {
     }
   };
 
-  const download = () => downloadPack(packId);
+  const patch = (p: Partial<SettingsDto>) =>
+    setSettings((s) => (s ? { ...s, ...p } : s));
 
   const saveSettings = async () => {
     if (!settings) return;
+    if (demo) {
+      showNotice(t.demoNote);
+      return;
+    }
     setError(null);
-    showNotice(null);
-    const dictionary = dictText
-      .split("\n")
-      .map((line) => line.split("=>").map((x) => x.trim()))
-      .filter((parts) => parts.length === 2 && parts[0])
-      .map((parts) => [parts[0], parts[1]] as [string, string]);
+    const dictionary = dictRows
+      .map(([a, b]) => [a.trim(), b.trim()] as [string, string])
+      .filter(([a]) => a.length > 0);
     try {
       const s = await invoke<SettingsDto>("save_settings", {
         settings: { ...settings, dictionary },
       });
       setSettings(s);
+      setDictRows(s.dictionary);
+      savedSnapshot.current = JSON.stringify(s);
       showNotice(t.settingsSaved);
       refresh();
     } catch (e) {
@@ -1481,14 +473,37 @@ export default function App() {
     }
   };
 
-  const patch = (p: Partial<SettingsDto>) =>
-    setSettings((s) => (s ? { ...s, ...p } : s));
+  const dirty =
+    settings !== null &&
+    JSON.stringify({ ...settings, dictionary: dictRows }) !== savedSnapshot.current;
 
-  const packLanguages = packs.find((p) => p.id === packId)?.languages ?? [];
+  const copyText = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setError(t.copyFailed);
+    }
+  };
 
-  // Telegram-style pack rows: recommended default first, then
-  // downloaded packs, then the rest by name. Search matches pack id,
-  // language codes, English and native names.
+  const setMini = async (enabled: boolean, pinned: boolean) => {
+    setPrefs({ miniEnabled: enabled, miniPinned: pinned });
+    if (demo) return;
+    try {
+      await invoke("set_mini_window", { enabled, pinned });
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  // UPDATE SEAM: another phase builds the update core. Until then
+  // this is a clearly-marked local stub — it performs no network
+  // request and never claims the app is up to date. Replace the
+  // body with the real check; the preference UI above it is final.
+  const checkForUpdatesStub = async (): Promise<string> => t.updateStubResult;
+
+  const packLanguages = activePack?.languages ?? [];
   const visiblePacks = packs
     .filter((p) => {
       const q = packQuery.trim().toLowerCase();
@@ -1509,345 +524,884 @@ export default function App() {
     });
 
   const sessionLabel = (session: string) =>
-    session === "wayland"
-      ? t.sessionWayland
-      : session === "x11"
-        ? t.sessionX11
-        : session === "native"
-          ? t.sessionNative
-          : t.sessionUnknown;
-
+    session === "wayland" ? t.sessionWayland
+    : session === "x11" ? t.sessionX11
+    : session === "native" ? t.sessionNative
+    : t.sessionUnknown;
   const methodLabel = (method: string) =>
-    method === "enigo-type"
-      ? t.methodEnigoType
-      : method === "clipboard+wtype"
-        ? t.methodClipboardWtype
-        : method === "clipboard+ydotool"
-          ? t.methodClipboardYdotool
-          : method === "clipboard-only"
-            ? t.methodClipboardOnly
-            : t.methodUnavailable;
+    method === "enigo-type" ? t.methodEnigoType
+    : method === "clipboard+wtype" ? t.methodClipboardWtype
+    : method === "clipboard+ydotool" ? t.methodClipboardYdotool
+    : method === "clipboard-only" ? t.methodClipboardOnly
+    : t.methodUnavailable;
 
-  const downloadBlock = (
-    <>
-      <div className="row">
-        <button onClick={download} disabled={downloadPct !== null}>
-          {downloadPct !== null
-            ? `${t.downloading} ${downloadPct}%`
-            : downloadFailed
-              ? t.retryDownload
-              : t.downloadModel}
-        </button>
-        {downloadPct !== null && (
-          <button
-            className="ghost"
-            onClick={() => invoke("cancel_download").catch(() => {})}
-          >
-            {t.cancelDownload}
-          </button>
-        )}
+  const phaseLabel =
+    phase === "recording" ? t.stateRecording
+    : phase === "transcribing" ? t.stateTranscribing
+    : phase === "completed" ? t.stateCompleted
+    : phase === "error" ? t.stateError
+    : t.stateIdle;
+
+  const insertionLabel = !insertion
+    ? t.insertionNone
+    : insertion.outcome === "inserted" ? t.insertionInserted
+    : insertion.outcome === "pasted" ? t.insertionPasted
+    : insertion.outcome === "copied-only" ? t.insertionCopiedOnly
+    : insertion.detail
+      ? `${t.insertionFailedLabel}: ${insertion.detail}`
+      : t.insertionFailedLabel;
+
+  const navItems: [View, string][] = [
+    ["studio", t.navStudio],
+    ["media", t.navMedia],
+    ["history", t.navHistory],
+    ["models", t.navModels],
+    ["dictionary", t.navDictionary],
+    ["settings", t.navSettings],
+  ];
+
+  const downloadProgress = downloadPct !== null && (
+    <div className="download-progress">
+      <div
+        className="bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={downloadPct}
+        aria-label={t.downloading}
+      >
+        <div style={{ width: `${downloadPct}%` }} />
       </div>
-      {downloadPct !== null && (
-        <div className="bar">
-          <div style={{ width: `${downloadPct}%` }} />
-        </div>
-      )}
-    </>
+      <span dir="ltr">{downloadPct}%</span>
+      <button
+        type="button"
+        className="btn ghost small"
+        onClick={() => !demo && invoke("cancel_download").catch(() => {})}
+      >
+        {t.cancelDownload}
+      </button>
+    </div>
   );
 
   return (
-    <main className="app">
-      <header>
-        <div>
-          <h1>{t.appName}</h1>
-          <p className="tagline">{t.tagline}</p>
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <VoiceprintMark />
+          <div>
+            <h1>{t.appName}</h1>
+            <p>{t.tagline}</p>
+          </div>
+          {demo && <span className="demo-badge">{t.demoBadge}</span>}
         </div>
-        <button
-          className="ghost"
-          onClick={async () => {
-            if (!settings) return;
-            const next = { ...settings, ui_language: uiLang === "fa" ? "en" : "fa" };
-            setSettings(next);
-            try {
-              setSettings(
-                await invoke<SettingsDto>("save_settings", { settings: next }),
-              );
-            } catch (e) {
-              setError(String(e));
-            }
-          }}
-          aria-label={t.uiLanguage}
-        >
-          {uiLang === "fa" ? "EN" : "فا"}
-        </button>
-      </header>
+        <nav aria-label={t.navLabel}>
+          {navItems.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              className={view === v && !showOnboarding ? "nav-item active" : "nav-item"}
+              aria-current={view === v && !showOnboarding ? "page" : undefined}
+              onClick={() => setView(v)}
+            >
+              <span className="nav-bars" aria-hidden="true"><i /><i /><i /></span>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <footer className="sidebar-foot">{t.privacy}</footer>
+      </aside>
 
-      {firstRun && (
-        <section className="card warn">
-          <h2>{t.firstRunTitle}</h2>
-          <p>{t.firstRunBody}</p>
-          {downloadBlock}
-        </section>
-      )}
-      {!firstRun && status && !status.model_installed && (
-        <section className="card warn">
-          <p>{t.modelMissing}</p>
-          {downloadBlock}
-        </section>
-      )}
+      <main className="content">
+        {demo && (
+          <p className="demo-banner" role="note">
+            <strong>{t.demoBadge}</strong> — {t.demoNote}
+          </p>
+        )}
+        {error && (
+          <div className="banner error-banner" role="alert">
+            <span dir="auto">{error}</span>
+            <button type="button" className="btn ghost small" onClick={() => setError(null)}>
+              {t.dismiss}
+            </button>
+          </div>
+        )}
+        {notice && (
+          <p className="banner notice-banner" role="status" dir="auto">{notice}</p>
+        )}
 
-      <section className="card">
-        <div className="row">
-          <h2>{t.modelPack}</h2>
-          <span className={dictating ? "badge live" : "badge"}>
-            {dictating ? t.listening : t.ready}
-          </span>
-        </div>
-        <input
-          className="pack-search"
-          value={packQuery}
-          onChange={(e) => setPackQuery(e.target.value)}
-          placeholder={t.packSearch}
-          dir="auto"
-          aria-label={t.packSearch}
-        />
-        <ul className="pack-list">
-          {visiblePacks.map((p) => {
-            const selected = p.id === packId;
-            const downloadingThis = downloadingPackId === p.id && downloadPct !== null;
-            return (
-              <li key={p.id} className={selected ? "pack-row selected" : "pack-row"}>
-                <div className="pack-main">
-                  <div className="pack-title" dir="auto">
-                    {packTitle(p, uiLang)}
-                    {p.default && <span className="pack-tag">{t.packRecommended}</span>}
-                  </div>
-                  <div className="pack-langs">
-                    {orderedPackLanguages(p).map((code) => {
-                      const l = LANG_BY_CODE.get(code);
-                      return (
-                        <span
-                          key={code}
-                          className="pack-lang"
-                          dir={l?.rtl ? "rtl" : "ltr"}
-                          lang={code}
-                        >
-                          {l ? l.native : code}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  <p className="pack-desc">{packDescription(p, uiLang)}</p>
-                  <div className="pack-meta">
-                    {p.installed
-                      ? `${t.packDownloaded} ✓`
-                      : `${(p.total_bytes / 1e6).toFixed(0)} ${t.megabytes}`}
-                  </div>
-                  {downloadingThis && (
-                    <div className="bar">
-                      <div style={{ width: `${downloadPct}%` }} />
-                    </div>
-                  )}
+        {!demo && (!settings || !packsLoaded) && !error ? (
+          <p className="empty-state" role="status">{t.loading}</p>
+        ) : showOnboarding ? (
+          <Onboarding
+            t={t}
+            uiLang={uiLang}
+            uiLangPref={prefs.uiLang}
+            packs={packs}
+            downloadPct={downloadPct}
+            downloadingPackId={downloadingPackId}
+            onUiLang={(pref) => setPrefs({ uiLang: pref })}
+            onDownload={(pack) => setPendingDownload(pack)}
+            onFinish={(pack, spokenLang) => {
+              setObDone(true);
+              setPrefs({ onboarded: true });
+              if (pack) changeSelection(pack.id, spokenLang);
+              setView("studio");
+            }}
+            onSkip={() => {
+              setObDone(true);
+              setPrefs({ onboarded: true });
+              setView("studio");
+            }}
+          />
+        ) : view === "studio" ? (
+          <section aria-labelledby="studio-title">
+            <div className="view-head">
+              <h2 id="studio-title">{t.studioTitle}</h2>
+              <span className={`phase-chip ${phase}`} role="status">
+                <span className={`phase-dot ${phase}`} aria-hidden="true" />
+                {phaseLabel}
+                {(phase === "recording" || phase === "transcribing") && (
+                  <span dir="ltr" aria-label={t.duration}>{formatElapsed(elapsed)}</span>
+                )}
+              </span>
+            </div>
+
+            {status && !status.model_installed && (
+              <div className="banner warn-banner">
+                <span>{t.noModelInstalled}</span>
+                <button type="button" className="btn small" onClick={() => setView("models")}>
+                  {t.goToModels}
+                </button>
+              </div>
+            )}
+
+            <div className="studio-grid">
+              <div className="panel studio-main">
+                <Waveform levels={levels} phase={phase} label={t.waveformLabel} />
+                <div className="transcript-lines" aria-hidden="true"><i /><i /><i /></div>
+                <div
+                  className="transcript"
+                  dir="auto"
+                  aria-label={phase === "recording" ? t.liveTranscript : t.transcriptLabel}
+                  aria-live="polite"
+                >
+                  {liveText || finalText || <span className="transcript-empty">{t.transcriptEmpty}</span>}
                 </div>
-                <div className="pack-action">
-                  {selected && p.installed ? (
-                    <button disabled>{t.packSelected}</button>
-                  ) : downloadingThis ? (
-                    <>
-                      <button disabled>
-                        {t.downloading} {downloadPct}%
-                      </button>
-                      <button
-                        className="ghost"
-                        onClick={() => invoke("cancel_download").catch(() => {})}
-                      >
-                        {t.cancelDownload}
-                      </button>
-                    </>
-                  ) : p.installed ? (
-                    <button
+                <div className="studio-controls">
+                  <button
+                    type="button"
+                    className={phase === "recording" ? "btn record big recording" : "btn record big"}
+                    onClick={toggle}
+                    disabled={phase === "transcribing" || (!demo && !status?.model_installed)}
+                    aria-keyshortcuts={settings?.hotkey}
+                  >
+                    <span className="record-dot" aria-hidden="true" />
+                    {phase === "recording" ? t.stop : phase === "transcribing" ? t.stateTranscribing : t.start}
+                  </button>
+                  {phase === "recording" && (
+                    <button type="button" className="btn ghost" onClick={cancelDictation}>
+                      {t.cancel}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={!(liveText || finalText)}
+                    onClick={() => copyText(liveText || finalText, "studio")}
+                  >
+                    {copiedKey === "studio" ? t.copied : t.copy}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={!(liveText || finalText) || phase === "recording"}
+                    onClick={() => {
+                      setLiveText("");
+                      setFinalText("");
+                      setPhase("idle");
+                      setInsertion(null);
+                    }}
+                  >
+                    {t.clearText}
+                  </button>
+                </div>
+                <p className="hint">{t.hotkeyHint}</p>
+              </div>
+
+              <div className="studio-side">
+                <div className="panel">
+                  <label className="field">
+                    {t.spokenLanguage}
+                    <select
+                      value={lang}
                       disabled={dictating}
-                      onClick={() => changeSelection(p.id, "auto")}
+                      onChange={(e) => changeSelection(packId, e.target.value)}
                     >
-                      {t.packSelect}
-                    </button>
-                  ) : (
-                    <button
-                      disabled={downloadPct !== null}
-                      onClick={() => downloadPack(p.id)}
-                    >
-                      {t.packDownload}
-                    </button>
+                      <option value="auto">{t.auto}</option>
+                      {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.native} ({l.english})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="hint">{t.spokenLanguageHint}</p>
+                  {dictating && <p className="hint">{t.selectionLocked}</p>}
+                </div>
+                <div className="panel">
+                  <h3>{t.activeModel}</h3>
+                  <p className="model-name" dir="auto">
+                    {activePack ? packTitle(activePack, uiLang) : "—"}
+                    {activePack && !activePack.installed && (
+                      <span className="pack-tag warn">{t.packNotInstalled}</span>
+                    )}
+                  </p>
+                  <button type="button" className="btn ghost small" onClick={() => setView("models")}>
+                    {t.changeModel}
+                  </button>
+                </div>
+                <div className="panel">
+                  <h3>{t.insertion}</h3>
+                  <p className="hint" dir="auto">{insertionLabel}</p>
+                  {diag && (
+                    <p className="hint" dir="auto">
+                      {sessionLabel(diag.session)} · {methodLabel(diag.method)}
+                    </p>
                   )}
                 </div>
-              </li>
-            );
-          })}
-          {visiblePacks.length === 0 && <li className="hint">{t.packNoResults}</li>}
-        </ul>
-        <p className="hint">{t.packQualityNote}</p>
-        <div className="row">
-          <label>
-            {t.language}
-            <select
-              value={lang}
-              disabled={dictating}
-              onChange={(e) => changeSelection(packId, e.target.value)}
-            >
-              <option value="auto">{t.auto}</option>
-              {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.native} ({l.english})
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {dictating && <p className="hint">{t.selectionLocked}</p>}
-
-        <button
-          className={dictating ? "mic recording" : "mic"}
-          onClick={toggle}
-          disabled={!status?.model_installed}
-          style={{ boxShadow: dictating ? `0 0 0 ${8 + level * 40}px rgba(66,221,244,.18)` : undefined }}
-        >
-          {dictating ? t.stop : t.start}
-        </button>
-        {dictating && (
-          <button
-            className="ghost"
-            onClick={() => invoke("cancel_dictation").catch(() => {})}
-          >
-            {t.cancel}
-          </button>
-        )}
-
-        <div className="transcript" dir="auto">
-          {liveText || finalText || "…"}
-        </div>
-        {finalText && (
-          <button className="ghost" onClick={() => navigator.clipboard.writeText(finalText)}>
-            {t.copy}
-          </button>
-        )}
-        <p className="hint">{t.hotkeyHint}</p>
-        {notice && <p className="hint">{notice}</p>}
-        {error && <p className="error">{error}</p>}
-      </section>
-
-      <MediaStudio uiLang={uiLang} packs={packs} currentPackId={packId} />
-
-      {settings && (
-        <section className="card">
-          <h2>{t.settings}</h2>
-          <label className="field">
-            {t.uiLanguage}
-            <select
-              value={uiLang}
-              onChange={(e) => patch({ ui_language: e.target.value })}
-            >
-              <option value="fa">فارسی</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-          <label className="field">
-            {t.microphone}
-            <select
-              value={settings.mic_device ?? ""}
-              onChange={(e) => patch({ mic_device: e.target.value || null })}
-            >
-              <option value="">{t.defaultMicrophone}</option>
-              {mics.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-              {settings.mic_device && !mics.includes(settings.mic_device) && (
-                <option value={settings.mic_device}>{settings.mic_device}</option>
+              </div>
+            </div>
+          </section>
+        ) : view === "media" ? (
+          <MediaStudio uiLang={uiLang} packs={packs} currentPackId={packId} demo={Boolean(demo)} />
+        ) : view === "history" ? (
+          <section aria-labelledby="history-title">
+            <div className="view-head">
+              <h2 id="history-title">{t.history}</h2>
+              {history.length > 0 && !confirmClear && (
+                <button type="button" className="btn ghost small" onClick={() => setConfirmClear(true)}>
+                  {t.clearHistory}
+                </button>
               )}
-            </select>
-          </label>
-          <label className="field">
-            {t.hotkey}
+            </div>
+            {confirmClear && (
+              <div className="banner warn-banner" role="alertdialog" aria-label={t.clearHistory}>
+                <span>{t.clearHistoryConfirm}</span>
+                <button
+                  type="button"
+                  className="btn small danger"
+                  onClick={async () => {
+                    setConfirmClear(false);
+                    if (demo) { setHistory([]); return; }
+                    await invoke("clear_history").catch((e) => setError(String(e)));
+                    refresh();
+                  }}
+                >
+                  {t.confirmClear}
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => setConfirmClear(false)}>
+                  {t.cancel}
+                </button>
+              </div>
+            )}
+            {settings && !settings.keep_history ? (
+              <p className="empty-state">{t.historyOff}</p>
+            ) : history.length === 0 ? (
+              <p className="empty-state">{t.historyEmpty}</p>
+            ) : (
+              <ul className="history-list">
+                {[...history].reverse().map((h, i) => (
+                  <li key={`${h.at}-${i}`} className="panel history-row">
+                    <div className="history-meta">
+                      <time dateTime={new Date(h.at * 1000).toISOString()}>
+                        {new Intl.DateTimeFormat(uiLang, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }).format(new Date(h.at * 1000))}
+                      </time>
+                      <span dir="auto">
+                        {LANG_BY_CODE.get(h.language)?.native ?? h.language}
+                        {" · "}
+                        {fill(t.historySeconds, { n: h.duration_s.toFixed(1) })}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn ghost small"
+                        onClick={() => copyText(h.text, `h-${i}`)}
+                      >
+                        {copiedKey === `h-${i}` ? t.copied : t.copy}
+                      </button>
+                    </div>
+                    <p dir="auto">{h.text}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : view === "models" ? (
+          <section aria-labelledby="models-title">
+            <div className="view-head"><h2 id="models-title">{t.modelsTitle}</h2></div>
+            <p className="hint view-intro">{t.modelsHint}</p>
             <input
-              value={settings.hotkey}
-              onChange={(e) => patch({ hotkey: e.target.value })}
-              dir="ltr"
+              className="pack-search"
+              value={packQuery}
+              onChange={(e) => setPackQuery(e.target.value)}
+              placeholder={t.packSearch}
+              dir="auto"
+              aria-label={t.packSearch}
             />
-          </label>
+            {downloadFailed && <p className="hint">{t.retryDownload}</p>}
+            <ul className="pack-list">
+              {visiblePacks.map((p) => {
+                const selected = p.id === packId;
+                const downloadingThis = downloadingPackId === p.id && downloadPct !== null;
+                return (
+                  <li key={p.id} className={selected ? "panel pack-row selected" : "panel pack-row"}>
+                    <div className="pack-main">
+                      <div className="pack-title" dir="auto">
+                        {packTitle(p, uiLang)}
+                        {p.default && <span className="pack-tag">{t.packRecommended}</span>}
+                        {selected && <span className="pack-tag">{t.packSelected}</span>}
+                      </div>
+                      <div className="pack-langs">
+                        {orderedPackLanguages(p).map((code) => {
+                          const l = LANG_BY_CODE.get(code);
+                          return (
+                            <span key={code} dir={l?.rtl ? "rtl" : "ltr"} lang={code}>
+                              {l ? l.native : code}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <p className="pack-desc">{packDescription(p, uiLang)}</p>
+                      <div className="pack-meta">
+                        {p.installed ? `${t.packDownloaded} ✓` : formatPackSize(p.total_bytes, uiLang)}
+                      </div>
+                      {downloadingThis && downloadProgress}
+                    </div>
+                    <div className="pack-action">
+                      {selected && p.installed ? (
+                        <button type="button" className="btn" disabled>{t.packSelected}</button>
+                      ) : downloadingThis ? (
+                        <button type="button" className="btn" disabled>
+                          {t.downloading} <span dir="ltr">{downloadPct}%</span>
+                        </button>
+                      ) : p.installed ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={dictating}
+                          onClick={() => changeSelection(p.id, "auto")}
+                        >
+                          {t.packSelect}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={downloadPct !== null}
+                          onClick={() => setPendingDownload(p)}
+                        >
+                          {t.packDownload}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+              {visiblePacks.length === 0 && <li className="empty-state">{t.packNoResults}</li>}
+            </ul>
+            <p className="hint">{t.packQualityNote}</p>
+          </section>
+        ) : view === "dictionary" ? (
+          <section aria-labelledby="dict-title">
+            <div className="view-head">
+              <h2 id="dict-title">{t.dictionaryTitle}</h2>
+              <span className="hint">{fill(t.dictCount, { n: dictRows.length })}</span>
+            </div>
+            <p className="hint view-intro">{t.dictHint}</p>
+            {dictRows.length === 0 ? (
+              <p className="empty-state">{t.dictEmpty}</p>
+            ) : (
+              <ul className="dict-list">
+                {dictRows.map(([spoken, written], i) => (
+                  <li key={i} className="dict-row">
+                    <label className="field">
+                      {t.dictSpoken}
+                      <input
+                        value={spoken}
+                        dir="auto"
+                        onChange={(e) =>
+                          setDictRows((rows) => rows.map((r, j) => (j === i ? [e.target.value, r[1]] : r)))
+                        }
+                      />
+                    </label>
+                    <span className="dict-arrow" aria-hidden="true">→</span>
+                    <label className="field">
+                      {t.dictWritten}
+                      <input
+                        value={written}
+                        dir="auto"
+                        onChange={(e) =>
+                          setDictRows((rows) => rows.map((r, j) => (j === i ? [r[0], e.target.value] : r)))
+                        }
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      aria-label={t.dictRemove}
+                      onClick={() => setDictRows((rows) => rows.filter((_, j) => j !== i))}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="row-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setDictRows((rows) => [...rows, ["", ""]])}
+              >
+                {t.dictAdd}
+              </button>
+              <button type="button" className="btn" onClick={saveSettings} disabled={!dirty && !demo}>
+                {t.saveSettings}
+              </button>
+              {dirty && <span className="hint">{t.unsavedChanges}</span>}
+            </div>
+          </section>
+        ) : settings ? (
+          <section aria-labelledby="settings-title">
+            <div className="view-head"><h2 id="settings-title">{t.settings}</h2></div>
+            <p className="hint view-intro">{t.settingsIntro}</p>
+
+            <div className="panel settings-section">
+              <h3>{t.secAppearance}</h3>
+              <div className="field">
+                <span>{t.theme}</span>
+                <div className="segmented" role="radiogroup" aria-label={t.theme}>
+                  {(["dark", "light", "system"] as ThemePref[]).map((th) => (
+                    <button
+                      key={th}
+                      type="button"
+                      role="radio"
+                      aria-checked={(demo?.theme ?? prefs.theme) === th}
+                      className={(demo?.theme ?? prefs.theme) === th ? "seg active" : "seg"}
+                      onClick={() => setPrefs({ theme: th })}
+                    >
+                      {th === "dark" ? t.themeDark : th === "light" ? t.themeLight : t.themeSystem}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <h4>{t.miniTitle}</h4>
+              <p className="hint">{t.miniHint}</p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={prefs.miniEnabled}
+                  onChange={(e) => setMini(e.target.checked, prefs.miniPinned)}
+                />
+                {t.miniEnable}
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={prefs.miniPinned}
+                  onChange={(e) => setMini(prefs.miniEnabled, e.target.checked)}
+                />
+                {t.miniPin}
+              </label>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secLanguage}</h3>
+              <label className="field">
+                {t.uiLanguage}
+                <select
+                  value={prefs.uiLang}
+                  onChange={(e) => setPrefs({ uiLang: e.target.value as UiLangPref })}
+                >
+                  <option value="auto">{t.languageAuto}</option>
+                  <option value="fa">فارسی</option>
+                  <option value="en">English</option>
+                  <option value="ar">العربية</option>
+                </select>
+              </label>
+              <p className="hint">{t.interfaceLanguageHint}</p>
+              <label className="field">
+                {t.spokenLanguage}
+                <select
+                  value={lang}
+                  disabled={dictating}
+                  onChange={(e) => changeSelection(packId, e.target.value)}
+                >
+                  <option value="auto">{t.auto}</option>
+                  {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native} ({l.english})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint">{t.spokenLanguageHint}</p>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secVoice}</h3>
+              <label className="field">
+                {t.microphone}
+                <select
+                  value={settings.mic_device ?? ""}
+                  onChange={(e) => patch({ mic_device: e.target.value || null })}
+                >
+                  <option value="">{t.defaultMicrophone}</option>
+                  {mics.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                  {settings.mic_device && !mics.includes(settings.mic_device) && (
+                    <option value={settings.mic_device}>{settings.mic_device}</option>
+                  )}
+                </select>
+              </label>
+              <label className="field">
+                {t.hotkey}
+                <input value={settings.hotkey} onChange={(e) => patch({ hotkey: e.target.value })} dir="ltr" />
+              </label>
+              {(
+                [
+                  ["push_to_talk", t.pushToTalk],
+                  ["insert_text", t.insertText],
+                  ["clipboard_fallback", t.clipboardFallback],
+                ] as [keyof SettingsDto, string][]
+              ).map(([key, label]) => (
+                <label key={key} className="check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings[key])}
+                    onChange={(e) => patch({ [key]: e.target.checked } as Partial<SettingsDto>)}
+                  />
+                  {label}
+                </label>
+              ))}
+              {diag && (
+                <p className="hint diag" dir="auto">
+                  {t.insertion}: {sessionLabel(diag.session)} · {methodLabel(diag.method)}
+                  <br />
+                  <span dir="ltr">
+                    wl-copy {diag.wl_copy ? "✓" : "—"} · wtype {diag.wtype ? "✓" : "—"} ·
+                    ydotool {diag.ydotool ? "✓" : "—"} · enigo {diag.enigo ? "✓" : "—"}
+                  </span>
+                </p>
+              )}
+              {diag?.session === "wayland" && <p className="hint">{t.waylandInsertionHint}</p>}
+              <p className="hint">{t.overlayHint}</p>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secModels}</h3>
+              <p className="hint" dir="auto">
+                {fill(t.activePackSummary, {
+                  name: activePack ? packTitle(activePack, uiLang) : "—",
+                })}
+              </p>
+              <button type="button" className="btn ghost" onClick={() => setView("models")}>
+                {t.openModels}
+              </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secDictionary}</h3>
+              <p className="hint">{fill(t.dictCount, { n: dictRows.length })} — {t.dictHint}</p>
+              <button type="button" className="btn ghost" onClick={() => setView("dictionary")}>
+                {t.openDictionary}
+              </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secHistory}</h3>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.keep_history}
+                  onChange={(e) => patch({ keep_history: e.target.checked })}
+                />
+                {t.keepHistory}
+              </label>
+              <p className="hint">{t.keepHistoryHint}</p>
+              <button type="button" className="btn ghost" onClick={() => setView("history")}>
+                {t.history}
+              </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secUpdates}</h3>
+              <p className="hint">
+                {t.currentVersion}: <span dir="ltr">{appVersion}</span>
+              </p>
+              <label className="field">
+                {t.updateCheckPref}
+                <select
+                  value={prefs.updateCheck}
+                  onChange={(e) => setPrefs({ updateCheck: e.target.value as UpdateCheckPref })}
+                >
+                  <option value="auto">{t.updateAuto}</option>
+                  <option value="manual">{t.updateManual}</option>
+                  <option value="off">{t.updateOff}</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={async () => setUpdateResult(await checkForUpdatesStub())}
+              >
+                {t.checkNow}
+              </button>
+              <p className="hint">{t.updateStubNote}</p>
+              {updateResult && <p className="hint" role="status">{updateResult}</p>}
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secPrivacy}</h3>
+              <p className="hint">{t.privacyBody}</p>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secAdvanced}</h3>
+              <p className="hint">{t.advancedHint}</p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.start_on_login}
+                  onChange={(e) => patch({ start_on_login: e.target.checked })}
+                />
+                {t.startOnLogin}
+              </label>
+              <p className="hint">{t.startOnLoginHint}</p>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  setPrefs({ onboarded: false });
+                  showNotice(t.onboardingResetDone);
+                }}
+              >
+                {t.resetOnboarding}
+              </button>
+            </div>
+
+            <McpSettings uiLang={uiLang} demo={Boolean(demo)} />
+
+            <div className="save-bar">
+              {dirty && <span className="hint">{t.unsavedChanges}</span>}
+              <button type="button" className="btn" onClick={saveSettings} disabled={!dirty && !demo}>
+                {t.saveSettings}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {pendingDownload && (
+          <div className="modal-backdrop" role="presentation" onClick={() => setPendingDownload(null)}>
+            <div
+              className="modal panel"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="dl-title"
+              aria-describedby="dl-body"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 id="dl-title">{t.downloadConfirmTitle}</h3>
+              <p id="dl-body" dir="auto">
+                {fill(t.downloadConfirmBody, {
+                  name: packTitle(pendingDownload, uiLang),
+                  size: formatPackSize(pendingDownload.total_bytes, uiLang),
+                })}
+              </p>
+              <div className="row-actions">
+                <button type="button" className="btn" autoFocus onClick={() => downloadPack(pendingDownload.id)}>
+                  {t.downloadConfirmYes}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => setPendingDownload(null)}>
+                  {t.notNow}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Onboarding({
+  t,
+  uiLang,
+  uiLangPref,
+  packs,
+  downloadPct,
+  downloadingPackId,
+  onUiLang,
+  onDownload,
+  onFinish,
+  onSkip,
+}: {
+  t: Strings;
+  uiLang: UiLang;
+  uiLangPref: UiLangPref;
+  packs: PackInfo[];
+  downloadPct: number | null;
+  downloadingPackId: string | null;
+  onUiLang: (pref: UiLangPref) => void;
+  onDownload: (pack: PackInfo) => void;
+  onFinish: (pack: PackInfo | null, spokenLang: string) => void;
+  onSkip: () => void;
+}) {
+  const [step, setStep] = useState(0);
+  const [spoken, setSpoken] = useState<string[]>(["fa", "en"]);
+  const total = 6;
+
+  // Recommended pack: one covering every chosen spoken language if
+  // it exists, else the default pack (fa+en).
+  const recommended =
+    packs.find((p) => spoken.every((code) => p.languages.includes(code))) ??
+    packs.find((p) => p.default) ??
+    packs[0] ??
+    null;
+  const spokenLang = spoken.length === 1 ? spoken[0] : "auto";
+  const downloadingThis =
+    recommended !== null && downloadingPackId === recommended.id && downloadPct !== null;
+
+  const toggleSpoken = (code: string) =>
+    setSpoken((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+
+  const titles = [t.obWelcomeTitle, t.obInterfaceTitle, t.obSpokenTitle, t.obModelTitle, t.obMicTitle, t.obFinishTitle];
+  const bodies = [t.obWelcomeBody, t.obInterfaceBody, t.obSpokenBody, t.obModelBody, t.obMicBody, t.obFinishBody];
+
+  return (
+    <section className="onboarding panel" aria-labelledby="ob-title">
+      <div className="ob-head">
+        <VoiceprintMark />
+        <span className="hint">{fill(t.obStepOf, { n: step + 1, total })}</span>
+      </div>
+      <div className="ob-progress" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={i <= step ? "ob-bar done" : "ob-bar"} />
+        ))}
+      </div>
+      <h2 id="ob-title">{titles[step]}</h2>
+      <p className="ob-body">{bodies[step]}</p>
+
+      {step === 1 && (
+        <div className="choice-grid" role="radiogroup" aria-label={t.uiLanguage}>
           {(
             [
-              ["push_to_talk", t.pushToTalk],
-              ["insert_text", t.insertText],
-              ["clipboard_fallback", t.clipboardFallback],
-              ["start_on_login", t.startOnLogin],
-              ["keep_history", t.keepHistory],
-            ] as [keyof SettingsDto, string][]
-          ).map(([key, label]) => (
-            <label key={key} className="check">
-              <input
-                type="checkbox"
-                checked={Boolean(settings[key])}
-                onChange={(e) => patch({ [key]: e.target.checked } as Partial<SettingsDto>)}
-              />
+              ["auto", t.languageAuto],
+              ["fa", "فارسی"],
+              ["en", "English"],
+              ["ar", "العربية"],
+            ] as [UiLangPref, string][]
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={uiLangPref === value}
+              className={uiLangPref === value ? "choice active" : "choice"}
+              onClick={() => onUiLang(value)}
+            >
               {label}
-            </label>
+            </button>
           ))}
-          {diag && (
-            <p className="hint diag" dir="auto">
-              {t.insertion}: {sessionLabel(diag.session)} ·{" "}
-              {methodLabel(diag.method)}
-              <br />
-              <span dir="ltr">
-                wl-copy {diag.wl_copy ? "✓" : "—"} · wtype {diag.wtype ? "✓" : "—"} ·
-                ydotool {diag.ydotool ? "✓" : "—"} · enigo {diag.enigo ? "✓" : "—"}
-              </span>
-            </p>
-          )}
-          {diag?.session === "wayland" && (
-            <p className="hint">{t.waylandInsertionHint}</p>
-          )}
-          <p className="hint">{t.overlayHint}</p>
-          <label className="field">
-            {t.dictionary}
-            <textarea
-              value={dictText}
-              onChange={(e) => setDictText(e.target.value)}
-              rows={4}
-              dir="auto"
-            />
-          </label>
-          <button onClick={saveSettings}>{t.saveSettings}</button>
-        </section>
+        </div>
       )}
 
-      <McpSettings uiLang={uiLang} />
-
-      <section className="card">
-        <div className="row">
-          <h2>{t.history}</h2>
-          <button
-            className="ghost"
-            onClick={async () => {
-              await invoke("clear_history");
-              refresh();
-            }}
-          >
-            {t.clearHistory}
-          </button>
+      {step === 2 && (
+        <div className="choice-grid" aria-label={t.spokenLanguage}>
+          {(
+            [
+              ["fa", "فارسی"],
+              ["en", "English"],
+              ["ar", "العربية"],
+            ] as [string, string][]
+          ).map(([code, label]) => (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={spoken.includes(code)}
+              className={spoken.includes(code) ? "choice active" : "choice"}
+              onClick={() => toggleSpoken(code)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        {settings && !settings.keep_history ? (
-          <p className="hint">{t.historyOff}</p>
-        ) : (
-          <ul className="history">
-            {[...history].reverse().map((h, i) => (
-              <li key={i} dir="auto">{h.text}</li>
-            ))}
-          </ul>
-        )}
-      </section>
+      )}
 
-      <footer>{t.privacy}</footer>
-    </main>
+      {step === 3 && recommended && (
+        <div className="ob-model">
+          <p className="pack-title" dir="auto">
+            {packTitle(recommended, uiLang)}
+            <span className="pack-tag">{t.obModelRecommended}</span>
+          </p>
+          <p className="hint">{packDescription(recommended, uiLang)}</p>
+          {recommended.installed ? (
+            <p className="hint">{t.obModelInstalled}</p>
+          ) : (
+            <>
+              <p className="hint">
+                {fill(t.obModelSize, { size: formatPackSize(recommended.total_bytes, uiLang) })}
+              </p>
+              {downloadingThis ? (
+                <div className="download-progress">
+                  <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadPct ?? 0} aria-label={t.downloading}>
+                    <div style={{ width: `${downloadPct ?? 0}%` }} />
+                  </div>
+                  <span dir="ltr">{downloadPct}%</span>
+                </div>
+              ) : (
+                <div className="row-actions">
+                  <button type="button" className="btn" onClick={() => onDownload(recommended)}>
+                    {t.obDownloadNow}
+                  </button>
+                  <span className="hint">{t.obSkipDownload}</span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="ob-actions">
+        <button type="button" className="btn ghost" onClick={onSkip}>
+          {t.obSkip}
+        </button>
+        <span className="spacer" />
+        {step > 0 && (
+          <button type="button" className="btn ghost" onClick={() => setStep(step - 1)}>
+            {t.obBack}
+          </button>
+        )}
+        {step < total - 1 ? (
+          <button
+            type="button"
+            className="btn"
+            disabled={step === 2 && spoken.length === 0}
+            onClick={() => setStep(step + 1)}
+          >
+            {t.obNext}
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={() => onFinish(recommended, spokenLang)}>
+            {t.obFinish}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
