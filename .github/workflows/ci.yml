@@ -58,14 +58,27 @@ jobs:
       - name: Format
         run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-agent -p avatype-update -- --check
       - name: Clippy
-        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-agent -p avatype-update --all-targets --no-deps -- -D warnings
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-agent -p avatype-update --all-targets --no-deps -- -D warnings 2>&1 | tee clippy.log || {
+            tail -n 40 clippy.log | while IFS= read -r line; do echo "::error::clippy: $line"; done
+            exit 1
+          }
       # FFmpeg is a test dependency only (system tool, never bundled):
       # media integration tests use it when present and skip otherwise.
       - name: Install FFmpeg (test dependency, Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Test workspace (core, CLI, FFI, media, MCP, vendored TinyASR)
-        run: cargo test --workspace --release
+      - name: Test workspace (core, CLI, FFI, media, agent/MCP, vendored TinyASR)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace --release 2>&1 | tee test.log || {
+            grep -E 'FAILED|panicked|failures:' -A 5 test.log | head -n 60 | while IFS= read -r line; do echo "::error::test: $line"; done
+            tail -n 30 test.log | while IFS= read -r line; do echo "::error::test-tail: $line"; done
+            exit 1
+          }
       - name: Artifact size budget report
         if: runner.os == 'Linux'
         run: |
