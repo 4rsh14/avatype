@@ -13,6 +13,41 @@ standalone `avatype-agent`, redesigned download page and full
 0.5.0 documentation. Not tagged or published yet; entries are
 completed as each phase lands.
 
+### Added (core, Phase A+B)
+- Phase A audit + implementation map (`docs/en/audit-0.5.0-baseline.md`,
+  `docs/fa/audit-0.5.0-baseline.md`): baseline 41 core tests; root
+  cause of per-language duplication identified above the download
+  engine (no core registry/availability API, language-first shells
+  pinning one pack per language, pack removal duplicated outside
+  core).
+- Multilingual model registry in `avatype-core`: one record per
+  pack serving many languages, language availability derived from
+  installed packs, `ensure_language` reusing an installed covering
+  pack before downloading, core `remove_pack` with language-sync
+  report and shared-asset retention, persisted
+  `.avatype-registry.json` (schema v2) with legacy per-language
+  migration and rebuild-from-disk; >2-language packs supported.
+- Code-switching preservation post-processing: mixed fa/en and
+  ar/en text stays mixed in one sentence, no forced single
+  language, no translation/transliteration, Latin technical terms
+  keep canonical casing in Persian text, Arabic orthography is not
+  Persianized. TinyASR's one-language-per-session limit documented
+  honestly; synthetic post-processing benchmark
+  (`benchmarks/run_codeswitch_benchmark.py`, no acoustic claim).
+- Intent-aware formatting pipeline (local, deterministic, no LLM):
+  casual/formal/email/technical-report/notes/bullets/numbered/
+  summary/verbatim/prose, intent detection, fa/en normalization
+  (ی/ک, ZWNJ affixes, ، ؟ ؛), custom vocabulary/dictionary,
+  configurable serde profiles, byte-identical verbatim,
+  extractive-only summary labelled as such.
+- Long-recording core logic: bounded-memory audio chunker and
+  transcript chunk merger (ordering, duplicate suppression, fa/en
+  boundary de-duplication, gap reporting), pause/resume/
+  interruption session state machine with snapshot/restore,
+  session-scoped temp chunk files with orphan listing. Shell
+  recorder wiring (incl. Android 120 s cap removal) is a later
+  phase; physical-device stability untested.
+
 ## [0.4.0] - Unreleased
 
 Visual identity, redesign and update-systems release. Not tagged or
