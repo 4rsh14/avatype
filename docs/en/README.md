@@ -15,6 +15,7 @@ The main English README lives at the repository root:
 - [MCP integration](mcp-integration.md)
 - [MCP tool reference](mcp-tool-reference.md)
 - [Model management](model-management.md)
+- [App and model updates](updates.md)
 - [Licensing](licensing.md)
 - [Testing](testing.md)
 - [Platform support](platform-support.md)
