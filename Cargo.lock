@@ -29,6 +29,7 @@ version = "0.3.0"
 dependencies = [
  "avatype-core",
  "avatype-media",
+ "avatype-update",
  "serde_json",
 ]
 
@@ -70,6 +71,18 @@ dependencies = [
  "avatype-core",
  "serde",
  "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "avatype-update"
+version = "0.3.0"
+dependencies = [
+ "avatype-core",
+ "native-tls",
+ "serde",
+ "serde_json",
+ "sha2",
  "ureq",
 ]
 
