@@ -1588,7 +1588,11 @@ class MainActivity : AppCompatActivity() {
                             R.string.status_timeout
                         },
                     ))
-                    if (recorder.isRecording) finishRecording()
+                    // The recorder already stopped itself at the
+                    // limit (isRecording is false); finalize
+                    // unconditionally so the captured tail is
+                    // transcribed/committed, not dropped.
+                    finishRecording()
                 }
             },
             onError = { message ->
