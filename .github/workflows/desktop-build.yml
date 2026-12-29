@@ -57,7 +57,7 @@ jobs:
       - name: Install frontend dependencies
         working-directory: apps/desktop
         run: npm ci
-      - name: Generate placeholder icon
+      - name: Ensure real logo icons (committed; fallback redraw only if missing)
         run: python3 scripts/generate-icon.py
       - name: Build app and bundles
         working-directory: apps/desktop

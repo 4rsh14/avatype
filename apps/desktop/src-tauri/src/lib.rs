@@ -9,6 +9,8 @@
 //! all dictate with the same pack the user picked — never an implicit
 //! default.
 
+mod media_studio;
+
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -49,6 +51,12 @@ struct AppState {
     /// flags still drive the capture loop; the machine is fed at
     /// every boundary so illegal transitions are logged, not silent.
     machine: Mutex<DictationMachine>,
+    /// Floating Mini Voice Studio snapshot (polled via
+    /// `get_mini_state`; see the mini-window section below for why
+    /// polling stays alongside the event capability).
+    mini: Mutex<MiniSnapshot>,
+    /// Last mini geometry write (throttles move/resize persistence).
+    mini_geometry_saved: Mutex<Option<std::time::Instant>>,
 }
 
 #[derive(Serialize)]
@@ -91,6 +99,15 @@ struct SettingsDto {
 #[serde(default)]
 struct DesktopSettings {
     mic_device: Option<String>,
+    /// Floating Mini Voice Studio (0.4.0): off by default, pin and
+    /// geometry remembered where the platform permits. All fields
+    /// default, so pre-0.4.0 desktop-settings.json files load as-is.
+    mini_enabled: bool,
+    mini_pinned: bool,
+    mini_x: Option<i32>,
+    mini_y: Option<i32>,
+    mini_w: Option<u32>,
+    mini_h: Option<u32>,
 }
 
 fn storage() -> Storage {
@@ -103,10 +120,18 @@ fn storage() -> Storage {
 
 fn desktop_settings() -> DesktopSettings {
     let path = storage().dir.join("desktop-settings.json");
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    let raw = std::fs::read_to_string(path).ok();
+    let pinned_absent = raw
+        .as_deref()
+        .map(|text| !text.contains("\"mini_pinned\""))
+        .unwrap_or(true);
+    let mut ds: DesktopSettings = raw
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    if pinned_absent {
+        ds.mini_pinned = true;
+    }
+    ds
 }
 
 fn save_desktop_settings(ds: &DesktopSettings) -> Result<(), String> {
@@ -726,7 +751,7 @@ fn save_settings(
 ) -> Result<SettingsDto, String> {
     // Validate everything before persisting anything.
     parse_hotkey(&settings.hotkey)?;
-    if settings.ui_language != "fa" && settings.ui_language != "en" {
+    if !matches!(settings.ui_language.as_str(), "fa" | "en" | "ar") {
         return Err(format!(
             "unsupported UI language {:?}",
             settings.ui_language
@@ -769,9 +794,9 @@ fn save_settings(
         ..Settings::default()
     };
     st.save_settings(&core).map_err(|e| e.to_string())?;
-    save_desktop_settings(&DesktopSettings {
-        mic_device: settings.mic_device.clone().filter(|m| !m.is_empty()),
-    })?;
+    let mut ds = desktop_settings();
+    ds.mic_device = settings.mic_device.clone().filter(|m| !m.is_empty());
+    save_desktop_settings(&ds)?;
     state
         .push_to_talk
         .store(settings.push_to_talk, Ordering::Relaxed);
@@ -1021,7 +1046,12 @@ struct OverlayPayload {
 fn overlay_payload(snapshot: &OverlaySnapshot) -> OverlayPayload {
     OverlayPayload {
         state: snapshot.state.as_str().to_string(),
-        lang: if snapshot.lang == "en" { "en" } else { "fa" }.to_string(),
+        lang: match snapshot.lang.as_str() {
+            "en" => "en",
+            "ar" => "ar",
+            _ => "fa",
+        }
+        .to_string(),
         elapsed_ms: snapshot
             .started
             .map(|t| t.elapsed().as_millis() as u64)
@@ -1035,6 +1065,436 @@ fn overlay_payload(snapshot: &OverlaySnapshot) -> OverlayPayload {
 #[tauri::command]
 fn get_overlay_state(state: State<'_, AppState>) -> OverlayPayload {
     overlay_payload(&state.overlay.lock().unwrap())
+}
+
+// ------------------------------------------------- floating mini studio
+//
+// A compact second window (label "mini", index.html?window=mini)
+// with Idle/Recording/Transcribing/Completed/Error states, live
+// transcript preview and start/stop/copy/expand. Off by default;
+// toggled from Settings or the tray; pin + position/size persist in
+// desktop-settings.json.
+//
+// The mini frontend polls `get_mini_state` (~4x/s) and uses custom
+// commands. Since 0.4.0 integration the "mini" label is in
+// capabilities/default.json with the same minimal core:event listen
+// set as "main", so it can also listen to mini-pin/mini-visibility.
+// Polling stays for the snapshot itself: elapsed time and the mic
+// level waveform need periodic sampling anyway, and a full
+// event-switch of the snapshot is untested in a real GUI session;
+// the poll is local IPC only and self-heals if an event is missed.
+//
+// Wayland degradation: always-on-top, skip-taskbar and absolute
+// positioning are compositor decisions there and may be ignored.
+// Every such call below swallows its error — the window still opens
+// as a normal compact window and never crashes the app. This is
+// documented in the Settings hint, never bypassed.
+
+#[derive(Clone)]
+struct MiniSnapshot {
+    state: &'static str,
+    text: String,
+    error: Option<String>,
+    level: f32,
+    started: Option<std::time::Instant>,
+}
+
+impl Default for MiniSnapshot {
+    fn default() -> Self {
+        MiniSnapshot {
+            state: "idle",
+            text: String::new(),
+            error: None,
+            level: 0.0,
+            started: None,
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct MiniPayload {
+    state: String,
+    text: String,
+    error: Option<String>,
+    level: f32,
+    elapsed_ms: u64,
+    lang: String,
+    pinned: bool,
+}
+
+fn update_mini(app: &AppHandle, f: impl FnOnce(&mut MiniSnapshot)) {
+    if let Some(state) = app.try_state::<AppState>() {
+        f(&mut state.mini.lock().unwrap());
+    }
+}
+
+/// Pure overlay→mini phase mapping. Terminal mini states survive
+/// the overlay auto-hiding so the transcript preview stays readable.
+fn mini_state_for_overlay(current: &str, next: OverlayState) -> &'static str {
+    match next {
+        OverlayState::Recording => "recording",
+        OverlayState::Transcribing => "transcribing",
+        OverlayState::Inserted | OverlayState::Copied => "completed",
+        OverlayState::Failed => "error",
+        OverlayState::Cancelled => "idle",
+        OverlayState::Hidden => match current {
+            "recording" | "transcribing" => "idle",
+            "completed" => "completed",
+            "error" => "error",
+            _ => "idle",
+        },
+    }
+}
+
+/// Mirror an overlay transition into the mini snapshot so both
+/// windows always agree on the dictation phase.
+fn mini_mirror_overlay(app: &AppHandle, next: OverlayState) {
+    update_mini(app, |mini| {
+        if next == OverlayState::Recording {
+            mini.text.clear();
+            mini.error = None;
+            mini.level = 0.0;
+            mini.started = Some(std::time::Instant::now());
+        }
+        mini.state = mini_state_for_overlay(mini.state, next);
+    });
+}
+
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+// ------------------------------------------------------- update check
+//
+// Real wiring to crates/avatype-update, manual/opt-in only: this
+// command runs solely when the user presses "Check now" in
+// Settings → Updates. There is no background scheduler in this
+// build (the stored auto/manual/off preference does not start one),
+// and with no metadata URL configured it makes no network request
+// at all and says so (`not_configured`) instead of claiming the app
+// is up to date. A check never downloads or installs anything.
+//
+// Metadata URL resolution: `AVATYPE_UPDATE_METADATA_URL` (env, for
+// managed/test installs) wins over the URL the user typed in
+// Settings (persisted in frontend prefs). The fetcher enforces
+// HTTPS (loopback HTTP is not enabled here) and the crate validates
+// the metadata document before any decision is derived from it.
+//
+// Signature honesty: this build configures no update signing key,
+// so a check can never report a verified signature. An offered
+// artifact is reported as `unverified_no_signature` or
+// `unverified_no_key` (signature published but unchecked), exactly
+// as `avatype_update::NoKeyVerifier` classifies it. Download/install
+// handoff stays deferred until keys + per-platform consent flows
+// exist (docs/en/updates.md).
+
+#[derive(Clone, Serialize)]
+struct UpdateCheckStatus {
+    /// not_configured | up_to_date | update_available |
+    /// rollback_available | not_offered | no_matching_release | error
+    status: String,
+    current_version: String,
+    latest_version: Option<String>,
+    notes: Option<String>,
+    artifact_format: Option<String>,
+    artifact_size_bytes: Option<u64>,
+    /// unverified_no_signature | unverified_no_key | not_applicable.
+    /// Never "verified" from this command (no key configured).
+    signature_status: String,
+    signature_detail: String,
+    /// English diagnostic detail; the frontend localizes by `status`.
+    message: String,
+    metadata_configured: bool,
+}
+
+fn update_status_base(
+    status: &str,
+    message: String,
+    metadata_configured: bool,
+) -> UpdateCheckStatus {
+    UpdateCheckStatus {
+        status: status.to_string(),
+        current_version: env!("CARGO_PKG_VERSION").to_string(),
+        latest_version: None,
+        notes: None,
+        artifact_format: None,
+        artifact_size_bytes: None,
+        signature_status: "not_applicable".to_string(),
+        signature_detail: String::new(),
+        message,
+        metadata_configured,
+    }
+}
+
+/// Env wins over the Settings field; blank/whitespace means unset.
+fn resolve_metadata_url(env_url: Option<String>, settings_url: Option<String>) -> Option<String> {
+    [env_url, settings_url]
+        .into_iter()
+        .flatten()
+        .map(|u| u.trim().to_string())
+        .find(|u| !u.is_empty())
+}
+
+fn signature_fields(artifact: &avatype_update::Artifact) -> (String, String) {
+    use avatype_update::{NoKeyVerifier, SignatureStatus, SignatureVerifier};
+    // NoKeyVerifier ignores the path: it classifies from the
+    // artifact metadata alone and can never claim verification.
+    match NoKeyVerifier.verify(std::path::Path::new(""), artifact) {
+        Ok(status @ SignatureStatus::UnverifiedNoSignature) => {
+            ("unverified_no_signature".to_string(), status.describe())
+        }
+        Ok(status @ SignatureStatus::UnverifiedNoKey { .. }) => {
+            ("unverified_no_key".to_string(), status.describe())
+        }
+        // Unreachable with NoKeyVerifier, but never pass a verified
+        // claim through a metadata-only check regardless.
+        Ok(status) => ("unverified_no_key".to_string(), status.describe()),
+        Err(e) => ("unverified_no_key".to_string(), e.to_string()),
+    }
+}
+
+fn status_from_decision(decision: avatype_update::Decision) -> UpdateCheckStatus {
+    use avatype_update::Decision;
+    match decision {
+        Decision::UpToDate { current } => {
+            let mut s = update_status_base("up_to_date", format!("up to date ({current})"), true);
+            s.latest_version = Some(current.to_string());
+            s
+        }
+        Decision::UpdateAvailable { release, artifact } => {
+            let (sig_status, sig_detail) = signature_fields(&artifact);
+            let mut s = update_status_base(
+                "update_available",
+                format!(
+                    "update {} available; nothing was downloaded",
+                    release.version
+                ),
+                true,
+            );
+            s.latest_version = Some(release.version.to_string());
+            s.notes = (!release.notes.is_empty()).then(|| release.notes.clone());
+            s.artifact_format = Some(format!("{:?}", artifact.format));
+            s.artifact_size_bytes = artifact.size_bytes;
+            s.signature_status = sig_status;
+            s.signature_detail = sig_detail;
+            s
+        }
+        Decision::RollbackAvailable {
+            from,
+            to,
+            artifact,
+            reason,
+        } => {
+            let (sig_status, sig_detail) = signature_fields(&artifact);
+            let mut s = update_status_base(
+                "rollback_available",
+                format!(
+                    "rollback from {from} to {} available{}; nothing was downloaded",
+                    to.version,
+                    reason.map(|r| format!(" ({r})")).unwrap_or_default()
+                ),
+                true,
+            );
+            s.latest_version = Some(to.version.to_string());
+            s.notes = (!to.notes.is_empty()).then(|| to.notes.clone());
+            s.artifact_format = Some(format!("{:?}", artifact.format));
+            s.artifact_size_bytes = artifact.size_bytes;
+            s.signature_status = sig_status;
+            s.signature_detail = sig_detail;
+            s
+        }
+        Decision::NotOffered { latest, reason } => {
+            let mut s = update_status_base(
+                "not_offered",
+                format!("{latest} exists but is not offered to this install: {reason:?}"),
+                true,
+            );
+            s.latest_version = Some(latest.to_string());
+            s
+        }
+        Decision::NoMatchingRelease => update_status_base(
+            "no_matching_release",
+            "no release matches this platform/architecture on the stable channel".to_string(),
+            true,
+        ),
+    }
+}
+
+/// Blocking check; run via spawn_blocking from the command. Pure
+/// apart from the one HTTPS metadata fetch when a URL is configured.
+fn run_update_check(metadata_url: Option<String>) -> UpdateCheckStatus {
+    use avatype_update::{
+        Arch, HttpConfig, HttpMetadataFetcher, Platform, UpdateManager, UpdatePreferences, Version,
+    };
+    let Some(url) = metadata_url else {
+        return update_status_base(
+            "not_configured",
+            "no update metadata URL is configured; nothing was checked and no network request was made"
+                .to_string(),
+            false,
+        );
+    };
+    let current = match Version::parse(env!("CARGO_PKG_VERSION")) {
+        Ok(v) => v,
+        Err(e) => {
+            return update_status_base("error", format!("invalid app version: {e}"), true);
+        }
+    };
+    let (Some(platform), Some(arch)) = (Platform::current(), Arch::current()) else {
+        return update_status_base(
+            "error",
+            "unknown platform/architecture; update check cannot match a release".to_string(),
+            true,
+        );
+    };
+    // Defaults are opt-in (auto_check off); `manual = true` because
+    // the user explicitly pressed "Check now". That bypasses staged
+    // rollout only, never channel/platform/min-OS/withdrawn rules.
+    let mut prefs = UpdatePreferences::default();
+    let mut manager = UpdateManager::new(current, platform, arch);
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    match manager.check(
+        &HttpMetadataFetcher {
+            config: HttpConfig::default(),
+        },
+        &url,
+        &mut prefs,
+        true,
+        now_unix,
+    ) {
+        Ok(decision) => status_from_decision(decision),
+        Err(e) => update_status_base("error", e.to_string(), true),
+    }
+}
+
+#[tauri::command]
+async fn check_for_updates(metadata_url: Option<String>) -> UpdateCheckStatus {
+    let url = resolve_metadata_url(
+        std::env::var("AVATYPE_UPDATE_METADATA_URL").ok(),
+        metadata_url,
+    );
+    tauri::async_runtime::spawn_blocking(move || run_update_check(url))
+        .await
+        .unwrap_or_else(|e| {
+            update_status_base("error", format!("update check task failed: {e}"), true)
+        })
+}
+
+#[tauri::command]
+fn get_mini_state(state: State<'_, AppState>) -> MiniPayload {
+    let mini = state.mini.lock().unwrap().clone();
+    let lang = storage().settings().ui_language;
+    MiniPayload {
+        state: mini.state.to_string(),
+        text: mini.text,
+        error: mini.error,
+        level: mini.level,
+        elapsed_ms: mini
+            .started
+            .map(|t| t.elapsed().as_millis() as u64)
+            .unwrap_or(0),
+        lang: match lang.as_str() {
+            "en" => "en",
+            "ar" => "ar",
+            _ => "fa",
+        }
+        .to_string(),
+        pinned: desktop_settings().mini_pinned,
+    }
+}
+
+/// Create/show or hide the mini window and persist the choice.
+/// Geometry and pin are restored where the platform permits.
+fn set_mini_window_internal(app: &AppHandle, enabled: bool, pinned: bool) -> Result<(), String> {
+    let mut ds = desktop_settings();
+    ds.mini_enabled = enabled;
+    ds.mini_pinned = pinned;
+    save_desktop_settings(&ds)?;
+    if !enabled {
+        if let Some(window) = app.get_webview_window("mini") {
+            persist_mini_geometry(&window);
+            let _ = window.hide();
+        }
+        return Ok(());
+    }
+    if let Some(window) = app.get_webview_window("mini") {
+        let _ = window.set_always_on_top(pinned);
+        let _ = window.show();
+        return Ok(());
+    }
+    let width = ds.mini_w.unwrap_or(360).clamp(300, 900) as f64;
+    let height = ds.mini_h.unwrap_or(300).clamp(200, 900) as f64;
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        "mini",
+        tauri::WebviewUrl::App("index.html?window=mini".into()),
+    )
+    .title("AvaType Mini")
+    .inner_size(width, height)
+    .min_inner_size(300.0, 200.0)
+    .decorations(false)
+    .resizable(true)
+    .always_on_top(pinned)
+    .skip_taskbar(true)
+    .visible(true)
+    .build()
+    .map_err(|e| e.to_string())?;
+    if let (Some(x), Some(y)) = (ds.mini_x, ds.mini_y) {
+        // Best effort: Wayland compositors ignore client placement.
+        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_mini_window(app: AppHandle, enabled: bool, pinned: bool) -> Result<(), String> {
+    set_mini_window_internal(&app, enabled, pinned)?;
+    let _ = app.emit("mini-visibility", enabled);
+    let _ = app.emit("mini-pin", pinned);
+    Ok(())
+}
+
+#[tauri::command]
+fn set_mini_pinned(app: AppHandle, pinned: bool) -> Result<(), String> {
+    let mut ds = desktop_settings();
+    ds.mini_pinned = pinned;
+    save_desktop_settings(&ds)?;
+    if let Some(window) = app.get_webview_window("mini") {
+        let _ = window.set_always_on_top(pinned);
+    }
+    let _ = app.emit("mini-pin", pinned);
+    Ok(())
+}
+
+#[tauri::command]
+fn expand_main_window(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Drag the frameless mini window from its header. A custom command
+/// so the mini label needs no core:window drag permission.
+#[tauri::command]
+fn start_mini_drag(window: tauri::WebviewWindow) {
+    let _ = window.start_dragging();
+}
+
+fn persist_mini_geometry(window: &tauri::WebviewWindow) {
+    let (Ok(pos), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let mut ds = desktop_settings();
+    ds.mini_x = Some(pos.x);
+    ds.mini_y = Some(pos.y);
+    ds.mini_w = Some(size.width);
+    ds.mini_h = Some(size.height);
+    let _ = save_desktop_settings(&ds);
 }
 
 /// Drive the overlay to `next`: update the snapshot, notify the
@@ -1054,6 +1514,7 @@ fn set_overlay(app: &AppHandle, next: OverlayState) {
         }
         overlay_payload(&snap)
     };
+    mini_mirror_overlay(app, next);
     let _ = app.emit("overlay-state", payload);
     if let Some(window) = app.get_webview_window("overlay") {
         if next == OverlayState::Hidden {
@@ -1090,7 +1551,9 @@ fn emit_mic_level(
     let now_ms = started.elapsed().as_millis() as u64;
     if should_emit_level(*last_ms, now_ms) {
         *last_ms = Some(now_ms);
-        let _ = app.emit("mic-level", audio::rms_level(chunk).min(1.0));
+        let level = audio::rms_level(chunk).min(1.0);
+        update_mini(app, |mini| mini.level = level);
+        let _ = app.emit("mic-level", level);
     }
 }
 
@@ -1208,6 +1671,7 @@ fn start_if_idle(app: &AppHandle) {
         let failed = result.is_err();
         match result {
             Err(e) => {
+                update_mini(&app, |mini| mini.error = Some(e.clone()));
                 let _ = app.emit("dictation-error", e);
                 if overlay_needs_cleanup(overlay_state) {
                     set_overlay(&app, OverlayState::Failed);
@@ -1515,6 +1979,12 @@ fn run_dictation(
             );
         }
     }
+    update_mini(app, |mini| {
+        mini.text = text.clone();
+        if mini.state == "recording" || mini.state == "transcribing" {
+            mini.state = "completed";
+        }
+    });
     let _ = app.emit(
         "dictation-text",
         serde_json::json!({ "kind": "final", "text": text }),
@@ -1527,6 +1997,8 @@ fn handle_events(app: &AppHandle, events: Vec<Event>, committed: &mut Vec<Word>)
         match event {
             Event::Commit(words) => {
                 committed.extend(words);
+                let text = words_to_text(committed);
+                update_mini(app, |mini| mini.text = text);
                 let _ = app.emit(
                     "dictation-text",
                     serde_json::json!({ "kind": "commit", "text": words_to_text(committed) }),
@@ -1534,6 +2006,8 @@ fn handle_events(app: &AppHandle, events: Vec<Event>, committed: &mut Vec<Word>)
             }
             Event::Replace(words) => {
                 *committed = words;
+                let text = words_to_text(committed);
+                update_mini(app, |mini| mini.text = text);
                 let _ = app.emit(
                     "dictation-text",
                     serde_json::json!({ "kind": "commit", "text": words_to_text(committed) }),
@@ -1542,6 +2016,8 @@ fn handle_events(app: &AppHandle, events: Vec<Event>, committed: &mut Vec<Word>)
             Event::Partial { open, tail } => {
                 let mut all = open;
                 all.extend(tail);
+                let text = words_to_text(&all);
+                update_mini(app, |mini| mini.text = text);
                 let _ = app.emit(
                     "dictation-text",
                     serde_json::json!({ "kind": "partial", "text": words_to_text(&all) }),
@@ -2180,6 +2656,8 @@ pub fn run() {
             overlay: Mutex::new(OverlaySnapshot::default()),
             overlay_gen: AtomicU64::new(0),
             machine: Mutex::new(DictationMachine::new()),
+            mini: Mutex::new(MiniSnapshot::default()),
+            mini_geometry_saved: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             list_packs,
@@ -2196,7 +2674,23 @@ pub fn run() {
             stop_dictation,
             cancel_dictation,
             insertion_diagnostics,
-            get_overlay_state
+            get_overlay_state,
+            app_version,
+            check_for_updates,
+            get_mini_state,
+            set_mini_window,
+            set_mini_pinned,
+            expand_main_window,
+            start_mini_drag,
+            media_studio::media_inspect,
+            media_studio::media_ffmpeg_status,
+            media_studio::media_start_transcription,
+            media_studio::media_job_status,
+            media_studio::media_cancel_job,
+            media_studio::media_job_result,
+            media_studio::media_export_subtitles,
+            media_studio::media_mux_subtitles,
+            media_studio::mcp_status
         ])
         .setup(move |app| {
             // Recording overlay starts hidden (tauri.conf.json) and
@@ -2211,8 +2705,9 @@ pub fn run() {
                 MenuItem::with_id(app, "toggle", "Start/stop dictation", true, None::<&str>)?;
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", true, None::<&str>)?;
             let show = MenuItem::with_id(app, "show", "Show AvaType", true, None::<&str>)?;
+            let mini = MenuItem::with_id(app, "mini", "Mini studio", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&toggle, &cancel, &show, &quit])?;
+            let menu = Menu::with_items(app, &[&toggle, &cancel, &show, &mini, &quit])?;
             let _tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -2224,10 +2719,24 @@ pub fn run() {
                             let _ = w.set_focus();
                         }
                     }
+                    "mini" => {
+                        let ds = desktop_settings();
+                        let enabled = !ds.mini_enabled;
+                        if set_mini_window_internal(app, enabled, ds.mini_pinned).is_ok() {
+                            let _ = app.emit("mini-visibility", enabled);
+                        }
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })
                 .build(app)?;
+
+            // Floating Mini Studio: restore only if left enabled
+            // (off by default). Failure never blocks startup.
+            let ds = desktop_settings();
+            if ds.mini_enabled {
+                let _ = set_mini_window_internal(app.handle(), true, ds.mini_pinned);
+            }
 
             // Global shortcut from settings where the platform allows
             // it (X11, Windows, macOS). Registration failure on
@@ -2263,10 +2772,45 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Close button hides to tray; dictation keeps working.
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    // Close button hides to tray; dictation keeps working.
+                    api.prevent_close();
+                    if window.label() == "mini" {
+                        if let Some(w) = window.app_handle().get_webview_window("mini") {
+                            persist_mini_geometry(&w);
+                        }
+                        let mut ds = desktop_settings();
+                        ds.mini_enabled = false;
+                        let _ = save_desktop_settings(&ds);
+                        let _ = window.app_handle().emit("mini-visibility", false);
+                    }
+                    let _ = window.hide();
+                }
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
+                    if window.label() == "mini" =>
+                {
+                    // Remember position/size, throttled so a drag
+                    // does not rewrite the settings file per pixel.
+                    let app = window.app_handle();
+                    let due = {
+                        let state = app.state::<AppState>();
+                        let mut last = state.mini_geometry_saved.lock().unwrap();
+                        let due = last
+                            .map(|t| t.elapsed() > std::time::Duration::from_millis(700))
+                            .unwrap_or(true);
+                        if due {
+                            *last = Some(std::time::Instant::now());
+                        }
+                        due
+                    };
+                    if due {
+                        if let Some(w) = app.get_webview_window("mini") {
+                            persist_mini_geometry(&w);
+                        }
+                    }
+                }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())
@@ -2726,5 +3270,147 @@ mod tests {
         assert!(!should_emit_level(Some(100), 149));
         assert!(should_emit_level(Some(100), 150));
         assert!(should_emit_level(Some(100), 5000));
+    }
+
+    #[test]
+    fn mini_phase_mirrors_overlay_and_survives_auto_hide() {
+        assert_eq!(
+            mini_state_for_overlay("idle", OverlayState::Recording),
+            "recording"
+        );
+        assert_eq!(
+            mini_state_for_overlay("recording", OverlayState::Transcribing),
+            "transcribing"
+        );
+        assert_eq!(
+            mini_state_for_overlay("transcribing", OverlayState::Inserted),
+            "completed"
+        );
+        assert_eq!(
+            mini_state_for_overlay("transcribing", OverlayState::Copied),
+            "completed"
+        );
+        assert_eq!(
+            mini_state_for_overlay("recording", OverlayState::Failed),
+            "error"
+        );
+        assert_eq!(
+            mini_state_for_overlay("recording", OverlayState::Cancelled),
+            "idle"
+        );
+        // Overlay auto-hide must not erase a finished mini preview.
+        assert_eq!(
+            mini_state_for_overlay("completed", OverlayState::Hidden),
+            "completed"
+        );
+        assert_eq!(
+            mini_state_for_overlay("error", OverlayState::Hidden),
+            "error"
+        );
+        assert_eq!(
+            mini_state_for_overlay("recording", OverlayState::Hidden),
+            "idle"
+        );
+    }
+
+    #[test]
+    fn desktop_settings_defaults_keep_mini_off_and_pinned() {
+        let ds: DesktopSettings = serde_json::from_str("{}").unwrap();
+        assert!(!ds.mini_enabled);
+        assert!(ds.mic_device.is_none());
+        // Pre-0.4.0 files (mic only) still parse.
+        let old: DesktopSettings = serde_json::from_str(r#"{"mic_device":"USB Mic"}"#).unwrap();
+        assert_eq!(old.mic_device.as_deref(), Some("USB Mic"));
+        assert!(!old.mini_enabled);
+    }
+
+    fn offered_artifact(signature: Option<&str>) -> avatype_update::Artifact {
+        avatype_update::Artifact {
+            platform: avatype_update::Platform::Linux,
+            arch: avatype_update::Arch::X86_64,
+            format: avatype_update::ArtifactFormat::AppImage,
+            url: "https://example.invalid/avatype.AppImage".into(),
+            size_bytes: Some(1234),
+            sha256: Some("0".repeat(64)),
+            signature: signature.map(str::to_string),
+            signature_algorithm: signature.map(|_| "minisign".to_string()),
+            min_os_version: None,
+            package_id: None,
+            signing_cert_sha256: None,
+        }
+    }
+
+    fn offered_release() -> avatype_update::Release {
+        avatype_update::Release {
+            version: avatype_update::Version::parse("9.9.9").unwrap(),
+            channel: avatype_update::Channel::Stable,
+            notes: "notes".into(),
+            notes_url: None,
+            published_at_unix: 0,
+            rollout_percent: 100,
+            withdrawn: false,
+            rollback: None,
+            critical: false,
+            artifacts: vec![],
+        }
+    }
+
+    #[test]
+    fn update_metadata_url_env_wins_and_blank_is_unset() {
+        assert_eq!(
+            resolve_metadata_url(
+                Some(" https://env.invalid/m.json ".into()),
+                Some("https://settings.invalid/m.json".into())
+            )
+            .as_deref(),
+            Some("https://env.invalid/m.json")
+        );
+        assert_eq!(
+            resolve_metadata_url(Some("  ".into()), Some("https://s.invalid/m.json".into()))
+                .as_deref(),
+            Some("https://s.invalid/m.json")
+        );
+        assert_eq!(resolve_metadata_url(None, Some("".into())), None);
+        assert_eq!(resolve_metadata_url(None, None), None);
+    }
+
+    #[test]
+    fn update_check_without_url_is_not_configured_not_up_to_date() {
+        let status = run_update_check(None);
+        assert_eq!(status.status, "not_configured");
+        assert!(!status.metadata_configured);
+        assert_eq!(status.signature_status, "not_applicable");
+        assert_eq!(status.current_version, env!("CARGO_PKG_VERSION"));
+    }
+
+    #[test]
+    fn update_available_never_claims_verified_signature() {
+        let unsigned = status_from_decision(avatype_update::Decision::UpdateAvailable {
+            release: offered_release(),
+            artifact: offered_artifact(None),
+        });
+        assert_eq!(unsigned.status, "update_available");
+        assert_eq!(unsigned.latest_version.as_deref(), Some("9.9.9"));
+        assert_eq!(unsigned.signature_status, "unverified_no_signature");
+
+        let signed = status_from_decision(avatype_update::Decision::UpdateAvailable {
+            release: offered_release(),
+            artifact: offered_artifact(Some("sig")),
+        });
+        // Signature published but no key configured in this build:
+        // reported unverified, never verified.
+        assert_eq!(signed.signature_status, "unverified_no_key");
+        assert!(signed.signature_detail.contains("not verified"));
+    }
+
+    #[test]
+    fn update_decision_statuses_map_honestly() {
+        let up = status_from_decision(avatype_update::Decision::UpToDate {
+            current: avatype_update::Version::parse("0.4.0").unwrap(),
+        });
+        assert_eq!(up.status, "up_to_date");
+        let none = status_from_decision(avatype_update::Decision::NoMatchingRelease);
+        assert_eq!(none.status, "no_matching_release");
+        assert!(none.latest_version.is_none());
     }
 }

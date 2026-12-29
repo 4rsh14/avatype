@@ -1,0 +1,12 @@
+[package]
+name = "avatype-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AvaType media engine, subtitle engine, translation abstraction, jobs and shared service layer"
+
+[dependencies]
+avatype-core = { path = "../avatype-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["tls", "proxy-from-env", "json"], default-features = false }

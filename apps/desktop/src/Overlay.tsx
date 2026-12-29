@@ -49,10 +49,10 @@ export default function Overlay() {
 
   useEffect(() => {
     const apply = (p: OverlayPayload) => {
-      const uiLang: UiLang = p.lang === "en" ? "en" : "fa";
+      const uiLang: UiLang = p.lang === "en" || p.lang === "ar" ? p.lang : "fa";
       setLang(uiLang);
       document.documentElement.lang = uiLang;
-      document.documentElement.dir = uiLang === "fa" ? "rtl" : "ltr";
+      document.documentElement.dir = uiLang === "en" ? "ltr" : "rtl";
       if (p.state === "recording" && stateRef.current !== "recording") {
         // New dictation: restart timer (offset by any time already
         // elapsed, e.g. when this webview loaded mid-recording) and

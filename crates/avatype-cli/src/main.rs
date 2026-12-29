@@ -2,6 +2,8 @@
 //! `avatype doctor`. Also the Wayland remote-control surface later:
 //! shells bind a compositor shortcut to the running app's toggle command.
 
+mod media_cli;
+
 use std::sync::atomic::AtomicBool;
 
 use avatype_core::model_manager::{ModelManager, ProgressAggregator};
@@ -15,8 +17,20 @@ fn main() {
         "languages" => languages(),
         "transcribe" => transcribe(&args),
         "doctor" => doctor(),
+        "inspect" => media_cli::inspect(&args).map_err(|e| Error::Msg(e.to_string())),
+        "transcribe-media" => {
+            media_cli::transcribe_media(&args).map_err(|e| Error::Msg(e.to_string()))
+        }
+        "export-subtitles" => {
+            media_cli::export_subtitles(&args).map_err(|e| Error::Msg(e.to_string()))
+        }
+        "jobs" => media_cli::jobs(&args).map_err(|e| Error::Msg(e.to_string())),
+        "mcp-info" => media_cli::mcp_info().map_err(|e| Error::Msg(e.to_string())),
+        "update-check" => update_check(&args),
+        "model-status" => model_status(&args),
+        "model-cleanup" => model_cleanup(&args),
         _ => {
-            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype doctor");
+            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype inspect <media-file>\n  avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form]\n  avatype export-subtitles <subtitle-id> [--format srt|vtt|txt|json] [--out path] [--bilingual]\n  avatype jobs [list|status|cancel|retry] [job-id]\n  avatype mcp-info\n  avatype update-check --metadata <path|https-url> [--channel stable|beta|nightly] [--platform linux|windows|macos|android|ios] [--arch x86_64|aarch64|armv7] [--current x.y.z] [--os-version x.y]\n  avatype model-status [--available-manifest <path>]\n  avatype model-cleanup <pack> [--confirm]\n  avatype doctor");
             Ok(())
         }
     };
@@ -168,5 +182,171 @@ fn doctor() -> avatype_core::Result<()> {
         );
     }
     println!("installed: {}", mm.is_installed(&pack));
+    media_cli::doctor_ffmpeg();
+    Ok(())
+}
+
+fn flag_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.windows(2)
+        .find(|w| w[0] == name)
+        .map(|w| w[1].as_str())
+}
+
+/// Explicit, user-invoked update check. AvaType never checks in the
+/// background from the CLI; automatic checks are opt-in in the apps.
+fn update_check(args: &[String]) -> avatype_core::Result<()> {
+    use avatype_update::{
+        Arch, Channel, Decision, HttpConfig, HttpMetadataFetcher, MetadataFetcher, Platform,
+        UpdateManager, UpdateMetadata, UpdatePreferences, Version,
+    };
+    let source = flag_value(args, "--metadata").ok_or(
+        "usage: avatype update-check --metadata <path|https-url> [--channel stable|beta|nightly]",
+    )?;
+    let bytes = if source.starts_with("https://") {
+        HttpMetadataFetcher {
+            config: HttpConfig::default(),
+        }
+        .fetch(source)
+        .map_err(|e| Error::Msg(e.to_string()))?
+    } else {
+        std::fs::read(source)?
+    };
+    let meta = UpdateMetadata::parse(&bytes).map_err(|e| Error::Msg(e.to_string()))?;
+    let current =
+        Version::parse(flag_value(args, "--current").unwrap_or(env!("CARGO_PKG_VERSION")))
+            .map_err(|e| Error::Msg(e.to_string()))?;
+    let platform = match flag_value(args, "--platform") {
+        Some(p) => Platform::parse(p).map_err(|e| Error::Msg(e.to_string()))?,
+        None => Platform::current().ok_or("unknown platform; pass --platform")?,
+    };
+    let arch = match flag_value(args, "--arch") {
+        Some(a) => Arch::parse(a).map_err(|e| Error::Msg(e.to_string()))?,
+        None => Arch::current().ok_or("unknown architecture; pass --arch")?,
+    };
+    let mut prefs = UpdatePreferences::default();
+    if let Some(channel) = flag_value(args, "--channel") {
+        prefs.channel = Channel::parse(channel).map_err(|e| Error::Msg(e.to_string()))?;
+    }
+    let mut manager = UpdateManager::new(current.clone(), platform, arch)
+        .with_os_version(flag_value(args, "--os-version").map(str::to_string));
+    // Running this command is the manual check; it bypasses staged
+    // rollout but not channel/platform/min-OS/withdrawn rules.
+    match manager.evaluate_metadata(&meta, &prefs, true) {
+        Decision::UpToDate { current } => println!("up to date ({current})"),
+        Decision::UpdateAvailable { release, artifact } => {
+            println!(
+                "update available: {} -> {} ({}, channel {})",
+                current, release.version, platform, release.channel
+            );
+            if !release.notes.is_empty() {
+                println!("\n{}", release.notes);
+            }
+            println!(
+                "artifact: {:?} {}/{} size={} sha256={} signature={}",
+                artifact.format,
+                artifact.platform,
+                artifact.arch,
+                artifact
+                    .size_bytes
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "-".into()),
+                artifact.sha256.as_deref().unwrap_or("-"),
+                if artifact.signature.is_some() {
+                    "present (not verified by this check)"
+                } else {
+                    "none published"
+                }
+            );
+            println!(
+                "download/install happens in the app after your approval; nothing was downloaded"
+            );
+        }
+        Decision::RollbackAvailable {
+            from, to, reason, ..
+        } => {
+            println!(
+                "rollback available: {from} was withdrawn; return to {}{}",
+                to.version,
+                reason.map(|r| format!(" ({r})")).unwrap_or_default()
+            );
+        }
+        Decision::NotOffered { latest, reason } => {
+            println!("{latest} exists but is not offered to this install: {reason:?}");
+        }
+        Decision::NoMatchingRelease => {
+            println!(
+                "no release matches {platform}/{arch} on channel {}",
+                prefs.channel
+            );
+        }
+    }
+    Ok(())
+}
+
+fn model_status(args: &[String]) -> avatype_core::Result<()> {
+    let mm = ModelManager::with_default_dir()?;
+    let available = match flag_value(args, "--available-manifest") {
+        Some(path) => {
+            let raw = std::fs::read_to_string(path)?;
+            avatype_core::manifest::Manifest::parse(&raw)?
+        }
+        None => mm.manifest.clone(),
+    };
+    let catalog =
+        avatype_update::model_catalog(&mm, &available).map_err(|e| Error::Msg(e.to_string()))?;
+    for pack in catalog {
+        println!(
+            "{:8} {:?} languages={} installed={} available={} download={:.1} MB{}",
+            pack.pack_id,
+            pack.state,
+            pack.languages.join("+"),
+            pack.installed_version.as_deref().unwrap_or("-"),
+            pack.available_version,
+            pack.download_bytes as f64 / 1e6,
+            if pack.update_available {
+                " UPDATE AVAILABLE"
+            } else {
+                ""
+            }
+        );
+    }
+    let partials = avatype_update::partial_downloads(&mm).map_err(|e| Error::Msg(e.to_string()))?;
+    for partial in partials {
+        println!(
+            "partial download: {} ({:.1} MB, resumable)",
+            partial.file_name,
+            partial.bytes as f64 / 1e6
+        );
+    }
+    Ok(())
+}
+
+fn model_cleanup(args: &[String]) -> avatype_core::Result<()> {
+    let pack_id = args
+        .get(2)
+        .filter(|a| !a.starts_with("--"))
+        .ok_or("usage: avatype model-cleanup <pack> [--confirm]")?;
+    let mm = ModelManager::with_default_dir()?;
+    let plan = avatype_update::cleanup_plan(&mm, pack_id).map_err(|e| Error::Msg(e.to_string()))?;
+    println!(
+        "pack {}: remove {} file(s), reclaim {:.1} MB; keep shared: {}",
+        plan.pack_id,
+        plan.remove.len(),
+        plan.reclaim_bytes as f64 / 1e6,
+        if plan.keep_shared.is_empty() {
+            "-".to_string()
+        } else {
+            plan.keep_shared.join(", ")
+        }
+    );
+    for name in &plan.remove {
+        println!("  remove {name}");
+    }
+    if !args.iter().any(|a| a == "--confirm") {
+        println!("nothing removed; re-run with --confirm to apply");
+        return Ok(());
+    }
+    avatype_update::cleanup_pack(&mm, pack_id, true).map_err(|e| Error::Msg(e.to_string()))?;
+    println!("removed");
     Ok(())
 }

@@ -1,8 +1,13 @@
 <div align="center">
 
-# 🎙️ AvaType
+<img src="brand/png/logo-primary-256.png" alt="AvaType voiceprint logo" width="128" height="128">
 
-### Offline voice typing for 73 languages — free, open source, private by design
+# AvaType · آواتایپ
+
+### Speak. It types — fully offline, in 73 languages
+
+Free, open source, private by design. No account, no cloud, no
+telemetry: your voice never leaves your device.
 
 [![CI](https://github.com/4rsh14/avatype/actions/workflows/ci.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/ci.yml)
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
@@ -35,6 +40,38 @@ combined pack with full RTL support. Recognition quality is **not**
 claimed to be equal for all 73 languages; measured evidence so far
 covers Persian and English (see below).
 
+## 📸 See it
+
+[![AvaType 0.4.0 promo video (22 seconds, silent)](docs/assets/video/poster.png)](docs/assets/video/avatype-0.4.0-promo.mp4)
+
+▶️ **[Watch the 22-second promo](docs/assets/video/avatype-0.4.0-promo.mp4)**
+(silent, Persian + English captions).
+
+| Voice Studio — Persian, recording (RTL, dark) | Voice Studio — English, done (LTR, dark) |
+|---|---|
+| ![Voice Studio in Persian while recording](docs/assets/screenshots/01-voice-studio-fa-recording.png) | ![Voice Studio in English after dictation](docs/assets/screenshots/02-voice-studio-en-completed.png) |
+| **Media Studio — file → transcript & subtitles** | **Speech models — 73 languages, 38 packs** |
+| ![Media Studio in Persian](docs/assets/screenshots/03-media-studio-fa.png) | ![Speech model packs](docs/assets/screenshots/04-models-en.png) |
+| **Onboarding (Persian)** | **Floating Mini Studio (Persian)** |
+| ![Onboarding in Persian](docs/assets/screenshots/05-onboarding-fa.png) | ![Mini Studio while recording](docs/assets/screenshots/08-mini-studio-fa-recording.png) |
+
+More: [History](docs/assets/screenshots/06-history-fa.png) ·
+[light theme](docs/assets/screenshots/07-voice-studio-en-light.png) ·
+[Settings](docs/assets/screenshots/09-settings-en.png).
+
+> **Honest label:** these are the real 0.4.0 desktop UI rendered in
+> its built-in demo mode (sample data, visible "Demo data" badge, no
+> backend running) on the build host — not photos of a phone, and
+> 0.4.0 is **not released yet** and has **not been physically tested
+> on the maintainer's devices**. The latest published release is
+> 0.2.2; see platform status below.
+
+## 🇮🇷 فارسی
+
+آواتایپ تایپ صوتی کاملاً آفلاین است: حرف بزنید، روی همان دستگاه به
+متن تبدیل می‌شود و هیچ‌جا ارسال نمی‌شود — بدون حساب، بدون ابر، بدون
+تله‌متری. مستندات کامل فارسی: **[docs/fa/README.md](docs/fa/README.md)**.
+
 ## ✨ Highlights
 
 - **73 languages, 38 model packs** — from Persian and Arabic to
@@ -55,6 +92,25 @@ covers Persian and English (see below).
   app and IME (batch fallback); iOS is batch mode.
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
+- **Media + subtitles (0.3.0, desktop/CLI)** — transcribe audio/video
+  files, generate/edit/export SRT/WebVTT subtitles, optional
+  translation via a provider *you* configure (disabled by default).
+  Uses your system FFmpeg (≥4.4, not bundled, never auto-installed);
+  WAV transcription works without it. Mobile stays voice-typing only.
+- **Optional MCP server (0.3.0)** — `avatype-mcp`, a separate STDIO
+  binary for external AI agents, off by default, no daemon/listener.
+  See [docs/en/mcp-integration.md](docs/en/mcp-integration.md).
+- **Redesign + identity (0.4.0)** — voiceprint logo and design
+  system, Voice Studio desktop with floating Mini Studio, redesigned
+  Android/iOS apps, skippable onboarding everywhere, interface in
+  Persian/English/Arabic (auto-detected, RTL-aware) separate from the
+  spoken language. See [docs/en/design-system.md](docs/en/design-system.md)
+  and [docs/en/localization.md](docs/en/localization.md).
+- **Opt-in update checks (0.4.0)** — manual check against update
+  metadata you configure; no telemetry, no background checks in this
+  build, nothing downloads or installs from a check, and signatures
+  are reported unverified until a signing key is configured. See
+  [docs/en/updates.md](docs/en/updates.md).
 
 ## 📊 Measured performance
 
@@ -75,7 +131,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.2.2, early development. Test evidence is labelled
+Version 0.4.0, early development. Test evidence is labelled
 honestly — compiled is not the same as physically tested.
 
 | Piece | State |
@@ -83,13 +139,16 @@ honestly — compiled is not the same as physically tested.
 | TinyASR engine validation (fa/en) | ✅ measured on Linux x86_64 |
 | Rust core (model manager, audio, text, storage) | ✅ unit + integration tests |
 | CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ end-to-end on Linux |
-| Desktop app (Tauri 2, dark fa/en RTL UI, all-language picker) | ✅ builds in CI; real mic/insertion testing pending |
-| Android app + voice IME keyboard | 🟡 code complete, CI compile gate |
-| iOS app + keyboard extension | 🟡 code complete, unsigned simulator build in CI |
+| Desktop app (Tauri 2, Voice Studio + Mini Studio, fa/en/ar RTL UI, all-language picker) | ✅ builds in CI; real mic/insertion testing pending |
+| Android app + voice IME keyboard (0.4.0 redesign) | 🟡 code complete, CI compile gate |
+| iOS app + keyboard extension (0.4.0 redesign) | 🟡 code complete, unsigned simulator build in CI |
 | CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
 Nothing is published to Google Play or the App Store. Branding is
-a generated placeholder icon and there are no screenshots yet.
+the voiceprint logo (0.4.0, `brand/`). The screenshots and promo
+video above show the real 0.4.0 UI in demo mode with sample data,
+rendered on the build host; 0.4.0 itself is unreleased and not yet
+physically tested on the maintainer's phone or computer.
 
 ### Signing status & which file to install
 

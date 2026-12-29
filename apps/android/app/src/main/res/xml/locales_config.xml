@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Per-app language choices (Android 13+ system settings).
+     Interface languages only; dictation has its own 73-language
+     registry. An explicit in-app choice wins over this setting. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="fa"/>
+    <locale android:name="en"/>
+    <locale android:name="ar"/>
+</locale-config>

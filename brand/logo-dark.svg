@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AvaType logo for dark backgrounds">
+  <title>AvaType logo for dark backgrounds</title>
+  <rect x="90" y="172" width="52" height="120" rx="26" fill="#A78BFA"/>
+  <rect x="160" y="128" width="52" height="208" rx="26" fill="#A78BFA"/>
+  <rect x="230" y="80" width="52" height="304" rx="26" fill="#C4B5FD"/>
+  <rect x="300" y="128" width="52" height="208" rx="26" fill="#A78BFA"/>
+  <rect x="370" y="172" width="52" height="120" rx="26" fill="#A78BFA"/>
+  <rect x="90" y="408" width="210" height="30" rx="15" fill="#8B87A3"/>
+  <circle cx="345" cy="423" r="17" fill="#5EEAD4"/>
+</svg>

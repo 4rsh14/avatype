@@ -1,0 +1,1254 @@
+//! Shared service layer: the single implementation behind the CLI,
+//! desktop Media Studio and the MCP server. No shell duplicates
+//! transcription, segmentation, translation or job logic.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+use avatype_core::model_manager::{FileStatus, ModelManager, ProgressAggregator};
+use avatype_core::{audio, languages, words_to_text, AsrEngine, Word};
+
+use crate::error::{MediaError, Result};
+use crate::jobs::{now_ms, Job, JobKind, JobManager};
+use crate::media::{self, MediaInfo, MediaTools, TempFile};
+use crate::subtitles::{
+    self, Cue, ExportOptions, Profile, SubtitleDocument, SubtitleFormat, TimedWord,
+};
+use crate::translation::{
+    translate_document, MockProvider, OpenAiCompatibleProvider, TranslateOptions,
+    TranslationProvider,
+};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Transcript {
+    pub id: String,
+    pub source_name: String,
+    pub language: String,
+    pub pack_id: String,
+    pub text: String,
+    pub words: Vec<WordOut>,
+    pub duration_ms: u64,
+    pub created_at_ms: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WordOut {
+    pub text: String,
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub join: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StoredSubtitles {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcript_id: Option<String>,
+    pub profile: String,
+    pub document: SubtitleDocument,
+    pub created_at_ms: u64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PipelineRequest {
+    pub path: String,
+    #[serde(default)]
+    pub audio_track: Option<u32>,
+    /// Language code or "auto".
+    #[serde(default = "default_auto")]
+    pub language: String,
+    #[serde(default)]
+    pub pack_id: Option<String>,
+    #[serde(default = "default_profile")]
+    pub profile: String,
+    #[serde(default = "default_true")]
+    pub create_subtitles: bool,
+    #[serde(default)]
+    pub target_language: Option<String>,
+    /// none | mock | openai_compatible (disabled unless explicitly set)
+    #[serde(default = "default_none")]
+    pub translation_provider: String,
+    #[serde(default)]
+    pub translation_endpoint: Option<String>,
+    #[serde(default)]
+    pub translation_model: Option<String>,
+    #[serde(default)]
+    pub translation_api_key_env: Option<String>,
+    /// Required acknowledgement before text leaves the device.
+    #[serde(default)]
+    pub confirm_external_translation: bool,
+    #[serde(default)]
+    pub terminology: HashMap<String, String>,
+}
+
+fn default_auto() -> String {
+    "auto".into()
+}
+fn default_profile() -> String {
+    "general".into()
+}
+fn default_none() -> String {
+    "none".into()
+}
+fn default_true() -> bool {
+    true
+}
+
+pub struct ServiceConfig {
+    pub data_dir: PathBuf,
+    pub model_dir: Option<PathBuf>,
+    /// Empty = caller is the local user (CLI/desktop); non-empty
+    /// restricts filesystem access (MCP server).
+    pub allowed_roots: Vec<PathBuf>,
+}
+
+impl ServiceConfig {
+    pub fn local_default() -> ServiceConfig {
+        let data_dir = std::env::var("AVATYPE_DATA_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                avatype_core::model_manager::default_model_dir()
+                    .parent()
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(|| PathBuf::from(".avatype"))
+            });
+        ServiceConfig {
+            data_dir,
+            model_dir: None,
+            allowed_roots: Vec::new(),
+        }
+    }
+}
+
+pub struct AvaTypeService {
+    pub config: ServiceConfig,
+    pub jobs: Arc<JobManager>,
+    engine_cache: Mutex<Option<(String, avatype_core::engine::TinyAsrEngine)>>,
+}
+
+fn new_id(prefix: &str) -> String {
+    format!("{prefix}-{:x}-{:x}", now_ms(), std::process::id())
+}
+
+impl AvaTypeService {
+    pub fn new(config: ServiceConfig) -> Result<Arc<Self>> {
+        std::fs::create_dir_all(config.data_dir.join("transcripts"))?;
+        std::fs::create_dir_all(config.data_dir.join("subtitles"))?;
+        std::fs::create_dir_all(config.data_dir.join("exports"))?;
+        std::fs::create_dir_all(config.data_dir.join("tmp"))?;
+        let jobs = JobManager::open(config.data_dir.clone())?;
+        Ok(Arc::new(Self {
+            config,
+            jobs,
+            engine_cache: Mutex::new(None),
+        }))
+    }
+
+    pub fn model_manager(&self) -> Result<ModelManager> {
+        match &self.config.model_dir {
+            Some(dir) => Ok(ModelManager::new(
+                dir.clone(),
+                avatype_core::manifest::Manifest::embedded()?,
+            )),
+            None => Ok(ModelManager::with_default_dir()?),
+        }
+    }
+
+    // ---- catalog / models -------------------------------------------------
+
+    pub fn list_languages(&self) -> Result<serde_json::Value> {
+        let mm = self.model_manager()?;
+        let langs: Vec<serde_json::Value> = languages::LANGUAGES
+            .iter()
+            .map(|l| {
+                serde_json::json!({
+                    "code": l.code,
+                    "english_name": l.english_name,
+                    "native_name": l.native_name,
+                    "rtl": l.rtl,
+                    "packs": languages::packs_for_language(&mm.manifest, l.code)
+                        .iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({"count": langs.len(), "languages": langs}))
+    }
+
+    pub fn list_models(&self) -> Result<serde_json::Value> {
+        let mm = self.model_manager()?;
+        let packs: Vec<serde_json::Value> = mm
+            .manifest
+            .packs
+            .iter()
+            .map(|p| {
+                serde_json::json!({
+                    "id": p.id,
+                    "languages": p.languages,
+                    "default": p.default,
+                    "installed": mm.is_installed(p),
+                    "download_bytes": p.download_bytes(false),
+                    "license": "GPL-3.0-or-later",
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "count": packs.len(),
+            "source": {
+                "provider": mm.manifest.source.provider,
+                "repo": mm.manifest.source.repo,
+                "revision": mm.manifest.source.revision,
+            },
+            "packs": packs,
+        }))
+    }
+
+    pub fn model_status(&self, pack_id: &str) -> Result<serde_json::Value> {
+        let mm = self.model_manager()?;
+        let pack = mm
+            .manifest
+            .pack(pack_id)
+            .ok_or_else(|| MediaError::NotFound(format!("unknown model pack {pack_id}")))?;
+        let files: Vec<serde_json::Value> = pack
+            .files
+            .iter()
+            .zip(mm.verify_pack(pack))
+            .map(|(f, (_, status))| {
+                serde_json::json!({
+                    "file": f.install_as,
+                    "optional": f.optional,
+                    "status": match &status {
+                        FileStatus::Installed => "installed".to_string(),
+                        FileStatus::Missing => "missing".to_string(),
+                        FileStatus::Corrupt(w) => format!("corrupt: {w}"),
+                        FileStatus::Unverified(w) => format!("unverified: {w}"),
+                    },
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "id": pack.id,
+            "languages": pack.languages,
+            "installed": mm.is_installed(pack),
+            "files": files,
+        }))
+    }
+
+    pub fn submit_download_model(self: &Arc<Self>, pack_id: &str) -> Result<Job> {
+        let mm = self.model_manager()?;
+        if mm.manifest.pack(pack_id).is_none() {
+            return Err(MediaError::NotFound(format!(
+                "unknown model pack {pack_id}; downloads only come from the pinned manifest"
+            )));
+        }
+        let service = self.clone();
+        let pack_id = pack_id.to_string();
+        let request = serde_json::json!({"pack_id": pack_id});
+        self.jobs
+            .submit(JobKind::ModelInstall, request, move |ctx| {
+                let mm = service.model_manager()?;
+                let pack = mm
+                    .manifest
+                    .pack(&pack_id)
+                    .cloned()
+                    .ok_or_else(|| MediaError::NotFound(format!("unknown pack {pack_id}")))?;
+                ctx.report("downloading_model", Some(0.0));
+                let mut aggregator = ProgressAggregator::new(&pack, false);
+                let cancel = ctx.cancel_flag();
+                mm.ensure_pack(&pack, &cancel, &mut |p| {
+                    let _ = aggregator.observe(&p);
+                    ctx.report("downloading_model", Some(aggregator.percent() / 100.0));
+                })?;
+                ctx.report("verifying_model", None);
+                if !mm.is_installed(&pack) {
+                    return Err(MediaError::ProcessFailed(format!(
+                        "pack {pack_id} downloaded but failed integrity verification"
+                    )));
+                }
+                Ok(serde_json::json!({"pack_id": pack_id, "installed": true}))
+            })
+    }
+
+    /// Remove a pack's files. Files shared with another installed pack
+    /// (VAD/LID/paragraph assets) are kept and reported.
+    pub fn remove_model(&self, pack_id: &str) -> Result<serde_json::Value> {
+        let mm = self.model_manager()?;
+        let pack = mm
+            .manifest
+            .pack(pack_id)
+            .cloned()
+            .ok_or_else(|| MediaError::NotFound(format!("unknown model pack {pack_id}")))?;
+        // Drop cached engine if it uses this pack.
+        {
+            let mut cache = self.engine_cache.lock().unwrap_or_else(|e| e.into_inner());
+            if matches!(&*cache, Some((id, _)) if id == pack_id) {
+                *cache = None;
+            }
+        }
+        let mut removed = Vec::new();
+        let mut kept_shared = Vec::new();
+        for file in &pack.files {
+            let shared = mm.manifest.packs.iter().any(|other| {
+                other.id != pack.id
+                    && other.files.iter().any(|f| f.install_as == file.install_as)
+                    && mm.is_installed(other)
+            });
+            if shared {
+                kept_shared.push(file.install_as.clone());
+                continue;
+            }
+            let path = mm.installed_path(file);
+            if path.is_file() {
+                std::fs::remove_file(&path)?;
+                removed.push(file.install_as.clone());
+            }
+            let sidecar = mm.dir.join(format!("{}.avatype.json", file.install_as));
+            let _ = std::fs::remove_file(sidecar);
+        }
+        Ok(serde_json::json!({
+            "pack_id": pack_id,
+            "removed_files": removed,
+            "kept_shared_files": kept_shared,
+            "installed": mm.is_installed(&pack),
+        }))
+    }
+
+    // ---- media ------------------------------------------------------------
+
+    pub fn inspect_media(&self, path: &str) -> Result<MediaInfo> {
+        let canonical = media::validate_input_path(Path::new(path), &self.config.allowed_roots)?;
+        let ext = media::extension_of(&canonical);
+        if !media::is_supported_extension(&ext) {
+            return Err(MediaError::UnsupportedFormat(format!(
+                "unsupported media extension .{ext}; supported: {}",
+                media::AUDIO_EXTENSIONS
+                    .iter()
+                    .chain(media::VIDEO_EXTENSIONS)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
+        let tools = MediaTools::discover()?;
+        media::inspect(&tools, &canonical, &AtomicBool::new(false))
+    }
+
+    pub fn capabilities(&self) -> serde_json::Value {
+        let ffmpeg = MediaTools::preflight();
+        serde_json::json!({
+            "name": "AvaType",
+            "version": env!("CARGO_PKG_VERSION"),
+            "offline_asr": true,
+            "core_voice_typing_requires_ffmpeg": false,
+            "languages": languages::LANGUAGES.len(),
+            "model_packs": 38,
+            "ffmpeg": serde_json::to_value(&ffmpeg).unwrap_or_default(),
+            "supported_media_extensions": ffmpeg.supported_extensions,
+            "subtitle_formats": ["srt", "vtt", "txt", "json"],
+            "subtitle_profiles": ["general", "movie", "education", "short_form"],
+            "translation": {
+                "enabled_by_default": false,
+                "providers": ["none", "mock", "openai_compatible"],
+                "note": "external translation only with explicit user configuration and confirmation",
+            },
+            "mcp": {"transport": "stdio", "daemon": false, "listener": false},
+            "mobile_media_studio": false,
+        })
+    }
+
+    // ---- transcription pipeline ------------------------------------------
+
+    pub fn submit_pipeline(self: &Arc<Self>, request: PipelineRequest) -> Result<Job> {
+        // Validate synchronously so callers get immediate typed errors.
+        let canonical =
+            media::validate_input_path(Path::new(&request.path), &self.config.allowed_roots)?;
+        let ext = media::extension_of(&canonical);
+        if !media::is_supported_extension(&ext) {
+            return Err(MediaError::UnsupportedFormat(format!(
+                "unsupported media extension .{ext}"
+            )));
+        }
+        Profile::parse(&request.profile)?;
+        self.translation_provider(&request)?; // validates provider config early
+        let kind = if request.create_subtitles {
+            JobKind::Pipeline
+        } else {
+            JobKind::Transcribe
+        };
+        let service = self.clone();
+        let request_json = serde_json::to_value(&request)?;
+        self.jobs.submit(kind, request_json, move |ctx| {
+            service.run_pipeline(&request, ctx)
+        })
+    }
+
+    fn translation_provider(
+        &self,
+        request: &PipelineRequest,
+    ) -> Result<Option<Box<dyn TranslationProvider>>> {
+        match request.translation_provider.as_str() {
+            "none" | "" => {
+                if request.target_language.is_some() {
+                    return Err(MediaError::InvalidArgument(
+                        "target_language set but translation_provider is none (translation is disabled by default)".into(),
+                    ));
+                }
+                Ok(None)
+            }
+            "mock" => Ok(Some(Box::new(MockProvider))),
+            "openai_compatible" => {
+                let endpoint = request.translation_endpoint.as_deref().ok_or_else(|| {
+                    MediaError::InvalidArgument(
+                        "openai_compatible provider needs translation_endpoint (explicit user configuration)".into(),
+                    )
+                })?;
+                let model = request.translation_model.as_deref().ok_or_else(|| {
+                    MediaError::InvalidArgument(
+                        "openai_compatible provider needs translation_model".into(),
+                    )
+                })?;
+                let provider = OpenAiCompatibleProvider::new(
+                    endpoint,
+                    model,
+                    request.translation_api_key_env.clone(),
+                )?;
+                if provider.is_external() && !request.confirm_external_translation {
+                    return Err(MediaError::InvalidArgument(
+                        "external translation sends subtitle text off-device; set confirm_external_translation=true only with the user's explicit authorization".into(),
+                    ));
+                }
+                Ok(Some(Box::new(provider)))
+            }
+            other => Err(MediaError::InvalidArgument(format!(
+                "unknown translation provider {other:?} (none|mock|openai_compatible)"
+            ))),
+        }
+    }
+
+    fn run_pipeline(
+        &self,
+        request: &PipelineRequest,
+        ctx: &crate::jobs::JobContext,
+    ) -> Result<serde_json::Value> {
+        let canonical =
+            media::validate_input_path(Path::new(&request.path), &self.config.allowed_roots)?;
+        let ext = media::extension_of(&canonical);
+        ctx.report("inspecting", None);
+        let tools = MediaTools::discover();
+        let mut duration_ms = 0u64;
+        let audio16k: Vec<f32> = if ext == "wav" && tools.is_err() {
+            // WAV works without FFmpeg through the core reader.
+            let bytes = std::fs::read(&canonical)?;
+            let (mono, rate) = audio::read_wav(&bytes)?;
+            audio::resample(&mono, rate, audio::TARGET_RATE)
+        } else {
+            let tools = tools?;
+            let info = media::inspect(&tools, &canonical, &ctx.cancel_flag())?;
+            duration_ms = info.duration_ms.unwrap_or(0);
+            if info.audio_tracks().is_empty() {
+                return Err(MediaError::UnsupportedFormat(
+                    "media file has no audio track to transcribe".into(),
+                ));
+            }
+            let track = match request.audio_track {
+                Some(idx) => {
+                    if !info.audio_tracks().iter().any(|t| t.index == idx) {
+                        return Err(MediaError::InvalidArgument(format!(
+                            "audio track {idx} not found; available: {:?}",
+                            info.audio_tracks()
+                                .iter()
+                                .map(|t| t.index)
+                                .collect::<Vec<_>>()
+                        )));
+                    }
+                    Some(idx)
+                }
+                None => info.default_audio_track(),
+            };
+            ctx.report("extracting_audio", None);
+            let tmp = TempFile::new(&self.config.data_dir.join("tmp"), "wav")?;
+            let timeout = Duration::from_secs(600 + duration_ms / 1000);
+            media::extract_audio_16k(
+                &tools,
+                &canonical,
+                track,
+                &tmp.path,
+                timeout,
+                &ctx.cancel_flag(),
+            )?;
+            ctx.check_cancelled()?;
+            let bytes = std::fs::read(&tmp.path)?;
+            let (mono, rate) = audio::read_wav(&bytes)?;
+            audio::resample(&mono, rate, audio::TARGET_RATE)
+            // tmp deleted here by RAII.
+        };
+        if audio16k.is_empty() {
+            return Err(MediaError::InvalidArgument(
+                "extracted audio is empty".into(),
+            ));
+        }
+        if duration_ms == 0 {
+            duration_ms = (audio16k.len() as u64 * 1000) / audio::TARGET_RATE as u64;
+        }
+
+        ctx.report("loading_model", None);
+        let mm = self.model_manager()?;
+        let pack = self.resolve_pack(&mm, request)?;
+        if !mm.is_installed(&pack) {
+            return Err(MediaError::NotFound(format!(
+                "model pack {} is not installed; download it first (download_model)",
+                pack.id
+            )));
+        }
+
+        ctx.report("transcribing", Some(0.0));
+        let (language, words) = self.transcribe_audio(&mm, &pack, &audio16k, request, ctx)?;
+        let transcript = Transcript {
+            id: new_id("transcript"),
+            source_name: canonical
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default(),
+            language: language.clone(),
+            pack_id: pack.id.clone(),
+            text: words_to_text(&words),
+            words: words
+                .iter()
+                .map(|w| WordOut {
+                    text: w.text.clone(),
+                    start_ms: (w.start.max(0.0) * 1000.0).round() as u64,
+                    end_ms: (w.end.max(0.0) * 1000.0).round() as u64,
+                    join: w.join,
+                })
+                .collect(),
+            duration_ms,
+            created_at_ms: now_ms(),
+        };
+        self.save_json(
+            &self
+                .config
+                .data_dir
+                .join("transcripts")
+                .join(format!("{}.json", transcript.id)),
+            &transcript,
+        )?;
+
+        let mut result = serde_json::json!({
+            "transcript_id": transcript.id,
+            "language": language,
+            "pack_id": pack.id,
+            "duration_ms": duration_ms,
+            "word_count": transcript.words.len(),
+            "text_preview": transcript.text.chars().take(280).collect::<String>(),
+        });
+
+        if request.create_subtitles {
+            ctx.report("segmenting_subtitles", None);
+            let stored = self.create_subtitles(&transcript, &request.profile)?;
+            result["subtitle_id"] = serde_json::json!(stored.id);
+            result["cue_count"] = serde_json::json!(stored.document.cues.len());
+
+            if let (Some(target), Some(provider)) = (
+                &request.target_language,
+                self.translation_provider(request)?,
+            ) {
+                ctx.report("translating_subtitles", Some(0.0));
+                let translated = self.translate_stored(
+                    &stored,
+                    provider.as_ref(),
+                    target,
+                    &request.terminology,
+                    ctx,
+                )?;
+                result["translated_subtitle_id"] = serde_json::json!(translated.id);
+                result["target_language"] = serde_json::json!(target);
+            }
+        }
+        Ok(result)
+    }
+
+    fn resolve_pack(
+        &self,
+        mm: &ModelManager,
+        request: &PipelineRequest,
+    ) -> Result<avatype_core::manifest::Pack> {
+        if let Some(id) = &request.pack_id {
+            return mm
+                .manifest
+                .pack(id)
+                .cloned()
+                .ok_or_else(|| MediaError::NotFound(format!("unknown model pack {id}")));
+        }
+        if request.language != "auto" {
+            if let Some(pack) = languages::packs_for_language(&mm.manifest, &request.language)
+                .into_iter()
+                .find(|p| mm.is_installed(p))
+            {
+                return Ok(pack.clone());
+            }
+        }
+        mm.manifest
+            .default_pack()
+            .cloned()
+            .ok_or_else(|| MediaError::NotFound("no default model pack".into()))
+    }
+
+    fn transcribe_audio(
+        &self,
+        mm: &ModelManager,
+        pack: &avatype_core::manifest::Pack,
+        audio16k: &[f32],
+        request: &PipelineRequest,
+        ctx: &crate::jobs::JobContext,
+    ) -> Result<(String, Vec<Word>)> {
+        let mut cache = self.engine_cache.lock().unwrap_or_else(|e| e.into_inner());
+        let needs_load = !matches!(&*cache, Some((id, _)) if id == &pack.id);
+        if needs_load {
+            let engine = avatype_core::engine::TinyAsrEngine::load(mm, pack, 4)?;
+            *cache = Some((pack.id.clone(), engine));
+        }
+        let (_, engine) = cache.as_mut().expect("engine just loaded");
+        let explicit = (request.language != "auto").then_some(request.language.as_str());
+        // Detect on the first chunk when needed.
+        let chunk_len = audio::TARGET_RATE as usize * 55;
+        let first = &audio16k[..audio16k.len().min(chunk_len)];
+        let detected = if explicit.is_none() && pack.languages.len() > 1 {
+            engine.detect_language(first)
+        } else {
+            None
+        };
+        let language = languages::resolve_language_confident(
+            &pack.languages,
+            explicit,
+            detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+            languages::DEFAULT_MIN_LID_CONFIDENCE,
+        )?;
+        let total_chunks = audio16k.len().div_ceil(chunk_len).max(1);
+        let mut all_words: Vec<Word> = Vec::new();
+        for (i, chunk) in audio16k.chunks(chunk_len).enumerate() {
+            ctx.check_cancelled()?;
+            let offset_s = (i * chunk_len) as f32 / audio::TARGET_RATE as f32;
+            let words = engine
+                .transcribe(chunk, &language)
+                .map_err(avatype_core::Error::Transcription)?;
+            for mut w in words {
+                w.start += offset_s;
+                w.end += offset_s;
+                all_words.push(w);
+            }
+            ctx.report("transcribing", Some((i + 1) as f64 / total_chunks as f64));
+        }
+        Ok((language, all_words))
+    }
+
+    // ---- transcripts / subtitles store ------------------------------------
+
+    fn save_json<T: Serialize>(&self, path: &Path, value: &T) -> Result<()> {
+        let raw = serde_json::to_string_pretty(value)?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, raw)?;
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    }
+
+    fn load_json<T: for<'de> Deserialize<'de>>(&self, path: &Path, what: &str) -> Result<T> {
+        let raw = std::fs::read_to_string(path)
+            .map_err(|_| MediaError::NotFound(format!("unknown {what}")))?;
+        Ok(serde_json::from_str(&raw)?)
+    }
+
+    fn safe_id(id: &str) -> Result<&str> {
+        if id.is_empty()
+            || id.len() > 128
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Err(MediaError::InvalidArgument(format!("invalid id {id:?}")));
+        }
+        Ok(id)
+    }
+
+    pub fn get_transcript(&self, id: &str) -> Result<Transcript> {
+        let id = Self::safe_id(id)?;
+        self.load_json(
+            &self
+                .config
+                .data_dir
+                .join("transcripts")
+                .join(format!("{id}.json")),
+            "transcript id",
+        )
+    }
+
+    pub fn get_subtitles(&self, id: &str) -> Result<StoredSubtitles> {
+        let id = Self::safe_id(id)?;
+        self.load_json(
+            &self
+                .config
+                .data_dir
+                .join("subtitles")
+                .join(format!("{id}.json")),
+            "subtitle id",
+        )
+    }
+
+    pub fn create_subtitles(
+        &self,
+        transcript: &Transcript,
+        profile_name: &str,
+    ) -> Result<StoredSubtitles> {
+        let profile = Profile::parse(profile_name)?;
+        let words: Vec<TimedWord> = transcript
+            .words
+            .iter()
+            .map(|w| TimedWord {
+                text: w.text.clone(),
+                start_ms: w.start_ms,
+                end_ms: w.end_ms.max(w.start_ms + 1),
+                join: w.join,
+            })
+            .collect();
+        let cues = subtitles::segment(&words, &profile.config());
+        let stored = StoredSubtitles {
+            id: new_id("subtitles"),
+            transcript_id: Some(transcript.id.clone()),
+            profile: profile.name().to_string(),
+            document: SubtitleDocument {
+                language: transcript.language.clone(),
+                translated_language: None,
+                cues,
+            },
+            created_at_ms: now_ms(),
+        };
+        stored.document.validate()?;
+        self.save_subtitles(&stored)?;
+        Ok(stored)
+    }
+
+    fn save_subtitles(&self, stored: &StoredSubtitles) -> Result<()> {
+        self.save_json(
+            &self
+                .config
+                .data_dir
+                .join("subtitles")
+                .join(format!("{}.json", stored.id)),
+            stored,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)] // service API mirrors MCP/desktop args
+    pub fn edit_cue(
+        &self,
+        subtitle_id: &str,
+        cue_id: u64,
+        start_ms: Option<u64>,
+        end_ms: Option<u64>,
+        original: Option<String>,
+        translated: Option<String>,
+        speaker: Option<String>,
+    ) -> Result<StoredSubtitles> {
+        let mut stored = self.get_subtitles(subtitle_id)?;
+        let cue: &mut Cue = stored
+            .document
+            .cues
+            .iter_mut()
+            .find(|c| c.id == cue_id)
+            .ok_or_else(|| MediaError::NotFound(format!("unknown cue id {cue_id}")))?;
+        if let Some(v) = start_ms {
+            cue.start_ms = v;
+        }
+        if let Some(v) = end_ms {
+            cue.end_ms = v;
+        }
+        if let Some(v) = original {
+            cue.original = v;
+        }
+        if let Some(v) = translated {
+            cue.translated = Some(v);
+        }
+        if let Some(v) = speaker {
+            cue.speaker = Some(v);
+        }
+        stored.document.validate()?;
+        self.save_subtitles(&stored)?;
+        Ok(stored)
+    }
+
+    fn translate_stored(
+        &self,
+        stored: &StoredSubtitles,
+        provider: &dyn TranslationProvider,
+        target_language: &str,
+        terminology: &HashMap<String, String>,
+        ctx: &crate::jobs::JobContext,
+    ) -> Result<StoredSubtitles> {
+        let opts = TranslateOptions {
+            terminology: terminology.clone(),
+            ..Default::default()
+        };
+        let cancel = ctx.cancel_flag();
+        let document = translate_document(
+            provider,
+            &stored.document,
+            target_language,
+            &opts,
+            &cancel,
+            &mut |done, total| {
+                ctx.report(
+                    "translating_subtitles",
+                    Some(done as f64 / total.max(1) as f64),
+                );
+            },
+        )?;
+        let out = StoredSubtitles {
+            id: new_id("subtitles"),
+            transcript_id: stored.transcript_id.clone(),
+            profile: stored.profile.clone(),
+            document,
+            created_at_ms: now_ms(),
+        };
+        self.save_subtitles(&out)?;
+        Ok(out)
+    }
+
+    #[allow(clippy::too_many_arguments)] // service API mirrors MCP/desktop args
+    pub fn submit_translate(
+        self: &Arc<Self>,
+        subtitle_id: &str,
+        target_language: &str,
+        provider_name: &str,
+        endpoint: Option<String>,
+        model: Option<String>,
+        api_key_env: Option<String>,
+        confirm_external: bool,
+        terminology: HashMap<String, String>,
+    ) -> Result<Job> {
+        let _ = self.get_subtitles(subtitle_id)?;
+        let request = PipelineRequest {
+            target_language: Some(target_language.to_string()),
+            translation_provider: provider_name.to_string(),
+            translation_endpoint: endpoint,
+            translation_model: model,
+            translation_api_key_env: api_key_env,
+            confirm_external_translation: confirm_external,
+            terminology: terminology.clone(),
+            ..Default::default()
+        };
+        self.translation_provider(&request)?;
+        let service = self.clone();
+        let subtitle_id = subtitle_id.to_string();
+        let target_language = target_language.to_string();
+        let request_json = serde_json::json!({
+            "subtitle_id": subtitle_id,
+            "target_language": target_language,
+            "translation_provider": provider_name,
+            "translation_endpoint": request.translation_endpoint,
+            "translation_model": request.translation_model,
+            "translation_api_key_env": request.translation_api_key_env,
+            "confirm_external_translation": confirm_external,
+            "terminology": terminology,
+        });
+        self.jobs
+            .submit(JobKind::Translate, request_json, move |ctx| {
+                let stored = service.get_subtitles(&subtitle_id)?;
+                let provider = service
+                    .translation_provider(&request)?
+                    .ok_or_else(|| MediaError::InvalidArgument("no translation provider".into()))?;
+                let out = service.translate_stored(
+                    &stored,
+                    provider.as_ref(),
+                    &target_language,
+                    &request.terminology,
+                    ctx,
+                )?;
+                Ok(serde_json::json!({
+                    "subtitle_id": out.id,
+                    "source_subtitle_id": subtitle_id,
+                    "target_language": target_language,
+                    "cue_count": out.document.cues.len(),
+                }))
+            })
+    }
+
+    // ---- export / mux / extract ------------------------------------------
+
+    pub fn export_document(
+        &self,
+        document: &SubtitleDocument,
+        profile_name: &str,
+        format: SubtitleFormat,
+        output_path: Option<&str>,
+        bilingual: bool,
+        overwrite: bool,
+    ) -> Result<PathBuf> {
+        let profile = Profile::parse(profile_name).unwrap_or(Profile::General);
+        let cfg = profile.config();
+        let content = subtitles::export(
+            document,
+            format,
+            &ExportOptions {
+                bilingual,
+                prefer_translated: document.translated_language.is_some() && !bilingual,
+                wrap_chars: cfg.max_chars_per_line,
+                wrap_lines: cfg.max_lines,
+            },
+        )?;
+        let out = match output_path {
+            Some(p) => {
+                media::validate_output_path(Path::new(p), &self.config.allowed_roots, overwrite)?
+            }
+            None => self.config.data_dir.join("exports").join(format!(
+                "{}-export.{}",
+                new_id("subtitles"),
+                format.extension()
+            )),
+        };
+        std::fs::write(&out, content)?;
+        Ok(out)
+    }
+
+    pub fn export_subtitles(
+        &self,
+        stored: &StoredSubtitles,
+        format: SubtitleFormat,
+        output_path: Option<&str>,
+        bilingual: bool,
+        overwrite: bool,
+    ) -> Result<PathBuf> {
+        let profile = Profile::parse(&stored.profile).unwrap_or(Profile::General);
+        let cfg = profile.config();
+        let content = subtitles::export(
+            &stored.document,
+            format,
+            &ExportOptions {
+                bilingual,
+                prefer_translated: stored.document.translated_language.is_some() && !bilingual,
+                wrap_chars: cfg.max_chars_per_line,
+                wrap_lines: cfg.max_lines,
+            },
+        )?;
+        let out = match output_path {
+            Some(p) => {
+                media::validate_output_path(Path::new(p), &self.config.allowed_roots, overwrite)?
+            }
+            None => self.config.data_dir.join("exports").join(format!(
+                "{}.{}",
+                stored.id,
+                format.extension()
+            )),
+        };
+        std::fs::write(&out, content)?;
+        Ok(out)
+    }
+
+    pub fn export_transcript(
+        &self,
+        transcript: &Transcript,
+        format: &str,
+        output_path: Option<&str>,
+        overwrite: bool,
+    ) -> Result<PathBuf> {
+        let (content, ext) = match format {
+            "txt" | "text" => (transcript.text.clone(), "txt"),
+            "json" => (serde_json::to_string_pretty(transcript)?, "json"),
+            other => {
+                return Err(MediaError::UnsupportedFormat(format!(
+                    "transcript export format {other:?} not supported (txt|json; use subtitles for srt/vtt)"
+                )))
+            }
+        };
+        let out = match output_path {
+            Some(p) => {
+                media::validate_output_path(Path::new(p), &self.config.allowed_roots, overwrite)?
+            }
+            None => self
+                .config
+                .data_dir
+                .join("exports")
+                .join(format!("{}.{}", transcript.id, ext)),
+        };
+        std::fs::write(&out, content)?;
+        Ok(out)
+    }
+
+    pub fn submit_extract(
+        self: &Arc<Self>,
+        path: &str,
+        audio_track: Option<u32>,
+        output_path: Option<String>,
+        overwrite: bool,
+    ) -> Result<Job> {
+        let canonical = media::validate_input_path(Path::new(path), &self.config.allowed_roots)?;
+        let service = self.clone();
+        let request = serde_json::json!({
+            "path": path, "audio_track": audio_track,
+            "output_path": output_path, "overwrite": overwrite,
+        });
+        self.jobs.submit(JobKind::Extract, request, move |ctx| {
+            let tools = MediaTools::discover()?;
+            let out = match &output_path {
+                Some(p) => media::validate_output_path(
+                    Path::new(p),
+                    &service.config.allowed_roots,
+                    overwrite,
+                )?,
+                None => service
+                    .config
+                    .data_dir
+                    .join("exports")
+                    .join(format!("{}-audio.wav", new_id("extract"))),
+            };
+            ctx.report("extracting_audio", None);
+            media::extract_audio_16k(
+                &tools,
+                &canonical,
+                audio_track,
+                &out,
+                Duration::from_secs(3600),
+                &ctx.cancel_flag(),
+            )?;
+            Ok(serde_json::json!({
+                "output_path": out.to_string_lossy(),
+                "format": "wav 16kHz mono pcm_s16le",
+            }))
+        })
+    }
+
+    pub fn submit_mux(
+        self: &Arc<Self>,
+        input_path: &str,
+        subtitle_id_or_path: &str,
+        output_path: &str,
+        language: &str,
+        overwrite: bool,
+    ) -> Result<Job> {
+        let input = media::validate_input_path(Path::new(input_path), &self.config.allowed_roots)?;
+        let output = media::validate_output_path(
+            Path::new(output_path),
+            &self.config.allowed_roots,
+            overwrite,
+        )?;
+        // Subtitle source: stored subtitle id or an .srt/.vtt file path.
+        let subtitle_file: PathBuf = if subtitle_id_or_path.ends_with(".srt")
+            || subtitle_id_or_path.ends_with(".vtt")
+        {
+            media::validate_input_path(Path::new(subtitle_id_or_path), &self.config.allowed_roots)?
+        } else {
+            let stored = self.get_subtitles(subtitle_id_or_path)?;
+            self.export_subtitles(&stored, SubtitleFormat::Srt, None, false, true)?
+        };
+        let language = language.to_string();
+        let request = serde_json::json!({
+            "input_path": input_path,
+            "subtitle": subtitle_id_or_path,
+            "output_path": output_path,
+            "language": language,
+            "overwrite": overwrite,
+        });
+        self.jobs.submit(JobKind::Mux, request, move |ctx| {
+            let tools = MediaTools::discover()?;
+            ctx.report("muxing_subtitles", None);
+            media::mux_subtitles(
+                &tools,
+                &input,
+                &subtitle_file,
+                &output,
+                &language,
+                Duration::from_secs(3600),
+                &ctx.cancel_flag(),
+            )?;
+            Ok(serde_json::json!({
+                "output_path": output.to_string_lossy(),
+                "language": language,
+            }))
+        })
+    }
+
+    // ---- job retry dispatch ------------------------------------------------
+
+    /// Retry a failed/cancelled/interrupted job by re-dispatching its
+    /// stored request through the same service entry points.
+    pub fn retry_job(self: &Arc<Self>, job_id: &str) -> Result<Job> {
+        let job = self.jobs.get(job_id)?;
+        let request = job.request.clone();
+        // Validate re-dispatchability before mutating state.
+        let new_job = match job.kind {
+            JobKind::Pipeline | JobKind::Transcribe => {
+                let req: PipelineRequest = serde_json::from_value(request)?;
+                self.submit_pipeline(req)?
+            }
+            JobKind::ModelInstall => {
+                let pack_id = request["pack_id"].as_str().unwrap_or_default().to_string();
+                self.submit_download_model(&pack_id)?
+            }
+            JobKind::Translate => self.submit_translate(
+                request["subtitle_id"].as_str().unwrap_or_default(),
+                request["target_language"].as_str().unwrap_or_default(),
+                request["translation_provider"].as_str().unwrap_or("none"),
+                request["translation_endpoint"]
+                    .as_str()
+                    .map(|s| s.to_string()),
+                request["translation_model"].as_str().map(|s| s.to_string()),
+                request["translation_api_key_env"]
+                    .as_str()
+                    .map(|s| s.to_string()),
+                request["confirm_external_translation"]
+                    .as_bool()
+                    .unwrap_or(false),
+                serde_json::from_value(request["terminology"].clone()).unwrap_or_default(),
+            )?,
+            JobKind::Extract => self.submit_extract(
+                request["path"].as_str().unwrap_or_default(),
+                request["audio_track"].as_u64().map(|v| v as u32),
+                request["output_path"].as_str().map(|s| s.to_string()),
+                true,
+            )?,
+            JobKind::Mux => self.submit_mux(
+                request["input_path"].as_str().unwrap_or_default(),
+                request["subtitle"].as_str().unwrap_or_default(),
+                request["output_path"].as_str().unwrap_or_default(),
+                request["language"].as_str().unwrap_or("und"),
+                true,
+            )?,
+            other => {
+                return Err(MediaError::InvalidArgument(format!(
+                    "job kind {} cannot be retried automatically",
+                    other.name()
+                )))
+            }
+        };
+        // Mark the original as superseded by the retry in its error field
+        // history: keep it terminal, link via result.
+        let _ = self.jobs.prepare_retry(job_id).map(|_| {
+            // Immediately cancel the prepared placeholder; the real work
+            // runs as new_job. This keeps one clear retry chain.
+            let _ = self.jobs.cancel(job_id);
+        });
+        Ok(new_job)
+    }
+
+    pub fn cancel_job(&self, job_id: &str) -> Result<Job> {
+        self.jobs.cancel(job_id)
+    }
+
+    pub fn job_status(&self, job_id: &str) -> Result<Job> {
+        self.jobs.get(job_id)
+    }
+
+    pub fn list_jobs(&self) -> Vec<Job> {
+        self.jobs.list()
+    }
+}
+
+/// Block until a job reaches a terminal state (CLI convenience).
+pub fn wait_for_job(service: &AvaTypeService, job_id: &str, timeout: Duration) -> Result<Job> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        let job = service.job_status(job_id)?;
+        if job.status.is_terminal() {
+            return Ok(job);
+        }
+        if std::time::Instant::now() > deadline {
+            return Err(MediaError::Timeout(format!(
+                "job {job_id} did not finish within {}s (still {:?}/{})",
+                timeout.as_secs(),
+                job.status,
+                job.stage
+            )));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+pub fn job_to_json(job: &Job) -> serde_json::Value {
+    serde_json::to_value(job).unwrap_or_else(|_| serde_json::json!({"id": job.id}))
+}
+
+#[allow(dead_code)]
+fn _unused(_: &AtomicBool) {
+    let _ = Ordering::Relaxed;
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::subtitles::Cue;
+
+    /// Codex regression: under root restriction (MCP), neither
+    /// subtitle export nor mux may write through a symlink leaf
+    /// inside the root to a file outside it — even with overwrite.
+    #[test]
+    fn root_restricted_export_and_mux_reject_symlink_leaf() {
+        let base = std::env::temp_dir().join(format!("avatype-svc-symlink-{}", std::process::id()));
+        let root = base.join("root");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let service = AvaTypeService::new(ServiceConfig {
+            data_dir: base.join("data"),
+            model_dir: None,
+            allowed_roots: vec![root.clone()],
+        })
+        .unwrap();
+
+        // Export through a symlink leaf -> outside file.
+        let victim = outside.join("victim.srt");
+        std::fs::write(&victim, "original").unwrap();
+        let export_link = root.join("export.srt");
+        std::os::unix::fs::symlink(&victim, &export_link).unwrap();
+        let document = SubtitleDocument {
+            language: "fa".into(),
+            translated_language: None,
+            cues: vec![Cue {
+                id: 1,
+                start_ms: 0,
+                end_ms: 1000,
+                original: "سلام".into(),
+                translated: None,
+                speaker: None,
+                style: None,
+            }],
+        };
+        let err = service
+            .export_document(
+                &document,
+                "general",
+                SubtitleFormat::Srt,
+                Some(export_link.to_str().unwrap()),
+                false,
+                true,
+            )
+            .unwrap_err();
+        assert_eq!(err.kind(), "path_not_allowed");
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "original");
+
+        // Mux to a symlink leaf -> outside file. Input/subtitle are
+        // real files inside the root; rejection happens at output
+        // validation, before any FFmpeg invocation.
+        let input = root.join("in.mkv");
+        std::fs::write(&input, b"not really mkv").unwrap();
+        let subs = root.join("subs.srt");
+        std::fs::write(&subs, "1\n00:00:00,000 --> 00:00:01,000\nسلام\n").unwrap();
+        let mux_victim = outside.join("victim.mkv");
+        std::fs::write(&mux_victim, "original").unwrap();
+        let mux_link = root.join("out.mkv");
+        std::os::unix::fs::symlink(&mux_victim, &mux_link).unwrap();
+        let err = service
+            .submit_mux(
+                input.to_str().unwrap(),
+                subs.to_str().unwrap(),
+                mux_link.to_str().unwrap(),
+                "fa",
+                true,
+            )
+            .unwrap_err();
+        assert_eq!(err.kind(), "path_not_allowed");
+        assert_eq!(std::fs::read_to_string(&mux_victim).unwrap(), "original");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

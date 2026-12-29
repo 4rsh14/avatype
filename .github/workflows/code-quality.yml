@@ -27,9 +27,9 @@ jobs:
           components: rustfmt, clippy
       # Vendored TinyASR is unmodified upstream: excluded from fmt/clippy.
       - name: Format (our crates)
-        run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -- --check
+        run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-mcp -p avatype-update -- --check
       - name: Clippy (our crates)
-        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi --all-targets --no-deps -- -D warnings
+        run: cargo clippy -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-mcp -p avatype-update --all-targets --no-deps -- -D warnings
       - name: Version and language parity
         run: |
           python3 scripts/check-versions.py

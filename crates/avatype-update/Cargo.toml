@@ -1,0 +1,23 @@
+[package]
+name = "avatype-update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AvaType app/model update systems: metadata, preferences, verified download, install handoff"
+
+[features]
+default = []
+# Desktop builds: system TLS, matching avatype-core's desktop choice.
+native-tls = ["dep:native-tls", "ureq/native-tls", "avatype-core/native-tls"]
+
+[dependencies]
+# default-features = false: no TinyASR engine weight in the updater;
+# only the manifest + verified model manager are reused.
+avatype-core = { path = "../avatype-core", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+# Same ureq/rustls stack avatype-core already ships for model
+# downloads; this crate adds no new transitive dependency tree.
+ureq = { version = "2", features = ["tls", "proxy-from-env"], default-features = false }
+native-tls = { version = "0.2", optional = true }

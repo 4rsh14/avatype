@@ -1,6 +1,7 @@
 package app.avatype
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.view.Gravity
@@ -16,31 +17,42 @@ import kotlin.concurrent.thread
 /**
  * AvaType voice-dictation keyboard — not a full QWERTY keyboard.
  *
- * Live dictation: tap the mic, speak (at most
- * [Recorder.MAX_SECONDS] seconds), and the partial transcript is
- * shown as composing text in the focused field while speaking;
- * tap again and the final text is committed. If a live streaming
- * session cannot be opened or fails, dictation falls back to
- * batch transcription of the complete recording after stop, and
- * the status line says so. Recognition runs fully on-device
- * through the Rust core. Themed after the project site (see
- * [AvaTheme]).
+ * Live dictation: tap Speak, talk (at most [Recorder.MAX_SECONDS]
+ * seconds), and the partial transcript is shown as composing text
+ * in the focused field; tap Stop and the final text is committed,
+ * or Cancel to discard everything including the composing text.
+ * If a live streaming session cannot be opened or fails,
+ * dictation falls back to batch transcription after stop and the
+ * status line says so. Recognition is fully on-device.
  *
- * No foreground service and no overlay permission are used:
- * recording only happens while this IME is visible and is
- * discarded (composing text cleared) when input finishes or the
- * window hides. Language and model pack are chosen in the main
- * app (pack download happens there); the IME only cycles
- * languages within the selected pack. There is no default
- * language: without a selection the IME asks the user to open
- * the app first.
+ * Interface language/theme follow the app ([AppPrefs] +
+ * [AvaTheme]): fa/en/ar, RTL for fa/ar, dark by default, mint
+ * recording state. The IME only cycles languages within the
+ * pack selected in the app; there is no default language.
+ *
+ * Lifecycle (investigated for 0.4.0, no foreground service):
+ * recording only happens while this IME is visible. Finishing
+ * input, hiding the window, or switching editor discards the
+ * partial recording and clears composing text — text never
+ * commits into a different field (editor identity is checked on
+ * every partial and on commit). Rotating recreates the input
+ * view but not the service, so dictation continues and the new
+ * view re-renders the recording/transcribing state. Leaving
+ * during transcription also discards the result: the honest
+ * trade-off of having no background service, and the reason no
+ * FOREGROUND_SERVICE permission is declared.
  */
 class AvaTypeImeService : InputMethodService() {
     private val recorder = Recorder()
     private lateinit var live: LiveTranscriber
     private var lang: String? = null
+
+    /** Localized context for strings/direction; rebuilt per view. */
+    private lateinit var ui: android.content.Context
     private lateinit var status: TextView
     private lateinit var micButton: Button
+    private lateinit var cancelButton: Button
+    private lateinit var openAppButton: Button
     private lateinit var langButton: Button
     private lateinit var recordingBar: RecordingBar
 
@@ -66,35 +78,33 @@ class AvaTypeImeService : InputMethodService() {
         live = LiveTranscriber(this)
     }
 
+    private fun s(resId: Int): String = ui.getString(resId)
+    private fun s(resId: Int, arg: Int): String = ui.getString(resId, arg)
+
     override fun onCreateInputView(): View {
-        val root = LinearLayout(this).apply {
+        AvaTheme.apply(this)
+        ui = AppPrefs.localizedContext(this)
+        val resolution = AppPrefs.resolveUiLanguage(this)
+        val root = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             setBackgroundColor(AvaTheme.background)
-        }
-        lang = EngineHolder.selectionOrNull(this)?.language
-        val packLanguages = EngineHolder.packLanguages(this)
-        val modelReady = try {
-            lang != null && EngineHolder.isModelInstalled(this)
-        } catch (_: Throwable) {
-            // Typed FFI error or native library load failure.
-            false
-        }
-        status = TextView(this).apply {
-            text = when {
-                lang == null ->
-                    "اول برنامه آواتایپ را باز کنید و زبان را انتخاب کنید"
-                !modelReady ->
-                    "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
-                else -> "آواتایپ — آماده"
+            layoutDirection = if (resolution.isRtl) {
+                View.LAYOUT_DIRECTION_RTL
+            } else {
+                View.LAYOUT_DIRECTION_LTR
             }
+        }
+        status = TextView(ui).apply {
             gravity = Gravity.CENTER
+            textSize = 15f
             setTextColor(AvaTheme.text)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(status)
 
-        recordingBar = RecordingBar(this).apply {
+        recordingBar = RecordingBar(ui).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -103,95 +113,154 @@ class AvaTypeImeService : InputMethodService() {
         root.addView(recordingBar)
 
         editButtons.clear()
-        val langRow = LinearLayout(this).apply {
+        val editRow = LinearLayout(ui).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(10) }
         }
-        // Cycle through the languages of the selected pack; choosing a
-        // language from another pack happens in the main app (it needs a
-        // one-time model download).
-        langButton = Button(this).apply {
-            text = lang?.let { Languages.byCode(it)?.native } ?: "—"
-            isEnabled = packLanguages.size > 1
-            AvaTheme.stylePillButton(this, filled = false)
-            setOnClickListener {
-                if (packLanguages.isEmpty() || recorder.isRecording) {
-                    return@setOnClickListener
-                }
-                val idx = packLanguages.indexOfFirst { it.code == lang }
-                val next = packLanguages[(idx + 1) % packLanguages.size]
-                try {
-                    EngineHolder.setLanguageInCurrentPack(this@AvaTypeImeService, next.code)
-                    lang = next.code
-                    text = next.native
-                } catch (e: AvaTypeException) {
-                    status.text = "خطا: $e"
-                }
+        // Cycle through the languages of the selected pack; choosing
+        // a language from another pack happens in the main app (it
+        // needs a one-time, explicitly confirmed model download).
+        langButton = editButton("") {
+            val packLanguages = EngineHolder.packLanguages(this)
+            if (packLanguages.isEmpty() || recorder.isRecording) {
+                return@editButton
+            }
+            val idx = packLanguages.indexOfFirst { it.code == lang }
+            val next = packLanguages[(idx + 1) % packLanguages.size]
+            try {
+                EngineHolder.setLanguageInCurrentPack(this, next.code)
+                lang = next.code
+                refreshState()
+            } catch (e: AvaTypeException) {
+                status.text = ui.getString(R.string.status_error, e.toString())
             }
         }
         editButtons.add(langButton)
-        langRow.addView(langButton)
-        langRow.addView(Button(this).apply {
-            text = "⌫"
-            AvaTheme.stylePillButton(this, filled = false)
-            setOnClickListener {
-                // Code points, not UTF-16 units, so emoji and
-                // other surrogate pairs delete as one character.
-                currentInputConnection
-                    ?.deleteSurroundingTextInCodePoints(1, 0)
-            }
+        editRow.addView(langButton)
+        editRow.addView(editButton(s(R.string.ime_space)) {
+            currentInputConnection?.commitText(" ", 1)
         }.also { editButtons.add(it) })
-        langRow.addView(Button(this).apply {
-            text = "فاصله"
-            AvaTheme.stylePillButton(this, filled = false)
-            setOnClickListener { currentInputConnection?.commitText(" ", 1) }
+        editRow.addView(editButton("⌫") {
+            // Code points, not UTF-16 units, so emoji and other
+            // surrogate pairs delete as one character.
+            currentInputConnection
+                ?.deleteSurroundingTextInCodePoints(1, 0)
+        }.apply {
+            contentDescription = s(R.string.ime_backspace)
         }.also { editButtons.add(it) })
-        root.addView(langRow)
+        root.addView(editRow)
 
-        micButton = Button(this).apply {
-            text = "🎙 بگو"
-            textSize = 22f
-            isEnabled = modelReady
+        val actionRow = LinearLayout(ui).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(56),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { topMargin = dp(10) }
+        }
+        micButton = Button(ui).apply {
+            textSize = 20f
+            minHeight = dp(56)
+            minimumHeight = dp(56)
+            layoutParams = LinearLayout.LayoutParams(0, dp(56), 2f)
             AvaTheme.stylePillButton(this, filled = true)
             setOnClickListener { toggleRecording() }
         }
-        root.addView(micButton)
-        if (recorder.isRecording) {
+        actionRow.addView(micButton)
+        cancelButton = Button(ui).apply {
+            text = s(R.string.ime_cancel)
+            textSize = 16f
+            minHeight = dp(56)
+            minimumHeight = dp(56)
+            layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
+                .apply { marginStart = dp(8) }
+            AvaTheme.stylePillButton(this, filled = false)
+            visibility = View.GONE
+            setOnClickListener { cancelDictation(userInitiated = true) }
+        }
+        actionRow.addView(cancelButton)
+        root.addView(actionRow)
+
+        openAppButton = Button(ui).apply {
+            text = s(R.string.ime_open_app)
+            textSize = 15f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
+            ).apply { topMargin = dp(10) }
+            AvaTheme.stylePillButton(this, filled = false)
+            visibility = View.GONE
+            setOnClickListener { openContainingApp() }
+        }
+        root.addView(openAppButton)
+
+        refreshState()
+        if (recorder.isRecording || finishingRecording) {
             // Input view recreated mid-dictation (e.g. rotation):
-            // keep showing the recording state on the new views.
+            // keep showing the true state on the new views.
             setEditButtonsEnabled(false)
-            recordingBar.showRecording()
-            micButton.text = "⏹ توقف"
-            status.text = "در حال شنیدن… (حداکثر ${Recorder.MAX_SECONDS} ثانیه)"
+            cancelButton.visibility =
+                if (recorder.isRecording) View.VISIBLE else View.GONE
+            if (recorder.isRecording) {
+                recordingBar.showRecording()
+                micButton.text = s(R.string.ime_stop)
+                AvaTheme.stylePillButton(
+                    micButton, filled = true,
+                    fillColor = AvaTheme.recording,
+                )
+                status.text = s(R.string.ime_listening, Recorder.MAX_SECONDS)
+            } else {
+                recordingBar.showTranscribing()
+                micButton.text = s(R.string.ime_transcribing)
+                micButton.isEnabled = false
+                status.text = s(R.string.ime_transcribing)
+            }
         }
         return root
     }
 
+    private fun editButton(label: String, onClick: () -> Unit): Button =
+        Button(ui).apply {
+            text = label
+            textSize = 16f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            minWidth = dp(64)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48),
+            ).apply { marginStart = dp(4); marginEnd = dp(4) }
+            AvaTheme.stylePillButton(this, filled = false)
+            setOnClickListener { onClick() }
+        }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Editor changed under an active dictation: discard rather
+        // than risk composing/committing into the wrong field.
+        if ((recorder.isRecording || finishingRecording) &&
+            dictationEditor != null && editorKey(info) != dictationEditor
+        ) {
+            cancelDictation(userInitiated = false)
+        }
         refreshState()
     }
 
     /**
-     * Re-read selection/model state. The system may cache the input
-     * view, so without this the IME could keep showing "open the
-     * app first" (mic disabled) after the user has selected a
-     * language and downloaded the model in the containing app.
+     * Re-read selection/model/permission state. The system may
+     * cache the input view, so without this the IME could keep
+     * showing "open the app first" after setup completed there.
      */
     private fun refreshState() {
         if (!::status.isInitialized || !::micButton.isInitialized ||
-            !::langButton.isInitialized || recorder.isRecording ||
-            finishingRecording
+            recorder.isRecording || finishingRecording
         ) {
             return
         }
+        AvaTheme.apply(this)
         lang = EngineHolder.selectionOrNull(this)?.language
         val packLanguages = EngineHolder.packLanguages(this)
         val modelReady = try {
@@ -199,20 +268,41 @@ class AvaTypeImeService : InputMethodService() {
         } catch (_: Throwable) {
             false
         }
-        langButton.text = lang?.let { Languages.byCode(it)?.native } ?: "—"
-        setEditButtonsEnabled(true)
-        micButton.isEnabled = modelReady
-        micButton.text = "🎙 بگو"
-        status.text = when {
-            lang == null ->
-                "اول برنامه آواتایپ را باز کنید و زبان را انتخاب کنید"
-            !modelReady ->
-                "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
-            else -> "آواتایپ — آماده"
+        val micReady = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        val language = lang?.let { Languages.byCode(it) }
+        langButton.text = language?.native ?: "—"
+        langButton.contentDescription = language?.let {
+            ui.getString(R.string.lang_cycle, it.native)
         }
-        // setEditButtonsEnabled restored the pack-size rule using a
-        // fresh packLanguages read; keep the local read authoritative.
+        setEditButtonsEnabled(true)
         langButton.isEnabled = packLanguages.size > 1
+        micButton.text = s(R.string.ime_speak)
+        AvaTheme.stylePillButton(micButton, filled = true)
+        micButton.isEnabled = modelReady && micReady
+        cancelButton.visibility = View.GONE
+        recordingBar.hideBar()
+        status.text = when {
+            lang == null -> s(R.string.ime_open_app_choose)
+            !modelReady -> s(R.string.ime_open_app_download)
+            !micReady -> s(R.string.ime_mic_permission)
+            else -> s(R.string.ime_ready)
+        }
+        openAppButton.visibility =
+            if (lang == null || !modelReady || !micReady) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+    }
+
+    private fun openContainingApp() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { startActivity(intent) }
+            .onFailure { status.text = s(R.string.ime_open_app_choose) }
     }
 
     /** Stable-enough identity of the currently focused editor. */
@@ -239,7 +329,6 @@ class AvaTypeImeService : InputMethodService() {
         // would fight the composing region while dictating.
         for (button in editButtons) button.isEnabled = enabled
         if (enabled) {
-            // Restore the language button's pack-size rule.
             val packLanguages = EngineHolder.packLanguages(this)
             editButtons.firstOrNull()?.isEnabled = packLanguages.size > 1
         }
@@ -253,34 +342,30 @@ class AvaTypeImeService : InputMethodService() {
         if (finishingRecording) return
         val chosen = lang
         if (chosen == null) {
-            status.text = "اول برنامه آواتایپ را باز کنید و زبان را انتخاب کنید"
+            status.text = s(R.string.ime_open_app_choose)
             return
         }
         val modelReady = try {
             EngineHolder.isModelInstalled(this)
         } catch (e: Throwable) {
-            status.text = "خطا: $e"
+            status.text = ui.getString(R.string.status_error, e.toString())
             return
         }
         if (!modelReady) {
-            status.text = "اول برنامه آواتایپ را باز کنید تا مدل دانلود شود"
+            status.text = s(R.string.ime_open_app_download)
             return
         }
         if (ContextCompat.checkSelfPermission(
                 this, Manifest.permission.RECORD_AUDIO,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            // An IME cannot request runtime permissions itself;
-            // without this check AudioRecord fails (or captures
-            // silence) with only a generic microphone error.
-            status.text = "مجوز میکروفون داده نشده؛ اول برنامه آواتایپ را " +
-                "باز کنید و مجوز میکروفون را بدهید"
+            // An IME cannot request runtime permissions itself.
+            status.text = s(R.string.ime_mic_permission)
+            openAppButton.visibility = View.VISIBLE
             return
         }
         val generation = ++dictationGeneration
         dictationEditor = editorKey()
-        // Open the live session first so no chunk is missed; if it
-        // cannot open, onFallback says so and batch takes over.
         live.start(
             lang = chosen,
             onPartial = { partial ->
@@ -290,7 +375,6 @@ class AvaTypeImeService : InputMethodService() {
                     ) {
                         return@post
                     }
-                    // Live partial as composing text in the field.
                     runCatching {
                         currentInputConnection?.setComposingText(partial, 1)
                     }
@@ -299,8 +383,7 @@ class AvaTypeImeService : InputMethodService() {
             onFallback = {
                 micButton.post {
                     if (generation == dictationGeneration && recorder.isRecording) {
-                        status.text = "رونویسی زنده در دسترس نیست؛ " +
-                            "بعد از توقف رونویسی می‌شود"
+                        status.text = s(R.string.ime_live_unavailable)
                     }
                 }
             },
@@ -308,7 +391,7 @@ class AvaTypeImeService : InputMethodService() {
         val started = recorder.start(
             onTimeout = {
                 micButton.post {
-                    status.text = "حداکثر ${Recorder.MAX_SECONDS} ثانیه رسید؛ در حال رونویسی…"
+                    status.text = s(R.string.ime_timeout, Recorder.MAX_SECONDS)
                     if (generation == dictationGeneration) finishRecording()
                 }
             },
@@ -320,11 +403,10 @@ class AvaTypeImeService : InputMethodService() {
                     dictationGeneration++
                     live.cancel()
                     clearComposing()
-                    recordingBar.hideBar()
-                    setEditButtonsEnabled(true)
-                    status.text = "خطای میکروفون: $message"
-                    micButton.text = "🎙 بگو"
-                    micButton.isEnabled = true
+                    status.text = ui.getString(
+                        R.string.status_mic_error, message,
+                    )
+                    refreshState()
                 }
             },
             onChunk = { chunk -> live.feed(chunk) },
@@ -335,8 +417,13 @@ class AvaTypeImeService : InputMethodService() {
         if (started) {
             setEditButtonsEnabled(false)
             recordingBar.showRecording()
-            micButton.text = "⏹ توقف"
-            status.text = "در حال شنیدن… (حداکثر ${Recorder.MAX_SECONDS} ثانیه)"
+            micButton.text = s(R.string.ime_stop)
+            AvaTheme.stylePillButton(
+                micButton, filled = true, fillColor = AvaTheme.recording,
+            )
+            cancelButton.visibility = View.VISIBLE
+            openAppButton.visibility = View.GONE
+            status.text = s(R.string.ime_listening, Recorder.MAX_SECONDS)
         } else {
             live.cancel()
         }
@@ -347,17 +434,14 @@ class AvaTypeImeService : InputMethodService() {
         finishingRecording = true
         val chosen = lang ?: run { finishingRecording = false; return }
         val generation = dictationGeneration
-        micButton.text = "در حال رونویسی…"
+        micButton.text = s(R.string.ime_transcribing)
         micButton.isEnabled = false
+        cancelButton.visibility = View.GONE
         recordingBar.showTranscribing()
+        status.text = s(R.string.ime_transcribing)
         thread {
-            // Stop first: joining the recorder worker guarantees
-            // every chunk is queued to the live session before
-            // finish runs behind them on the stream thread.
             val audio = recorder.stop()
             live.finish { finalText ->
-                // Stream thread: batch fallback also runs here, off UI.
-                // The composing partial stays visible meanwhile.
                 var error: AvaTypeException? = null
                 var usedFallback = false
                 val outcome = if (finalText != null) {
@@ -373,31 +457,40 @@ class AvaTypeImeService : InputMethodService() {
                 }
                 micButton.post {
                     if (generation != dictationGeneration) return@post
+                    finishingRecording = false
                     when {
                         !sameEditor() -> {
-                            // Field changed mid-dictation: never
-                            // commit into the wrong editor.
-                            status.text = "فیلد تغییر کرد؛ متن درج نشد"
+                            status.text = s(R.string.ime_field_changed)
                             recordingBar.hideBar()
                         }
                         error != null -> {
                             clearComposing()
-                            status.text = "خطا: $error"
+                            status.text = ui.getString(
+                                R.string.status_error, error.toString(),
+                            )
                             recordingBar.hideBar()
                         }
                         outcome.isNotEmpty() -> {
-                            // Replaces the composing partial.
                             val committed = runCatching {
                                 currentInputConnection?.commitText(outcome, 1)
                             }.getOrNull() == true
                             if (committed) {
+                                HistoryStore.add(
+                                    this,
+                                    HistoryEntry(
+                                        text = outcome,
+                                        language = chosen,
+                                        timestampMillis =
+                                            System.currentTimeMillis(),
+                                        source = HistorySource.KEYBOARD,
+                                    ),
+                                )
                                 status.text = if (usedFallback) {
-                                    "رونویسی زنده در دسترس نبود؛ " +
-                                        "بعد از توقف رونویسی و درج شد"
+                                    s(R.string.ime_live_unavailable_done)
                                 } else {
-                                    "آواتایپ — آماده"
+                                    s(R.string.ime_ready)
                                 }
-                                recordingBar.showInserted()
+                                recordingBar.showInserted(s(R.string.ime_inserted))
                                 recordingBar.postDelayed(
                                     {
                                         if (generation == dictationGeneration) {
@@ -407,55 +500,60 @@ class AvaTypeImeService : InputMethodService() {
                                     INSERTED_VISIBLE_MS,
                                 )
                             } else {
-                                status.text = "فیلدی برای درج متن نیست"
+                                status.text = s(R.string.ime_no_field)
                                 recordingBar.hideBar()
                             }
                         }
                         else -> {
                             clearComposing()
-                            status.text = "چیزی شنیده نشد"
+                            status.text = s(R.string.ime_nothing_heard)
                             recordingBar.hideBar()
                         }
                     }
-                    setEditButtonsEnabled(true)
-                    micButton.text = "🎙 بگو"
-                    micButton.isEnabled = true
-                    finishingRecording = false
+                    dictationEditor = null
+                    refreshState()
+                    // refreshState hides the bar; restore the brief
+                    // inserted confirmation when it just committed.
+                    if (outcome.isNotEmpty() && error == null && sameEditor()) {
+                        recordingBar.showInserted(s(R.string.ime_inserted))
+                        recordingBar.postDelayed(
+                            { recordingBar.hideBar() }, INSERTED_VISIBLE_MS,
+                        )
+                    }
                 }
             }
         }
     }
 
-    /** Cancel dictation and clear composing text (editor going away). */
-    private fun cancelDictation() {
+    /** Cancel dictation and clear composing text. */
+    private fun cancelDictation(userInitiated: Boolean) {
         if (!recorder.isRecording && !finishingRecording) return
         dictationGeneration++
         if (::live.isInitialized) live.cancel()
         recorder.cancel()
         finishingRecording = false
+        dictationEditor = null
         if (::micButton.isInitialized) {
             clearComposing()
-            recordingBar.hideBar()
-            setEditButtonsEnabled(true)
-            micButton.text = "🎙 بگو"
-            micButton.isEnabled = true
+            refreshState()
+            if (userInitiated) status.text = s(R.string.ime_cancelled)
         }
     }
 
     override fun onFinishInput() {
         // No foreground service: leaving the field discards capture
         // and clears any composing partial from that field.
-        cancelDictation()
+        cancelDictation(userInitiated = false)
         super.onFinishInput()
     }
 
     override fun onWindowHidden() {
-        cancelDictation()
+        cancelDictation(userInitiated = false)
         super.onWindowHidden()
     }
 
     override fun onDestroy() {
-        cancelDictation()
+        cancelDictation(userInitiated = false)
         super.onDestroy()
     }
 

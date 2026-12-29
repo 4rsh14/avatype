@@ -1,135 +1,183 @@
+// AvaType desktop shell (0.4.0 redesign).
+//
+// Views: Studio / Media / History / Models / Dictionary / Settings,
+// plus a skippable first-run onboarding and the floating Mini Studio
+// route (?window=mini, see MiniStudio.tsx). All backend contracts
+// are the pre-existing Tauri commands/events — recording, live
+// partial/commit/final text, mic-level, model download progress,
+// insertion-result, Media Studio and MCP are preserved as-is.
+//
+// Interface language (fa/en/ar, auto-detected with a persisted
+// override) is separate from the spoken/dictation language.
+// Demo mode (?demo=…, see demo.ts) renders these same screens with
+// labelled sample data and invokes no backend command.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { strings, UiLang } from "./i18n";
+import {
+  DEMO_HISTORY,
+  DEMO_LEVELS,
+  DEMO_PACKS,
+  DEMO_SETTINGS,
+  DEMO_STATUS,
+  DEMO_TRANSCRIPT,
+  demoParams,
+} from "./demo";
+import {
+  applyDocumentLang,
+  fill,
+  isUiLang,
+  resolveUiLang,
+  strings,
+  type Strings,
+  type UiLang,
+  type UiLangPref,
+} from "./i18n";
 import { DICTATION_LANGUAGES } from "./languages";
+import { McpSettings, MediaStudio } from "./MediaStudio";
+import MiniStudio from "./MiniStudio";
+import { LANG_BY_CODE, formatPackSize, orderedPackLanguages, packDescription, packTitle } from "./packs";
+import { applyTheme, loadPrefs, savePrefs, type Prefs, type ThemePref, type UpdateCheckPref } from "./prefs";
+import type {
+  DictationPhase,
+  HistoryEntry,
+  InsertionDiagnostics,
+  InsertionResult,
+  PackInfo,
+  ProgressPayload,
+  SettingsDto,
+  Status,
+} from "./types";
 
-interface Status {
-  model_installed: boolean;
-  model_dir: string;
-  dictating: boolean;
-  pack_id: string;
-  lang: string;
-  downloading: boolean;
+type View = "studio" | "media" | "history" | "models" | "dictionary" | "settings";
+const VIEWS: View[] = ["studio", "media", "history", "models", "dictionary", "settings"];
+const BAR_COUNT = 48;
+
+function formatElapsed(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-interface PackInfo {
-  id: string;
-  languages: string[];
-  total_bytes: number;
-  installed: boolean;
-  default: boolean;
+/** Voiceprint bars: heights come from real mic-level events while
+ *  recording. Idle bars sit flat — no invented waveform. */
+function Waveform({ levels, phase, label }: { levels: number[]; phase: DictationPhase; label: string }) {
+  return (
+    <div className={`waveform phase-${phase}`} role="img" aria-label={label}>
+      {levels.map((v, i) => (
+        <span
+          key={i}
+          style={{ height: `${phase === "recording" || phase === "completed" ? 5 + Math.round(Math.min(1, v) * 52) : 5}px` }}
+        />
+      ))}
+    </div>
+  );
 }
 
-interface HistoryEntry {
-  at: number;
-  language: string;
-  text: string;
-  duration_s: number;
-}
-
-interface SettingsDto {
-  ui_language: string;
-  dictation_language: string;
-  model_pack: string;
-  hotkey: string;
-  push_to_talk: boolean;
-  insert_text: boolean;
-  clipboard_fallback: boolean;
-  start_on_login: boolean;
-  keep_history: boolean;
-  dictionary: [string, string][];
-  mic_device: string | null;
-}
-
-interface ProgressPayload {
-  done: number;
-  total: number;
-  percent: number;
-  phase: string;
-  file: string;
-}
-
-interface InsertionDiagnostics {
-  session: string;
-  wl_copy: boolean;
-  wtype: boolean;
-  ydotool: boolean;
-  enigo: boolean;
-  method: string;
-}
-
-interface InsertionResult {
-  outcome: "inserted" | "pasted" | "copied-only" | "failed";
-  detail: string | null;
-}
-
-const LANG_BY_CODE = new Map(DICTATION_LANGUAGES.map((l) => [l.code, l]));
-
-/** Pack languages in display order: Persian first, then English,
- *  then the rest in manifest order (fa/en are first-class here). */
-function orderedPackLanguages(pack: PackInfo): string[] {
-  const rank = (code: string) => (code === "fa" ? 0 : code === "en" ? 1 : 2);
-  return [...pack.languages].sort((a, b) => rank(a) - rank(b));
-}
-
-function packTitle(pack: PackInfo, uiLang: UiLang): string {
-  return orderedPackLanguages(pack)
-    .map((code) => {
-      const l = LANG_BY_CODE.get(code);
-      if (!l) return code;
-      return uiLang === "fa" ? l.native : l.english;
-    })
-    .join(" + ");
-}
-
-/** Human description derived from pack composition (the manifest
- *  carries no description metadata). */
-function packDescription(pack: PackInfo, uiLang: UiLang): string {
-  const t = strings[uiLang];
-  const codes = orderedPackLanguages(pack);
-  const names = codes.map((code) => {
-    const l = LANG_BY_CODE.get(code);
-    return l ? (uiLang === "fa" ? l.native : l.english) : code;
-  });
-  if (pack.default) return t.packDescDefault;
-  if (codes.length === 1 && codes[0] === "fa") return t.packDescPersianOnly;
-  if (codes.length === 1) return t.packDescSingle.replace("{name}", names[0]);
-  let desc = t.packDescMulti
-    .replace("{n}", String(codes.length))
-    .replace("{langs}", names.join(uiLang === "fa" ? "، " : ", "));
-  if (codes.includes("en") && !codes.includes("fa")) desc += t.packDescWithEnglish;
-  return desc;
+function VoiceprintMark() {
+  return (
+    <span className="voiceprint" aria-hidden="true">
+      <i /><i /><i /><i /><i />
+    </span>
+  );
 }
 
 export default function App() {
-  const [settings, setSettings] = useState<SettingsDto | null>(null);
-  const uiLang: UiLang = settings?.ui_language === "en" ? "en" : "fa";
-  const t = strings[uiLang];
-  const [status, setStatus] = useState<Status | null>(null);
-  const [dictating, setDictating] = useState(false);
-  const [liveText, setLiveText] = useState("");
-  const [finalText, setFinalText] = useState("");
-  const [level, setLevel] = useState(0);
-  const [packs, setPacks] = useState<PackInfo[]>([]);
-  const [mics, setMics] = useState<string[]>([]);
+  if (new URLSearchParams(window.location.search).get("window") === "mini") {
+    return <MiniStudio />;
+  }
+  return <MainApp />;
+}
+
+function MainApp() {
+  const demo = demoParams();
+  const [prefs, setPrefsState] = useState<Prefs>(() => loadPrefs().prefs);
+  const prefsExisted = useRef(loadPrefs().existed);
+  const setPrefs = useCallback((patch: Partial<Prefs>) => {
+    setPrefsState((prev) => {
+      const next = { ...prev, ...patch };
+      if (!demo) savePrefs(next);
+      return next;
+    });
+  }, [demo]);
+
+  const uiLang: UiLang = demo?.lang ?? resolveUiLang(prefs.uiLang);
+  const t: Strings = strings[uiLang];
+  const uiLangRef = useRef(uiLang);
+  uiLangRef.current = uiLang;
+
+  const initialView: View =
+    demo && VIEWS.includes(demo.view as View) ? (demo.view as View) : "studio";
+  const [view, setView] = useState<View>(initialView);
+  const [settings, setSettings] = useState<SettingsDto | null>(demo ? DEMO_SETTINGS : null);
+  const [status, setStatus] = useState<Status | null>(demo ? DEMO_STATUS : null);
+  const [packs, setPacks] = useState<PackInfo[]>(demo ? DEMO_PACKS : []);
+  const [packsLoaded, setPacksLoaded] = useState(Boolean(demo));
+  const [history, setHistory] = useState<HistoryEntry[]>(demo ? DEMO_HISTORY : []);
+  const [mics, setMics] = useState<string[]>(demo ? ["USB Microphone"] : []);
+  const [diag, setDiag] = useState<InsertionDiagnostics | null>(
+    demo ? { session: "wayland", wl_copy: true, wtype: true, ydotool: false, enigo: false, method: "clipboard+wtype" } : null,
+  );
+  const [phase, setPhase] = useState<DictationPhase>(
+    demo?.state === "recording" || demo?.state === "transcribing" ||
+      demo?.state === "completed" || demo?.state === "error"
+      ? demo.state
+      : "idle",
+  );
+  const [dictating, setDictating] = useState(demo?.state === "recording");
+  const [liveText, setLiveText] = useState(
+    demo && (demo.state === "recording" || demo.state === "transcribing")
+      ? DEMO_TRANSCRIPT[demo.lang ?? "fa"]
+      : "",
+  );
+  const [finalText, setFinalText] = useState(
+    demo && demo.state === "completed" ? DEMO_TRANSCRIPT[demo.lang ?? "fa"] : "",
+  );
+  const [levels, setLevels] = useState<number[]>(
+    demo?.state === "recording" || demo?.state === "completed"
+      ? DEMO_LEVELS
+      : Array(BAR_COUNT).fill(0),
+  );
+  const [elapsed, setElapsed] = useState(0);
+  const [insertion, setInsertion] = useState<InsertionResult | null>(
+    demo?.state === "completed" ? { outcome: "inserted", detail: null } : null,
+  );
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
+  const [pendingDownload, setPendingDownload] = useState<PackInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dictText, setDictText] = useState("");
-  const [diag, setDiag] = useState<InsertionDiagnostics | null>(null);
+  const [dictRows, setDictRows] = useState<[string, string][]>(
+    demo ? DEMO_SETTINGS.dictionary : [],
+  );
   const [packQuery, setPackQuery] = useState("");
-  const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
+  const [appVersion, setAppVersion] = useState<string>(demo ? "0.4.0" : "…");
+  const [updateResult, setUpdateResult] = useState<string | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [obDone, setObDone] = useState(false);
+
   const committed = useRef("");
   const peakPct = useRef(0);
-  const uiLangRef = useRef<UiLang>(uiLang);
-  uiLangRef.current = uiLang;
+  const startedAt = useRef<number | null>(
+    demo?.state === "recording" ? Date.now() - 42_000 : null,
+  );
+  const stopRequested = useRef(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedSnapshot = useRef<string>(demo ? JSON.stringify(DEMO_SETTINGS) : "");
+  const syncedLangFor = useRef<string | null>(null);
+  const migrated = useRef(false);
 
-  // Transient notice (e.g. "Copied — press Ctrl+V"); auto-clears so a
-  // stale message never claims a later dictation was only copied.
+  const packId = settings?.model_pack ?? "";
+  const lang = settings?.dictation_language ?? "auto";
+  const anyInstalled = packs.some((p) => p.installed);
+  const activePack = packs.find((p) => p.id === packId) ?? null;
+  const showOnboarding =
+    (demo?.view === "onboarding" && !obDone) ||
+    (!demo && packsLoaded && settings !== null && !prefs.onboarded &&
+      (prefsExisted.current || !anyInstalled));
+
   const showNotice = useCallback((text: string | null, sticky = false) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     noticeTimer.current = null;
@@ -139,12 +187,19 @@ export default function App() {
     }
   }, []);
 
-  const packId = settings?.model_pack ?? "";
-  const lang = settings?.dictation_language ?? "auto";
-  const anyInstalled = packs.some((p) => p.installed);
-  const firstRun = packs.length > 0 && !anyInstalled;
+  // Theme + document language/direction.
+  useEffect(() => {
+    applyTheme(demo?.theme ?? prefs.theme);
+    if ((demo?.theme ?? prefs.theme) !== "system") return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => applyTheme("system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [prefs.theme, demo?.theme]);
+  useEffect(() => applyDocumentLang(uiLang), [uiLang]);
 
   const refresh = useCallback(async () => {
+    if (demo) return;
     try {
       const [st, pk, hist, m, d] = await Promise.all([
         invoke<Status>("get_status"),
@@ -156,32 +211,60 @@ export default function App() {
       setStatus(st);
       setDictating(st.dictating);
       setPacks(pk);
+      setPacksLoaded(true);
       setHistory(hist);
       setMics(m);
       setDiag(d);
     } catch (e) {
       setError(String(e));
+      setPacksLoaded(true);
     }
-  }, []);
+  }, [demo]);
 
   const loadSettings = useCallback(async () => {
+    if (demo) return;
     try {
       const s = await invoke<SettingsDto>("get_settings");
       setSettings(s);
-      setDictText(s.dictionary.map(([a, b]) => `${a} => ${b}`).join("\n"));
+      setDictRows(s.dictionary);
+      savedSnapshot.current = JSON.stringify(s);
     } catch (e) {
       setError(String(e));
     }
-  }, []);
+  }, [demo]);
+
+  // Returning-user migration + backend ui_language sync (so the
+  // overlay pill and tray speak the interface language too).
+  useEffect(() => {
+    if (demo || !settings || !packsLoaded) return;
+    if (!prefsExisted.current && !migrated.current && anyInstalled) {
+      // Existing install from before 0.4.0: keep their stored
+      // interface language as the explicit override and never
+      // force onboarding on them.
+      migrated.current = true;
+      setPrefs({
+        onboarded: true,
+        uiLang: isUiLang(settings.ui_language) ? settings.ui_language : "auto",
+      });
+      return;
+    }
+    if (settings.ui_language !== uiLang && syncedLangFor.current !== uiLang) {
+      syncedLangFor.current = uiLang;
+      const next = { ...settings, ui_language: uiLang };
+      invoke<SettingsDto>("save_settings", { settings: next })
+        .then((s) => {
+          setSettings(s);
+          savedSnapshot.current = JSON.stringify(s);
+        })
+        .catch((e) => setError(String(e)));
+    }
+  }, [demo, settings, packsLoaded, anyInstalled, uiLang, setPrefs]);
 
   useEffect(() => {
-    document.documentElement.lang = uiLang;
-    document.documentElement.dir = uiLang === "fa" ? "rtl" : "ltr";
-  }, [uiLang]);
-
-  useEffect(() => {
+    if (demo) return;
     loadSettings();
     refresh();
+    invoke<string>("app_version").then(setAppVersion).catch(() => setAppVersion("—"));
     const unlisteners = [
       listen<{ kind: string; text: string }>("dictation-text", (e) => {
         if (e.payload.kind === "commit") {
@@ -192,60 +275,93 @@ export default function App() {
             committed.current ? `${committed.current} ${e.payload.text}` : e.payload.text,
           );
         } else if (e.payload.kind === "final" || e.payload.kind === "cancelled") {
-          if (e.payload.kind === "final") setFinalText(e.payload.text);
+          if (e.payload.kind === "final") {
+            setFinalText(e.payload.text);
+            setPhase("completed");
+          } else {
+            setPhase("idle");
+          }
           setLiveText("");
           committed.current = "";
+          stopRequested.current = false;
           setDictating(false);
           refresh();
         }
       }),
-      listen<boolean>("dictation-state", (e) => setDictating(e.payload)),
-      listen<number>("mic-level", (e) => setLevel(e.payload)),
+      listen<boolean>("dictation-state", (e) => {
+        setDictating(e.payload);
+        if (e.payload) {
+          if (!startedAt.current) startedAt.current = Date.now();
+          setPhase(stopRequested.current ? "transcribing" : "recording");
+        }
+      }),
+      listen<number>("mic-level", (e) => {
+        setLevels((prev) => [...prev.slice(1), Math.min(1, Math.max(0, e.payload))]);
+      }),
+      listen<{ state: string }>("overlay-state", (e) => {
+        // Hotkey/tray stop: mirror the backend's transcribing phase.
+        if (e.payload.state === "transcribing") {
+          stopRequested.current = true;
+          setPhase("transcribing");
+        }
+      }),
       listen<ProgressPayload>("model-progress", (e) => {
-        // Rust reports monotonic percent; clamp + never regress here too.
         const pct = Math.max(0, Math.min(100, e.payload.percent));
         peakPct.current = Math.max(peakPct.current, pct);
         setDownloadPct(peakPct.current);
       }),
       listen<string>("dictation-error", (e) => {
         setError(e.payload);
+        setPhase("error");
+        stopRequested.current = false;
         setDictating(false);
       }),
       listen<string>("dictation-warning", (e) => showNotice(e.payload, true)),
       listen<string>("settings-warning", (e) => showNotice(e.payload, true)),
       listen<InsertionResult>("insertion-result", (e) => {
+        setInsertion(e.payload);
         const s = strings[uiLangRef.current];
         if (e.payload.outcome === "copied-only") {
-          // Never claim inserted when only copied (Wayland without
-          // a paste-injection tool).
           showNotice(s.copiedPressPaste);
         } else if (e.payload.outcome === "failed") {
           showNotice(
-            e.payload.detail
-              ? `${s.insertFailed}: ${e.payload.detail}`
-              : s.insertFailed,
+            e.payload.detail ? `${s.insertFailed}: ${e.payload.detail}` : s.insertFailed,
             true,
           );
         } else {
           showNotice(null);
         }
       }),
+      listen<boolean>("mini-visibility", (e) => setPrefs({ miniEnabled: e.payload })),
+      listen<boolean>("mini-pin", (e) => setPrefs({ miniPinned: e.payload })),
     ];
     return () => {
       unlisteners.forEach((p) => p.then((f) => f()));
     };
-  }, [refresh, loadSettings, showNotice]);
+  }, [demo, refresh, loadSettings, showNotice, setPrefs]);
 
-  // Pack/language selection is persisted in Rust immediately, so the
-  // hotkey, tray and --toggle use exactly what is shown here.
+  // Recording duration (frontend clock from dictation start; the
+  // backend overlay keeps its own elapsed for the pill/mini).
+  useEffect(() => {
+    if (phase !== "recording" && phase !== "transcribing") return;
+    const tick = () => {
+      if (startedAt.current) setElapsed(Date.now() - startedAt.current);
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
   const changeSelection = async (nextPack: string, nextLang: string) => {
+    if (demo) {
+      setSettings((s) => (s ? { ...s, model_pack: nextPack, dictation_language: nextLang } : s));
+      return;
+    }
     setError(null);
     try {
-      const s = await invoke<SettingsDto>("set_selection", {
-        packId: nextPack,
-        lang: nextLang,
-      });
+      const s = await invoke<SettingsDto>("set_selection", { packId: nextPack, lang: nextLang });
       setSettings(s);
+      savedSnapshot.current = JSON.stringify(s);
       refresh();
     } catch (e) {
       setError(String(e));
@@ -255,25 +371,64 @@ export default function App() {
 
   const toggle = async () => {
     setError(null);
+    if (demo) {
+      if (phase === "recording") {
+        setPhase("completed");
+        setDictating(false);
+        setFinalText(DEMO_TRANSCRIPT[uiLang]);
+        setLiveText("");
+        setInsertion({ outcome: "inserted", detail: null });
+      } else {
+        setPhase("recording");
+        setDictating(true);
+        startedAt.current = Date.now();
+        setLevels(DEMO_LEVELS);
+        setLiveText(DEMO_TRANSCRIPT[uiLang]);
+        setFinalText("");
+        setInsertion(null);
+      }
+      return;
+    }
     try {
       if (dictating) {
+        stopRequested.current = true;
+        setPhase("transcribing");
         await invoke("stop_dictation");
       } else {
         committed.current = "";
         setLiveText("");
+        setFinalText("");
+        setInsertion(null);
+        setLevels(Array(BAR_COUNT).fill(0));
+        startedAt.current = Date.now();
+        setElapsed(0);
         await invoke("start_dictation", {});
         setDictating(true);
+        setPhase("recording");
       }
     } catch (e) {
       setError(String(e));
+      setPhase("error");
     }
   };
 
-  // Download a specific pack without changing the selection; the row
-  // then offers Select. Only one download runs at a time (Rust also
-  // rejects duplicates).
+  const cancelDictation = () => {
+    if (demo) {
+      setPhase("idle");
+      setDictating(false);
+      setLiveText("");
+      return;
+    }
+    invoke("cancel_dictation").catch((e) => setError(String(e)));
+  };
+
   const downloadPack = async (id: string) => {
-    if (downloadPct !== null) return; // no duplicate downloads
+    setPendingDownload(null);
+    if (demo) {
+      showNotice(t.demoNote);
+      return;
+    }
+    if (downloadPct !== null) return;
     setError(null);
     setDownloadFailed(false);
     peakPct.current = 0;
@@ -292,22 +447,26 @@ export default function App() {
     }
   };
 
-  const download = () => downloadPack(packId);
+  const patch = (p: Partial<SettingsDto>) =>
+    setSettings((s) => (s ? { ...s, ...p } : s));
 
   const saveSettings = async () => {
     if (!settings) return;
+    if (demo) {
+      showNotice(t.demoNote);
+      return;
+    }
     setError(null);
-    showNotice(null);
-    const dictionary = dictText
-      .split("\n")
-      .map((line) => line.split("=>").map((x) => x.trim()))
-      .filter((parts) => parts.length === 2 && parts[0])
-      .map((parts) => [parts[0], parts[1]] as [string, string]);
+    const dictionary = dictRows
+      .map(([a, b]) => [a.trim(), b.trim()] as [string, string])
+      .filter(([a]) => a.length > 0);
     try {
       const s = await invoke<SettingsDto>("save_settings", {
         settings: { ...settings, dictionary },
       });
       setSettings(s);
+      setDictRows(s.dictionary);
+      savedSnapshot.current = JSON.stringify(s);
       showNotice(t.settingsSaved);
       refresh();
     } catch (e) {
@@ -315,14 +474,80 @@ export default function App() {
     }
   };
 
-  const patch = (p: Partial<SettingsDto>) =>
-    setSettings((s) => (s ? { ...s, ...p } : s));
+  const dirty =
+    settings !== null &&
+    JSON.stringify({ ...settings, dictionary: dictRows }) !== savedSnapshot.current;
 
-  const packLanguages = packs.find((p) => p.id === packId)?.languages ?? [];
+  const copyText = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      setError(t.copyFailed);
+    }
+  };
 
-  // Telegram-style pack rows: recommended default first, then
-  // downloaded packs, then the rest by name. Search matches pack id,
-  // language codes, English and native names.
+  const setMini = async (enabled: boolean, pinned: boolean) => {
+    setPrefs({ miniEnabled: enabled, miniPinned: pinned });
+    if (demo) return;
+    try {
+      await invoke("set_mini_window", { enabled, pinned });
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  // Real manual update check (0.4.0 integration): invokes the Rust
+  // check_for_updates command, which uses crates/avatype-update.
+  // Opt-in only — it runs solely from this button; automatic checks
+  // are not scheduled in this build. With no metadata URL set (and
+  // no AVATYPE_UPDATE_METADATA_URL env) the backend makes no network
+  // request and reports not_configured rather than "up to date". A
+  // check never downloads/installs, and this build has no signing
+  // key, so signatures are reported unverified, never verified.
+  const checkForUpdates = async () => {
+    if (demo) {
+      setUpdateResult(t.updateNotConfigured);
+      return;
+    }
+    setUpdateChecking(true);
+    setUpdateResult(t.updateChecking);
+    try {
+      const r = await invoke<{
+        status: string;
+        latest_version: string | null;
+        notes: string | null;
+        signature_status: string;
+        message: string;
+      }>("check_for_updates", { metadataUrl: prefs.updateMetadataUrl || null });
+      const version = r.latest_version ?? appVersion;
+      let text =
+        r.status === "not_configured"
+          ? t.updateNotConfigured
+          : r.status === "up_to_date"
+            ? fill(t.updateUpToDate, { version })
+            : r.status === "update_available"
+              ? fill(t.updateAvailable, { version })
+              : r.status === "rollback_available"
+                ? fill(t.updateRollback, { version })
+                : r.status === "not_offered"
+                  ? fill(t.updateNotOffered, { version })
+                  : r.status === "no_matching_release"
+                    ? t.updateNoMatch
+                    : fill(t.updateError, { detail: r.message });
+      if (r.signature_status === "unverified_no_signature") text += ` ${t.updateSigNone}`;
+      else if (r.signature_status === "unverified_no_key") text += ` ${t.updateSigUnverified}`;
+      if (r.notes) text += `\n${r.notes}`;
+      setUpdateResult(text);
+    } catch (e) {
+      setUpdateResult(fill(t.updateError, { detail: String(e) }));
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const packLanguages = activePack?.languages ?? [];
   const visiblePacks = packs
     .filter((p) => {
       const q = packQuery.trim().toLowerCase();
@@ -343,341 +568,897 @@ export default function App() {
     });
 
   const sessionLabel = (session: string) =>
-    session === "wayland"
-      ? t.sessionWayland
-      : session === "x11"
-        ? t.sessionX11
-        : session === "native"
-          ? t.sessionNative
-          : t.sessionUnknown;
-
+    session === "wayland" ? t.sessionWayland
+    : session === "x11" ? t.sessionX11
+    : session === "native" ? t.sessionNative
+    : t.sessionUnknown;
   const methodLabel = (method: string) =>
-    method === "enigo-type"
-      ? t.methodEnigoType
-      : method === "clipboard+wtype"
-        ? t.methodClipboardWtype
-        : method === "clipboard+ydotool"
-          ? t.methodClipboardYdotool
-          : method === "clipboard-only"
-            ? t.methodClipboardOnly
-            : t.methodUnavailable;
+    method === "enigo-type" ? t.methodEnigoType
+    : method === "clipboard+wtype" ? t.methodClipboardWtype
+    : method === "clipboard+ydotool" ? t.methodClipboardYdotool
+    : method === "clipboard-only" ? t.methodClipboardOnly
+    : t.methodUnavailable;
 
-  const downloadBlock = (
-    <>
-      <div className="row">
-        <button onClick={download} disabled={downloadPct !== null}>
-          {downloadPct !== null
-            ? `${t.downloading} ${downloadPct}%`
-            : downloadFailed
-              ? t.retryDownload
-              : t.downloadModel}
-        </button>
-        {downloadPct !== null && (
-          <button
-            className="ghost"
-            onClick={() => invoke("cancel_download").catch(() => {})}
-          >
-            {t.cancelDownload}
-          </button>
-        )}
+  const phaseLabel =
+    phase === "recording" ? t.stateRecording
+    : phase === "transcribing" ? t.stateTranscribing
+    : phase === "completed" ? t.stateCompleted
+    : phase === "error" ? t.stateError
+    : t.stateIdle;
+
+  const insertionLabel = !insertion
+    ? t.insertionNone
+    : insertion.outcome === "inserted" ? t.insertionInserted
+    : insertion.outcome === "pasted" ? t.insertionPasted
+    : insertion.outcome === "copied-only" ? t.insertionCopiedOnly
+    : insertion.detail
+      ? `${t.insertionFailedLabel}: ${insertion.detail}`
+      : t.insertionFailedLabel;
+
+  const navItems: [View, string][] = [
+    ["studio", t.navStudio],
+    ["media", t.navMedia],
+    ["history", t.navHistory],
+    ["models", t.navModels],
+    ["dictionary", t.navDictionary],
+    ["settings", t.navSettings],
+  ];
+
+  const downloadProgress = downloadPct !== null && (
+    <div className="download-progress">
+      <div
+        className="bar"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={downloadPct}
+        aria-label={t.downloading}
+      >
+        <div style={{ width: `${downloadPct}%` }} />
       </div>
-      {downloadPct !== null && (
-        <div className="bar">
-          <div style={{ width: `${downloadPct}%` }} />
-        </div>
-      )}
-    </>
+      <span dir="ltr">{downloadPct}%</span>
+      <button
+        type="button"
+        className="btn ghost small"
+        onClick={() => !demo && invoke("cancel_download").catch(() => {})}
+      >
+        {t.cancelDownload}
+      </button>
+    </div>
   );
 
   return (
-    <main className="app">
-      <header>
-        <div>
-          <h1>{t.appName}</h1>
-          <p className="tagline">{t.tagline}</p>
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <VoiceprintMark />
+          <div>
+            <h1>{t.appName}</h1>
+            <p>{t.tagline}</p>
+          </div>
+          {demo && <span className="demo-badge">{t.demoBadge}</span>}
         </div>
-        <button
-          className="ghost"
-          onClick={async () => {
-            if (!settings) return;
-            const next = { ...settings, ui_language: uiLang === "fa" ? "en" : "fa" };
-            setSettings(next);
-            try {
-              setSettings(
-                await invoke<SettingsDto>("save_settings", { settings: next }),
-              );
-            } catch (e) {
-              setError(String(e));
-            }
-          }}
-          aria-label={t.uiLanguage}
-        >
-          {uiLang === "fa" ? "EN" : "فا"}
-        </button>
-      </header>
+        <nav aria-label={t.navLabel}>
+          {navItems.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              className={view === v && !showOnboarding ? "nav-item active" : "nav-item"}
+              aria-current={view === v && !showOnboarding ? "page" : undefined}
+              onClick={() => setView(v)}
+            >
+              <span className="nav-bars" aria-hidden="true"><i /><i /><i /></span>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <footer className="sidebar-foot">{t.privacy}</footer>
+      </aside>
 
-      {firstRun && (
-        <section className="card warn">
-          <h2>{t.firstRunTitle}</h2>
-          <p>{t.firstRunBody}</p>
-          {downloadBlock}
-        </section>
-      )}
-      {!firstRun && status && !status.model_installed && (
-        <section className="card warn">
-          <p>{t.modelMissing}</p>
-          {downloadBlock}
-        </section>
-      )}
+      <main className="content">
+        {demo && (
+          <p className="demo-banner" role="note">
+            <strong>{t.demoBadge}</strong> — {t.demoNote}
+          </p>
+        )}
+        {error && (
+          <div className="banner error-banner" role="alert">
+            <span dir="auto">{error}</span>
+            <button type="button" className="btn ghost small" onClick={() => setError(null)}>
+              {t.dismiss}
+            </button>
+          </div>
+        )}
+        {notice && (
+          <p className="banner notice-banner" role="status" dir="auto">{notice}</p>
+        )}
 
-      <section className="card">
-        <div className="row">
-          <h2>{t.modelPack}</h2>
-          <span className={dictating ? "badge live" : "badge"}>
-            {dictating ? t.listening : t.ready}
-          </span>
-        </div>
-        <input
-          className="pack-search"
-          value={packQuery}
-          onChange={(e) => setPackQuery(e.target.value)}
-          placeholder={t.packSearch}
-          dir="auto"
-          aria-label={t.packSearch}
-        />
-        <ul className="pack-list">
-          {visiblePacks.map((p) => {
-            const selected = p.id === packId;
-            const downloadingThis = downloadingPackId === p.id && downloadPct !== null;
-            return (
-              <li key={p.id} className={selected ? "pack-row selected" : "pack-row"}>
-                <div className="pack-main">
-                  <div className="pack-title" dir="auto">
-                    {packTitle(p, uiLang)}
-                    {p.default && <span className="pack-tag">{t.packRecommended}</span>}
-                  </div>
-                  <div className="pack-langs">
-                    {orderedPackLanguages(p).map((code) => {
-                      const l = LANG_BY_CODE.get(code);
-                      return (
-                        <span
-                          key={code}
-                          className="pack-lang"
-                          dir={l?.rtl ? "rtl" : "ltr"}
-                          lang={code}
-                        >
-                          {l ? l.native : code}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  <p className="pack-desc">{packDescription(p, uiLang)}</p>
-                  <div className="pack-meta">
-                    {p.installed
-                      ? `${t.packDownloaded} ✓`
-                      : `${(p.total_bytes / 1e6).toFixed(0)} ${t.megabytes}`}
-                  </div>
-                  {downloadingThis && (
-                    <div className="bar">
-                      <div style={{ width: `${downloadPct}%` }} />
-                    </div>
-                  )}
+        {!demo && (!settings || !packsLoaded) && !error ? (
+          <p className="empty-state" role="status">{t.loading}</p>
+        ) : showOnboarding ? (
+          <Onboarding
+            t={t}
+            uiLang={uiLang}
+            uiLangPref={prefs.uiLang}
+            packs={packs}
+            downloadPct={downloadPct}
+            downloadingPackId={downloadingPackId}
+            onUiLang={(pref) => setPrefs({ uiLang: pref })}
+            onDownload={(pack) => setPendingDownload(pack)}
+            onFinish={(pack, spokenLang) => {
+              setObDone(true);
+              setPrefs({ onboarded: true });
+              if (pack) changeSelection(pack.id, spokenLang);
+              setView("studio");
+            }}
+            onSkip={() => {
+              setObDone(true);
+              setPrefs({ onboarded: true });
+              setView("studio");
+            }}
+          />
+        ) : view === "studio" ? (
+          <section aria-labelledby="studio-title">
+            <div className="view-head">
+              <h2 id="studio-title">{t.studioTitle}</h2>
+              <span className={`phase-chip ${phase}`} role="status">
+                <span className={`phase-dot ${phase}`} aria-hidden="true" />
+                {phaseLabel}
+                {(phase === "recording" || phase === "transcribing") && (
+                  <span dir="ltr" aria-label={t.duration}>{formatElapsed(elapsed)}</span>
+                )}
+              </span>
+            </div>
+
+            {status && !status.model_installed && (
+              <div className="banner warn-banner">
+                <span>{t.noModelInstalled}</span>
+                <button type="button" className="btn small" onClick={() => setView("models")}>
+                  {t.goToModels}
+                </button>
+              </div>
+            )}
+
+            <div className="studio-grid">
+              <div className="panel studio-main">
+                <Waveform levels={levels} phase={phase} label={t.waveformLabel} />
+                <div className="transcript-lines" aria-hidden="true"><i /><i /><i /></div>
+                <div
+                  className="transcript"
+                  dir="auto"
+                  aria-label={phase === "recording" ? t.liveTranscript : t.transcriptLabel}
+                  aria-live="polite"
+                >
+                  {liveText || finalText || <span className="transcript-empty">{t.transcriptEmpty}</span>}
                 </div>
-                <div className="pack-action">
-                  {selected && p.installed ? (
-                    <button disabled>{t.packSelected}</button>
-                  ) : downloadingThis ? (
-                    <>
-                      <button disabled>
-                        {t.downloading} {downloadPct}%
-                      </button>
-                      <button
-                        className="ghost"
-                        onClick={() => invoke("cancel_download").catch(() => {})}
-                      >
-                        {t.cancelDownload}
-                      </button>
-                    </>
-                  ) : p.installed ? (
-                    <button
+                <div className="studio-controls">
+                  <button
+                    type="button"
+                    className={phase === "recording" ? "btn record big recording" : "btn record big"}
+                    onClick={toggle}
+                    disabled={phase === "transcribing" || (!demo && !status?.model_installed)}
+                    aria-keyshortcuts={settings?.hotkey}
+                  >
+                    <span className="record-dot" aria-hidden="true" />
+                    {phase === "recording" ? t.stop : phase === "transcribing" ? t.stateTranscribing : t.start}
+                  </button>
+                  {phase === "recording" && (
+                    <button type="button" className="btn ghost" onClick={cancelDictation}>
+                      {t.cancel}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={!(liveText || finalText)}
+                    onClick={() => copyText(liveText || finalText, "studio")}
+                  >
+                    {copiedKey === "studio" ? t.copied : t.copy}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={!(liveText || finalText) || phase === "recording"}
+                    onClick={() => {
+                      setLiveText("");
+                      setFinalText("");
+                      setPhase("idle");
+                      setInsertion(null);
+                    }}
+                  >
+                    {t.clearText}
+                  </button>
+                </div>
+                <p className="hint">{t.hotkeyHint}</p>
+              </div>
+
+              <div className="studio-side">
+                <div className="panel">
+                  <label className="field">
+                    {t.spokenLanguage}
+                    <select
+                      value={lang}
                       disabled={dictating}
-                      onClick={() => changeSelection(p.id, "auto")}
+                      onChange={(e) => changeSelection(packId, e.target.value)}
                     >
-                      {t.packSelect}
-                    </button>
-                  ) : (
-                    <button
-                      disabled={downloadPct !== null}
-                      onClick={() => downloadPack(p.id)}
-                    >
-                      {t.packDownload}
-                    </button>
+                      <option value="auto">{t.auto}</option>
+                      {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.native} ({l.english})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="hint">{t.spokenLanguageHint}</p>
+                  {dictating && <p className="hint">{t.selectionLocked}</p>}
+                </div>
+                <div className="panel">
+                  <h3>{t.activeModel}</h3>
+                  <p className="model-name" dir="auto">
+                    {activePack ? packTitle(activePack, uiLang) : "—"}
+                    {activePack && !activePack.installed && (
+                      <span className="pack-tag warn">{t.packNotInstalled}</span>
+                    )}
+                  </p>
+                  <button type="button" className="btn ghost small" onClick={() => setView("models")}>
+                    {t.changeModel}
+                  </button>
+                </div>
+                <div className="panel">
+                  <h3>{t.insertion}</h3>
+                  <p className="hint" dir="auto">{insertionLabel}</p>
+                  {diag && (
+                    <p className="hint" dir="auto">
+                      {sessionLabel(diag.session)} · {methodLabel(diag.method)}
+                    </p>
                   )}
                 </div>
-              </li>
-            );
-          })}
-          {visiblePacks.length === 0 && <li className="hint">{t.packNoResults}</li>}
-        </ul>
-        <p className="hint">{t.packQualityNote}</p>
-        <div className="row">
-          <label>
-            {t.language}
-            <select
-              value={lang}
-              disabled={dictating}
-              onChange={(e) => changeSelection(packId, e.target.value)}
-            >
-              <option value="auto">{t.auto}</option>
-              {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.native} ({l.english})
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {dictating && <p className="hint">{t.selectionLocked}</p>}
-
-        <button
-          className={dictating ? "mic recording" : "mic"}
-          onClick={toggle}
-          disabled={!status?.model_installed}
-          style={{ boxShadow: dictating ? `0 0 0 ${8 + level * 40}px rgba(66,221,244,.18)` : undefined }}
-        >
-          {dictating ? t.stop : t.start}
-        </button>
-        {dictating && (
-          <button
-            className="ghost"
-            onClick={() => invoke("cancel_dictation").catch(() => {})}
-          >
-            {t.cancel}
-          </button>
-        )}
-
-        <div className="transcript" dir="auto">
-          {liveText || finalText || "…"}
-        </div>
-        {finalText && (
-          <button className="ghost" onClick={() => navigator.clipboard.writeText(finalText)}>
-            {t.copy}
-          </button>
-        )}
-        <p className="hint">{t.hotkeyHint}</p>
-        {notice && <p className="hint">{notice}</p>}
-        {error && <p className="error">{error}</p>}
-      </section>
-
-      {settings && (
-        <section className="card">
-          <h2>{t.settings}</h2>
-          <label className="field">
-            {t.uiLanguage}
-            <select
-              value={uiLang}
-              onChange={(e) => patch({ ui_language: e.target.value })}
-            >
-              <option value="fa">فارسی</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-          <label className="field">
-            {t.microphone}
-            <select
-              value={settings.mic_device ?? ""}
-              onChange={(e) => patch({ mic_device: e.target.value || null })}
-            >
-              <option value="">{t.defaultMicrophone}</option>
-              {mics.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-              {settings.mic_device && !mics.includes(settings.mic_device) && (
-                <option value={settings.mic_device}>{settings.mic_device}</option>
+              </div>
+            </div>
+          </section>
+        ) : view === "media" ? (
+          <MediaStudio uiLang={uiLang} packs={packs} currentPackId={packId} demo={Boolean(demo)} />
+        ) : view === "history" ? (
+          <section aria-labelledby="history-title">
+            <div className="view-head">
+              <h2 id="history-title">{t.history}</h2>
+              {history.length > 0 && !confirmClear && (
+                <button type="button" className="btn ghost small" onClick={() => setConfirmClear(true)}>
+                  {t.clearHistory}
+                </button>
               )}
-            </select>
-          </label>
-          <label className="field">
-            {t.hotkey}
+            </div>
+            {confirmClear && (
+              <div className="banner warn-banner" role="alertdialog" aria-label={t.clearHistory}>
+                <span>{t.clearHistoryConfirm}</span>
+                <button
+                  type="button"
+                  className="btn small danger"
+                  onClick={async () => {
+                    setConfirmClear(false);
+                    if (demo) { setHistory([]); return; }
+                    await invoke("clear_history").catch((e) => setError(String(e)));
+                    refresh();
+                  }}
+                >
+                  {t.confirmClear}
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => setConfirmClear(false)}>
+                  {t.cancel}
+                </button>
+              </div>
+            )}
+            {settings && !settings.keep_history ? (
+              <p className="empty-state">{t.historyOff}</p>
+            ) : history.length === 0 ? (
+              <p className="empty-state">{t.historyEmpty}</p>
+            ) : (
+              <ul className="history-list">
+                {[...history].reverse().map((h, i) => (
+                  <li key={`${h.at}-${i}`} className="panel history-row">
+                    <div className="history-meta">
+                      <time dateTime={new Date(h.at * 1000).toISOString()}>
+                        {new Intl.DateTimeFormat(uiLang, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        }).format(new Date(h.at * 1000))}
+                      </time>
+                      <span dir="auto">
+                        {LANG_BY_CODE.get(h.language)?.native ?? h.language}
+                        {" · "}
+                        {fill(t.historySeconds, { n: h.duration_s.toFixed(1) })}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn ghost small"
+                        onClick={() => copyText(h.text, `h-${i}`)}
+                      >
+                        {copiedKey === `h-${i}` ? t.copied : t.copy}
+                      </button>
+                    </div>
+                    <p dir="auto">{h.text}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : view === "models" ? (
+          <section aria-labelledby="models-title">
+            <div className="view-head"><h2 id="models-title">{t.modelsTitle}</h2></div>
+            <p className="hint view-intro">{t.modelsHint}</p>
             <input
-              value={settings.hotkey}
-              onChange={(e) => patch({ hotkey: e.target.value })}
-              dir="ltr"
+              className="pack-search"
+              value={packQuery}
+              onChange={(e) => setPackQuery(e.target.value)}
+              placeholder={t.packSearch}
+              dir="auto"
+              aria-label={t.packSearch}
             />
-          </label>
+            {downloadFailed && <p className="hint">{t.retryDownload}</p>}
+            <ul className="pack-list">
+              {visiblePacks.map((p) => {
+                const selected = p.id === packId;
+                const downloadingThis = downloadingPackId === p.id && downloadPct !== null;
+                return (
+                  <li key={p.id} className={selected ? "panel pack-row selected" : "panel pack-row"}>
+                    <div className="pack-main">
+                      <div className="pack-title" dir="auto">
+                        {packTitle(p, uiLang)}
+                        {p.default && <span className="pack-tag">{t.packRecommended}</span>}
+                        {selected && <span className="pack-tag">{t.packSelected}</span>}
+                      </div>
+                      <div className="pack-langs">
+                        {orderedPackLanguages(p).map((code) => {
+                          const l = LANG_BY_CODE.get(code);
+                          return (
+                            <span key={code} dir={l?.rtl ? "rtl" : "ltr"} lang={code}>
+                              {l ? l.native : code}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <p className="pack-desc">{packDescription(p, uiLang)}</p>
+                      <div className="pack-meta">
+                        {p.installed ? `${t.packDownloaded} ✓` : formatPackSize(p.total_bytes, uiLang)}
+                      </div>
+                      {downloadingThis && downloadProgress}
+                    </div>
+                    <div className="pack-action">
+                      {selected && p.installed ? (
+                        <button type="button" className="btn" disabled>{t.packSelected}</button>
+                      ) : downloadingThis ? (
+                        <button type="button" className="btn" disabled>
+                          {t.downloading} <span dir="ltr">{downloadPct}%</span>
+                        </button>
+                      ) : p.installed ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={dictating}
+                          onClick={() => changeSelection(p.id, "auto")}
+                        >
+                          {t.packSelect}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={downloadPct !== null}
+                          onClick={() => setPendingDownload(p)}
+                        >
+                          {t.packDownload}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+              {visiblePacks.length === 0 && <li className="empty-state">{t.packNoResults}</li>}
+            </ul>
+            <p className="hint">{t.packQualityNote}</p>
+          </section>
+        ) : view === "dictionary" ? (
+          <section aria-labelledby="dict-title">
+            <div className="view-head">
+              <h2 id="dict-title">{t.dictionaryTitle}</h2>
+              <span className="hint">{fill(t.dictCount, { n: dictRows.length })}</span>
+            </div>
+            <p className="hint view-intro">{t.dictHint}</p>
+            {dictRows.length === 0 ? (
+              <p className="empty-state">{t.dictEmpty}</p>
+            ) : (
+              <ul className="dict-list">
+                {dictRows.map(([spoken, written], i) => (
+                  <li key={i} className="dict-row">
+                    <label className="field">
+                      {t.dictSpoken}
+                      <input
+                        value={spoken}
+                        dir="auto"
+                        onChange={(e) =>
+                          setDictRows((rows) => rows.map((r, j) => (j === i ? [e.target.value, r[1]] : r)))
+                        }
+                      />
+                    </label>
+                    <span className="dict-arrow" aria-hidden="true">→</span>
+                    <label className="field">
+                      {t.dictWritten}
+                      <input
+                        value={written}
+                        dir="auto"
+                        onChange={(e) =>
+                          setDictRows((rows) => rows.map((r, j) => (j === i ? [r[0], e.target.value] : r)))
+                        }
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      aria-label={t.dictRemove}
+                      onClick={() => setDictRows((rows) => rows.filter((_, j) => j !== i))}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="row-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setDictRows((rows) => [...rows, ["", ""]])}
+              >
+                {t.dictAdd}
+              </button>
+              <button type="button" className="btn" onClick={saveSettings} disabled={!dirty && !demo}>
+                {t.saveSettings}
+              </button>
+              {dirty && <span className="hint">{t.unsavedChanges}</span>}
+            </div>
+          </section>
+        ) : settings ? (
+          <section aria-labelledby="settings-title">
+            <div className="view-head"><h2 id="settings-title">{t.settings}</h2></div>
+            <p className="hint view-intro">{t.settingsIntro}</p>
+
+            <div className="panel settings-section">
+              <h3>{t.secAppearance}</h3>
+              <div className="field">
+                <span>{t.theme}</span>
+                <div className="segmented" role="radiogroup" aria-label={t.theme}>
+                  {(["dark", "light", "system"] as ThemePref[]).map((th) => (
+                    <button
+                      key={th}
+                      type="button"
+                      role="radio"
+                      aria-checked={(demo?.theme ?? prefs.theme) === th}
+                      className={(demo?.theme ?? prefs.theme) === th ? "seg active" : "seg"}
+                      onClick={() => setPrefs({ theme: th })}
+                    >
+                      {th === "dark" ? t.themeDark : th === "light" ? t.themeLight : t.themeSystem}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <h4>{t.miniTitle}</h4>
+              <p className="hint">{t.miniHint}</p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={prefs.miniEnabled}
+                  onChange={(e) => setMini(e.target.checked, prefs.miniPinned)}
+                />
+                {t.miniEnable}
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={prefs.miniPinned}
+                  onChange={(e) => setMini(prefs.miniEnabled, e.target.checked)}
+                />
+                {t.miniPin}
+              </label>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secLanguage}</h3>
+              <label className="field">
+                {t.uiLanguage}
+                <select
+                  value={prefs.uiLang}
+                  onChange={(e) => setPrefs({ uiLang: e.target.value as UiLangPref })}
+                >
+                  <option value="auto">{t.languageAuto}</option>
+                  <option value="fa">فارسی</option>
+                  <option value="en">English</option>
+                  <option value="ar">العربية</option>
+                </select>
+              </label>
+              <p className="hint">{t.interfaceLanguageHint}</p>
+              <label className="field">
+                {t.spokenLanguage}
+                <select
+                  value={lang}
+                  disabled={dictating}
+                  onChange={(e) => changeSelection(packId, e.target.value)}
+                >
+                  <option value="auto">{t.auto}</option>
+                  {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native} ({l.english})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint">{t.spokenLanguageHint}</p>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secVoice}</h3>
+              <label className="field">
+                {t.microphone}
+                <select
+                  value={settings.mic_device ?? ""}
+                  onChange={(e) => patch({ mic_device: e.target.value || null })}
+                >
+                  <option value="">{t.defaultMicrophone}</option>
+                  {mics.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                  {settings.mic_device && !mics.includes(settings.mic_device) && (
+                    <option value={settings.mic_device}>{settings.mic_device}</option>
+                  )}
+                </select>
+              </label>
+              <label className="field">
+                {t.hotkey}
+                <input value={settings.hotkey} onChange={(e) => patch({ hotkey: e.target.value })} dir="ltr" />
+              </label>
+              {(
+                [
+                  ["push_to_talk", t.pushToTalk],
+                  ["insert_text", t.insertText],
+                  ["clipboard_fallback", t.clipboardFallback],
+                ] as [keyof SettingsDto, string][]
+              ).map(([key, label]) => (
+                <label key={key} className="check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings[key])}
+                    onChange={(e) => patch({ [key]: e.target.checked } as Partial<SettingsDto>)}
+                  />
+                  {label}
+                </label>
+              ))}
+              {diag && (
+                <p className="hint diag" dir="auto">
+                  {t.insertion}: {sessionLabel(diag.session)} · {methodLabel(diag.method)}
+                  <br />
+                  <span dir="ltr">
+                    wl-copy {diag.wl_copy ? "✓" : "—"} · wtype {diag.wtype ? "✓" : "—"} ·
+                    ydotool {diag.ydotool ? "✓" : "—"} · enigo {diag.enigo ? "✓" : "—"}
+                  </span>
+                </p>
+              )}
+              {diag?.session === "wayland" && <p className="hint">{t.waylandInsertionHint}</p>}
+              <p className="hint">{t.overlayHint}</p>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secModels}</h3>
+              <p className="hint" dir="auto">
+                {fill(t.activePackSummary, {
+                  name: activePack ? packTitle(activePack, uiLang) : "—",
+                })}
+              </p>
+              <button type="button" className="btn ghost" onClick={() => setView("models")}>
+                {t.openModels}
+              </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secDictionary}</h3>
+              <p className="hint">{fill(t.dictCount, { n: dictRows.length })} — {t.dictHint}</p>
+              <button type="button" className="btn ghost" onClick={() => setView("dictionary")}>
+                {t.openDictionary}
+              </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secHistory}</h3>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.keep_history}
+                  onChange={(e) => patch({ keep_history: e.target.checked })}
+                />
+                {t.keepHistory}
+              </label>
+              <p className="hint">{t.keepHistoryHint}</p>
+              <button type="button" className="btn ghost" onClick={() => setView("history")}>
+                {t.history}
+              </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secUpdates}</h3>
+              <p className="hint">
+                {t.currentVersion}: <span dir="ltr">{appVersion}</span>
+              </p>
+              <label className="field">
+                {t.updateCheckPref}
+                <select
+                  value={prefs.updateCheck}
+                  onChange={(e) => setPrefs({ updateCheck: e.target.value as UpdateCheckPref })}
+                >
+                  <option value="auto">{t.updateAuto}</option>
+                  <option value="manual">{t.updateManual}</option>
+                  <option value="off">{t.updateOff}</option>
+                </select>
+              </label>
+              <label className="field">
+                {t.updateMetadataUrl}
+                <input
+                  type="url"
+                  dir="ltr"
+                  placeholder="https://…"
+                  value={prefs.updateMetadataUrl}
+                  onChange={(e) => setPrefs({ updateMetadataUrl: e.target.value })}
+                />
+              </label>
+              <p className="hint">{t.updateMetadataUrlHint}</p>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={updateChecking}
+                aria-busy={updateChecking}
+                onClick={() => void checkForUpdates()}
+              >
+                {updateChecking ? t.updateChecking : t.checkNow}
+              </button>
+              <p className="hint">{t.updateNote}</p>
+              {updateResult && <p className="hint" role="status">{updateResult}</p>}
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secPrivacy}</h3>
+              <p className="hint">{t.privacyBody}</p>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secAdvanced}</h3>
+              <p className="hint">{t.advancedHint}</p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.start_on_login}
+                  onChange={(e) => patch({ start_on_login: e.target.checked })}
+                />
+                {t.startOnLogin}
+              </label>
+              <p className="hint">{t.startOnLoginHint}</p>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  setPrefs({ onboarded: false });
+                  showNotice(t.onboardingResetDone);
+                }}
+              >
+                {t.resetOnboarding}
+              </button>
+            </div>
+
+            <McpSettings uiLang={uiLang} demo={Boolean(demo)} />
+
+            <div className="save-bar">
+              {dirty && <span className="hint">{t.unsavedChanges}</span>}
+              <button type="button" className="btn" onClick={saveSettings} disabled={!dirty && !demo}>
+                {t.saveSettings}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {pendingDownload && (
+          <div className="modal-backdrop" role="presentation" onClick={() => setPendingDownload(null)}>
+            <div
+              className="modal panel"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="dl-title"
+              aria-describedby="dl-body"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 id="dl-title">{t.downloadConfirmTitle}</h3>
+              <p id="dl-body" dir="auto">
+                {fill(t.downloadConfirmBody, {
+                  name: packTitle(pendingDownload, uiLang),
+                  size: formatPackSize(pendingDownload.total_bytes, uiLang),
+                })}
+              </p>
+              <div className="row-actions">
+                <button type="button" className="btn" autoFocus onClick={() => downloadPack(pendingDownload.id)}>
+                  {t.downloadConfirmYes}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => setPendingDownload(null)}>
+                  {t.notNow}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Onboarding({
+  t,
+  uiLang,
+  uiLangPref,
+  packs,
+  downloadPct,
+  downloadingPackId,
+  onUiLang,
+  onDownload,
+  onFinish,
+  onSkip,
+}: {
+  t: Strings;
+  uiLang: UiLang;
+  uiLangPref: UiLangPref;
+  packs: PackInfo[];
+  downloadPct: number | null;
+  downloadingPackId: string | null;
+  onUiLang: (pref: UiLangPref) => void;
+  onDownload: (pack: PackInfo) => void;
+  onFinish: (pack: PackInfo | null, spokenLang: string) => void;
+  onSkip: () => void;
+}) {
+  const [step, setStep] = useState(0);
+  const [spoken, setSpoken] = useState<string[]>(["fa", "en"]);
+  const total = 6;
+
+  // Recommended pack: one covering every chosen spoken language if
+  // it exists, else the default pack (fa+en).
+  const recommended =
+    packs.find((p) => spoken.every((code) => p.languages.includes(code))) ??
+    packs.find((p) => p.default) ??
+    packs[0] ??
+    null;
+  const spokenLang = spoken.length === 1 ? spoken[0] : "auto";
+  const downloadingThis =
+    recommended !== null && downloadingPackId === recommended.id && downloadPct !== null;
+
+  const toggleSpoken = (code: string) =>
+    setSpoken((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+
+  const titles = [t.obWelcomeTitle, t.obInterfaceTitle, t.obSpokenTitle, t.obModelTitle, t.obMicTitle, t.obFinishTitle];
+  const bodies = [t.obWelcomeBody, t.obInterfaceBody, t.obSpokenBody, t.obModelBody, t.obMicBody, t.obFinishBody];
+
+  return (
+    <section className="onboarding panel" aria-labelledby="ob-title">
+      <div className="ob-head">
+        <VoiceprintMark />
+        <span className="hint">{fill(t.obStepOf, { n: step + 1, total })}</span>
+      </div>
+      <div className="ob-progress" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={i <= step ? "ob-bar done" : "ob-bar"} />
+        ))}
+      </div>
+      <h2 id="ob-title">{titles[step]}</h2>
+      <p className="ob-body">{bodies[step]}</p>
+
+      {step === 1 && (
+        <div className="choice-grid" role="radiogroup" aria-label={t.uiLanguage}>
           {(
             [
-              ["push_to_talk", t.pushToTalk],
-              ["insert_text", t.insertText],
-              ["clipboard_fallback", t.clipboardFallback],
-              ["start_on_login", t.startOnLogin],
-              ["keep_history", t.keepHistory],
-            ] as [keyof SettingsDto, string][]
-          ).map(([key, label]) => (
-            <label key={key} className="check">
-              <input
-                type="checkbox"
-                checked={Boolean(settings[key])}
-                onChange={(e) => patch({ [key]: e.target.checked } as Partial<SettingsDto>)}
-              />
+              ["auto", t.languageAuto],
+              ["fa", "فارسی"],
+              ["en", "English"],
+              ["ar", "العربية"],
+            ] as [UiLangPref, string][]
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={uiLangPref === value}
+              className={uiLangPref === value ? "choice active" : "choice"}
+              onClick={() => onUiLang(value)}
+            >
               {label}
-            </label>
+            </button>
           ))}
-          {diag && (
-            <p className="hint diag" dir="auto">
-              {t.insertion}: {sessionLabel(diag.session)} ·{" "}
-              {methodLabel(diag.method)}
-              <br />
-              <span dir="ltr">
-                wl-copy {diag.wl_copy ? "✓" : "—"} · wtype {diag.wtype ? "✓" : "—"} ·
-                ydotool {diag.ydotool ? "✓" : "—"} · enigo {diag.enigo ? "✓" : "—"}
-              </span>
-            </p>
-          )}
-          {diag?.session === "wayland" && (
-            <p className="hint">{t.waylandInsertionHint}</p>
-          )}
-          <p className="hint">{t.overlayHint}</p>
-          <label className="field">
-            {t.dictionary}
-            <textarea
-              value={dictText}
-              onChange={(e) => setDictText(e.target.value)}
-              rows={4}
-              dir="auto"
-            />
-          </label>
-          <button onClick={saveSettings}>{t.saveSettings}</button>
-        </section>
+        </div>
       )}
 
-      <section className="card">
-        <div className="row">
-          <h2>{t.history}</h2>
-          <button
-            className="ghost"
-            onClick={async () => {
-              await invoke("clear_history");
-              refresh();
-            }}
-          >
-            {t.clearHistory}
-          </button>
+      {step === 2 && (
+        <div className="choice-grid" aria-label={t.spokenLanguage}>
+          {(
+            [
+              ["fa", "فارسی"],
+              ["en", "English"],
+              ["ar", "العربية"],
+            ] as [string, string][]
+          ).map(([code, label]) => (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={spoken.includes(code)}
+              className={spoken.includes(code) ? "choice active" : "choice"}
+              onClick={() => toggleSpoken(code)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        {settings && !settings.keep_history ? (
-          <p className="hint">{t.historyOff}</p>
-        ) : (
-          <ul className="history">
-            {[...history].reverse().map((h, i) => (
-              <li key={i} dir="auto">{h.text}</li>
-            ))}
-          </ul>
-        )}
-      </section>
+      )}
 
-      <footer>{t.privacy}</footer>
-    </main>
+      {step === 3 && recommended && (
+        <div className="ob-model">
+          <p className="pack-title" dir="auto">
+            {packTitle(recommended, uiLang)}
+            <span className="pack-tag">{t.obModelRecommended}</span>
+          </p>
+          <p className="hint">{packDescription(recommended, uiLang)}</p>
+          {recommended.installed ? (
+            <p className="hint">{t.obModelInstalled}</p>
+          ) : (
+            <>
+              <p className="hint">
+                {fill(t.obModelSize, { size: formatPackSize(recommended.total_bytes, uiLang) })}
+              </p>
+              {downloadingThis ? (
+                <div className="download-progress">
+                  <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadPct ?? 0} aria-label={t.downloading}>
+                    <div style={{ width: `${downloadPct ?? 0}%` }} />
+                  </div>
+                  <span dir="ltr">{downloadPct}%</span>
+                </div>
+              ) : (
+                <div className="row-actions">
+                  <button type="button" className="btn" onClick={() => onDownload(recommended)}>
+                    {t.obDownloadNow}
+                  </button>
+                  <span className="hint">{t.obSkipDownload}</span>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="ob-actions">
+        <button type="button" className="btn ghost" onClick={onSkip}>
+          {t.obSkip}
+        </button>
+        <span className="spacer" />
+        {step > 0 && (
+          <button type="button" className="btn ghost" onClick={() => setStep(step - 1)}>
+            {t.obBack}
+          </button>
+        )}
+        {step < total - 1 ? (
+          <button
+            type="button"
+            className="btn"
+            disabled={step === 2 && spoken.length === 0}
+            onClick={() => setStep(step + 1)}
+          >
+            {t.obNext}
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={() => onFinish(recommended, spokenLang)}>
+            {t.obFinish}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }

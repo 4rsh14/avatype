@@ -1,6 +1,6 @@
 [package]
 name = "avatype-desktop"
-version = "0.2.2"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "AvaType desktop app (Tauri 2)"
@@ -14,7 +14,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 avatype-core = { path = "../../../crates/avatype-core", features = ["native-tls"] }
-tauri = { version = "2", features = ["tray-icon"] }
+avatype-media = { path = "../../../crates/avatype-media" }
+# Manual update check only (check_for_updates); native-tls matches
+# avatype-core's desktop TLS choice. No background scheduler.
+avatype-update = { path = "../../../crates/avatype-update", features = ["native-tls"] }
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }

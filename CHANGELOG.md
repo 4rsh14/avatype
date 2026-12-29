@@ -5,6 +5,132 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.4.0] - Unreleased
+
+Visual identity, redesign and update-systems release. Not tagged or
+published yet; physical-device testing is still pending, signing
+limitations are unchanged (Android self-signed, macOS ad-hoc/not
+notarized, Windows unsigned, iOS simulator only, no app stores),
+and no update signing key is configured in this build.
+
+### Added
+- Brand identity: "voiceprint" logo (primary/light/dark/mono/
+  recording/symbol + wordmarks, `brand/`), design tokens and design
+  system docs (EN+FA) with computed WCAG contrast. Real app icons
+  everywhere: desktop (png/ico/icns), Android adaptive icon
+  (foreground/background/monochrome), iOS asset catalog. CI no
+  longer overwrites committed icons with the fallback redraw.
+- Desktop Voice Studio redesign: sidebar shell
+  (Studio/Media/History/Models/Dictionary/Settings), dark theme by
+  default with light/system options, live waveform/duration/
+  transcript/insertion status, skippable first-run onboarding
+  (never forced on returning users), organized Settings
+  (Appearance/Language/Voice/Models/Dictionary/History/Updates/
+  Privacy/Advanced), labelled demo mode for screenshots.
+- Floating Mini Voice Studio (desktop, off by default): compact
+  always-on-top window with Idle/Recording/Transcribing/Completed/
+  Error states, live transcript preview, pin and geometry
+  persistence, tray/Settings toggle. Wayland placement/always-on-top
+  remain compositor decisions, documented not bypassed.
+- Interface localization: Persian/English/Arabic UI on desktop,
+  Android and iOS, auto-detected from the platform locale with a
+  persisted override, separate from the spoken/dictation language;
+  RTL for fa/ar; never inferred from country/SIM/IP/timezone.
+  String-parity check scripts for Android and iOS.
+- Android redesign: voice-first Home, local-only History, searchable
+  Models with explicit download confirmation, Settings mirroring
+  desktop, skippable onboarding, localized IME with explicit
+  Stop/Cancel and editor-identity guard, text share target
+  (preview → save to History/copy/discard; still media-free).
+  Also fixes a bug where a finished dictation result was discarded.
+- iOS redesign: Home/History/Models/Settings, skippable onboarding
+  (keyboard step is instructions-only; iOS cannot detect
+  enablement), searchable models, local-only App Group history,
+  localized keyboard with explicit App Group/Full Access errors.
+  Batch dictation and the extension microphone restriction are
+  unchanged and stated in the UI.
+- Update systems (`crates/avatype-update`): validated update
+  metadata (channels, platform/arch/min-OS matching, staged
+  rollout, withdrawn/rollback), opt-in preferences, resumable
+  SHA-256-verified downloads, honest unverified-signature status
+  when no key is configured, per-platform install handoff plans
+  (nothing installs silently), and model-update catalog/consent/
+  cleanup that never deletes a working model before its verified
+  replacement. CLI: `update-check`, `model-status`,
+  `model-cleanup`. Desktop Settings → Updates runs a real manual
+  check against a metadata URL you configure (or
+  `AVATYPE_UPDATE_METADATA_URL`); with none configured it checks
+  nothing and says so. No background/automatic checks are scheduled
+  in this build, and a check never downloads or installs.
+
+### Fixed
+- Codex review follow-ups (pre-merge): external-translation consent
+  can no longer be bypassed by a `localhost.<domain>` endpoint
+  (exact URL host parsing; userinfo credentials rejected);
+  root-restricted (MCP) export/mux refuse a symlink at the output
+  leaf instead of writing through it outside the root; WebM
+  subtitle mux uses the `webvtt` encoder the WebM muxer accepts
+  (was `srt`, which always failed); the desktop Media Studio
+  external-translation option is wired end to end (endpoint/model
+  fields, per-job consent, API key only via a named environment
+  variable — never entered or stored); desktop subtitle export no
+  longer overwrites silently (structured `output_exists` result,
+  explicit overwrite confirmation); iOS rollback offers now plan an
+  App Store handoff instead of an invalid-state error.
+
+### Changed
+- Version 0.4.0 everywhere (Android versionCode 6, iOS build 6);
+  `scripts/check-versions.py` now also covers `avatype-update`.
+- Desktop main window is larger (1020×780) for the Studio shell;
+  existing settings/model installs migrate untouched (new fields
+  default).
+
+### Notes
+- Evidence labels stay honest: desktop/Android/iOS redesigns are
+  compiled/unit-checked as documented in `TESTING_MATRIX.md` and
+  `docs/en/engineering-report-0.4.0.md`; no emulator or physical
+  claim is made for 0.4.0 yet.
+- Deferred: automatic update scheduling, download/install handoff
+  in the shells (needs signing keys + per-platform consent flows),
+  store submission, marketing screenshots/video.
+
+## [0.3.0] - Unreleased
+
+Media, subtitles and MCP release. Not tagged or published yet;
+physical-device testing of 0.2.2 is still pending and no app-store
+submission is included.
+
+### Added
+- Media engine (`crates/avatype-media`): inspect/metadata/audio-track
+  selection/extraction/muxing via the user's system FFmpeg/FFprobe
+  (optional system dependency, minimum 4.4, probed capabilities,
+  typed missing/too-old/codec errors with per-OS install
+  instructions; never bundled, never auto-installed). WAV
+  transcription works without FFmpeg.
+- Subtitle engine: integer-ms cues, movie/education/general/short-form
+  segmentation profiles, SRT/WebVTT/TXT/JSON export and parsing,
+  Persian RTL and mixed fa/en support.
+- Translation provider abstraction, disabled by default (mock +
+  user-configured OpenAI-compatible); cue timing/ids never modified.
+- Job system: real progress, cancellation, retry, persistent
+  metadata and restart recovery.
+- Optional MCP server (`avatype-mcp`, STDIO, off by default, no
+  daemon/listener): 24 tools, 6 resources, 5 prompts on the shared
+  service layer, root-restricted filesystem, confirm gates.
+- Desktop Media Studio and MCP settings section; CLI media commands
+  (`inspect`, `transcribe-media`, `export-subtitles`, `jobs`,
+  `mcp-info`, FFmpeg doctor preflight).
+- Licensing audit (`THIRD_PARTY_LICENSES.md`,
+  `LICENSE_COMPATIBILITY_REPORT.md`): distribution remains
+  GPL-3.0-or-later because TinyASR code and models are GPL-3.0.
+- Dependency-diet pass: core/CLI/mobile stay free of tokio/rmcp/
+  Tauri/media weight; size budget script and baseline.
+
+### Notes
+- Android/iOS remain voice-typing focused: no FFmpeg, Media Studio
+  or MCP dependency on mobile in 0.3.0.
+- Models stay separate on-demand downloads, never in the installer.
+
 ## [0.2.2] - 2026-12-29
 
 Hardening release from the A01–A38 engineering audit
