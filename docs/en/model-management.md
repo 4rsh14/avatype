@@ -61,3 +61,104 @@ MCP tools over the same manager (see
 TinyASR code and models are GPL-3.0-or-later, which is why the whole
 AvaType distribution is GPL-3.0-or-later. Attribution is in NOTICE.
 Model packs must not be relabelled under a different licence.
+
+## Multilingual registry (0.5.0 core)
+
+One model pack is **one registry record serving many languages** —
+`en-fa` is a single model, not an English model plus a Persian
+model, and packs with more than two languages (up to six today)
+work the same way. The core registry (`crates/avatype-core/src/registry.rs`)
+is the single implementation surfaces use:
+
+- `registry_snapshot()` — one record per pack (38), installed state
+  derived from verified files on disk.
+- `language_availability(code)` / `installed_languages()` — language
+  availability **derived** from installed packs. There is no
+  per-language installed flag to drift out of sync.
+- `ensure_language(code)` — reuses any installed pack covering the
+  language before downloading anything (with `en-es-it-pt`
+  installed, ensuring English downloads nothing); otherwise the
+  smallest covering pack is downloaded once and every language it
+  serves becomes available together. Ensuring a second language of
+  an installed pack never re-downloads or duplicates a record.
+- `remove_pack(pack_id)` — deletes the pack's files (shared
+  VAD/TinyLID/tinypar assets are kept while another installed pack
+  needs them) and reports which of its languages remain available
+  via other packs and which do not, so all dependent language
+  states sync from one result. A pack update (new manifest files
+  and/or languages for the same pack id) likewise syncs every
+  dependent language at once; only changed files are downloaded.
+- A persisted index (`.avatype-registry.json`, schema v2, keyed by
+  pack id so duplicates are structurally impossible) is maintained
+  by ensure/remove. It is an index, never the source of truth:
+  availability always comes from verified files + sidecars, a
+  missing/corrupt index is rebuilt from disk, legacy per-language
+  records (schema v1) are migrated by grouping them under their
+  pack, and pre-0.5.0 installs are recognized with no re-download.
+
+Evidence label: **unit** (registry tests with a local counting HTTP
+server prove download counts, delete/update sync, >2-language
+packs, migration and rebuild). Shell adoption of these APIs is a
+later phase; existing CLI/desktop/MCP paths keep working meanwhile.
+
+## Code-switching: what is and is not supported (0.5.0)
+
+Honest limits, verified from the vendored TinyASR source:
+
+- TinyASR recognizes in **exactly one language per session**.
+  `Session::new`/`Transcription::new` take one language code;
+  multi-language requests are rejected. Choosing happens once,
+  before recognition (explicit choice, or tinylid once).
+- A multilingual pack therefore means the pack serves several
+  languages **across sessions**. It does not guarantee that a
+  single mixed fa/en utterance is heard in both languages. Whether
+  a `fa` session emits Latin technical terms (API, Rust, GitHub)
+  depends on that model's vocabulary/writing rules and is
+  **not yet measured** — no mixed-utterance acoustic benchmark
+  exists in this repo, and no such accuracy is claimed.
+- What 0.5.0 core does guarantee is the post-processing half
+  (`codeswitch.rs` + `format.rs`): mixed fa/en (and ar/en) text
+  that recognition produced is preserved as mixed in one sentence.
+  Nothing forces a single language, transliterates or translates;
+  Latin technical terms inside Persian text keep canonical casing
+  (api→API, github→GitHub in mixed context), Persian terms inside
+  English stay Persian, Arabic orthography (ي/ك/ة) is not
+  Persianized, and Persian normalization (ی/ک, ZWNJ affixes,
+  ، ؟ ؛) applies around the Latin terms, not through them.
+- `benchmarks/run_codeswitch_benchmark.py` measures exactly that
+  post-processing on **synthetic** hand-written reference/hypothesis
+  pairs (fa, en, fa-en, ar-en, technical vocabulary) through the
+  real Rust pipeline: CER/WER and language-term preservation. It
+  involves no audio and no acoustic model, and its numbers must
+  never be quoted as recognition accuracy. A real benchmark needs
+  recorded mixed speech with references (varied speed/accent/
+  conditions) — planned, not done.
+
+## Intent-aware formatting (0.5.0 core)
+
+`format.rs` is a local, deterministic pipeline over finished
+transcript text — transcription and rewriting stay separate, there
+is no LLM and no invented content. Intents: casual, formal, email,
+technical report, notes, bullets, numbered list, summary, verbatim,
+prose; detection from explicit markers or a configured
+`FormatProfile` (serde: dictionary, custom vocabulary, Persian
+normalization, capitalization, terminal punctuation, digit style,
+summary length). Verbatim is byte-identical passthrough. Summary is
+**extractive only** — highest-scoring sentences kept verbatim in
+original order, labelled as such; abstractive summarization is not
+claimed. Evidence label: **unit**.
+
+## Long recording (0.5.0 core logic)
+
+`long_recording.rs` provides the shell-independent logic: a
+bounded-memory audio chunker (chunk + overlap), a transcript chunk
+merger (out-of-order buffering with an explicit bound, duplicate
+suppression, fa/en boundary-overlap de-duplication so no words are
+duplicated or lost at chunk seams, gap reporting), a
+pause/resume/interruption session state machine with serde
+snapshot/restore for recovery (a session snapshotted while
+recording restores as *interrupted*, never a surprise hot mic), and
+session-scoped temp chunk files with orphan listing. Removing
+Android's 120 s recorder cap and wiring capture/audio-focus is the
+Android phase; multi-hour stability on a physical device is
+**untested** here. Evidence label: **unit**.

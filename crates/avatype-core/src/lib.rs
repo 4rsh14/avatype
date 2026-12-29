@@ -6,15 +6,19 @@
 //! no telemetry anywhere in this crate.
 
 pub mod audio;
+pub mod codeswitch;
 pub mod dictation;
+pub mod format;
 pub mod manifest;
 pub mod model_manager;
+pub mod registry;
 pub mod storage;
 pub mod text;
 
 #[cfg(feature = "tinyasr")]
 pub mod engine;
 pub mod languages;
+pub mod long_recording;
 
 use serde::{Deserialize, Serialize};
 

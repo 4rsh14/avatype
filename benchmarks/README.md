@@ -84,3 +84,23 @@ manifest-generation recipe, aggregate numbers with full conditions
 hypotheses if the dataset licence allows it. Synthetic TTS samples
 (like `.work/samples`) are a smoke test, not an accuracy claim:
 TTS speech is far easier than real microphone speech.
+
+## Synthetic code-switching post-processing benchmark (0.5.0)
+
+`run_codeswitch_benchmark.py` + `codeswitch_cases.json`: hand-written
+**synthetic** reference/hypothesis text pairs (fa, en, fa-en, ar-en,
+technical vocabulary) run through the real Rust post-processing
+pipeline (`avatype-core` example `codeswitch_postprocess`), reporting
+CER/WER and language-term preservation, raw vs processed.
+
+**No audio, no acoustic model, no TinyASR accuracy claim.** It
+measures only that mixed-language text recognition produced is
+preserved/fixed by post-processing. Mixed-utterance acoustic
+code-switching (speeds, accents, conditions) remains unmeasured
+until recorded mixed speech with references exists; see
+docs/en/model-management.md.
+
+```sh
+python3 benchmarks/run_codeswitch_benchmark.py --self-test
+python3 benchmarks/run_codeswitch_benchmark.py --out-json results.json
+```
