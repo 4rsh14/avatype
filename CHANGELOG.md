@@ -63,6 +63,21 @@ and no update signing key is configured in this build.
   nothing and says so. No background/automatic checks are scheduled
   in this build, and a check never downloads or installs.
 
+### Fixed
+- Codex review follow-ups (pre-merge): external-translation consent
+  can no longer be bypassed by a `localhost.<domain>` endpoint
+  (exact URL host parsing; userinfo credentials rejected);
+  root-restricted (MCP) export/mux refuse a symlink at the output
+  leaf instead of writing through it outside the root; WebM
+  subtitle mux uses the `webvtt` encoder the WebM muxer accepts
+  (was `srt`, which always failed); the desktop Media Studio
+  external-translation option is wired end to end (endpoint/model
+  fields, per-job consent, API key only via a named environment
+  variable — never entered or stored); desktop subtitle export no
+  longer overwrites silently (structured `output_exists` result,
+  explicit overwrite confirmation); iOS rollback offers now plan an
+  App Store handoff instead of an invalid-state error.
+
 ### Changed
 - Version 0.4.0 everywhere (Android versionCode 6, iOS build 6);
   `scripts/check-versions.py` now also covers `avatype-update`.
