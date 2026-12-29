@@ -63,7 +63,38 @@ pub fn media_start_transcription(
     profile: String,
     target_language: Option<String>,
     translation_provider: String,
+    translation_endpoint: Option<String>,
+    translation_model: Option<String>,
+    translation_api_key_env: Option<String>,
+    confirm_external_translation: bool,
 ) -> Result<serde_json::Value, String> {
+    // Provider config is only forwarded for the provider it belongs
+    // to. The API key itself is never collected, logged or stored:
+    // the UI sends only the NAME of an environment variable, and
+    // the media layer reads the key from the process environment
+    // at call time. Consent is per job, from the UI checkbox; the
+    // service layer still refuses external endpoints without it.
+    let external = translation_provider == "openai_compatible";
+    let clean = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let api_key_env =
+        if external {
+            match clean(translation_api_key_env) {
+                Some(name)
+                    if name.bytes().enumerate().all(|(i, b)| {
+                        b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit())
+                    }) =>
+                {
+                    Some(name)
+                }
+                Some(_) => return Err(
+                    "API key environment variable name must look like AVATYPE_TRANSLATION_API_KEY"
+                        .into(),
+                ),
+                None => None,
+            }
+        } else {
+            None
+        };
     let request = PipelineRequest {
         path,
         audio_track,
@@ -77,9 +108,10 @@ pub fn media_start_transcription(
         create_subtitles: true,
         target_language: target_language.filter(|s| !s.is_empty()),
         translation_provider,
-        // Desktop UI never collects API keys; external providers are
-        // configured outside this screen (env/config), mock is local.
-        confirm_external_translation: false,
+        translation_endpoint: external.then(|| clean(translation_endpoint)).flatten(),
+        translation_model: external.then(|| clean(translation_model)).flatten(),
+        translation_api_key_env: api_key_env,
+        confirm_external_translation: external && confirm_external_translation,
         ..Default::default()
     };
     let job = service()?
@@ -140,6 +172,7 @@ pub fn media_export_subtitles(
     format: String,
     output_path: String,
     bilingual: bool,
+    overwrite: bool,
 ) -> Result<serde_json::Value, String> {
     let format = SubtitleFormat::parse(&format).map_err(|e| e.to_string())?;
     let has_translated = cues.iter().any(|c| c.translated.is_some());
@@ -148,17 +181,29 @@ pub fn media_export_subtitles(
         translated_language: has_translated.then(|| "und".to_string()),
         cues,
     };
-    let out = service()?
-        .export_document(
-            &document,
-            "general",
-            format,
-            Some(&output_path),
-            bilingual,
-            true,
-        )
-        .map_err(|e| e.to_string())?;
-    Ok(serde_json::json!({"output_path": out.to_string_lossy()}))
+    // No silent overwrite: the UI calls with overwrite=false first;
+    // an existing file comes back as a structured `output_exists`
+    // result so the UI can ask, and only a confirmed retry passes
+    // overwrite=true.
+    match service()?.export_document(
+        &document,
+        "general",
+        format,
+        Some(&output_path),
+        bilingual,
+        overwrite,
+    ) {
+        Ok(out) => Ok(serde_json::json!({
+            "status": "written",
+            "output_path": out.to_string_lossy(),
+        })),
+        Err(e) if e.kind() == "output_exists" => Ok(serde_json::json!({
+            "status": "output_exists",
+            "output_path": output_path,
+            "message": e.to_string(),
+        })),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 #[tauri::command]
@@ -167,8 +212,11 @@ pub fn media_mux_subtitles(
     subtitle_path: String,
     output_path: String,
     language: String,
+    overwrite: bool,
 ) -> Result<serde_json::Value, String> {
     let service = service()?;
+    // overwrite comes from the UI's explicit mux confirmation; it
+    // is never assumed here.
     let job = service
         .submit_mux(
             &input_path,
@@ -179,7 +227,7 @@ pub fn media_mux_subtitles(
             } else {
                 &language
             },
-            true,
+            overwrite,
         )
         .map_err(|e| e.to_string())?;
     let done = avatype_media::service::wait_for_job(

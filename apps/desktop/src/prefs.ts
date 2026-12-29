@@ -21,6 +21,12 @@ export interface Prefs {
   /** Update metadata URL the user typed in Settings ("" = none;
    *  check_for_updates then makes no network request). */
   updateMetadataUrl: string;
+  /** External translation provider config (Media Studio). Only the
+   *  endpoint, model and the NAME of the environment variable that
+   *  holds the API key are persisted — never the key itself. */
+  translationEndpoint: string;
+  translationModel: string;
+  translationApiKeyEnv: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -31,6 +37,9 @@ export const DEFAULT_PREFS: Prefs = {
   miniPinned: true,
   updateCheck: "manual",
   updateMetadataUrl: "",
+  translationEndpoint: "",
+  translationModel: "",
+  translationApiKeyEnv: "",
 };
 
 const KEY = "avatype.prefs.v1";

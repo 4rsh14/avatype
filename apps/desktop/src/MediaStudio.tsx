@@ -6,6 +6,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { DEMO_MEDIA } from "./demo";
 import { strings, type Strings, type UiLang } from "./i18n";
 import { packTitle } from "./packs";
+import { loadPrefs, savePrefs } from "./prefs";
 import type { PackInfo } from "./types";
 
 interface MediaStreamInfo {
@@ -175,6 +176,19 @@ export function MediaStudio({
   const [targetSel, setTargetSel] = useState("");
   const [targetCode, setTargetCode] = useState("");
   const [provider, setProvider] = useState("none");
+  // External translation config: endpoint/model/env-var NAME are
+  // persisted in prefs (never the API key); consent is per job and
+  // starts unchecked every time.
+  const [translationEndpoint, setTranslationEndpoint] = useState(
+    () => loadPrefs().prefs.translationEndpoint,
+  );
+  const [translationModel, setTranslationModel] = useState(
+    () => loadPrefs().prefs.translationModel,
+  );
+  const [translationApiKeyEnv, setTranslationApiKeyEnv] = useState(
+    () => loadPrefs().prefs.translationApiKeyEnv,
+  );
+  const [translationConsent, setTranslationConsent] = useState(false);
   const [job, setJob] = useState<MediaJobStatus | null>(null);
   const [starting, setStarting] = useState(false);
   const [pollingStopped, setPollingStopped] = useState(false);
@@ -186,6 +200,9 @@ export function MediaStudio({
   const [exportPath, setExportPath] = useState(demo ? "/home/user/Videos/interview.srt" : "");
   const [bilingual, setBilingual] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // Path the backend reported as already existing; overwrite is
+  // only sent after the user confirms for exactly this path.
+  const [exportOverwritePath, setExportOverwritePath] = useState<string | null>(null);
   const [muxSubtitlePath, setMuxSubtitlePath] = useState("");
   const [muxOutputPath, setMuxOutputPath] = useState("");
   const [muxLanguage, setMuxLanguage] = useState("fa");
@@ -303,6 +320,24 @@ export function MediaStudio({
       setMediaError(m.needTarget);
       return;
     }
+    if (provider === "openai_compatible") {
+      if (!translationEndpoint.trim() || !translationModel.trim()) {
+        setMediaError(m.needTranslationConfig);
+        return;
+      }
+      if (!translationConsent) {
+        setMediaError(m.needTranslationConsent);
+        return;
+      }
+      // Persist the non-secret config for next time.
+      const prefs = loadPrefs().prefs;
+      savePrefs({
+        ...prefs,
+        translationEndpoint: translationEndpoint.trim(),
+        translationModel: translationModel.trim(),
+        translationApiKeyEnv: translationApiKeyEnv.trim(),
+      });
+    }
     setMediaError(null);
     setActionMsg(null);
     setStarting(true);
@@ -321,7 +356,19 @@ export function MediaStudio({
         profile,
         targetLanguage,
         translationProvider: provider,
+        translationEndpoint:
+          provider === "openai_compatible" ? translationEndpoint.trim() : null,
+        translationModel:
+          provider === "openai_compatible" ? translationModel.trim() : null,
+        translationApiKeyEnv:
+          provider === "openai_compatible"
+            ? translationApiKeyEnv.trim() || null
+            : null,
+        confirmExternalTranslation:
+          provider === "openai_compatible" && translationConsent,
       });
+      // Consent is per job: the next job needs a fresh tick.
+      setTranslationConsent(false);
       setJob({
         id: job_id,
         kind: "transcription",
@@ -351,12 +398,13 @@ export function MediaStudio({
 
   const changeExportFormat = (format: string) => {
     setExportFormat(format);
+    setExportOverwritePath(null);
     setExportPath((prev) =>
       /\.(srt|vtt|txt|json)$/i.test(prev) ? deriveOutputPath(prev, `.${format}`) : prev,
     );
   };
 
-  const exportSubtitles = async () => {
+  const exportSubtitles = async (overwrite: boolean) => {
     if (demo) { setActionMsg(m.demoNote); return; }
     if (!exportPath.trim()) {
       setMediaError(m.needPath);
@@ -365,12 +413,23 @@ export function MediaStudio({
     setMediaError(null);
     setExporting(true);
     try {
-      const res = await invoke<{ output_path: string }>("media_export_subtitles", {
-        cues,
-        format: exportFormat,
-        outputPath: exportPath.trim(),
-        bilingual,
-      });
+      const res = await invoke<{ status: string; output_path: string }>(
+        "media_export_subtitles",
+        {
+          cues,
+          format: exportFormat,
+          outputPath: exportPath.trim(),
+          bilingual,
+          // First attempt never overwrites; true only from the
+          // explicit confirmation below.
+          overwrite,
+        },
+      );
+      if (res.status === "output_exists") {
+        setExportOverwritePath(res.output_path);
+        return;
+      }
+      setExportOverwritePath(null);
       setActionMsg(`${m.exportedTo} ${res.output_path}`);
       if (!muxSubtitlePath) setMuxSubtitlePath(res.output_path);
     } catch (e) {
@@ -398,6 +457,8 @@ export function MediaStudio({
         subtitlePath: muxSubtitlePath.trim(),
         outputPath: muxOutputPath.trim(),
         language: muxLanguage.trim() || "fa",
+        // Reached only via the mux confirmation step above.
+        overwrite: true,
       });
       setActionMsg(`${m.muxedTo} ${res.output_path}`);
       setMuxConfirm(false);
@@ -585,13 +646,63 @@ export function MediaStudio({
         )}
         <label className="field">
           {m.translationProvider}
-          <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+          <select
+            value={provider}
+            onChange={(e) => {
+              setProvider(e.target.value);
+              setTranslationConsent(false);
+            }}
+          >
             <option value="none">{m.providerNone}</option>
             <option value="mock">{m.providerMock}</option>
             <option value="openai_compatible">{m.providerExternal}</option>
           </select>
         </label>
       </div>
+      {provider === "openai_compatible" && (
+        <>
+          <div className="grid2">
+            <label className="field">
+              {m.translationEndpoint}
+              <input
+                value={translationEndpoint}
+                onChange={(e) => {
+                  setTranslationEndpoint(e.target.value);
+                  setTranslationConsent(false);
+                }}
+                placeholder={m.translationEndpointPlaceholder}
+                dir="ltr"
+              />
+            </label>
+            <label className="field">
+              {m.translationModel}
+              <input
+                value={translationModel}
+                onChange={(e) => setTranslationModel(e.target.value)}
+                placeholder={m.translationModelPlaceholder}
+                dir="ltr"
+              />
+            </label>
+            <label className="field">
+              {m.translationApiKeyEnv}
+              <input
+                value={translationApiKeyEnv}
+                onChange={(e) => setTranslationApiKeyEnv(e.target.value)}
+                placeholder={m.translationApiKeyEnvPlaceholder}
+                dir="ltr"
+              />
+            </label>
+          </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={translationConsent}
+              onChange={(e) => setTranslationConsent(e.target.checked)}
+            />
+            {m.translationConsent}
+          </label>
+        </>
+      )}
       <p className="hint">{m.packHint}</p>
       <p className="hint">{m.translationNote}</p>
 
@@ -768,7 +879,10 @@ export function MediaStudio({
               {m.exportPath}
               <input
                 value={exportPath}
-                onChange={(e) => setExportPath(e.target.value)}
+                onChange={(e) => {
+                  setExportPath(e.target.value);
+                  setExportOverwritePath(null);
+                }}
                 dir="ltr"
               />
             </label>
@@ -781,11 +895,35 @@ export function MediaStudio({
             />
             {m.bilingual}
           </label>
-          <div className="row">
-            <button onClick={exportSubtitles} disabled={exporting || !exportPath.trim()}>
-              {exporting ? m.exporting : m.exportButton}
-            </button>
-          </div>
+          {exportOverwritePath ? (
+            <>
+              <p className="hint" dir="auto">
+                {m.exportOverwriteConfirm}{" "}
+                <span dir="ltr">{exportOverwritePath}</span>
+              </p>
+              <div className="row">
+                <button onClick={() => exportSubtitles(true)} disabled={exporting}>
+                  {exporting ? m.exporting : m.exportOverwriteYes}
+                </button>
+                <button
+                  className="ghost"
+                  onClick={() => setExportOverwritePath(null)}
+                  disabled={exporting}
+                >
+                  {m.exportOverwriteCancel}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="row">
+              <button
+                onClick={() => exportSubtitles(false)}
+                disabled={exporting || !exportPath.trim()}
+              >
+                {exporting ? m.exporting : m.exportButton}
+              </button>
+            </div>
+          )}
 
           <h3>{m.muxTitle}</h3>
           <p className="hint">{m.muxIntro}</p>
