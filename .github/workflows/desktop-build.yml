@@ -31,9 +31,6 @@ jobs:
             label: macos-x86_64
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
-    concurrency:
-      group: avatype-${{ matrix.os }}-${{ github.ref }}
-      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
