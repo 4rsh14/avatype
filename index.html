@@ -7,16 +7,17 @@
 <title>AvaType — offline voice typing in 73 languages</title>
 <meta name="description" content="AvaType (آواتایپ) is a free, open-source, offline-first voice typing app powered by TinyASR: 73 languages in 38 downloadable model packs, desktop streaming dictation, Android/iOS voice keyboards. No account, no cloud, no tracking.">
 <link rel="canonical" href="https://4rsh14.github.io/avatype/">
-<meta name="theme-color" content="#0e1217">
+<meta name="theme-color" content="#101117">
+<link rel="icon" href="assets/logo.png">
 <meta property="og:title" content="AvaType — offline voice typing in 73 languages">
 <meta property="og:description" content="Free, open-source, offline-first voice typing powered by TinyASR. 73 languages, 38 model packs, no account, no cloud, no tracking.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://4rsh14.github.io/avatype/">
 <style>
   :root{
-    --bg:#0e1217; --panel:#151a21; --panel2:#0f141a; --border:#303947;
-    --text:#ecf1f7; --dim:#a0b0c0; --cyan:#42ddf4; --green:#5be59b;
-    --red:#ff8768; --amber:#ffc353; --purple:#d795ff;
+    --bg:#101117; --panel:#191a24; --panel2:#0b0c12; --border:#2e3042;
+    --text:#f2f1f8; --dim:#b3b0c4; --cyan:#a78bfa; --green:#5eead4;
+    --red:#fda4af; --amber:#fcd34d; --purple:#c4b0fc;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -25,7 +26,7 @@
   a:hover{text-decoration:underline}
   code{font-family:ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:.9em}
   .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-  header.top{position:sticky;top:0;z-index:10;background:rgba(14,18,23,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
+  header.top{position:sticky;top:0;z-index:10;background:rgba(16,17,23,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
   header.top .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
   .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;color:var(--text)}
   .logo:hover{text-decoration:none}
@@ -39,7 +40,14 @@
   .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
   .btn{display:inline-block;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:10px 20px;font-weight:600}
   .btn:hover{text-decoration:none;border-color:var(--cyan)}
-  .btn.primary{background:#203951;border-color:var(--cyan)}
+  .btn.primary{background:#2a2145;border-color:var(--cyan)}
+  .hero img.logo-img{width:128px;height:128px;border-radius:28px}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .shots figure{margin:0;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px}
+  .shots img{width:100%;height:auto;border-radius:8px;display:block}
+  .shots figcaption{color:var(--dim);font-size:14px;padding:8px 4px 2px}
+  video.promo{width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:#000}
+  [dir=rtl]{font-family:Tahoma,"DejaVu Sans",system-ui,sans-serif}
   section{padding:26px 0}
   h2{font-size:26px;margin:0 0 6px}
   .sub{color:var(--dim);margin:0 0 18px;max-width:760px}
@@ -68,6 +76,7 @@
   <a class="logo" href="https://4rsh14.github.io/">4rsh14</a>
   <nav>
     <a href="#download">Download</a>
+    <a href="#screenshots">Screenshots</a>
     <a href="#features">Features</a>
     <a href="#limitations">Limitations</a>
     <a href="https://github.com/4rsh14/avatype">GitHub</a>
@@ -76,7 +85,9 @@
 
 <div class="wrap">
   <div class="hero">
+    <img class="logo-img" src="assets/logo.png" alt="AvaType voiceprint logo" width="128" height="128">
     <h1>Ava<span class="accent">Type</span> · آواتایپ</h1>
+    <p class="lede" style="font-size:22px;color:var(--text)">Speak. It types — fully offline.</p>
     <p class="lede">Free, open-source, offline-first voice typing powered by TinyASR.
     73 languages in 38 downloadable model packs — Persian and English first-class.
     No account, no cloud, no tracking. Your voice never leaves your device.</p>
@@ -85,7 +96,29 @@
       <a class="btn" href="https://github.com/4rsh14/avatype">Source code</a>
     </div>
     <p class="sub" style="margin:0 auto">GPL-3.0-or-later · Rust core + Tauri 2 desktop · Android &amp; iOS voice keyboards</p>
+    <p class="sub" dir="rtl" lang="fa" style="margin:14px auto 0">آواتایپ تایپ صوتی کاملاً آفلاین است: حرف بزنید، روی همان دستگاه به متن تبدیل می‌شود و هیچ‌جا ارسال نمی‌شود — بدون حساب، بدون ابر، بدون تله‌متری. آخرین نسخهٔ منتشرشده 0.2.2 است؛ نسخهٔ 0.4.0 با طراحی تازه در راه است و هنوز منتشر نشده.</p>
   </div>
+
+  <section id="screenshots">
+    <h2>See the 0.4.0 redesign</h2>
+    <p class="sub">A 22-second silent promo (Persian + English captions) and screenshots of the
+    real 0.4.0 desktop UI in its built-in demo mode — sample data with a visible
+    “Demo data” badge, rendered on the build host, not photos of a phone.
+    0.4.0 is <strong>not released yet</strong> and has not been physically tested on the
+    maintainer's devices; downloads below are the published v0.2.2.</p>
+    <video class="promo" controls preload="none" poster="assets/video/poster.png" width="1920" height="1080">
+      <source src="assets/video/avatype-0.4.0-promo.mp4" type="video/mp4">
+      Your browser cannot play this video — <a href="assets/video/avatype-0.4.0-promo.mp4">download the MP4</a>.
+    </video>
+    <div class="shots" style="margin-top:14px">
+      <figure><img src="assets/screenshots/01-voice-studio-fa-recording.png" alt="Voice Studio in Persian while recording" loading="lazy"><figcaption>Voice Studio — Persian, recording (RTL, dark) · <span dir="rtl" lang="fa">استودیوی صدا</span></figcaption></figure>
+      <figure><img src="assets/screenshots/02-voice-studio-en-completed.png" alt="Voice Studio in English after dictation" loading="lazy"><figcaption>Voice Studio — English, done (LTR, dark)</figcaption></figure>
+      <figure><img src="assets/screenshots/03-media-studio-fa.png" alt="Media Studio in Persian" loading="lazy"><figcaption>Media Studio — file → transcript &amp; subtitles · <span dir="rtl" lang="fa">استودیوی رسانه</span></figcaption></figure>
+      <figure><img src="assets/screenshots/04-models-en.png" alt="Speech model packs" loading="lazy"><figcaption>Speech models — 73 languages, 38 packs</figcaption></figure>
+      <figure><img src="assets/screenshots/05-onboarding-fa.png" alt="Onboarding in Persian" loading="lazy"><figcaption>Onboarding (Persian) · <span dir="rtl" lang="fa">راه‌اندازی</span></figcaption></figure>
+      <figure><img src="assets/screenshots/08-mini-studio-fa-recording.png" alt="Floating Mini Studio in Persian while recording" loading="lazy"><figcaption>Floating Mini Studio · <span dir="rtl" lang="fa">مینی‌استودیو</span></figcaption></figure>
+    </div>
+  </section>
 
   <section id="download">
     <h2>Download v0.2.2</h2>
@@ -182,7 +215,7 @@
       voice-dictation keyboards, not full QWERTY keyboards. On Linux/Wayland, text
       insertion uses wl-copy/wtype/ydotool when present, otherwise clipboard + Ctrl+V notice.</p>
       <p><strong>Evidence:</strong> CI builds and unit/integration tests pass on all platforms;
-      physical-device testing is still limited. The app icon is a placeholder.</p>
+      physical-device testing is still limited, and the 0.4.0 redesign shown above is unreleased and not yet physically tested on the maintainer's devices. The voiceprint logo above is the 0.4.0 brand mark.</p>
     </div>
   </section>
 </div>
