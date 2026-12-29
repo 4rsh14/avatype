@@ -2,6 +2,8 @@
 //! `avatype doctor`. Also the Wayland remote-control surface later:
 //! shells bind a compositor shortcut to the running app's toggle command.
 
+mod media_cli;
+
 use std::sync::atomic::AtomicBool;
 
 use avatype_core::model_manager::{ModelManager, ProgressAggregator};
@@ -15,8 +17,17 @@ fn main() {
         "languages" => languages(),
         "transcribe" => transcribe(&args),
         "doctor" => doctor(),
+        "inspect" => media_cli::inspect(&args).map_err(|e| Error::Msg(e.to_string())),
+        "transcribe-media" => {
+            media_cli::transcribe_media(&args).map_err(|e| Error::Msg(e.to_string()))
+        }
+        "export-subtitles" => {
+            media_cli::export_subtitles(&args).map_err(|e| Error::Msg(e.to_string()))
+        }
+        "jobs" => media_cli::jobs(&args).map_err(|e| Error::Msg(e.to_string())),
+        "mcp-info" => media_cli::mcp_info().map_err(|e| Error::Msg(e.to_string())),
         _ => {
-            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype doctor");
+            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype inspect <media-file>\n  avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form]\n  avatype export-subtitles <subtitle-id> [--format srt|vtt|txt|json] [--out path] [--bilingual]\n  avatype jobs [list|status|cancel|retry] [job-id]\n  avatype mcp-info\n  avatype doctor");
             Ok(())
         }
     };
@@ -168,5 +179,6 @@ fn doctor() -> avatype_core::Result<()> {
         );
     }
     println!("installed: {}", mm.is_installed(&pack));
+    media_cli::doctor_ffmpeg();
     Ok(())
 }

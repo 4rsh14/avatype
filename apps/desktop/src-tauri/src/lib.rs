@@ -9,6 +9,8 @@
 //! all dictate with the same pack the user picked — never an implicit
 //! default.
 
+mod media_studio;
+
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -2196,7 +2198,16 @@ pub fn run() {
             stop_dictation,
             cancel_dictation,
             insertion_diagnostics,
-            get_overlay_state
+            get_overlay_state,
+            media_studio::media_inspect,
+            media_studio::media_ffmpeg_status,
+            media_studio::media_start_transcription,
+            media_studio::media_job_status,
+            media_studio::media_cancel_job,
+            media_studio::media_job_result,
+            media_studio::media_export_subtitles,
+            media_studio::media_mux_subtitles,
+            media_studio::mcp_status
         ])
         .setup(move |app| {
             // Recording overlay starts hidden (tauri.conf.json) and

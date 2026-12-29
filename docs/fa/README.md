@@ -202,3 +202,14 @@ physical).
 ---
 
 > این ترجمه، ترجمه‌ای اولیه/ماشینی است و بهبود آن خوش‌آمد است.
+- [پردازش مدیا](media-processing.md)
+- [موتور زیرنویس](subtitle-engine.md)
+- [یکپارچه‌سازی MCP](mcp-integration.md)
+- [مرجع ابزارهای MCP](mcp-tool-reference.md)
+- [مدیریت مدل](model-management.md)
+- [مجوزها](licensing.md)
+- [تست](testing.md)
+- [پشتیبانی سکوها](platform-support.md)
+- [ممیزی فاز صفر](phase-zero-audit.md)
+- [بررسی WASM](wasm-investigation.md)
+- [رژیم وابستگی و بودجهٔ حجم](dependency-diet.md)

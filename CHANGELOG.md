@@ -5,6 +5,43 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.3.0] - Unreleased
+
+Media, subtitles and MCP release. Not tagged or published yet;
+physical-device testing of 0.2.2 is still pending and no app-store
+submission is included.
+
+### Added
+- Media engine (`crates/avatype-media`): inspect/metadata/audio-track
+  selection/extraction/muxing via the user's system FFmpeg/FFprobe
+  (optional system dependency, minimum 4.4, probed capabilities,
+  typed missing/too-old/codec errors with per-OS install
+  instructions; never bundled, never auto-installed). WAV
+  transcription works without FFmpeg.
+- Subtitle engine: integer-ms cues, movie/education/general/short-form
+  segmentation profiles, SRT/WebVTT/TXT/JSON export and parsing,
+  Persian RTL and mixed fa/en support.
+- Translation provider abstraction, disabled by default (mock +
+  user-configured OpenAI-compatible); cue timing/ids never modified.
+- Job system: real progress, cancellation, retry, persistent
+  metadata and restart recovery.
+- Optional MCP server (`avatype-mcp`, STDIO, off by default, no
+  daemon/listener): 24 tools, 6 resources, 5 prompts on the shared
+  service layer, root-restricted filesystem, confirm gates.
+- Desktop Media Studio and MCP settings section; CLI media commands
+  (`inspect`, `transcribe-media`, `export-subtitles`, `jobs`,
+  `mcp-info`, FFmpeg doctor preflight).
+- Licensing audit (`THIRD_PARTY_LICENSES.md`,
+  `LICENSE_COMPATIBILITY_REPORT.md`): distribution remains
+  GPL-3.0-or-later because TinyASR code and models are GPL-3.0.
+- Dependency-diet pass: core/CLI/mobile stay free of tokio/rmcp/
+  Tauri/media weight; size budget script and baseline.
+
+### Notes
+- Android/iOS remain voice-typing focused: no FFmpeg, Media Studio
+  or MCP dependency on mobile in 0.3.0.
+- Models stay separate on-demand downloads, never in the installer.
+
 ## [0.2.2] - 2026-12-29
 
 Hardening release from the A01–A38 engineering audit

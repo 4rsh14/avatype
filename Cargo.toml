@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/avatype-core", "crates/avatype-cli", "crates/tinyasr", "crates/avatype-ffi"]
+members = ["crates/avatype-core", "crates/avatype-cli", "crates/tinyasr", "crates/avatype-ffi", "crates/avatype-media", "crates/avatype-mcp"]
 exclude = ["apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.2.2"
+version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/4rsh14/avatype"
@@ -13,3 +13,7 @@ repository = "https://github.com/4rsh14/avatype"
 opt-level = 3
 lto = "thin"
 codegen-units = 1
+# Size diet: strip symbols from shipped binaries. Panic stays unwind
+# (FFI/job panic guards rely on catch_unwind); ASR speed is governed
+# by opt-level/LTO, measured in PERFORMANCE_BASELINE.md.
+strip = "symbols"
