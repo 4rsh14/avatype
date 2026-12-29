@@ -56,7 +56,7 @@ class KeyboardView(
 
     private enum class Panel { KEYS, CLIPBOARD, EMOJI }
 
-    private var layout: KeyboardLayoutId = initialLayout
+    private var layoutId: KeyboardLayoutId = initialLayout
     private var lastLetterLayout: KeyboardLayoutId =
         if (initialLayout == KeyboardLayoutId.SYMBOLS) {
             KeyboardLayoutId.ENGLISH
@@ -71,7 +71,9 @@ class KeyboardView(
     private val bodyContainer: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
 
-    val currentLayout: KeyboardLayoutId get() = layout
+    val currentLayout: KeyboardLayoutId get() = layoutId
+
+    private fun dp(value: Int): Int = context.dp(value)
 
     init {
         orientation = VERTICAL
@@ -104,7 +106,7 @@ class KeyboardView(
         if (newLayout != KeyboardLayoutId.SYMBOLS) {
             lastLetterLayout = newLayout
         }
-        layout = newLayout
+        layoutId = newLayout
         shift.reset()
         panel = Panel.KEYS
         renderBody()
@@ -254,7 +256,7 @@ class KeyboardView(
     private fun keyRowHeight(): Int = (dp(54) * heightScale).toInt()
 
     private fun renderKeys() {
-        val rtl = KeyboardLayouts.isRtl(layout)
+        val rtl = KeyboardLayouts.isRtl(layoutId)
         val container = LinearLayout(context).apply {
             orientation = VERTICAL
             layoutDirection = if (rtl) {
@@ -264,7 +266,7 @@ class KeyboardView(
             }
             setPadding(dp(3), dp(2), dp(3), dp(6))
         }
-        for (row in KeyboardLayouts.rows(layout)) {
+        for (row in KeyboardLayouts.rows(layoutId)) {
             val rowView = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 layoutParams = LayoutParams(
@@ -283,7 +285,13 @@ class KeyboardView(
         val special = key.type != KeyType.TEXT && key.type != KeyType.ZWNJ
         val button = Button(context).apply {
             text = when (key.type) {
-                KeyType.SPACE -> if (layout == KeyboardLayoutId.PERSIAN) {
+                KeyType.SPACE -> if (
+                    (if (layoutId == KeyboardLayoutId.SYMBOLS) {
+                        lastLetterLayout
+                    } else {
+                        layoutId
+                    }) == KeyboardLayoutId.PERSIAN
+                ) {
                     "فارسی"
                 } else {
                     "English"
@@ -349,7 +357,21 @@ class KeyboardView(
         when (key.type) {
             KeyType.BACKSPACE -> attachBackspaceRepeat(button)
             KeyType.SPACE -> attachSpaceGestures(button)
-            else -> button.setOnClickListener { onKey(key) }
+            else -> {
+                button.setOnClickListener { onKey(key) }
+                // Long-press a text key for its shifted form:
+                // Persian digits on the symbols layer, آ/ژ/ؤ on
+                // Persian letters, capitals on English.
+                val shifted = key.shiftedOutput
+                if (key.type == KeyType.TEXT && shifted != null &&
+                    shifted != key.output
+                ) {
+                    button.setOnLongClickListener {
+                        actions.onText(shifted)
+                        true
+                    }
+                }
+            }
         }
         return button
     }

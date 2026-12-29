@@ -13,6 +13,31 @@ standalone `avatype-agent`, redesigned download page and full
 0.5.0 documentation. Not tagged or published yet; entries are
 completed as each phase lands.
 
+### Added
+- Android full keyboard (voice stays primary): English QWERTY +
+  standard Persian layouts with ZWNJ key and shifted forms,
+  fa/en switch key + long-press space, shift/caps, symbols
+  layer with fa punctuation (؟ ، ؛ « » ٪) and Persian digits,
+  backspace long-press repeat, spacebar-drag cursor, suggestion
+  strip over bundled fa/en wordlists (~9.4 KB assets) with
+  personal dictionary, local clipboard history (capped,
+  clearable, never from password fields or sensitive clips),
+  categorized emoji picker with recents, keyboard height
+  setting, dark-by-default design tokens. Password fields
+  disable voice/suggestions/clipboard; no-suggestions fields
+  get no strip. Docs: `docs/en/android-keyboard.md` +
+  `docs/fa/android-keyboard.md`. Compiled + unit-tested;
+  physical-device verification still pending.
+- Android long recording: the fixed 120 s cap is removed.
+  User max duration (2/5/10/30 min or unlimited, default
+  unlimited) plus a 512 MB storage guard; 30 s segments with
+  2 s overlap and bounded memory; live streaming primary with
+  chunk-wise segment batch fallback merged without duplicated
+  or missing boundary words; pause/resume; elapsed status;
+  audio-focus-loss and mic-error interruption recovery keeping
+  the transcript so far; segment temp files cleaned up. No new
+  permissions, no foreground service.
+
 ## [0.4.0] - Unreleased
 
 Visual identity, redesign and update-systems release. Not tagged or

@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
     private var ensuringModel = false
 
     private var longDictation: LongDictation? = null
+    private var segmentProgress: Pair<Int, Int>? = null
     private var focusGuard: AudioFocusGuard? = null
     private val uiHandler = Handler(Looper.getMainLooper())
     private var elapsedTicker: Runnable? = null
@@ -491,11 +492,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun homeStatusText(): String = when {
-        recorder.isRecording -> getString(
-            if (recorder.isPaused) R.string.status_paused_elapsed
-            else R.string.status_listening_elapsed,
-            RecordingGuard.formatDuration(recorder.elapsedSeconds),
-        )
+        recorder.isRecording -> {
+            val base = getString(
+                if (recorder.isPaused) R.string.status_paused_elapsed
+                else R.string.status_listening_elapsed,
+                RecordingGuard.formatDuration(recorder.elapsedSeconds),
+            )
+            val progress = segmentProgress
+            if (progress != null && progress.second > 0) {
+                base + " · " + getString(
+                    R.string.ime_segment_progress,
+                    progress.first, progress.second,
+                )
+            } else {
+                base
+            }
+        }
         finishingRecording -> getString(R.string.status_transcribing)
         lang == null -> getString(R.string.status_choose_language)
         downloadingPack != null -> getString(R.string.status_downloading_model)
@@ -1504,14 +1516,14 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val generation = ++dictationGeneration
+        segmentProgress = null
         val session = LongDictation(this, chosen) { done, total ->
             runOnUiThread {
                 if (generation == dictationGeneration &&
                     recorder.isRecording
                 ) {
-                    setStatus(getString(
-                        R.string.ime_segment_progress, done, total,
-                    ))
+                    segmentProgress = done to total
+                    setStatus(homeStatusText())
                 }
             }
         }

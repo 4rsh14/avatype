@@ -72,6 +72,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     )
 
     private var longDictation: LongDictation? = null
+    private var segmentProgress: Pair<Int, Int>? = null
     private var focusGuard: AudioFocusGuard? = null
     private var clipboardManager: ClipboardManager? = null
     private val clipboardListener =
@@ -614,14 +615,14 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         }
         val generation = ++dictationGeneration
         dictationEditor = editorKey()
+        segmentProgress = null
         val session = LongDictation(this, chosen) { done, total ->
             micButton.post {
                 if (generation == dictationGeneration &&
                     recorder.isRecording
                 ) {
-                    status.text = ui.getString(
-                        R.string.ime_segment_progress, done, total,
-                    )
+                    segmentProgress = done to total
+                    updateListeningStatus()
                 }
             }
         }
@@ -754,7 +755,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     }
 
     private fun updateListeningStatus() {
-        status.text = ui.getString(
+        val base = ui.getString(
             if (recorder.isPaused) {
                 R.string.ime_paused_elapsed
             } else {
@@ -762,6 +763,15 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             },
             RecordingGuard.formatDuration(recorder.elapsedSeconds),
         )
+        val progress = segmentProgress
+        status.text = if (progress != null && progress.second > 0) {
+            base + " · " + ui.getString(
+                R.string.ime_segment_progress,
+                progress.first, progress.second,
+            )
+        } else {
+            base
+        }
     }
 
     private fun startElapsedTicker(generation: Int) {

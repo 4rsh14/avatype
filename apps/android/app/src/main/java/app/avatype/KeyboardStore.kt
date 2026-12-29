@@ -229,18 +229,32 @@ object Wordlists {
             }
         }.getOrDefault(emptyList())
 
+    // Cached engines; rebuilt only when the personal set changes.
+    @Volatile
+    private var cachedEn: Pair<Set<String>, SuggestionEngine>? = null
+
+    @Volatile
+    private var cachedFa: Pair<Set<String>, SuggestionEngine>? = null
+
     fun engineFor(context: Context, persianScript: Boolean): SuggestionEngine {
         val personal = KeyboardStore.personalWords(context)
             .filter { WordContext.isPersianScript(it) == persianScript }
             .toSet()
-        return if (persianScript) {
-            val words = persianWords
+        val cached = if (persianScript) cachedFa else cachedEn
+        if (cached != null && cached.first == personal) return cached.second
+        val words = if (persianScript) {
+            persianWords
                 ?: load(context, "wordlist_fa.txt").also { persianWords = it }
-            SuggestionEngine(words, personal)
         } else {
-            val words = englishWords
+            englishWords
                 ?: load(context, "wordlist_en.txt").also { englishWords = it }
-            SuggestionEngine(words, personal)
         }
+        val engine = SuggestionEngine(words, personal)
+        if (persianScript) {
+            cachedFa = personal to engine
+        } else {
+            cachedEn = personal to engine
+        }
+        return engine
     }
 }

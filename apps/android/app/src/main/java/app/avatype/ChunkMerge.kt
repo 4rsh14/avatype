@@ -119,7 +119,7 @@ object TranscriptMerge {
         val rest = nextWords.drop(overlap)
         if (rest.isEmpty()) return prev
         val joined = rest.joinToString(" ")
-        val noSpaceBefore = joined.firstOrNull() in TRAILING_PUNCT
+        val noSpaceBefore = joined.first() in TRAILING_PUNCT
         return if (noSpaceBefore) prev + joined else "$prev $joined"
     }
 
