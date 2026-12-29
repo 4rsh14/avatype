@@ -1,0 +1,18 @@
+[package]
+name = "avatype-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AvaType MCP server (STDIO, optional, off by default)"
+
+[[bin]]
+name = "avatype-mcp"
+path = "src/main.rs"
+
+[dependencies]
+avatype-media = { path = "../avatype-media" }
+avatype-core = { path = "../avatype-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
+rmcp = { version = "3", features = ["server", "transport-io"] }
