@@ -68,7 +68,7 @@ jobs:
       - name: Verify 16 KB page-size alignment
         shell: bash
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
           ZA=$("$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" 2>&1) || { echo "::error::zipalign: $(echo "$ZA" | grep -v '(OK' | tail -5 | tr '\n' ' ')"; exit 1; }
           echo "$ZA" | grep -E '\.so|Verification' 
@@ -116,6 +116,7 @@ jobs:
           collect "apps/android/app/build/outputs/bundle/release/*.aab" \
             "AvaType-${VERSION}-android-release-unsigned.aab"
           ls -la dist-artifacts
+          for f in dist-artifacts/*; do echo "::notice::artifact-size $f $(stat -c%s "$f")"; done
       - uses: actions/upload-artifact@v7
         with:
           name: avatype-android-unsigned
