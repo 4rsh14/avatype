@@ -1,5 +1,6 @@
 package app.avatype
 
+import android.content.Context
 import java.util.Locale
 
 /**
@@ -86,35 +87,38 @@ object ModelPacks {
             " — " + isolate(language.english, rtl = false)
     }
 
-    /** Coverage line, e.g. "مدل: فارسی + English" (app-usable languages). */
-    fun coverageLabel(language: DictationLanguage): String {
+    /** Coverage line, e.g. "Model en-fa: فارسی + English". */
+    fun coverageLabel(context: Context, language: DictationLanguage): String {
         val names = packLanguages(language.pack)
             .joinToString(" + ") { isolate(it.native, it.rtl) }
-        return "مدل ${language.pack}: $names"
+        return context.getString(R.string.pack_coverage, language.pack, names)
     }
 
     /**
      * Short human description of what downloading this row's pack
-     * gives the user. Persian-first like the rest of the app, with
-     * the recommended pack called out; the honest "quality varies by
-     * language" note lives once above the list in [MainActivity].
+     * gives the user, in the interface language. Derived from pack
+     * composition so it cannot drift from the registry; the honest
+     * "quality varies by language" note lives once above the list.
      */
-    fun description(language: DictationLanguage): String {
+    fun description(context: Context, language: DictationLanguage): String {
         val packLangs = packLanguages(language.pack)
         return when {
             language.pack == RECOMMENDED_PACK ->
-                "پیشنهاد اصلی آواتایپ: فارسی و انگلیسی با یک مدل، " +
-                    "کاملاً آفلاین روی گوشی. Recommended — Persian + " +
-                    "English in one offline pack."
+                context.getString(R.string.pack_desc_recommended)
             packLangs.size == 1 ->
-                "مدل آفلاین تک‌زبانه برای دیکتهٔ " +
-                    "${isolate(language.native, language.rtl)} روی گوشی؛ " +
-                    "بعد از دانلود بدون اینترنت کار می‌کند."
+                context.getString(
+                    R.string.pack_desc_single,
+                    isolate(language.native, language.rtl),
+                )
             else -> {
                 val others = packLangs.filter { it.code != language.code }
-                    .joinToString("، ") { isolate(it.native, it.rtl) }
-                "یک مدل آفلاین برای ${packLangs.size} زبان؛ با دانلود " +
-                    "این بسته، $others هم فعال می‌شوند."
+                    .joinToString(", ") { isolate(it.native, it.rtl) }
+                context.resources.getQuantityString(
+                    R.plurals.pack_languages,
+                    packLangs.size,
+                    packLangs.size,
+                    others,
+                )
             }
         }
     }

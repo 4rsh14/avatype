@@ -1,116 +1,168 @@
 import AVFoundation
 import SwiftUI
 
-/// Containing app: downloads the model, records (keyboard extensions
-/// cannot access the microphone on iOS), batch-transcribes on-device
-/// and hands the text to the keyboard extension through the App
-/// Group, with copy/share as a fallback.
-///
-/// Batch dictation only: record, stop, then the complete recording
-/// (at most `AudioRecorder.maxSeconds`) is transcribed. There is no
-/// live/streaming transcription, and the AvaType keyboard is a
-/// voice-dictation keyboard, not a full QWERTY keyboard. There is
-/// no default language: the user must pick one first.
-/// Project-site theme (4rsh14.github.io/avatype): dark background,
-/// panel cards, turquoise accent — same tokens as desktop/Android.
-enum AvaTheme {
-    static let background = Color(red: 0x0e / 255, green: 0x12 / 255, blue: 0x17 / 255)
-    static let panel = Color(red: 0x15 / 255, green: 0x1a / 255, blue: 0x21 / 255)
-    static let border = Color(red: 0x30 / 255, green: 0x39 / 255, blue: 0x47 / 255)
-    static let text = Color(red: 0xec / 255, green: 0xf1 / 255, blue: 0xf7 / 255)
-    static let accent = Color(red: 0x42 / 255, green: 0xdd / 255, blue: 0xf4 / 255)
+/// AvaType 0.4.0 design tokens, shared with Android/desktop.
+/// Dark by default: background #101117, surface #191A24, accent
+/// #A78BFA, recording mint #5EEAD4 sparingly. Light: #F8F7FB /
+/// #7657C8. Radii 16–20. System font (Vazirmatn where the
+/// platform provides it, native otherwise); no bundled font.
+struct AvaPalette {
+    let background: Color
+    let surface: Color
+    let border: Color
+    let text: Color
+    let muted: Color
+    let accent: Color
+    let onAccent: Color
+    let recording: Color
+
+    static let dark = AvaPalette(
+        background: Color(red: 0x10 / 255, green: 0x11 / 255, blue: 0x17 / 255),
+        surface: Color(red: 0x19 / 255, green: 0x1a / 255, blue: 0x24 / 255),
+        border: Color(red: 0x2a / 255, green: 0x2b / 255, blue: 0x3a / 255),
+        text: Color(red: 0xf2 / 255, green: 0xf0 / 255, blue: 0xfa / 255),
+        muted: Color(red: 0xa7 / 255, green: 0xa3 / 255, blue: 0xbc / 255),
+        accent: Color(red: 0xa7 / 255, green: 0x8b / 255, blue: 0xfa / 255),
+        onAccent: Color(red: 0x1b / 255, green: 0x14 / 255, blue: 0x30 / 255),
+        recording: Color(red: 0x5e / 255, green: 0xea / 255, blue: 0xd4 / 255)
+    )
+    static let light = AvaPalette(
+        background: Color(red: 0xf8 / 255, green: 0xf7 / 255, blue: 0xfb / 255),
+        surface: .white,
+        border: Color(red: 0xe2 / 255, green: 0xde / 255, blue: 0xf0 / 255),
+        text: Color(red: 0x1b / 255, green: 0x1a / 255, blue: 0x24 / 255),
+        muted: Color(red: 0x5c / 255, green: 0x5a / 255, blue: 0x6e / 255),
+        accent: Color(red: 0x76 / 255, green: 0x57 / 255, blue: 0xc8 / 255),
+        onAccent: .white,
+        recording: Color(red: 0x0d / 255, green: 0x94 / 255, blue: 0x88 / 255)
+    )
 }
 
+/// The voiceprint waveform motif: drawn bars, no image asset.
+struct WaveformView: View {
+    let palette: AvaPalette
+    private let heights: [CGFloat] = [
+        0.22, 0.34, 0.28, 0.46, 0.38, 0.62, 0.5, 0.78, 0.64, 0.9,
+        1, 0.82, 0.58, 0.72, 0.44, 0.56, 0.36, 0.48, 0.3, 0.4, 0.24,
+    ]
+    var body: some View {
+        HStack(alignment: .center, spacing: 3) {
+            ForEach(Array(heights.enumerated()), id: \.offset) { index, height in
+                Capsule()
+                    .fill(index == heights.count / 2
+                        ? palette.recording : palette.accent)
+                    .opacity(0.45 + 0.55 * height)
+                    .frame(width: 4, height: max(4, 40 * height))
+            }
+        }
+        .frame(height: 44)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Containing app, AvaType 0.4.0: voice-first Home, History,
+/// Models, Settings, plus skippable onboarding for new users.
+///
+/// Batch dictation only: record here (iOS keyboard extensions
+/// cannot access the microphone), stop, then the complete
+/// recording is transcribed on-device and handed to the keyboard
+/// through the App Group, with copy/share as fallback. No live
+/// transcription is claimed. There is no default dictation
+/// language, and model downloads start only after an explicit
+/// confirm showing pack, size and covered languages.
 struct ContentView: View {
-    @State private var status = "در حال بررسی مدل…"
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var uiLanguage =
+        InterfaceLanguage.currentResolution().language
+    @State private var themeMode = AppPrefs.themeMode
+    @State private var selectedTab = 0
+    @State private var status = ""
     @State private var text = ""
     @State private var recording = false
     /// "" means "not chosen yet"; never silently defaulted.
     @State private var lang = AvaTypeBridge.selectionOrNil()?.language ?? ""
+    @State private var modelReady = false
     @State private var ensuringModel = false
     @State private var ensureGeneration = 0
     @State private var finishingRecording = false
+    @State private var showOnboarding = AppPrefs.shouldShowOnboarding
+    @State private var onboardingStep = 0
+    @State private var onboardingLang = ""
+    @State private var history: [HistoryEntry] = HistoryStore.entries()
+    @State private var keepHistory = HistoryStore.keepHistory
+    @State private var search = ""
+    @State private var pendingDownload: DictationLanguage?
+    @State private var installedPacks: Set<String> = []
 
     private let recorder = AudioRecorder()
 
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("آواتایپ — AvaType")
-                .font(.title.bold())
-            Text("تایپ صوتی آفلاین — ۷۳ زبان")
-                .foregroundStyle(.secondary)
-            Text("Batch dictation: record, stop, then transcribe on-device "
-                 + "(no live transcription). The AvaType keyboard is a "
-                 + "voice-dictation keyboard, not a full QWERTY keyboard.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Text(status)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            Picker("زبان", selection: $lang) {
-                Text("انتخاب زبان — Choose language").tag("")
-                ForEach(allLanguages) { language in
-                    Text("\(language.native) (\(language.english))").tag(language.code)
-                }
-            }
-            .onChange(of: lang) { _, newLang in
-                guard !newLang.isEmpty else { return }
-                do {
-                    try AvaTypeBridge.setLanguage(newLang)
-                    ensureGeneration += 1
-                    Task { await ensureModel() }
-                } catch {
-                    status = "خطا: \(error.localizedDescription)"
-                }
-            }
-
-            Button(recording ? "⏹ توقف" : "🎙 شروع گفتن") {
-                toggleRecording()
-            }
-            .font(.title2)
-            .buttonStyle(.borderedProminent)
-            .disabled(lang.isEmpty && !recording)
-
-            Text(text.isEmpty ? "…" : text)
-                .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
-                .padding()
-                .background(AvaTheme.panel, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(AvaTheme.border))
-
-            if !text.isEmpty {
-                HStack {
-                    Button("کپی") {
-                        UIPasteboard.general.string = text
-                    }
-                    ShareLink(item: text) {
-                        Text("اشتراک‌گذاری")
-                    }
-                }
-                Text("اگر تحویل به کیبورد موفق بود، در برنامهٔ مقصد روی «درج متن» بزنید؛ وگرنه متن را کپی کنید.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-
-            Spacer()
-            Text("صدا هرگز از گوشی خارج نمی‌شود. محدودیت iOS: کیبوردها به میکروفون دسترسی ندارند، برای همین ضبط در همین برنامه انجام می‌شود.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+    private var palette: AvaPalette {
+        switch themeMode {
+        case .dark: return .dark
+        case .light: return .light
+        case .system: return colorScheme == .dark ? .dark : .light
         }
-        .padding()
-        .foregroundStyle(AvaTheme.text)
-        .tint(AvaTheme.accent)
-        .background(AvaTheme.background.ignoresSafeArea())
-        .environment(\.layoutDirection, .rightToLeft)
-        .task {
-            if lang.isEmpty {
-                status = "اول زبان دیکته را انتخاب کنید — Choose a dictation language first"
-            } else {
-                await ensureModel()
+    }
+    private var isRtl: Bool { uiLanguage == "fa" || uiLanguage == "ar" }
+    private func t(_ key: String) -> String { Strings.t(key, uiLanguage) }
+    private func tf(_ key: String, _ args: [String]) -> String {
+        Strings.format(key, uiLanguage, args)
+    }
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            homeTab
+                .tabItem { Text(t("tab_home")) }
+                .tag(0)
+            historyTab
+                .tabItem { Text(t("tab_history")) }
+                .tag(1)
+            modelsTab
+                .tabItem { Text(t("tab_models")) }
+                .tag(2)
+            settingsTab
+                .tabItem { Text(t("tab_settings")) }
+                .tag(3)
+        }
+        .tint(palette.accent)
+        .foregroundStyle(palette.text)
+        .background(palette.background.ignoresSafeArea())
+        .environment(\.layoutDirection, isRtl ? .rightToLeft : .leftToRight)
+        .preferredColorScheme(
+            themeMode == .system ? nil
+                : (themeMode == .dark ? .dark : .light))
+        .fullScreenCover(isPresented: $showOnboarding) {
+            onboardingView
+        }
+        .alert(
+            t("download_confirm_title"),
+            isPresented: Binding(
+                get: { pendingDownload != nil },
+                set: { if !$0 { pendingDownload = nil } })
+        ) {
+            Button(t("action_download")) {
+                if let language = pendingDownload {
+                    selectLanguage(language, downloadConfirmed: true)
+                }
+                pendingDownload = nil
             }
+            Button(t("mic_cancel"), role: .cancel) { pendingDownload = nil }
+        } message: {
+            if let language = pendingDownload {
+                Text(tf("download_confirm_body", [
+                    language.pack,
+                    ModelPacks.sizeLabel(language.pack) ?? "?",
+                    ModelPacks.packLanguages(language.pack)
+                        .map { ModelPacks.isolate($0.native, rtl: $0.rtl) }
+                        .joined(separator: ", "),
+                ]))
+            }
+        }
+        .task {
+            text = history.first?.text ?? ""
+            refreshInstalledPacks()
+            checkModelReady()
+            status = homeStatusText()
         }
         .onDisappear {
             if recording {
@@ -120,21 +172,437 @@ struct ContentView: View {
         }
     }
 
-    private func ensureModel() async {
-        guard !lang.isEmpty, !ensuringModel else { return }
+    // -- Shared pieces -------------------------------------------------
+
+    private func card<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(
+                palette.surface,
+                in: RoundedRectangle(cornerRadius: 18))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(palette.border))
+    }
+
+    private func stateRow(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(palette.muted)
+            Spacer()
+            Text(value).multilineTextAlignment(.trailing)
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func pillButton(
+        _ label: String, filled: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(label)
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(filled ? palette.onAccent : palette.text)
+        .background(
+            filled ? palette.accent : palette.surface,
+            in: Capsule())
+        .overlay(Capsule().stroke(filled ? palette.accent : palette.border))
+    }
+
+    private func optionRow(
+        _ label: String, selected: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack {
+                if selected { Text("✓").foregroundStyle(palette.accent) }
+                Text(label)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, 16)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(palette.text)
+        .background(palette.surface, in: Capsule())
+        .overlay(Capsule().stroke(
+            selected ? palette.accent : palette.border,
+            lineWidth: selected ? 2 : 1))
+    }
+
+    private func homeStatusText() -> String {
+        if recording {
+            return tf("status_listening", ["\(AudioRecorder.maxSeconds)"])
+        }
+        if finishingRecording { return t("status_transcribing") }
+        if lang.isEmpty { return t("status_choose_language") }
+        if ensuringModel { return t("status_downloading_model") }
+        if !modelReady { return t("status_model_missing") }
+        return t("status_ready_offline")
+    }
+
+    private var selectedLanguage: DictationLanguage? {
+        allLanguages.first { $0.code == lang }
+    }
+
+    private var micGranted: Bool {
+        AVAudioApplication.shared.recordPermission == .granted
+    }
+
+    // -- Home ------------------------------------------------------------
+
+    private var homeTab: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                WaveformView(palette: palette)
+                Text(t("app_name")).font(.title.bold())
+                Text(t("tagline")).foregroundStyle(palette.muted)
+                Text(t("ios_batch_note"))
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+                    .multilineTextAlignment(.center)
+                Text(status)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.updatesFrequently)
+
+                card {
+                    stateRow(
+                        t("card_language"),
+                        selectedLanguage.map { ModelPacks.title($0) }
+                            ?? t("value_not_selected"))
+                    stateRow(
+                        t("card_model"),
+                        selectedLanguage.map {
+                            "\($0.pack) · " + t(modelReady
+                                ? "value_installed"
+                                : "value_not_downloaded")
+                        } ?? t("value_not_selected"))
+                    stateRow(
+                        t("card_microphone"),
+                        t(micGranted
+                            ? "permission_granted"
+                            : "permission_not_granted"))
+                    if lang.isEmpty {
+                        pillButton(t("action_choose_model"), filled: false) {
+                            selectedTab = 2
+                        }
+                    } else if !modelReady && !ensuringModel,
+                              let language = selectedLanguage {
+                        pillButton(
+                            t("action_download") + " · "
+                                + (ModelPacks.sizeLabel(language.pack)
+                                    ?? language.pack),
+                            filled: false
+                        ) { pendingDownload = language }
+                    }
+                    if ensuringModel {
+                        pillButton(t("action_cancel_download"), filled: false) {
+                            AvaTypeBridge.requestCancelDownload()
+                        }
+                    }
+                }
+
+                Button {
+                    toggleRecording()
+                } label: {
+                    Text(recording ? t("mic_stop") : t("mic_start"))
+                        .font(.title3.bold())
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(palette.onAccent)
+                .background(
+                    recording ? palette.recording : palette.accent,
+                    in: Capsule())
+                .disabled((lang.isEmpty || !modelReady) && !recording)
+
+                if recording {
+                    pillButton(t("mic_cancel"), filled: false) {
+                        recorder.cancel()
+                        recording = false
+                        status = t("status_recording_cancelled")
+                    }
+                }
+
+                card {
+                    Text(t("recent_transcript"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                    Text(text.isEmpty ? t("recent_none") : text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(
+                            text.isEmpty ? palette.muted : palette.text)
+                    if !text.isEmpty {
+                        HStack(spacing: 12) {
+                            pillButton(t("action_copy"), filled: false) {
+                                UIPasteboard.general.string = text
+                                status = t("copied")
+                            }
+                            ShareLink(item: text) {
+                                Text(t("share_action"))
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                            .foregroundStyle(palette.text)
+                            .background(palette.surface, in: Capsule())
+                            .overlay(Capsule().stroke(palette.border))
+                        }
+                    }
+                }
+                Text(t("ios_keyboard_note"))
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+                    .multilineTextAlignment(.center)
+                Text(t("offline_note"))
+                    .font(.footnote)
+                    .foregroundStyle(palette.muted)
+                    .multilineTextAlignment(.center)
+            }
+            .padding()
+        }
+        .background(palette.background)
+    }
+
+    // -- History -----------------------------------------------------------
+
+    private var historyTab: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                Text(t("history_title"))
+                    .font(.title2.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !keepHistory {
+                    Text(t("history_off_note"))
+                        .foregroundStyle(palette.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if history.isEmpty {
+                    card {
+                        WaveformView(palette: palette)
+                        Text(t("history_empty"))
+                            .foregroundStyle(palette.muted)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                ForEach(history) { entry in
+                    card {
+                        Text(entry.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(historyMeta(entry))
+                            .font(.caption)
+                            .foregroundStyle(palette.muted)
+                        HStack(spacing: 12) {
+                            pillButton(t("action_copy"), filled: false) {
+                                UIPasteboard.general.string = entry.text
+                                status = t("copied")
+                            }
+                            pillButton(t("action_delete"), filled: false) {
+                                HistoryStore.remove(entry)
+                                history = HistoryStore.entries()
+                            }
+                        }
+                    }
+                }
+                if !history.isEmpty {
+                    pillButton(t("history_clear"), filled: false) {
+                        HistoryStore.clear()
+                        history = []
+                        text = ""
+                    }
+                }
+            }
+            .padding()
+        }
+        .background(palette.background)
+        .onAppear { history = HistoryStore.entries() }
+    }
+
+    private func historyMeta(_ entry: HistoryEntry) -> String {
+        let date = Date(
+            timeIntervalSince1970: Double(entry.timestampMillis) / 1000)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: uiLanguage)
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        let source = t("source_\(entry.source.rawValue)")
+        let language = entry.language.flatMap { code in
+            allLanguages.first { $0.code == code }?.native
+        }
+        return [formatter.string(from: date), source, language]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    // -- Models --------------------------------------------------------------
+
+    private var orderedLanguages: [DictationLanguage] {
+        let query = search.trimmingCharacters(in: .whitespaces)
+            .lowercased()
+        return allLanguages.sorted {
+            let aRecommended = $0.pack == ModelPacks.recommendedPack
+            let bRecommended = $1.pack == ModelPacks.recommendedPack
+            if aRecommended != bRecommended { return aRecommended }
+            if ($0.code == "fa") != ($1.code == "fa") {
+                return $0.code == "fa"
+            }
+            return $0.english < $1.english
+        }.filter { language in
+            query.isEmpty
+                || language.english.lowercased().contains(query)
+                || language.native.lowercased().contains(query)
+                || language.code.contains(query)
+                || language.pack.contains(query)
+        }
+    }
+
+    private var modelsTab: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                Text(t("models_title"))
+                    .font(.title2.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(t("models_intro"))
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if ensuringModel {
+                    Text(status).font(.subheadline)
+                    pillButton(t("action_cancel_download"), filled: false) {
+                        AvaTypeBridge.requestCancelDownload()
+                    }
+                }
+                TextField(t("models_search_hint"), text: $search)
+                    .textFieldStyle(.plain)
+                    .padding(14)
+                    .frame(minHeight: 52)
+                    .background(
+                        palette.surface,
+                        in: RoundedRectangle(cornerRadius: 16))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16)
+                            .stroke(palette.border))
+                if orderedLanguages.isEmpty {
+                    Text(t("models_no_results"))
+                        .foregroundStyle(palette.muted)
+                        .padding(.top, 20)
+                }
+                ForEach(orderedLanguages) { language in
+                    modelRow(language)
+                }
+            }
+            .padding()
+        }
+        .background(palette.background)
+        .onAppear { refreshInstalledPacks() }
+    }
+
+    private func modelRow(_ language: DictationLanguage) -> some View {
+        let installed = installedPacks.contains(language.pack)
+        let selected = language.code == lang
+        return card {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(ModelPacks.title(language)).font(.headline)
+                    if language.pack == ModelPacks.recommendedPack {
+                        Text(t("pack_recommended"))
+                            .font(.caption)
+                            .foregroundStyle(palette.accent)
+                    }
+                    Text(
+                        t(installed
+                            ? "value_installed"
+                            : "value_not_downloaded")
+                            + (ModelPacks.sizeLabel(language.pack)
+                                .map { " · \($0)" } ?? ""))
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
+                    Text(ModelPacks.coverageLabel(language, uiLanguage: uiLanguage))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                    Text(ModelPacks.description(language, uiLanguage: uiLanguage))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                }
+                Spacer()
+                Button {
+                    if installed {
+                        selectLanguage(language, downloadConfirmed: false)
+                    } else {
+                        pendingDownload = language
+                    }
+                } label: {
+                    Text(t(selected && installed
+                        ? "action_selected"
+                        : (installed ? "action_select" : "action_download")))
+                        .frame(minWidth: 92, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(
+                    selected && installed ? palette.accent : palette.onAccent)
+                .background(
+                    selected && installed ? palette.surface : palette.accent,
+                    in: Capsule())
+                .overlay(Capsule().stroke(
+                    selected && installed ? palette.accent : palette.accent))
+                .disabled(selected && installed)
+            }
+        }
+    }
+
+    private func refreshInstalledPacks() {
+        let packs = Array(Set(allLanguages.map { $0.pack }))
+        Task.detached {
+            let found = packs.filter { AvaTypeBridge.isPackInstalled($0) }
+            await MainActor.run { installedPacks = Set(found) }
+        }
+    }
+
+    private func selectLanguage(
+        _ language: DictationLanguage, downloadConfirmed: Bool
+    ) {
+        guard !recording, !finishingRecording else {
+            status = t("status_finish_first")
+            return
+        }
         do {
-            if try AvaTypeBridge.isModelInstalled() {
-                status = "مدل آماده است — آفلاین کار می‌کند"
-                return
+            try AvaTypeBridge.setLanguage(language.code)
+            lang = language.code
+            ensureGeneration += 1
+            checkModelReady()
+            status = homeStatusText()
+            if downloadConfirmed && !modelReady {
+                Task { await ensureModel() }
             }
         } catch {
-            status = "خطا: \(error.localizedDescription)"
+            status = tf("status_error", [error.localizedDescription])
+        }
+    }
+
+    private func checkModelReady() {
+        modelReady = (try? AvaTypeBridge.isModelInstalled()) ?? false
+        if modelReady, let language = allLanguages.first(where: {
+            $0.code == lang
+        }) {
+            installedPacks.insert(language.pack)
+        }
+    }
+
+    /// Download only after explicit confirm; progress is real
+    /// byte progress from the core callback on iOS.
+    private func ensureModel() async {
+        guard !lang.isEmpty, !ensuringModel else { return }
+        checkModelReady()
+        if modelReady {
+            status = t("status_ready_offline")
             return
         }
         ensuringModel = true
         let generation = ensureGeneration
         let chosen = lang
-        status = "در حال دانلود مدل زبان انتخاب‌شده…"
+        status = t("status_downloading_model")
         let result: Result<Void, Error> = await Task.detached {
             do {
                 try AvaTypeBridge.ensureModel { downloaded, total in
@@ -142,7 +610,7 @@ struct ContentView: View {
                     let percent = Int(downloaded * 100 / total)
                     Task { @MainActor in
                         if generation == ensureGeneration {
-                            status = "در حال دانلود مدل… \(percent)٪"
+                            status = "\(percent)%"
                         }
                     }
                 }
@@ -152,20 +620,329 @@ struct ContentView: View {
             }
         }.value
         ensuringModel = false
+        checkModelReady()
+        refreshInstalledPacks()
         if generation != ensureGeneration || chosen != lang {
-            // Selection changed mid-download; the native call cannot
-            // be cancelled, but its result is stale — re-check for
-            // the now-selected pack.
-            await ensureModel()
+            // Selection changed mid-download; the new pack needs
+            // its own explicit confirm, never an auto-download.
+            status = homeStatusText()
             return
         }
         switch result {
         case .success:
-            status = "مدل آماده است"
+            status = t("status_ready_offline")
         case .failure(let error):
-            status = "دانلود مدل ناموفق بود: \(error.localizedDescription)"
+            if let avaError = error as? AvaTypeError,
+               avaError.code == 9 {
+                status = t("status_download_cancelled")
+            } else {
+                status = tf(
+                    "status_download_failed", [error.localizedDescription])
+            }
         }
     }
+
+    // -- Settings --------------------------------------------------------------
+    // Sections mirror desktop where they apply; only working
+    // options are shown.
+
+    private var settingsTab: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                Text(t("settings_title"))
+                    .font(.title2.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                card {
+                    Text(t("settings_appearance")).font(.headline)
+                    optionRow(t("theme_dark"), selected: themeMode == .dark) {
+                        setTheme(.dark)
+                    }
+                    optionRow(t("theme_light"), selected: themeMode == .light) {
+                        setTheme(.light)
+                    }
+                    optionRow(t("theme_system"), selected: themeMode == .system) {
+                        setTheme(.system)
+                    }
+                    Text(t("theme_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                }
+
+                card {
+                    Text(t("settings_interface_language")).font(.headline)
+                    let explicit = AppPrefs.explicitUiLanguage
+                    optionRow(
+                        tf("ui_lang_auto", [nativeUiName(uiLanguage)]),
+                        selected: explicit == nil
+                    ) { setUiLanguage(nil) }
+                    ForEach(InterfaceLanguage.supported, id: \.self) { code in
+                        optionRow(
+                            nativeUiName(code), selected: explicit == code
+                        ) { setUiLanguage(code) }
+                    }
+                    Text(t("ui_lang_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                }
+
+                card {
+                    Text(t("settings_dictation")).font(.headline)
+                    stateRow(
+                        t("card_language"),
+                        selectedLanguage.map { ModelPacks.title($0) }
+                            ?? t("value_not_selected"))
+                    Text(t("ios_keyboard_note"))
+                        .font(.subheadline)
+                        .foregroundStyle(palette.muted)
+                    pillButton(t("action_choose_model"), filled: false) {
+                        selectedTab = 2
+                    }
+                }
+
+                card {
+                    Text(t("settings_history_privacy")).font(.headline)
+                    Toggle(t("keep_history"), isOn: $keepHistory)
+                        .frame(minHeight: 48)
+                        .onChange(of: keepHistory) { _, value in
+                            HistoryStore.keepHistory = value
+                        }
+                    Text(t("keep_history_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                    Text(t("offline_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                    pillButton(t("history_clear"), filled: false) {
+                        HistoryStore.clear()
+                        history = []
+                        text = ""
+                    }
+                }
+
+                card {
+                    Text(t("settings_about")).font(.headline)
+                    let version = Bundle.main.object(
+                        forInfoDictionaryKey: "CFBundleShortVersionString")
+                        as? String ?? ""
+                    Text(tf("about_version", [version]))
+                        .foregroundStyle(palette.muted)
+                    Text(tf("about_limits", ["\(AudioRecorder.maxSeconds)"]))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                }
+            }
+            .padding()
+        }
+        .background(palette.background)
+    }
+
+    private func nativeUiName(_ code: String) -> String {
+        switch code {
+        case "fa": return "فارسی"
+        case "ar": return "العربية"
+        default: return "English"
+        }
+    }
+
+    private func setTheme(_ mode: ThemeMode) {
+        themeMode = mode
+        AppPrefs.themeMode = mode
+    }
+
+    private func setUiLanguage(_ code: String?) {
+        AppPrefs.explicitUiLanguage = code
+        uiLanguage = InterfaceLanguage.currentResolution().language
+    }
+
+    // -- Onboarding --------------------------------------------------------------
+    // Skippable at every step, adaptive, never forced on
+    // returning users. iOS cannot detect whether its keyboard is
+    // enabled, so that step is instructions only — stated plainly.
+
+    private var onboardingView: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                HStack {
+                    Text(tf("onboarding_step", [
+                        "\(onboardingStep + 1)", "7",
+                    ]))
+                    .font(.caption)
+                    .foregroundStyle(palette.muted)
+                    Spacer()
+                    Button(t("onboarding_skip")) { finishOnboarding(tab: 0) }
+                        .frame(minWidth: 72, minHeight: 44)
+                }
+                WaveformView(palette: palette)
+                onboardingStepView
+                HStack(spacing: 12) {
+                    if onboardingStep > 0 {
+                        pillButton(t("onboarding_back"), filled: false) {
+                            onboardingStep -= 1
+                        }
+                    }
+                    pillButton(
+                        t(onboardingStep == 6
+                            ? "onboarding_finish"
+                            : "onboarding_continue"),
+                        filled: true
+                    ) {
+                        if onboardingStep == 6 {
+                            finishOnboarding(tab: 0)
+                        } else {
+                            if onboardingStep == 2, !onboardingLang.isEmpty,
+                               let language = allLanguages.first(where: {
+                                   $0.code == onboardingLang
+                               }) {
+                                selectLanguage(
+                                    language, downloadConfirmed: false)
+                            }
+                            onboardingStep += 1
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+        .background(palette.background)
+        .foregroundStyle(palette.text)
+        .environment(\.layoutDirection, isRtl ? .rightToLeft : .leftToRight)
+        .preferredColorScheme(
+            themeMode == .system ? nil
+                : (themeMode == .dark ? .dark : .light))
+    }
+
+    @ViewBuilder
+    private var onboardingStepView: some View {
+        switch onboardingStep {
+        case 0:
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("ob_welcome_title")).font(.title2.bold())
+                Text(t("ob_welcome_body"))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case 1:
+            VStack(spacing: 10) {
+                Text(t("ob_ui_lang_title"))
+                    .font(.title2.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(t("ob_ui_lang_body"))
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                let explicit = AppPrefs.explicitUiLanguage
+                optionRow(
+                    tf("ui_lang_auto", [nativeUiName(uiLanguage)]),
+                    selected: explicit == nil
+                ) { setUiLanguage(nil) }
+                ForEach(InterfaceLanguage.supported, id: \.self) { code in
+                    optionRow(nativeUiName(code), selected: explicit == code) {
+                        setUiLanguage(code)
+                    }
+                }
+            }
+        case 2:
+            VStack(spacing: 10) {
+                Text(t("ob_spoken_title"))
+                    .font(.title2.bold())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(t("ob_spoken_body"))
+                    .foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(["fa", "en", "ar"], id: \.self) { code in
+                    if let language = allLanguages.first(where: {
+                        $0.code == code
+                    }) {
+                        optionRow(
+                            ModelPacks.title(language),
+                            selected: onboardingLang == code || lang == code
+                        ) { onboardingLang = code }
+                    }
+                }
+                pillButton(t("ob_spoken_browse"), filled: false) {
+                    finishOnboarding(tab: 2)
+                }
+            }
+        case 3:
+            onboardingModelStep
+        case 4:
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("ob_mic_title")).font(.title2.bold())
+                Text(t("ob_mic_body"))
+                if micGranted {
+                    Text(t("ob_mic_granted"))
+                } else {
+                    pillButton(t("ob_mic_grant"), filled: true) {
+                        AVAudioApplication.requestRecordPermission { _ in }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case 5:
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("ob_keyboard_title")).font(.title2.bold())
+                Text(t("ob_keyboard_body_ios"))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("ob_finish_title")).font(.title2.bold())
+                Text(t("ob_finish_body"))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var onboardingModelStep: some View {
+        let code = onboardingLang.isEmpty ? lang : onboardingLang
+        let language = allLanguages.first { $0.code == code }
+        VStack(alignment: .leading, spacing: 10) {
+            Text(t("ob_model_title")).font(.title2.bold())
+            if let language {
+                Text(tf("ob_model_body", [
+                    language.pack,
+                    ModelPacks.sizeLabel(language.pack) ?? "?",
+                    ModelPacks.packLanguages(language.pack)
+                        .map { ModelPacks.isolate($0.native, rtl: $0.rtl) }
+                        .joined(separator: ", "),
+                ]))
+                if ensuringModel {
+                    Text(status)
+                } else if installedPacks.contains(language.pack)
+                            || modelReady {
+                    Text(t("ob_model_ready"))
+                } else {
+                    // The button is the explicit confirm: pack,
+                    // size and coverage are on screen above it.
+                    pillButton(
+                        tf("ob_model_download", [
+                            ModelPacks.sizeLabel(language.pack)
+                                ?? language.pack,
+                        ]),
+                        filled: true
+                    ) {
+                        selectLanguage(language, downloadConfirmed: true)
+                    }
+                    Text(t("ob_model_later"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+            } else {
+                Text(t("status_choose_language"))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func finishOnboarding(tab: Int) {
+        AppPrefs.onboardingDone = true
+        showOnboarding = false
+        selectedTab = tab
+        status = homeStatusText()
+    }
+
+    // -- Dictation --------------------------------------------------------------
 
     private func toggleRecording() {
         if recording {
@@ -173,33 +950,43 @@ struct ContentView: View {
             return
         }
         guard !lang.isEmpty else {
-            status = "اول زبان دیکته را انتخاب کنید — Choose a dictation language first"
+            status = t("status_choose_language")
+            selectedTab = 2
+            return
+        }
+        guard modelReady else {
+            status = t("status_model_missing")
             return
         }
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
                 guard granted else {
-                    status = "دسترسی میکروفون داده نشد"
+                    status = t("ios_mic_denied")
                     return
                 }
                 do {
                     try recorder.start(
                         onTimeout: {
                             DispatchQueue.main.async {
-                                status = "حداکثر \(AudioRecorder.maxSeconds) ثانیه رسید؛ در حال رونویسی…"
+                                status = tf("status_timeout", [
+                                    "\(AudioRecorder.maxSeconds)",
+                                ])
                                 finishRecording()
                             }
                         },
                         onError: { message in
                             DispatchQueue.main.async {
-                                status = "خطای میکروفون: \(message)"
+                                status = tf("status_mic_error", [message])
                                 recording = false
                             }
                         })
                     recording = true
-                    status = "در حال شنیدن… (حداکثر \(AudioRecorder.maxSeconds) ثانیه)"
+                    status = tf("status_listening", [
+                        "\(AudioRecorder.maxSeconds)",
+                    ])
                 } catch {
-                    status = "خطای میکروفون: \(error.localizedDescription)"
+                    status = tf(
+                        "status_mic_error", [error.localizedDescription])
                 }
             }
         }
@@ -209,7 +996,7 @@ struct ContentView: View {
         guard recording, !finishingRecording else { return }
         finishingRecording = true
         recording = false
-        status = "در حال رونویسی…"
+        status = t("status_transcribing")
         let samples = recorder.stop()
         let chosenLang = lang
         Task.detached {
@@ -217,27 +1004,33 @@ struct ContentView: View {
                 let result = try AvaTypeBridge.transcribe(
                     samples: samples, lang: chosenLang)
                 await MainActor.run {
-                    text = result
                     if result.isEmpty {
-                        status = "چیزی شنیده نشد"
+                        status = t("status_nothing_heard")
                     } else {
+                        text = result
+                        HistoryStore.add(HistoryEntry(
+                            text: result,
+                            language: chosenLang,
+                            timestampMillis: Int64(
+                                Date().timeIntervalSince1970 * 1000),
+                            source: .dictation))
+                        history = HistoryStore.entries()
                         do {
                             try AvaTypeBridge.storePendingText(result)
-                            status = "آماده"
+                            status = t("ios_handoff_ready")
                         } catch {
-                            // App Group handoff failed: the text is
-                            // still on screen for copy/share, but do
-                            // not claim the keyboard can insert it.
-                            status = "متن آماده است اما تحویل به کیبورد "
-                                + "ناموفق بود؛ کپی کنید. "
-                                + "(\(error.localizedDescription))"
+                            // Text stays on screen for copy/share;
+                            // never claim the keyboard has it.
+                            status = tf("ios_handoff_failed", [
+                                error.localizedDescription,
+                            ])
                         }
                     }
                     finishingRecording = false
                 }
             } catch {
                 await MainActor.run {
-                    status = "خطا: \(error.localizedDescription)"
+                    status = tf("status_error", [error.localizedDescription])
                     finishingRecording = false
                 }
             }

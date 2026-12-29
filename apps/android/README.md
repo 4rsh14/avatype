@@ -33,9 +33,12 @@ declared. Recording only happens while the activity or the IME is
 visible. Pausing the activity, finishing input in the IME, or
 hiding the IME window discards the partial recording (clearing
 any composing text) instead of continuing to record unseen.
-The app and IME use the project-site theme: dark blue-black
-background (`#0e1217`), panels (`#151a21`), borders (`#303947`),
-near-white text (`#ecf1f7`) and a turquoise accent (`#42ddf4`).
+The app and IME use the 0.4.0 tokens: dark by default
+(background `#101117`, surface `#191A24`, accent `#A78BFA`,
+recording mint `#5EEAD4` only for the recording state and the
+voiceprint waveform motif), with light (`#F8F7FB` / `#7657C8`)
+and system options in Settings. Touch targets are at least
+44dp; radii are 16–20dp.
 
 ## Language and model pack
 
@@ -113,18 +116,56 @@ To raise to 35 later, in one change, with verification:
    large-screen orientation/resizability rules; the programmatic
    layouts should be checked on a tablet/foldable form factor).
 
-## Download cancellation: no UI button (by design, for now)
+## Download confirmation and cancellation
 
-There is deliberately no Cancel button for model downloads: the
-JNI `ensureModel` call has no cancellation or progress callback,
-so a button could not stop a download already inside the native
-call. `EngineHolder.requestCancelDownload()` exists but currently
-has **no UI caller**; it only guards against starting stale work
-if wired up later. If the core FFI gains real cancellation, wire
-the button to it and update this section. Until then the honest
-UI is indeterminate progress plus ignoring stale results when the
-selection changes mid-download (already implemented).
+Model downloads never start silently: selecting a language whose
+pack is not installed first asks, showing pack, size and covered
+languages (Home download action, Models dialog, onboarding
+button). Progress is indeterminate — the JNI call reports no
+percentage and none is invented. Cancellation is real:
+`EngineHolder.requestCancelDownload()` uses the native cancel
+token (cooperative, partial files stay for resume, error code 9)
+and is wired to Cancel buttons on Home/Models. A selection
+change mid-download does not auto-download the new pack; it
+needs its own confirm.
 
 Physical-device verification steps live in `DEVICE_TESTING.md`
 at the repo root; nothing there is physical-verified until run
 and recorded as such.
+
+## 0.4.0: tabs, onboarding, interface language, share target
+
+Home (voice-first state card: dictation language, model,
+microphone, keyboard; recent transcript), History (local-only
+transcripts, keep-history toggle defaulting on like desktop,
+cap 100, audio never stored), Models (searchable 73 languages),
+Settings (appearance / interface language / dictation /
+history & privacy / about, mirroring desktop sections).
+First-run onboarding is skippable at every step and adaptive;
+returning users (anyone with a dictation language already
+selected) are never forced through it.
+
+Interface language is Persian/English/Arabic, resolved by the
+pure `LocaleResolver`: explicit in-app choice > per-app language
+(Android 13+ `locales_config.xml`, AppCompat below that) >
+system locale list > dictation language > English. Country,
+SIM, IP and timezone are never consulted. Strings live in
+`values/` + `values-fa/` + `values-ar/` with plurals;
+`python3 apps/android/scripts/check-strings.py` verifies parity.
+RTL for fa/ar, LTR for en, first-strong direction for mixed
+transcript text. JVM unit tests cover the resolver and the
+history codec (`app/src/test/`).
+
+Share target: `ACTION_SEND` `text/plain` opens a preview;
+explicit confirmation saves to History, or copy/discard.
+Android stays media-free in 0.4.0 — no subtitle/translation
+conversion, PDF or OCR handling on Android.
+
+IME lifecycle: finishing input, hiding the window or switching
+editor discards the partial recording and clears composing
+text; editor identity is checked before every partial/commit.
+Rotation recreates the input view (and, via `configChanges`,
+keeps the activity) without discarding dictation. Leaving
+during transcription discards the result — the documented
+trade-off of no foreground service. No new permissions were
+added in 0.4.0.

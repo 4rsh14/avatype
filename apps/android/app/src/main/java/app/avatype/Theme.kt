@@ -10,42 +10,87 @@ import android.widget.Button
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 /**
- * AvaType visual theme, matching the project site: deep blue-black
- * background, raised panels with hairline borders, near-white text,
- * and a turquoise accent. Dark always (the site theme), independent
- * of the system DayNight setting. The same values live in
- * res/values/colors.xml for the AppCompat theme; keep both in sync.
+ * AvaType 0.4.0 design tokens, shared with desktop/iOS.
+ *
+ * Dark is the default theme: background `#101117`, surface
+ * `#191A24`, accent `#A78BFA`, and recording mint `#5EEAD4` used
+ * sparingly (recording state and the voiceprint waveform only).
+ * Light: background `#F8F7FB`, accent `#7657C8`. Corner radii are
+ * 16–20dp for cards; pills stay fully rounded. Type is the system
+ * font (Vazirmatn where the platform provides it, native
+ * otherwise) — no bundled font, keeping the app small.
+ *
+ * The dark values also live in res/values/colors.xml for the
+ * AppCompat window theme; the in-app preference (dark default /
+ * light / system) decides the palette via [AvaTheme.apply].
+ * Keep colors.xml in sync with [DARK].
  */
 object AvaTheme {
-    /** Page background, #0e1217. */
-    val background: Int = 0xFF0E1217.toInt()
+    class Palette(
+        val background: Int,
+        val surface: Int,
+        val border: Int,
+        val text: Int,
+        val muted: Int,
+        val accent: Int,
+        val onAccent: Int,
+        val recording: Int,
+        val error: Int,
+    )
 
-    /** Card / panel surface, #151a21. */
-    val panel: Int = 0xFF151A21.toInt()
+    val DARK = Palette(
+        background = 0xFF101117.toInt(),
+        surface = 0xFF191A24.toInt(),
+        border = 0xFF2A2B3A.toInt(),
+        text = 0xFFF2F0FA.toInt(),
+        muted = 0xFFA7A3BC.toInt(),
+        accent = 0xFFA78BFA.toInt(),
+        onAccent = 0xFF1B1430.toInt(),
+        recording = 0xFF5EEAD4.toInt(),
+        error = 0xFFF87171.toInt(),
+    )
 
-    /** Hairline card and button borders, #303947. */
-    val border: Int = 0xFF303947.toInt()
+    val LIGHT = Palette(
+        background = 0xFFF8F7FB.toInt(),
+        surface = 0xFFFFFFFF.toInt(),
+        border = 0xFFE2DEF0.toInt(),
+        text = 0xFF1B1A24.toInt(),
+        muted = 0xFF5C5A6E.toInt(),
+        accent = 0xFF7657C8.toInt(),
+        onAccent = 0xFFFFFFFF.toInt(),
+        // Mint darkened for contrast on light surfaces; still the
+        // recording colour, never a general accent.
+        recording = 0xFF0D9488.toInt(),
+        error = 0xFFB3261E.toInt(),
+    )
 
-    /** Primary text, #ecf1f7. */
-    val text: Int = 0xFFECF1F7.toInt()
+    @Volatile
+    private var palette: Palette = DARK
 
-    /** Secondary text; still high-contrast on [background]/[panel]. */
-    val muted: Int = 0xFF9FB0C0.toInt()
+    /** Resolve and install the palette for [context]'s preference. */
+    fun apply(context: Context): Palette {
+        palette = if (AppPrefs.isDark(context)) DARK else LIGHT
+        return palette
+    }
 
-    /** Turquoise accent, #42ddf4. */
-    val accent: Int = 0xFF42DDF4.toInt()
+    val background: Int get() = palette.background
+    val surface: Int get() = palette.surface
 
-    /** Dark text on a filled turquoise pill. */
-    val onAccent: Int = background
+    /** Back-compat name for [surface]. */
+    val panel: Int get() = palette.surface
+    val border: Int get() = palette.border
+    val text: Int get() = palette.text
+    val muted: Int get() = palette.muted
+    val accent: Int get() = palette.accent
+    val onAccent: Int get() = palette.onAccent
+    val recording: Int get() = palette.recording
+    val error: Int get() = palette.error
 
-    /** Recording dot only; semantic, not part of the site palette. */
-    val recording: Int = 0xFFFF5A5A.toInt()
-
-    /** Rounded card background: panel fill, hairline border. */
+    /** Rounded card background: surface fill, hairline border. */
     fun card(
         context: Context,
-        radiusDp: Int = 16,
-        fill: Int = panel,
+        radiusDp: Int = 18,
+        fill: Int = surface,
         stroke: Int = border,
         strokeDp: Int = 1,
     ): GradientDrawable = GradientDrawable().apply {
@@ -55,37 +100,52 @@ object AvaTheme {
         if (strokeDp > 0) setStroke(context.dp(strokeDp), stroke)
     }
 
-    /** Pill background: turquoise-filled, or panel with accent outline. */
-    fun pill(context: Context, filled: Boolean, outline: Int = accent): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = context.dp(28).toFloat()
-            if (filled) {
-                setColor(accent)
-            } else {
-                setColor(panel)
-                setStroke(context.dp(1), outline)
-            }
+    /** Pill background: accent-filled, or surface with an outline. */
+    fun pill(
+        context: Context,
+        filled: Boolean,
+        outline: Int = accent,
+        fillColor: Int = accent,
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = context.dp(28).toFloat()
+        if (filled) {
+            setColor(fillColor)
+        } else {
+            setColor(surface)
+            setStroke(context.dp(1), outline)
         }
+    }
 
     /**
-     * Style a button as a theme pill. Filled pills are turquoise with
-     * dark text; unfilled pills are panel with a border and light
-     * text (pass [outline] = accent for a selected state).
+     * Style a button as a theme pill. Filled pills are accent with
+     * [onAccent] text (pass [fillColor] = recording mint for the
+     * recording state); unfilled pills are surface with a border
+     * and primary text (pass [outline] = accent for a selected
+     * state). Touch targets are the caller's job: every button in
+     * the app/IME is at least 44dp tall.
      */
-    fun stylePillButton(button: Button, filled: Boolean, outline: Int = border) {
+    fun stylePillButton(
+        button: Button,
+        filled: Boolean,
+        outline: Int = border,
+        fillColor: Int = accent,
+    ) {
         button.isAllCaps = false
         button.stateListAnimator = null
         button.elevation = 0f
-        // Disabled pills fall back to a panel with the same outline,
-        // so a disabled mic never looks tappable while a selected
-        // (disabled) language pill keeps its turquoise outline.
+        // Disabled pills fall back to a surface with the same
+        // outline, so a disabled mic never looks tappable while a
+        // selected (disabled) language pill keeps its accent outline.
         button.background = StateListDrawable().apply {
             addState(
                 intArrayOf(-android.R.attr.state_enabled),
                 pill(button.context, filled = false, outline = outline),
             )
-            addState(intArrayOf(), pill(button.context, filled, outline))
+            addState(
+                intArrayOf(),
+                pill(button.context, filled, outline, fillColor),
+            )
         }
         val enabledColor = when {
             filled -> onAccent
