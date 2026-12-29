@@ -40,6 +40,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # Serialize macOS jobs across workflows: parallel macOS jobs
+    # starve in the runner queue and get cancelled after ~15 min.
+    concurrency:
+      group: avatype-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: false
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

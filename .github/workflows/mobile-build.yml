@@ -88,6 +88,9 @@ jobs:
   ios:
     name: iOS simulator build (unsigned)
     runs-on: macos-latest
+    concurrency:
+      group: avatype-macos-latest-${{ github.ref }}
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
