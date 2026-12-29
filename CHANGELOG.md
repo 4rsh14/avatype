@@ -80,6 +80,45 @@ completed as each phase lands.
   audio-focus-loss and mic-error interruption recovery keeping
   the transcript so far; segment temp files cleaned up. No new
   permissions, no foreground service.
+### Added
+- Standalone `avatype-agent` binary (crate renamed from
+  `avatype-mcp` to `avatype-agent`, one shared library behind two
+  thin binaries): CLI subcommands (`mcp`/`serve`, `transcribe`,
+  `inspect`, `languages`, `models list|status|download|delete`,
+  `status`/`doctor`, `config show|path`, `jobs
+  list|status|cancel|retry`, `version`), `--json` machine-readable
+  output (schema `avatype-agent/v1`) with structured errors and
+  stable exit codes (0/2/1), JSON config file + environment
+  overrides (`AVATYPE_AGENT_CONFIG`, `AVATYPE_AGENT_ROOTS`,
+  `AVATYPE_MODEL_DIR`) with documented precedence
+  (flags > env > config file > defaults), and graceful shutdown
+  on stdin EOF, SIGINT and SIGTERM. No GUI, no daemon, no network
+  listener: MCP over STDIO and the terminal are the only
+  transports. A local HTTP API was evaluated and deliberately not
+  built (MCP+CLI suffice; rationale in docs/en/agent.md and
+  docs/fa/agent.md).
+- Docs: docs/en/agent.md + docs/fa/agent.md (install from the
+  release artifact `avatype-agent_<version>_<os>_<arch>.*`, CLI
+  reference, generic MCP client config, security model,
+  migration). Client compatibility is labelled honestly: tested
+  with AvaType's own STDIO harness, not yet tested against
+  specific third-party MCP clients.
+
+### Changed
+- `avatype-mcp` is now a deprecated alias binary: bare invocation
+  still serves the same 24 tools / 6 resources / 5 prompts over
+  STDIO with the same defaults, so existing MCP client configs
+  keep working; migrate to `avatype-agent mcp`. The MCP server
+  name follows the binary invoked. `avatype mcp-info` now prints
+  the `avatype-agent mcp` config.
+
+### Fixed
+- MCP tool arguments are now strictly validated: unknown
+  arguments, wrong types, and negative/fractional/overflowing
+  integers (e.g. an `audio_track` above u32 range silently
+  truncating) are rejected with `invalid_argument` instead of
+  being coerced or ignored; required prompt arguments must be
+  present instead of silently substituting an empty string.
 
 ## [0.4.0] - Unreleased
 

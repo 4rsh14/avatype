@@ -22,7 +22,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # name -> (relative path candidates, budget bytes or None)
 ARTIFACTS = {
     "CLI (avatype)": (["target/release/avatype", "target/release/avatype.exe"], 8 * 1024 * 1024),
-    "MCP server (avatype-mcp, optional)": (
+    "Agent (avatype-agent, optional)": (
+        ["target/release/avatype-agent", "target/release/avatype-agent.exe"],
+        12 * 1024 * 1024,
+    ),
+    "MCP alias (avatype-mcp, deprecated)": (
         ["target/release/avatype-mcp", "target/release/avatype-mcp.exe"],
         12 * 1024 * 1024,
     ),
