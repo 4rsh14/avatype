@@ -18,6 +18,9 @@ export interface Prefs {
   miniEnabled: boolean;
   miniPinned: boolean;
   updateCheck: UpdateCheckPref;
+  /** Update metadata URL the user typed in Settings ("" = none;
+   *  check_for_updates then makes no network request). */
+  updateMetadataUrl: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -27,6 +30,7 @@ export const DEFAULT_PREFS: Prefs = {
   miniEnabled: false,
   miniPinned: true,
   updateCheck: "manual",
+  updateMetadataUrl: "",
 };
 
 const KEY = "avatype.prefs.v1";

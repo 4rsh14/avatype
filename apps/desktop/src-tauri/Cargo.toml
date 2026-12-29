@@ -15,6 +15,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 avatype-core = { path = "../../../crates/avatype-core", features = ["native-tls"] }
 avatype-media = { path = "../../../crates/avatype-media" }
+# Manual update check only (check_for_updates); native-tls matches
+# avatype-core's desktop TLS choice. No background scheduler.
+avatype-update = { path = "../../../crates/avatype-update", features = ["native-tls"] }
 tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"

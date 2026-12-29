@@ -1,11 +1,13 @@
 // Floating Mini Voice Studio — the compact second window
 // (index.html?window=mini, created from Rust; see lib.rs
-// set_mini_window). It intentionally uses only custom Tauri
-// commands, polling get_mini_state ~4×/s: the "mini" window label
-// has no capability entry (capabilities/ is outside this phase's
-// scope), so event listen/window APIs would be denied, while
-// custom commands work. Integration may add "mini" to
-// capabilities/default.json later and switch polling to events.
+// set_mini_window). Since 0.4.0 integration the "mini" label is in
+// capabilities/default.json (same minimal core:event listen set as
+// "main"), so it listens to mini-pin events for instant sync. The
+// state snapshot still polls get_mini_state ~4×/s: elapsed time and
+// the mic-level waveform need periodic sampling anyway, polling is
+// local IPC only, and it self-heals if an event is ever missed. A
+// full event-switch of the snapshot remains future work until it
+// can be verified in a real GUI session.
 //
 // States: idle / recording / transcribing / completed / error,
 // driven by the real backend snapshot (mic level, live transcript,
@@ -13,6 +15,7 @@
 // labelled sample data and invokes nothing.
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { DEMO_LEVELS, DEMO_TRANSCRIPT, demoParams } from "./demo";
 import { applyDocumentLang, isUiLang, strings, type UiLang } from "./i18n";
 import { applyTheme, loadPrefs } from "./prefs";
@@ -62,7 +65,19 @@ export default function MiniStudio() {
     applyDocumentLang(lang);
   }, [lang, demo?.theme]);
 
-  // Poll the real backend snapshot (see header note on capabilities).
+  // Instant pin sync via event (capability added in integration);
+  // the poll below remains the source of truth and covers misses.
+  useEffect(() => {
+    if (demo) return;
+    const un = listen<boolean>("mini-pin", (e) => setPinned(e.payload)).catch(
+      () => () => {},
+    );
+    return () => {
+      void un.then((f) => f());
+    };
+  }, [demo]);
+
+  // Poll the real backend snapshot (see header note).
   useEffect(() => {
     if (demo) return;
     let cancelled = false;

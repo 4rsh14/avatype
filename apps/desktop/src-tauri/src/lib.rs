@@ -52,7 +52,8 @@ struct AppState {
     /// every boundary so illegal transitions are logged, not silent.
     machine: Mutex<DictationMachine>,
     /// Floating Mini Voice Studio snapshot (polled via
-    /// `get_mini_state`; see the mini-window section below).
+    /// `get_mini_state`; see the mini-window section below for why
+    /// polling stays alongside the event capability).
     mini: Mutex<MiniSnapshot>,
     /// Last mini geometry write (throttles move/resize persistence).
     mini_geometry_saved: Mutex<Option<std::time::Instant>>,
@@ -1074,12 +1075,14 @@ fn get_overlay_state(state: State<'_, AppState>) -> OverlayPayload {
 // toggled from Settings or the tray; pin + position/size persist in
 // desktop-settings.json.
 //
-// The mini frontend polls `get_mini_state` and uses only custom
-// commands: the "mini" label has no entry in src-tauri/capabilities
-// (outside this phase's scope), so event-listen/window APIs would be
-// denied there, while custom commands are allowed. Integration may
-// add "mini" to capabilities/default.json later and switch polling
-// to events; nothing else needs to change.
+// The mini frontend polls `get_mini_state` (~4x/s) and uses custom
+// commands. Since 0.4.0 integration the "mini" label is in
+// capabilities/default.json with the same minimal core:event listen
+// set as "main", so it can also listen to mini-pin/mini-visibility.
+// Polling stays for the snapshot itself: elapsed time and the mic
+// level waveform need periodic sampling anyway, and a full
+// event-switch of the snapshot is untested in a real GUI session;
+// the poll is local IPC only and self-heals if an event is missed.
 //
 // Wayland degradation: always-on-top, skip-taskbar and absolute
 // positioning are compositor decisions there and may be ignored.
@@ -1160,6 +1163,225 @@ fn mini_mirror_overlay(app: &AppHandle, next: OverlayState) {
 #[tauri::command]
 fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
+}
+
+// ------------------------------------------------------- update check
+//
+// Real wiring to crates/avatype-update, manual/opt-in only: this
+// command runs solely when the user presses "Check now" in
+// Settings → Updates. There is no background scheduler in this
+// build (the stored auto/manual/off preference does not start one),
+// and with no metadata URL configured it makes no network request
+// at all and says so (`not_configured`) instead of claiming the app
+// is up to date. A check never downloads or installs anything.
+//
+// Metadata URL resolution: `AVATYPE_UPDATE_METADATA_URL` (env, for
+// managed/test installs) wins over the URL the user typed in
+// Settings (persisted in frontend prefs). The fetcher enforces
+// HTTPS (loopback HTTP is not enabled here) and the crate validates
+// the metadata document before any decision is derived from it.
+//
+// Signature honesty: this build configures no update signing key,
+// so a check can never report a verified signature. An offered
+// artifact is reported as `unverified_no_signature` or
+// `unverified_no_key` (signature published but unchecked), exactly
+// as `avatype_update::NoKeyVerifier` classifies it. Download/install
+// handoff stays deferred until keys + per-platform consent flows
+// exist (docs/en/updates.md).
+
+#[derive(Clone, Serialize)]
+struct UpdateCheckStatus {
+    /// not_configured | up_to_date | update_available |
+    /// rollback_available | not_offered | no_matching_release | error
+    status: String,
+    current_version: String,
+    latest_version: Option<String>,
+    notes: Option<String>,
+    artifact_format: Option<String>,
+    artifact_size_bytes: Option<u64>,
+    /// unverified_no_signature | unverified_no_key | not_applicable.
+    /// Never "verified" from this command (no key configured).
+    signature_status: String,
+    signature_detail: String,
+    /// English diagnostic detail; the frontend localizes by `status`.
+    message: String,
+    metadata_configured: bool,
+}
+
+fn update_status_base(
+    status: &str,
+    message: String,
+    metadata_configured: bool,
+) -> UpdateCheckStatus {
+    UpdateCheckStatus {
+        status: status.to_string(),
+        current_version: env!("CARGO_PKG_VERSION").to_string(),
+        latest_version: None,
+        notes: None,
+        artifact_format: None,
+        artifact_size_bytes: None,
+        signature_status: "not_applicable".to_string(),
+        signature_detail: String::new(),
+        message,
+        metadata_configured,
+    }
+}
+
+/// Env wins over the Settings field; blank/whitespace means unset.
+fn resolve_metadata_url(env_url: Option<String>, settings_url: Option<String>) -> Option<String> {
+    [env_url, settings_url]
+        .into_iter()
+        .flatten()
+        .map(|u| u.trim().to_string())
+        .find(|u| !u.is_empty())
+}
+
+fn signature_fields(artifact: &avatype_update::Artifact) -> (String, String) {
+    use avatype_update::{NoKeyVerifier, SignatureStatus, SignatureVerifier};
+    // NoKeyVerifier ignores the path: it classifies from the
+    // artifact metadata alone and can never claim verification.
+    match NoKeyVerifier.verify(std::path::Path::new(""), artifact) {
+        Ok(status @ SignatureStatus::UnverifiedNoSignature) => {
+            ("unverified_no_signature".to_string(), status.describe())
+        }
+        Ok(status @ SignatureStatus::UnverifiedNoKey { .. }) => {
+            ("unverified_no_key".to_string(), status.describe())
+        }
+        // Unreachable with NoKeyVerifier, but never pass a verified
+        // claim through a metadata-only check regardless.
+        Ok(status) => ("unverified_no_key".to_string(), status.describe()),
+        Err(e) => ("unverified_no_key".to_string(), e.to_string()),
+    }
+}
+
+fn status_from_decision(decision: avatype_update::Decision) -> UpdateCheckStatus {
+    use avatype_update::Decision;
+    match decision {
+        Decision::UpToDate { current } => {
+            let mut s = update_status_base("up_to_date", format!("up to date ({current})"), true);
+            s.latest_version = Some(current.to_string());
+            s
+        }
+        Decision::UpdateAvailable { release, artifact } => {
+            let (sig_status, sig_detail) = signature_fields(&artifact);
+            let mut s = update_status_base(
+                "update_available",
+                format!(
+                    "update {} available; nothing was downloaded",
+                    release.version
+                ),
+                true,
+            );
+            s.latest_version = Some(release.version.to_string());
+            s.notes = (!release.notes.is_empty()).then(|| release.notes.clone());
+            s.artifact_format = Some(format!("{:?}", artifact.format));
+            s.artifact_size_bytes = artifact.size_bytes;
+            s.signature_status = sig_status;
+            s.signature_detail = sig_detail;
+            s
+        }
+        Decision::RollbackAvailable {
+            from,
+            to,
+            artifact,
+            reason,
+        } => {
+            let (sig_status, sig_detail) = signature_fields(&artifact);
+            let mut s = update_status_base(
+                "rollback_available",
+                format!(
+                    "rollback from {from} to {} available{}; nothing was downloaded",
+                    to.version,
+                    reason.map(|r| format!(" ({r})")).unwrap_or_default()
+                ),
+                true,
+            );
+            s.latest_version = Some(to.version.to_string());
+            s.notes = (!to.notes.is_empty()).then(|| to.notes.clone());
+            s.artifact_format = Some(format!("{:?}", artifact.format));
+            s.artifact_size_bytes = artifact.size_bytes;
+            s.signature_status = sig_status;
+            s.signature_detail = sig_detail;
+            s
+        }
+        Decision::NotOffered { latest, reason } => {
+            let mut s = update_status_base(
+                "not_offered",
+                format!("{latest} exists but is not offered to this install: {reason:?}"),
+                true,
+            );
+            s.latest_version = Some(latest.to_string());
+            s
+        }
+        Decision::NoMatchingRelease => update_status_base(
+            "no_matching_release",
+            "no release matches this platform/architecture on the stable channel".to_string(),
+            true,
+        ),
+    }
+}
+
+/// Blocking check; run via spawn_blocking from the command. Pure
+/// apart from the one HTTPS metadata fetch when a URL is configured.
+fn run_update_check(metadata_url: Option<String>) -> UpdateCheckStatus {
+    use avatype_update::{
+        Arch, HttpConfig, HttpMetadataFetcher, Platform, UpdateManager, UpdatePreferences, Version,
+    };
+    let Some(url) = metadata_url else {
+        return update_status_base(
+            "not_configured",
+            "no update metadata URL is configured; nothing was checked and no network request was made"
+                .to_string(),
+            false,
+        );
+    };
+    let current = match Version::parse(env!("CARGO_PKG_VERSION")) {
+        Ok(v) => v,
+        Err(e) => {
+            return update_status_base("error", format!("invalid app version: {e}"), true);
+        }
+    };
+    let (Some(platform), Some(arch)) = (Platform::current(), Arch::current()) else {
+        return update_status_base(
+            "error",
+            "unknown platform/architecture; update check cannot match a release".to_string(),
+            true,
+        );
+    };
+    // Defaults are opt-in (auto_check off); `manual = true` because
+    // the user explicitly pressed "Check now". That bypasses staged
+    // rollout only, never channel/platform/min-OS/withdrawn rules.
+    let mut prefs = UpdatePreferences::default();
+    let mut manager = UpdateManager::new(current, platform, arch);
+    let now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    match manager.check(
+        &HttpMetadataFetcher {
+            config: HttpConfig::default(),
+        },
+        &url,
+        &mut prefs,
+        true,
+        now_unix,
+    ) {
+        Ok(decision) => status_from_decision(decision),
+        Err(e) => update_status_base("error", e.to_string(), true),
+    }
+}
+
+#[tauri::command]
+async fn check_for_updates(metadata_url: Option<String>) -> UpdateCheckStatus {
+    let url = resolve_metadata_url(
+        std::env::var("AVATYPE_UPDATE_METADATA_URL").ok(),
+        metadata_url,
+    );
+    tauri::async_runtime::spawn_blocking(move || run_update_check(url))
+        .await
+        .unwrap_or_else(|e| {
+            update_status_base("error", format!("update check task failed: {e}"), true)
+        })
 }
 
 #[tauri::command]
@@ -1257,7 +1479,7 @@ fn expand_main_window(app: AppHandle) {
 }
 
 /// Drag the frameless mini window from its header. A custom command
-/// because the mini label has no core:window capability (see above).
+/// so the mini label needs no core:window drag permission.
 #[tauri::command]
 fn start_mini_drag(window: tauri::WebviewWindow) {
     let _ = window.start_dragging();
@@ -2454,6 +2676,7 @@ pub fn run() {
             insertion_diagnostics,
             get_overlay_state,
             app_version,
+            check_for_updates,
             get_mini_state,
             set_mini_window,
             set_mini_pinned,
@@ -3099,5 +3322,95 @@ mod tests {
         let old: DesktopSettings = serde_json::from_str(r#"{"mic_device":"USB Mic"}"#).unwrap();
         assert_eq!(old.mic_device.as_deref(), Some("USB Mic"));
         assert!(!old.mini_enabled);
+    }
+
+    fn offered_artifact(signature: Option<&str>) -> avatype_update::Artifact {
+        avatype_update::Artifact {
+            platform: avatype_update::Platform::Linux,
+            arch: avatype_update::Arch::X86_64,
+            format: avatype_update::ArtifactFormat::AppImage,
+            url: "https://example.invalid/avatype.AppImage".into(),
+            size_bytes: Some(1234),
+            sha256: Some("0".repeat(64)),
+            signature: signature.map(str::to_string),
+            signature_algorithm: signature.map(|_| "minisign".to_string()),
+            min_os_version: None,
+            package_id: None,
+            signing_cert_sha256: None,
+        }
+    }
+
+    fn offered_release() -> avatype_update::Release {
+        avatype_update::Release {
+            version: avatype_update::Version::parse("9.9.9").unwrap(),
+            channel: avatype_update::Channel::Stable,
+            notes: "notes".into(),
+            notes_url: None,
+            published_at_unix: 0,
+            rollout_percent: 100,
+            withdrawn: false,
+            rollback: None,
+            critical: false,
+            artifacts: vec![],
+        }
+    }
+
+    #[test]
+    fn update_metadata_url_env_wins_and_blank_is_unset() {
+        assert_eq!(
+            resolve_metadata_url(
+                Some(" https://env.invalid/m.json ".into()),
+                Some("https://settings.invalid/m.json".into())
+            )
+            .as_deref(),
+            Some("https://env.invalid/m.json")
+        );
+        assert_eq!(
+            resolve_metadata_url(Some("  ".into()), Some("https://s.invalid/m.json".into()))
+                .as_deref(),
+            Some("https://s.invalid/m.json")
+        );
+        assert_eq!(resolve_metadata_url(None, Some("".into())), None);
+        assert_eq!(resolve_metadata_url(None, None), None);
+    }
+
+    #[test]
+    fn update_check_without_url_is_not_configured_not_up_to_date() {
+        let status = run_update_check(None);
+        assert_eq!(status.status, "not_configured");
+        assert!(!status.metadata_configured);
+        assert_eq!(status.signature_status, "not_applicable");
+        assert_eq!(status.current_version, env!("CARGO_PKG_VERSION"));
+    }
+
+    #[test]
+    fn update_available_never_claims_verified_signature() {
+        let unsigned = status_from_decision(avatype_update::Decision::UpdateAvailable {
+            release: offered_release(),
+            artifact: offered_artifact(None),
+        });
+        assert_eq!(unsigned.status, "update_available");
+        assert_eq!(unsigned.latest_version.as_deref(), Some("9.9.9"));
+        assert_eq!(unsigned.signature_status, "unverified_no_signature");
+
+        let signed = status_from_decision(avatype_update::Decision::UpdateAvailable {
+            release: offered_release(),
+            artifact: offered_artifact(Some("sig")),
+        });
+        // Signature published but no key configured in this build:
+        // reported unverified, never verified.
+        assert_eq!(signed.signature_status, "unverified_no_key");
+        assert!(signed.signature_detail.contains("not verified"));
+    }
+
+    #[test]
+    fn update_decision_statuses_map_honestly() {
+        let up = status_from_decision(avatype_update::Decision::UpToDate {
+            current: avatype_update::Version::parse("0.4.0").unwrap(),
+        });
+        assert_eq!(up.status, "up_to_date");
+        let none = status_from_decision(avatype_update::Decision::NoMatchingRelease);
+        assert_eq!(none.status, "no_matching_release");
+        assert!(none.latest_version.is_none());
     }
 }

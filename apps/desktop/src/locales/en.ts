@@ -149,9 +149,25 @@ export const en: LocaleStrings = {
   updateManual: "Manual only",
   updateOff: "Off",
   checkNow: "Check now",
-  updateStubNote:
-    "Update checking is not connected to an update core yet; this choice is only stored on this device and no network request is made for it.",
-  updateStubResult: "The update core is not active in this build; nothing was checked.",
+  updateNote:
+    "Checks run only when you press Check now — automatic checks are not scheduled in this build yet, whatever this choice says. A check contacts only the metadata address below (HTTPS) and never downloads or installs anything. With no address set, nothing is checked and no network request is made.",
+  updateMetadataUrl: "Update metadata address (HTTPS)",
+  updateMetadataUrlHint:
+    "Leave empty unless your distributor gave you one. An AVATYPE_UPDATE_METADATA_URL environment variable, when set, takes precedence.",
+  updateChecking: "Checking…",
+  updateNotConfigured:
+    "No update address is configured, so nothing was checked. This does not mean the app is up to date.",
+  updateUpToDate: "You are up to date ({version}).",
+  updateAvailable:
+    "Version {version} is available. Nothing was downloaded; install it from your usual source.",
+  updateRollback:
+    "Version {version} is a rollback from a withdrawn release. Nothing was downloaded.",
+  updateNotOffered: "Version {version} exists but is not offered to this install yet.",
+  updateNoMatch: "No release matches this device on the stable channel.",
+  updateError: "The update check failed: {detail}",
+  updateSigNone: "No signature is published for that download.",
+  updateSigUnverified:
+    "A signature is published but this build has no key to verify it, so it is not verified.",
   privacyBody:
     "Speech recognition runs on this device. Audio and text are never sent anywhere; there is no account, cloud or tracking. Downloading a model is the app's only routine network use, and it starts only with your confirmation.",
   resetOnboarding: "Show first-run setup again",

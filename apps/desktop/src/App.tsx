@@ -151,8 +151,9 @@ function MainApp() {
     demo ? DEMO_SETTINGS.dictionary : [],
   );
   const [packQuery, setPackQuery] = useState("");
-  const [appVersion, setAppVersion] = useState<string>(demo ? "0.3.0" : "…");
+  const [appVersion, setAppVersion] = useState<string>(demo ? "0.4.0" : "…");
   const [updateResult, setUpdateResult] = useState<string | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [obDone, setObDone] = useState(false);
@@ -497,11 +498,54 @@ function MainApp() {
     }
   };
 
-  // UPDATE SEAM: another phase builds the update core. Until then
-  // this is a clearly-marked local stub — it performs no network
-  // request and never claims the app is up to date. Replace the
-  // body with the real check; the preference UI above it is final.
-  const checkForUpdatesStub = async (): Promise<string> => t.updateStubResult;
+  // Real manual update check (0.4.0 integration): invokes the Rust
+  // check_for_updates command, which uses crates/avatype-update.
+  // Opt-in only — it runs solely from this button; automatic checks
+  // are not scheduled in this build. With no metadata URL set (and
+  // no AVATYPE_UPDATE_METADATA_URL env) the backend makes no network
+  // request and reports not_configured rather than "up to date". A
+  // check never downloads/installs, and this build has no signing
+  // key, so signatures are reported unverified, never verified.
+  const checkForUpdates = async () => {
+    if (demo) {
+      setUpdateResult(t.updateNotConfigured);
+      return;
+    }
+    setUpdateChecking(true);
+    setUpdateResult(t.updateChecking);
+    try {
+      const r = await invoke<{
+        status: string;
+        latest_version: string | null;
+        notes: string | null;
+        signature_status: string;
+        message: string;
+      }>("check_for_updates", { metadataUrl: prefs.updateMetadataUrl || null });
+      const version = r.latest_version ?? appVersion;
+      let text =
+        r.status === "not_configured"
+          ? t.updateNotConfigured
+          : r.status === "up_to_date"
+            ? fill(t.updateUpToDate, { version })
+            : r.status === "update_available"
+              ? fill(t.updateAvailable, { version })
+              : r.status === "rollback_available"
+                ? fill(t.updateRollback, { version })
+                : r.status === "not_offered"
+                  ? fill(t.updateNotOffered, { version })
+                  : r.status === "no_matching_release"
+                    ? t.updateNoMatch
+                    : fill(t.updateError, { detail: r.message });
+      if (r.signature_status === "unverified_no_signature") text += ` ${t.updateSigNone}`;
+      else if (r.signature_status === "unverified_no_key") text += ` ${t.updateSigUnverified}`;
+      if (r.notes) text += `\n${r.notes}`;
+      setUpdateResult(text);
+    } catch (e) {
+      setUpdateResult(fill(t.updateError, { detail: String(e) }));
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
 
   const packLanguages = activePack?.languages ?? [];
   const visiblePacks = packs
@@ -1153,14 +1197,27 @@ function MainApp() {
                   <option value="off">{t.updateOff}</option>
                 </select>
               </label>
+              <label className="field">
+                {t.updateMetadataUrl}
+                <input
+                  type="url"
+                  dir="ltr"
+                  placeholder="https://…"
+                  value={prefs.updateMetadataUrl}
+                  onChange={(e) => setPrefs({ updateMetadataUrl: e.target.value })}
+                />
+              </label>
+              <p className="hint">{t.updateMetadataUrlHint}</p>
               <button
                 type="button"
                 className="btn ghost"
-                onClick={async () => setUpdateResult(await checkForUpdatesStub())}
+                disabled={updateChecking}
+                aria-busy={updateChecking}
+                onClick={() => void checkForUpdates()}
               >
-                {t.checkNow}
+                {updateChecking ? t.updateChecking : t.checkNow}
               </button>
-              <p className="hint">{t.updateStubNote}</p>
+              <p className="hint">{t.updateNote}</p>
               {updateResult && <p className="hint" role="status">{updateResult}</p>}
             </div>
 
