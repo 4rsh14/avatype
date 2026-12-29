@@ -34,6 +34,8 @@ name = "avatype-cli"
 version = "0.2.2"
 dependencies = [
  "avatype-core",
+ "avatype-media",
+ "serde_json",
 ]
 
 [[package]]
