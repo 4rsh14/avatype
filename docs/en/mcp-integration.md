@@ -1,5 +1,12 @@
 # MCP integration (0.3.0)
 
+> **Setting this up (human or AI agent)?** Start with the
+> step-by-step tutorial:
+> [../agent-integration/README.md](../agent-integration/README.md)
+> ([فارسی](../agent-integration/README.fa.md)). This page covers
+> design and safety rules; the tool list is in
+> [mcp-tool-reference.md](mcp-tool-reference.md).
+
 0.3.0 adds an optional Model Context Protocol (MCP) server so an
 MCP client (an AI assistant or editor) can drive AvaType's model
 management, media transcription and subtitle tools. It lives in

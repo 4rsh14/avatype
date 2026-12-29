@@ -269,6 +269,7 @@ physical).
 - [موتور زیرنویس](subtitle-engine.md)
 - [یکپارچه‌سازی MCP](mcp-integration.md)
 - [مرجع ابزارهای MCP](mcp-tool-reference.md)
+- [آموزش راه‌اندازی MCP برای ایجنت‌های هوش مصنوعی](../agent-integration/README.fa.md)
 - [مدیریت مدل](model-management.md)
 - [به‌روزرسانی برنامه و مدل](updates.md)
 - [بومی‌سازی](localization.md)
