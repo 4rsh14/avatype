@@ -423,7 +423,9 @@ mod tests {
 
     fn wav(format: u16, channels: u16, rate: u32, bits: u16, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
-        let byte_rate = rate.wrapping_mul(channels as u32).wrapping_mul(bits as u32 / 8);
+        let byte_rate = rate
+            .wrapping_mul(channels as u32)
+            .wrapping_mul(bits as u32 / 8);
         let block_align = channels.wrapping_mul(bits / 8);
         out.extend_from_slice(b"RIFF");
         out.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
