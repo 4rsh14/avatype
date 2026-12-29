@@ -5,6 +5,14 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.5.0] - Unreleased
+
+Multilingual model registry, code-switching, intent-aware
+formatting, full Android keyboard, long/streaming recording,
+standalone `avatype-agent`, redesigned download page and full
+0.5.0 documentation. Not tagged or published yet; entries are
+completed as each phase lands.
+
 ## [0.4.0] - Unreleased
 
 Visual identity, redesign and update-systems release. Not tagged or
