@@ -10,19 +10,33 @@ import kotlin.concurrent.thread
 import kotlin.math.sqrt
 
 /**
- * Bounded 16 kHz mono microphone capture into memory (never persisted).
+ * 16 kHz mono microphone capture for short and long dictation.
  *
- * Audio is accumulated (at most [MAX_SECONDS]) for batch
- * transcription after [stop], and each chunk is also handed to
- * [start]'s onChunk callback as it is captured so a live
- * streaming session can transcribe while the user speaks; the
- * accumulated copy remains the batch fallback if streaming
- * fails. At most one [Recorder] in the whole process may record at a
+ * The old fixed 120 s cap is gone (0.5.0). Audio is emitted in
+ * fixed-length segments ([SegmentPlanner.SEGMENT_SECONDS], with
+ * [SegmentPlanner.OVERLAP_SECONDS] of tail audio repeated into
+ * the next segment) via `onSegment`, so memory stays bounded no
+ * matter how long the user speaks: at most one segment plus the
+ * overlap is ever held here. Each small chunk is also handed to
+ * `onChunk` for the live streaming session. [stop] returns the
+ * final partial segment (everything since the last emitted
+ * segment, overlap included).
+ *
+ * Limits: a user-chosen max duration (0 = unlimited) and a
+ * storage guard on total emitted segment bytes, decided by
+ * [RecordingGuard]; hitting either stops capture cleanly and
+ * reports `onLimit` once — captured audio is kept for [stop].
+ *
+ * Pause/resume: while paused, captured audio is discarded and
+ * the elapsed clock stops; the microphone stays open (the system
+ * mic indicator stays on) so resume is instant and no audio is
+ * silently kept from the pause.
+ *
+ * At most one [Recorder] in the whole process may record at a
  * time, so the activity and the IME cannot capture simultaneously.
- *
- * Callbacks run on the recorder worker thread; post to the UI thread
- * before touching views, and do not call [stop] synchronously from a
- * callback.
+ * Callbacks run on the recorder worker thread; post to the UI
+ * thread before touching views, and do not call [stop]
+ * synchronously from a callback.
  */
 class Recorder {
     private val stateLock = Any()
@@ -31,12 +45,24 @@ class Recorder {
     private var recording = false
 
     @Volatile
+    private var paused = false
+
+    @Volatile
     private var worker: Thread? = null
 
     @Volatile
     private var activeRecord: AudioRecord? = null
 
-    private val pcm = ByteArrayOutputStream()
+    /** Current segment buffer (PCM16 bytes, overlap included). */
+    private val segment = ByteArrayOutputStream()
+
+    /** Total bytes emitted as segments this recording. */
+    @Volatile
+    private var emittedBytes: Long = 0
+
+    /** Samples captured while not paused (elapsed clock). */
+    @Volatile
+    private var capturedSamples: Long = 0
 
     /** Last capture error, if any; cleared on each [start]. */
     @Volatile
@@ -44,19 +70,26 @@ class Recorder {
         private set
 
     val isRecording: Boolean get() = recording
+    val isPaused: Boolean get() = paused
+
+    /** Elapsed recording time, excluding pauses. */
+    val elapsedSeconds: Long get() = capturedSamples / SAMPLE_RATE
 
     /**
-     * Start capturing. Returns false (and reports via [onError]) when
-     * another recorder is already active or this one is recording.
-     * [onTimeout] fires once when the [MAX_SECONDS] cap is reached;
-     * the captured audio is kept for [stop] to return. [onChunk]
-     * receives each captured chunk as float samples and [onLevel]
-     * its RMS level, both on the worker thread.
+     * Start capturing. [maxDurationSeconds] 0 means unlimited
+     * (storage guard still applies). Returns false (and reports
+     * via [onError]) when another recorder is already active.
+     * [onSegment] receives each full segment as float samples
+     * (overlap included) with its index, on the worker thread.
      */
     fun start(
-        onTimeout: () -> Unit = {},
+        maxDurationSeconds: Int = 0,
+        storageGuardBytes: Long =
+            RecordingGuard.DEFAULT_STORAGE_GUARD_BYTES,
+        onLimit: (RecordingLimitReason) -> Unit = {},
         onError: (String) -> Unit = {},
         onChunk: (FloatArray) -> Unit = {},
+        onSegment: (FloatArray, Int) -> Unit = { _, _ -> },
         onLevel: (Float) -> Unit = {},
     ): Boolean {
         synchronized(stateLock) {
@@ -69,15 +102,19 @@ class Recorder {
                 return false
             }
             lastError = null
-            synchronized(pcm) { pcm.reset() }
+            synchronized(segment) { segment.reset() }
+            emittedBytes = 0
+            capturedSamples = 0
+            paused = false
             recording = true
             try {
                 worker = thread(name = "avatype-recorder") {
-                    capture(onTimeout, onError, onChunk, onLevel)
+                    capture(
+                        maxDurationSeconds, storageGuardBytes,
+                        onLimit, onError, onChunk, onSegment, onLevel,
+                    )
                 }
             } catch (e: Throwable) {
-                // Thread creation failed: do not leak the
-                // process-wide recorder slot or the recording flag.
                 recording = false
                 ACTIVE.set(false)
                 reportError("could not start recorder: ${e.message}", onError)
@@ -85,6 +122,15 @@ class Recorder {
             }
             return true
         }
+    }
+
+    /** Pause capture; audio during the pause is discarded. */
+    fun pause() {
+        if (recording) paused = true
+    }
+
+    fun resume() {
+        if (recording) paused = false
     }
 
     private fun reportError(message: String, onError: (String) -> Unit) {
@@ -97,19 +143,26 @@ class Recorder {
     // the state checks below if permission was revoked meanwhile.
     @SuppressLint("MissingPermission")
     private fun capture(
-        onTimeout: () -> Unit,
+        maxDurationSeconds: Int,
+        storageGuardBytes: Long,
+        onLimit: (RecordingLimitReason) -> Unit,
         onError: (String) -> Unit,
         onChunk: (FloatArray) -> Unit,
+        onSegment: (FloatArray, Int) -> Unit,
         onLevel: (Float) -> Unit,
     ) {
         var record: AudioRecord? = null
+        var limitReason: RecordingLimitReason? = null
+        var segmentIndex = 0
         try {
             val minBuffer = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
             )
-            check(minBuffer > 0) { "AudioRecord.getMinBufferSize failed: $minBuffer" }
+            check(minBuffer > 0) {
+                "AudioRecord.getMinBufferSize failed: $minBuffer"
+            }
             record = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 SAMPLE_RATE,
@@ -122,45 +175,74 @@ class Recorder {
                 "AudioRecord failed to initialise (state=${record.state})"
             }
             record.startRecording()
-            check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
-                "AudioRecord failed to start (recordingState=${record.recordingState})"
+            check(
+                record.recordingState ==
+                    AudioRecord.RECORDSTATE_RECORDING,
+            ) {
+                "AudioRecord failed to start " +
+                    "(recordingState=${record.recordingState})"
             }
             val buffer = ByteArray(4096)
-            var timedOut = false
             while (recording) {
                 val read = record.read(buffer, 0, buffer.size)
                 when {
                     read > 0 -> {
-                        // Live chunk + RMS level for the streaming
-                        // session and recording bar. A misbehaving
-                        // callback must never kill capture: the
-                        // accumulated audio stays the batch fallback.
+                        if (paused) continue
+                        capturedSamples += read / 2
                         val chunk = pcm16ToFloat(buffer, read)
                         runCatching { onChunk(chunk) }
                         runCatching { onLevel(rms(chunk)) }
-                        val full = synchronized(pcm) {
-                            val room = MAX_BYTES - pcm.size()
-                            if (room > 0) pcm.write(buffer, 0, minOf(read, room))
-                            pcm.size() >= MAX_BYTES
+                        val emit: ByteArray? = synchronized(segment) {
+                            segment.write(buffer, 0, read)
+                            if (SegmentPlanner.shouldEmit(segment.size())) {
+                                val bytes = segment.toByteArray()
+                                segment.reset()
+                                val overlap = minOf(
+                                    SegmentPlanner.overlapBytes,
+                                    bytes.size,
+                                )
+                                segment.write(
+                                    bytes, bytes.size - overlap, overlap,
+                                )
+                                bytes
+                            } else {
+                                null
+                            }
                         }
-                        if (full) {
-                            timedOut = true
+                        if (emit != null) {
+                            emittedBytes += emit.size
+                            val samples = pcm16ToFloat(emit, emit.size)
+                            runCatching { onSegment(samples, segmentIndex) }
+                            segmentIndex++
+                        }
+                        val reason = RecordingGuard.limitReached(
+                            elapsedSeconds = elapsedSeconds,
+                            maxDurationSeconds = maxDurationSeconds,
+                            storedBytes = emittedBytes +
+                                synchronized(segment) { segment.size() },
+                            storageGuardBytes = storageGuardBytes,
+                        )
+                        if (reason != null) {
+                            limitReason = reason
                             recording = false
                         }
                     }
-                    // 0 can occur transiently; avoid a busy-spin if
-                    // it persists. Negative values are errors
-                    // (ERROR_INVALID_OPERATION, ERROR_BAD_VALUE, ...).
                     read == 0 -> runCatching { Thread.sleep(5) }
                     read < 0 -> {
+                        // E.g. a call takes the mic: keep captured
+                        // segments, caller finishes with what it has.
                         if (recording) {
-                            reportError("AudioRecord.read failed: $read", onError)
+                            reportError(
+                                "AudioRecord.read failed: $read", onError,
+                            )
                         }
                         recording = false
                     }
                 }
             }
-            if (timedOut) runCatching { onTimeout() }
+            if (limitReason != null) {
+                runCatching { onLimit(limitReason) }
+            }
         } catch (e: Exception) {
             if (recording) {
                 reportError("microphone capture failed: ${e.message}", onError)
@@ -168,6 +250,7 @@ class Recorder {
             recording = false
         } finally {
             recording = false
+            paused = false
             activeRecord = null
             if (record != null) {
                 runCatching { record.stop() }
@@ -178,22 +261,22 @@ class Recorder {
     }
 
     /**
-     * Stop and return 16 kHz mono float samples in [-1, 1].
-     *
-     * Idempotent: stopping when not recording returns an empty array.
-     * The worker is joined before samples are read, so no thread can
-     * still be writing into the buffer when it is converted/cleared.
+     * Stop and return the final partial segment as 16 kHz mono
+     * float samples in [-1, 1] (overlap included;
+     * [TranscriptMerge] removes repeated words). Idempotent.
      */
     fun stop(): FloatArray {
         val threadToJoin: Thread?
         synchronized(stateLock) {
             recording = false
+            paused = false
             threadToJoin = worker
             worker = null
         }
-        // Unblock a pending read so the worker can finish promptly.
         runCatching { activeRecord?.stop() }
-        if (threadToJoin != null && threadToJoin !== Thread.currentThread()) {
+        if (threadToJoin != null &&
+            threadToJoin !== Thread.currentThread()
+        ) {
             var interrupted = false
             while (threadToJoin.isAlive) {
                 try {
@@ -204,15 +287,14 @@ class Recorder {
             }
             if (interrupted) Thread.currentThread().interrupt()
         }
-        val bytes = synchronized(pcm) {
-            val copy = pcm.toByteArray()
-            pcm.reset()
+        val bytes = synchronized(segment) {
+            val copy = segment.toByteArray()
+            segment.reset()
             copy
         }
         return pcm16ToFloat(bytes, bytes.size)
     }
 
-    /** Little-endian PCM16 bytes to float samples in [-1, 1]. */
     private fun pcm16ToFloat(bytes: ByteArray, length: Int): FloatArray {
         val samples = FloatArray(length / 2)
         for (i in samples.indices) {
@@ -223,7 +305,6 @@ class Recorder {
         return samples
     }
 
-    /** Root-mean-square level of one chunk, 0..1. */
     private fun rms(samples: FloatArray): Float {
         if (samples.isEmpty()) return 0f
         var sum = 0.0
@@ -238,10 +319,6 @@ class Recorder {
 
     companion object {
         const val SAMPLE_RATE = 16000
-
-        /** Hard cap per dictation; audio beyond this is not captured. */
-        const val MAX_SECONDS = 120
-        const val MAX_BYTES = SAMPLE_RATE * 2 * MAX_SECONDS
 
         /** Process-wide single-recorder guard (activity + IME). */
         private val ACTIVE = AtomicBoolean(false)

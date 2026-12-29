@@ -2,7 +2,7 @@
 <!-- AvaType interface strings. Stable keys; fa/en/ar must
      stay in parity (scripts/check-strings.py). -->
 <resources>
-    <string name="about_limits">One dictation is capped at %1$d seconds. Recording only happens while the app or keyboard is visible — leaving discards the partial recording, so no background/foreground service runs.</string>
+    <string name="about_limits">Dictation can run as long as you set in Settings (unlimited by default, with a storage guard). Recording only happens while the app or keyboard is visible — leaving discards the partial recording, so no background/foreground service runs.</string>
     <string name="about_version">AvaType %1$s</string>
     <string name="action_cancel_download">Cancel download</string>
     <string name="action_choose_model">Choose language &amp; model</string>
@@ -31,7 +31,6 @@
     <string name="ime_cancelled">Dictation cancelled</string>
     <string name="ime_field_changed">Field changed — text was not inserted</string>
     <string name="ime_inserted">Inserted</string>
-    <string name="ime_listening">Listening… (up to %1$d seconds)</string>
     <string name="ime_live_unavailable">Live transcription unavailable; will transcribe after you stop</string>
     <string name="ime_live_unavailable_done">Transcribed after stop and inserted</string>
     <string name="ime_mic_permission">Microphone not allowed — open AvaType and allow it</string>
@@ -44,7 +43,7 @@
     <string name="ime_space">Space</string>
     <string name="ime_speak">Speak</string>
     <string name="ime_stop">Stop</string>
-    <string name="ime_timeout">Reached the %1$d-second limit; transcribing…</string>
+    <string name="ime_timeout">Reached your dictation length limit; transcribing…</string>
     <string name="ime_transcribing">Transcribing…</string>
     <string name="inserted_label">Inserted</string>
     <string name="keep_history">Keep history</string>
@@ -62,7 +61,7 @@
     <string name="models_title">Languages &amp; model packs</string>
     <string name="ob_finish_body">Tap Start dictating and speak. Everything you skipped can be finished later in Models and Settings.</string>
     <string name="ob_finish_title">All set</string>
-    <string name="ob_keyboard_body">Enable the AvaType keyboard to dictate inside other apps. It is a dictation keyboard, not a full QWERTY keyboard — switch keyboards to type.</string>
+    <string name="ob_keyboard_body">Enable the AvaType keyboard to dictate inside other apps. Voice comes first, with a full Persian/English typing keyboard underneath.</string>
     <string name="ob_keyboard_enabled">AvaType keyboard is already enabled.</string>
     <string name="ob_keyboard_open">Open keyboard settings</string>
     <string name="ob_keyboard_title">Voice keyboard</string>
@@ -102,7 +101,7 @@
     <string name="settings_dictation">Dictation</string>
     <string name="settings_history_privacy">History &amp; privacy</string>
     <string name="settings_interface_language">Interface language</string>
-    <string name="settings_keyboard_note">The AvaType keyboard is a voice-dictation keyboard, not a full QWERTY keyboard. Switch keyboards to type.</string>
+    <string name="settings_keyboard_note">Voice first, with a full Persian/English typing keyboard underneath.</string>
     <string name="settings_title">Settings</string>
     <string name="share_discard">Discard</string>
     <string name="share_empty">The shared text was empty, so there is nothing to save.</string>
@@ -120,7 +119,6 @@
     <string name="status_downloading_model">Downloading the selected model… (no percentage available)</string>
     <string name="status_error">Error: %1$s</string>
     <string name="status_finish_first">Finish dictating first</string>
-    <string name="status_listening">Listening… (up to %1$d seconds)</string>
     <string name="status_live_unavailable">Live transcription unavailable; will transcribe after you stop</string>
     <string name="status_live_unavailable_done">Live transcription was unavailable; transcribed after stop</string>
     <string name="status_mic_denied">Microphone permission denied. Enable it in app settings to dictate.</string>
@@ -130,7 +128,7 @@
     <string name="status_nothing_heard">Nothing was heard</string>
     <string name="status_ready_offline">Ready — works fully offline</string>
     <string name="status_recording_cancelled">Recording cancelled — nothing was kept</string>
-    <string name="status_timeout">Reached the %1$d-second limit; transcribing…</string>
+    <string name="status_timeout">Reached your dictation length limit; transcribing…</string>
     <string name="status_transcribing">Transcribing…</string>
     <string name="tab_history">History</string>
     <string name="tab_home">Home</string>
@@ -149,6 +147,48 @@
     <string name="value_installed">Downloaded</string>
     <string name="value_not_downloaded">Not downloaded</string>
     <string name="value_not_selected">Not selected</string>
+    <string name="duration_minutes">%1$d minutes</string>
+    <string name="duration_unlimited">Unlimited</string>
+    <string name="ime_interrupted">Interrupted — transcribing what was captured…</string>
+    <string name="ime_listening_elapsed">Listening… %1$s</string>
+    <string name="ime_password_voice_off">Password field — voice and suggestions are off; type instead</string>
+    <string name="ime_pause">Pause</string>
+    <string name="ime_paused_elapsed">Paused — %1$s captured</string>
+    <string name="ime_resume">Resume</string>
+    <string name="ime_segment_progress">Transcribing segment %1$d of %2$d…</string>
+    <string name="ime_storage_limit">Storage guard reached; transcribing…</string>
+    <string name="kb_add_personal">Add %1$s to personal dictionary</string>
+    <string name="kb_clipboard">Clipboard history</string>
+    <string name="kb_clipboard_clear">Clear all</string>
+    <string name="kb_clipboard_empty">Nothing copied yet. Copied text appears here, only on this phone.</string>
+    <string name="kb_clipboard_hint">Tap to paste, long-press to delete. Never captured from password fields.</string>
+    <string name="kb_clipboard_off">Clipboard history is off in AvaType Settings.</string>
+    <string name="kb_cursor_left">Move cursor left</string>
+    <string name="kb_cursor_right">Move cursor right</string>
+    <string name="kb_emoji">Emoji</string>
+    <string name="kb_emoji_category">Emoji category: %1$s</string>
+    <string name="kb_enter">Enter</string>
+    <string name="kb_height_compact">Compact</string>
+    <string name="kb_height_normal">Normal</string>
+    <string name="kb_height_tall">Tall</string>
+    <string name="kb_letters">Letters</string>
+    <string name="kb_open_settings">Open AvaType settings</string>
+    <string name="kb_personal_added">Added %1$s to your dictionary</string>
+    <string name="kb_shift">Shift</string>
+    <string name="kb_suggestions_hint">Suggestions appear here while you type</string>
+    <string name="kb_switch_language">Switch keyboard language</string>
+    <string name="kb_symbols">Numbers and symbols</string>
+    <string name="settings_clipboard_history">Clipboard history</string>
+    <string name="settings_clipboard_note">Local only, capped, clearable. Never captured from password fields or sensitive clips. Turning it off erases it.</string>
+    <string name="settings_keyboard_full_note">Voice first, with a full Persian/English typing keyboard underneath: suggestions, clipboard history and emoji, all on-device.</string>
+    <string name="settings_keyboard_height">Keyboard height</string>
+    <string name="settings_max_duration">Maximum dictation length</string>
+    <string name="settings_max_duration_note">Long dictation transcribes in segments. Unlimited still stops at a storage guard so the phone cannot fill up.</string>
+    <string name="settings_personal_clear">Clear personal dictionary</string>
+    <string name="settings_personal_dict">Personal dictionary words</string>
+    <string name="settings_suggestions">Word suggestions</string>
+    <string name="status_listening_elapsed">Listening… %1$s</string>
+    <string name="status_paused_elapsed">Paused — %1$s captured</string>
     <plurals name="history_count">
         <item quantity="one">%1$d saved transcript</item>
         <item quantity="other">%1$d saved transcripts</item>

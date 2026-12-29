@@ -2,7 +2,7 @@
 <!-- AvaType interface strings. Stable keys; fa/en/ar must
      stay in parity (scripts/check-strings.py). -->
 <resources>
-    <string name="about_limits">يُحدَّد كل إملاء بـ %1$d ثانية. يتم التسجيل فقط أثناء ظهور التطبيق أو اللوحة — المغادرة تلغي التسجيل الجزئي، فلا تعمل أي خدمة في الخلفية.</string>
+    <string name="about_limits">يمكن أن يستمر الإملاء بالطول الذي تحدده في الإعدادات (غير محدود افتراضيًا، مع حد للتخزين). يتم التسجيل فقط أثناء ظهور التطبيق أو اللوحة — المغادرة تلغي التسجيل الجزئي، فلا تعمل أي خدمة في الخلفية.</string>
     <string name="about_version">أفاتايب %1$s</string>
     <string name="action_cancel_download">إلغاء التنزيل</string>
     <string name="action_choose_model">اختيار اللغة والنموذج</string>
@@ -31,7 +31,6 @@
     <string name="ime_cancelled">أُلغي الإملاء</string>
     <string name="ime_field_changed">تغيّر الحقل — لم يُدرج النص</string>
     <string name="ime_inserted">تم الإدراج</string>
-    <string name="ime_listening">يستمع… (حتى %1$d ثانية)</string>
     <string name="ime_live_unavailable">النسخ المباشر غير متاح؛ سيتم النسخ بعد التوقف</string>
     <string name="ime_live_unavailable_done">تم النسخ بعد التوقف والإدراج</string>
     <string name="ime_mic_permission">الميكروفون غير مسموح — افتح أفاتايب واسمح به</string>
@@ -44,7 +43,7 @@
     <string name="ime_space">مسافة</string>
     <string name="ime_speak">تحدث</string>
     <string name="ime_stop">إيقاف</string>
-    <string name="ime_timeout">وصل إلى حد %1$d ثانية؛ جارٍ النسخ…</string>
+    <string name="ime_timeout">تم الوصول إلى حد طول الإملاء؛ جارٍ النسخ…</string>
     <string name="ime_transcribing">جارٍ النسخ…</string>
     <string name="inserted_label">تم الإدراج</string>
     <string name="keep_history">حفظ السجل</string>
@@ -62,7 +61,7 @@
     <string name="models_title">اللغات وحزم النماذج</string>
     <string name="ob_finish_body">اضغط «ابدأ الإملاء» وتحدث. ما تخطيته يمكن إكماله لاحقًا في النماذج والإعدادات.</string>
     <string name="ob_finish_title">كل شيء جاهز</string>
-    <string name="ob_keyboard_body">فعّل لوحة أفاتايب للإملاء داخل التطبيقات الأخرى. إنها لوحة إملاء وليست لوحة كاملة — بدّل اللوحة للكتابة.</string>
+    <string name="ob_keyboard_body">فعّل لوحة أفاتايب للإملاء داخل التطبيقات الأخرى. الصوت أولًا، مع لوحة كتابة فارسية/إنجليزية كاملة تحتها.</string>
     <string name="ob_keyboard_enabled">لوحة أفاتايب مفعّلة من قبل.</string>
     <string name="ob_keyboard_open">فتح إعدادات لوحة المفاتيح</string>
     <string name="ob_keyboard_title">لوحة المفاتيح الصوتية</string>
@@ -102,7 +101,7 @@
     <string name="settings_dictation">الإملاء</string>
     <string name="settings_history_privacy">السجل والخصوصية</string>
     <string name="settings_interface_language">لغة الواجهة</string>
-    <string name="settings_keyboard_note">لوحة مفاتيح أفاتايب للإملاء الصوتي، وليست لوحة كاملة. بدّل اللوحة للكتابة.</string>
+    <string name="settings_keyboard_note">الصوت أولًا، مع لوحة كتابة فارسية/إنجليزية كاملة تحتها.</string>
     <string name="settings_title">الإعدادات</string>
     <string name="share_discard">تجاهل</string>
     <string name="share_empty">كان النص المشترك فارغًا، فلا شيء لحفظه.</string>
@@ -120,7 +119,6 @@
     <string name="status_downloading_model">جارٍ تنزيل النموذج المحدد… (لا تتوفر نسبة مئوية)</string>
     <string name="status_error">خطأ: %1$s</string>
     <string name="status_finish_first">أنهِ الإملاء أولًا</string>
-    <string name="status_listening">يستمع… (حتى %1$d ثانية)</string>
     <string name="status_live_unavailable">النسخ المباشر غير متاح؛ سيتم النسخ بعد التوقف</string>
     <string name="status_live_unavailable_done">لم يكن النسخ المباشر متاحًا؛ تم النسخ بعد التوقف</string>
     <string name="status_mic_denied">رُفض إذن الميكروفون. فعّله في إعدادات التطبيق للإملاء.</string>
@@ -130,7 +128,7 @@
     <string name="status_nothing_heard">لم يُسمع شيء</string>
     <string name="status_ready_offline">جاهز — يعمل دون اتصال تمامًا</string>
     <string name="status_recording_cancelled">أُلغي التسجيل — لم يُحفظ شيء</string>
-    <string name="status_timeout">وصل إلى حد %1$d ثانية؛ جارٍ النسخ…</string>
+    <string name="status_timeout">تم الوصول إلى حد طول الإملاء؛ جارٍ النسخ…</string>
     <string name="status_transcribing">جارٍ النسخ…</string>
     <string name="tab_history">السجل</string>
     <string name="tab_home">الرئيسية</string>
@@ -149,6 +147,48 @@
     <string name="value_installed">تم التنزيل</string>
     <string name="value_not_downloaded">غير منزّلة</string>
     <string name="value_not_selected">غير محددة</string>
+    <string name="duration_minutes">%1$d دقيقة</string>
+    <string name="duration_unlimited">غير محدود</string>
+    <string name="ime_interrupted">انقطع — جارٍ نسخ ما تم تسجيله…</string>
+    <string name="ime_listening_elapsed">يستمع… %1$s</string>
+    <string name="ime_password_voice_off">حقل كلمة مرور — الصوت والاقتراحات متوقفة؛ اكتب بدلًا من ذلك</string>
+    <string name="ime_pause">إيقاف مؤقت</string>
+    <string name="ime_paused_elapsed">متوقف مؤقتًا — تم تسجيل %1$s</string>
+    <string name="ime_resume">استئناف</string>
+    <string name="ime_segment_progress">نسخ الجزء %1$d من %2$d…</string>
+    <string name="ime_storage_limit">تم الوصول إلى حد التخزين؛ جارٍ النسخ…</string>
+    <string name="kb_add_personal">إضافة %1$s إلى القاموس الشخصي</string>
+    <string name="kb_clipboard">سجل الحافظة</string>
+    <string name="kb_clipboard_clear">مسح الكل</string>
+    <string name="kb_clipboard_empty">لم يُنسخ شيء بعد. يظهر النص المنسوخ هنا، على هذا الهاتف فقط.</string>
+    <string name="kb_clipboard_hint">اضغط للصق، واضغط مطولًا للحذف. لا يُلتقط أبدًا من حقول كلمات المرور.</string>
+    <string name="kb_clipboard_off">سجل الحافظة متوقف في إعدادات أفاتايب.</string>
+    <string name="kb_cursor_left">تحريك المؤشر لليسار</string>
+    <string name="kb_cursor_right">تحريك المؤشر لليمين</string>
+    <string name="kb_emoji">رموز تعبيرية</string>
+    <string name="kb_emoji_category">فئة الرموز: %1$s</string>
+    <string name="kb_enter">إدخال</string>
+    <string name="kb_height_compact">مدمج</string>
+    <string name="kb_height_normal">عادي</string>
+    <string name="kb_height_tall">طويل</string>
+    <string name="kb_letters">حروف</string>
+    <string name="kb_open_settings">فتح إعدادات أفاتايب</string>
+    <string name="kb_personal_added">أُضيف %1$s إلى قاموسك</string>
+    <string name="kb_shift">شيفت</string>
+    <string name="kb_suggestions_hint">تظهر الاقتراحات هنا أثناء الكتابة</string>
+    <string name="kb_switch_language">تبديل لغة اللوحة</string>
+    <string name="kb_symbols">أرقام ورموز</string>
+    <string name="settings_clipboard_history">سجل الحافظة</string>
+    <string name="settings_clipboard_note">محلي فقط، محدود وقابل للمسح. لا يُلتقط أبدًا من حقول كلمات المرور أو المقاطع الحساسة. إيقافه يمسحه.</string>
+    <string name="settings_keyboard_full_note">الصوت أولًا، مع لوحة كتابة فارسية/إنجليزية كاملة تحتها: اقتراحات وسجل حافظة ورموز تعبيرية، كلها على الجهاز.</string>
+    <string name="settings_keyboard_height">ارتفاع اللوحة</string>
+    <string name="settings_max_duration">الحد الأقصى لطول الإملاء</string>
+    <string name="settings_max_duration_note">يُنسخ الإملاء الطويل على أجزاء. الوضع غير المحدود يتوقف أيضًا عند حد التخزين حتى لا يمتلئ الهاتف.</string>
+    <string name="settings_personal_clear">مسح القاموس الشخصي</string>
+    <string name="settings_personal_dict">كلمات القاموس الشخصي</string>
+    <string name="settings_suggestions">اقتراحات الكلمات</string>
+    <string name="status_listening_elapsed">يستمع… %1$s</string>
+    <string name="status_paused_elapsed">متوقف مؤقتًا — تم تسجيل %1$s</string>
     <plurals name="history_count">
         <item quantity="zero">لا نصوص محفوظة</item>
         <item quantity="one">نص محفوظ واحد</item>
