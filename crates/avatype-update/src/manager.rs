@@ -724,9 +724,19 @@ impl UpdateManager {
     /// refuses unverified signatures unless the user explicitly
     /// allowed that too.
     pub fn plan_handoff(&mut self, consent: InstallConsent) -> Result<InstallHandoff> {
-        // iOS: no download state; plan straight from Available.
+        // iOS: no download state; plan straight from Available, and
+        // likewise from RollbackAvailable (withdrawn release): the
+        // only iOS route either way is the App Store page, never an
+        // invalid-state error.
         if self.platform == Platform::Ios {
-            if let UpdateState::Available { release, artifact } = &self.state {
+            let offered = match &self.state {
+                UpdateState::Available { release, artifact }
+                | UpdateState::RollbackAvailable {
+                    release, artifact, ..
+                } => Some((release, artifact)),
+                _ => None,
+            };
+            if let Some((release, artifact)) = offered {
                 if !consent.user_approved_install {
                     return Err(Error::ConsentRequired(
                         "opening the App Store update page requires user approval".into(),
@@ -1459,6 +1469,55 @@ mod tests {
             other => panic!("{other:?}"),
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ios_rollback_handoff_is_app_store_not_invalid_state() {
+        // Running the withdrawn 0.4.0; rollback to 0.3.0 is offered.
+        // On iOS the handoff must still be the App Store page.
+        let meta = UpdateMetadata::parse(&meta_json(&[
+            release_json(
+                "0.3.0",
+                "stable",
+                &artifact_json("ios", "aarch64", "app_store"),
+                "",
+            ),
+            release_json(
+                "0.4.0",
+                "stable",
+                &artifact_json("ios", "aarch64", "app_store"),
+                r#","withdrawn":true,"rollback":{"to_version":"0.3.0","reason":"crash on startup"}"#,
+            ),
+        ]))
+        .unwrap();
+        let mut mgr = UpdateManager::new(
+            Version::parse("0.4.0").unwrap(),
+            Platform::Ios,
+            Arch::Aarch64,
+        );
+        let prefs = UpdatePreferences::default();
+        assert!(matches!(
+            mgr.evaluate_metadata(&meta, &prefs, true),
+            Decision::RollbackAvailable { .. }
+        ));
+        // Consent is still required first.
+        assert!(mgr.plan_handoff(InstallConsent::default()).is_err());
+        match mgr
+            .plan_handoff(InstallConsent {
+                user_approved_install: true,
+                allow_unverified_signature: false,
+            })
+            .unwrap()
+        {
+            InstallHandoff::IosAppStore {
+                version, store_url, ..
+            } => {
+                assert_eq!(version.to_string(), "0.3.0");
+                assert!(store_url.starts_with("https://apps.apple.com/"));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(mgr.state(), UpdateState::HandedOff { .. }));
     }
 
     #[test]

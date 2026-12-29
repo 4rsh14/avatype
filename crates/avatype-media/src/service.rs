@@ -1173,3 +1173,82 @@ pub fn job_to_json(job: &Job) -> serde_json::Value {
 fn _unused(_: &AtomicBool) {
     let _ = Ordering::Relaxed;
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::subtitles::Cue;
+
+    /// Codex regression: under root restriction (MCP), neither
+    /// subtitle export nor mux may write through a symlink leaf
+    /// inside the root to a file outside it — even with overwrite.
+    #[test]
+    fn root_restricted_export_and_mux_reject_symlink_leaf() {
+        let base = std::env::temp_dir().join(format!("avatype-svc-symlink-{}", std::process::id()));
+        let root = base.join("root");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let service = AvaTypeService::new(ServiceConfig {
+            data_dir: base.join("data"),
+            model_dir: None,
+            allowed_roots: vec![root.clone()],
+        })
+        .unwrap();
+
+        // Export through a symlink leaf -> outside file.
+        let victim = outside.join("victim.srt");
+        std::fs::write(&victim, "original").unwrap();
+        let export_link = root.join("export.srt");
+        std::os::unix::fs::symlink(&victim, &export_link).unwrap();
+        let document = SubtitleDocument {
+            language: "fa".into(),
+            translated_language: None,
+            cues: vec![Cue {
+                id: 1,
+                start_ms: 0,
+                end_ms: 1000,
+                original: "سلام".into(),
+                translated: None,
+                speaker: None,
+                style: None,
+            }],
+        };
+        let err = service
+            .export_document(
+                &document,
+                "general",
+                SubtitleFormat::Srt,
+                Some(export_link.to_str().unwrap()),
+                false,
+                true,
+            )
+            .unwrap_err();
+        assert_eq!(err.kind(), "path_not_allowed");
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "original");
+
+        // Mux to a symlink leaf -> outside file. Input/subtitle are
+        // real files inside the root; rejection happens at output
+        // validation, before any FFmpeg invocation.
+        let input = root.join("in.mkv");
+        std::fs::write(&input, b"not really mkv").unwrap();
+        let subs = root.join("subs.srt");
+        std::fs::write(&subs, "1\n00:00:00,000 --> 00:00:01,000\nسلام\n").unwrap();
+        let mux_victim = outside.join("victim.mkv");
+        std::fs::write(&mux_victim, "original").unwrap();
+        let mux_link = root.join("out.mkv");
+        std::os::unix::fs::symlink(&mux_victim, &mux_link).unwrap();
+        let err = service
+            .submit_mux(
+                input.to_str().unwrap(),
+                subs.to_str().unwrap(),
+                mux_link.to_str().unwrap(),
+                "fa",
+                true,
+            )
+            .unwrap_err();
+        assert_eq!(err.kind(), "path_not_allowed");
+        assert_eq!(std::fs::read_to_string(&mux_victim).unwrap(), "original");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

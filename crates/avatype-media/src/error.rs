@@ -7,6 +7,10 @@ pub type Result<T> = std::result::Result<T, MediaError>;
 #[derive(Debug)]
 pub enum MediaError {
     InvalidArgument(String),
+    /// Output path already exists and overwrite was not confirmed.
+    /// Structured so shells can offer an explicit overwrite prompt
+    /// instead of parsing message text.
+    OutputExists(String),
     InvalidPath(String),
     PathNotAllowed(String),
     UnsupportedFormat(String),
@@ -28,6 +32,7 @@ impl MediaError {
     pub fn kind(&self) -> &'static str {
         match self {
             MediaError::InvalidArgument(_) => "invalid_argument",
+            MediaError::OutputExists(_) => "output_exists",
             MediaError::InvalidPath(_) => "invalid_path",
             MediaError::PathNotAllowed(_) => "path_not_allowed",
             MediaError::UnsupportedFormat(_) => "unsupported_format",
@@ -55,6 +60,7 @@ impl fmt::Display for MediaError {
             MediaError::Io(e) => write!(f, "io: {e}"),
             MediaError::Json(e) => write!(f, "json: {e}"),
             MediaError::InvalidArgument(m)
+            | MediaError::OutputExists(m)
             | MediaError::InvalidPath(m)
             | MediaError::PathNotAllowed(m)
             | MediaError::UnsupportedFormat(m)

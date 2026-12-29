@@ -323,6 +323,7 @@ impl MediaTools {
             "pcm_s16le",
             "mov_text",
             "srt",
+            "webvtt",
             "aac",
             "libmp3lame",
             "flac",
@@ -403,6 +404,10 @@ pub fn validate_input_path(path: &Path, roots: &[PathBuf]) -> Result<PathBuf> {
 /// Validate an output path: no `..` traversal components, parent must
 /// exist, and (when roots are configured) the canonical parent must be
 /// inside an allowed root. Refuses to overwrite unless `overwrite`.
+/// Under root restriction a symlink at the output leaf itself is
+/// refused outright: canonicalizing only the parent would let a
+/// symlink inside the root redirect the write outside it. (A local
+/// caller with no roots may still export through their own symlink.)
 pub fn validate_output_path(path: &Path, roots: &[PathBuf], overwrite: bool) -> Result<PathBuf> {
     if path.as_os_str().is_empty() {
         return Err(MediaError::InvalidPath("empty output path".into()));
@@ -428,8 +433,17 @@ pub fn validate_output_path(path: &Path, roots: &[PathBuf], overwrite: bool) -> 
     })?;
     check_roots(&canonical_parent, roots)?;
     let out = canonical_parent.join(file_name);
-    if out.exists() && !overwrite {
-        return Err(MediaError::InvalidArgument(format!(
+    // symlink_metadata (not exists/metadata): a dangling symlink is
+    // still a leaf that a write would follow to its target.
+    let leaf = std::fs::symlink_metadata(&out).ok();
+    if !roots.is_empty() && leaf.as_ref().is_some_and(|m| m.file_type().is_symlink()) {
+        return Err(MediaError::PathNotAllowed(format!(
+            "output {} is a symlink; refusing to write through it under root restriction",
+            out.display()
+        )));
+    }
+    if leaf.is_some() && !overwrite {
+        return Err(MediaError::OutputExists(format!(
             "output {} already exists; pass overwrite/confirm to replace it",
             out.display()
         )));
@@ -670,6 +684,20 @@ pub fn extract_audio_16k(
     Ok(())
 }
 
+/// Subtitle encoder for an output container extension. WebM's
+/// muxer accepts only WebVTT subtitles (an `srt` stream fails at
+/// mux time); Matroska takes SRT; MP4-family takes mov_text.
+pub fn subtitle_encoder_for_container(ext: &str) -> Result<&'static str> {
+    match ext {
+        "mp4" | "mov" | "m4a" => Ok("mov_text"),
+        "mkv" => Ok("srt"),
+        "webm" => Ok("webvtt"),
+        other => Err(MediaError::UnsupportedFormat(format!(
+            "subtitle muxing into .{other} is not supported (use mp4/mov/mkv/webm)"
+        ))),
+    }
+}
+
 /// Mux a subtitle file into a video container without re-encoding
 /// audio/video. Subtitle codec chosen by output container.
 pub fn mux_subtitles(
@@ -683,15 +711,7 @@ pub fn mux_subtitles(
 ) -> Result<()> {
     tools.require_version()?;
     let ext = extension_of(output);
-    let sub_codec = match ext.as_str() {
-        "mp4" | "mov" | "m4a" => "mov_text",
-        "mkv" | "webm" => "srt",
-        other => {
-            return Err(MediaError::UnsupportedFormat(format!(
-                "subtitle muxing into .{other} is not supported (use mp4/mov/mkv/webm)"
-            )))
-        }
-    };
+    let sub_codec = subtitle_encoder_for_container(&ext)?;
     tools.require_encoder(sub_codec)?;
     if language.is_empty()
         || language.len() > 16
@@ -947,6 +967,121 @@ mod tests {
         assert!(tools.require_version().is_ok());
         let err = tools.require_encoder("mov_text").unwrap_err();
         assert_eq!(err.kind(), "codec_missing");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn subtitle_encoder_matches_container() {
+        assert_eq!(subtitle_encoder_for_container("webm").unwrap(), "webvtt");
+        assert_eq!(subtitle_encoder_for_container("mkv").unwrap(), "srt");
+        assert_eq!(subtitle_encoder_for_container("mp4").unwrap(), "mov_text");
+        assert_eq!(subtitle_encoder_for_container("mov").unwrap(), "mov_text");
+        assert_eq!(
+            subtitle_encoder_for_container("avi").unwrap_err().kind(),
+            "unsupported_format"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn root_restricted_output_symlink_leaf_rejected() {
+        let base = std::env::temp_dir().join(format!("avatype-symlink-{}", std::process::id()));
+        let root = base.join("root");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let victim = outside.join("victim.srt");
+        std::fs::write(&victim, "original").unwrap();
+        let link = root.join("out.srt");
+        std::os::unix::fs::symlink(&victim, &link).unwrap();
+        // Root-restricted + overwrite: must refuse, not follow.
+        let err = validate_output_path(&link, std::slice::from_ref(&root), true).unwrap_err();
+        assert_eq!(err.kind(), "path_not_allowed");
+        // Also without overwrite, and for a dangling symlink.
+        assert!(validate_output_path(&link, std::slice::from_ref(&root), false).is_err());
+        let dangling = root.join("dangling.srt");
+        std::os::unix::fs::symlink(outside.join("nope.srt"), &dangling).unwrap();
+        assert_eq!(
+            validate_output_path(&dangling, std::slice::from_ref(&root), true)
+                .unwrap_err()
+                .kind(),
+            "path_not_allowed"
+        );
+        // A plain file inside the root still validates, and an
+        // existing plain file without overwrite is output_exists.
+        let plain = root.join("plain.srt");
+        std::fs::write(&plain, "x").unwrap();
+        assert!(validate_output_path(&plain, std::slice::from_ref(&root), true).is_ok());
+        assert_eq!(
+            validate_output_path(&plain, std::slice::from_ref(&root), false)
+                .unwrap_err()
+                .kind(),
+            "output_exists"
+        );
+        // Unrestricted local caller: their own symlink is their choice.
+        assert!(validate_output_path(&link, &[], true).is_ok());
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "original");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Real mux against the system FFmpeg when present (labelled
+    /// integration evidence); skips gracefully when FFmpeg or the
+    /// needed encoders are absent, e.g. minimal CI images.
+    #[test]
+    fn webm_mux_uses_webvtt_with_real_ffmpeg() {
+        let Ok(tools) = MediaTools::discover() else {
+            eprintln!("skipping webm mux test: ffmpeg not found");
+            return;
+        };
+        let encoders = tools.encoders();
+        if !encoders.iter().any(|e| e == "webvtt") || !encoders.iter().any(|e| e == "libopus") {
+            eprintln!("skipping webm mux test: webvtt/libopus encoder missing");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("avatype-webm-mux-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("in.webm");
+        let subs = dir.join("subs.srt");
+        let output = dir.join("out.webm");
+        std::fs::write(&subs, "1\n00:00:00,000 --> 00:00:00,800\nسلام AvaType\n").unwrap();
+        let made = Command::new(&tools.ffmpeg)
+            .args([
+                "-hide_banner",
+                "-nostdin",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=1",
+                "-c:a",
+                "libopus",
+                "--",
+            ])
+            .arg(&input)
+            .status()
+            .unwrap();
+        assert!(made.success(), "fixture webm creation failed");
+        mux_subtitles(
+            &tools,
+            &input,
+            &subs,
+            &output,
+            "fa",
+            Duration::from_secs(60),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(output.is_file() && std::fs::metadata(&output).unwrap().len() > 0);
+        let info = inspect(&tools, &output, &AtomicBool::new(false)).unwrap();
+        assert!(
+            info.streams
+                .iter()
+                .any(|s| s.kind == StreamKind::Subtitle && s.codec == "webvtt"),
+            "expected a webvtt subtitle stream, got {:?}",
+            info.streams.iter().map(|s| &s.codec).collect::<Vec<_>>()
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
