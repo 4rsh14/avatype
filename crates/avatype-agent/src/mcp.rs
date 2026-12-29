@@ -1,17 +1,22 @@
-//! AvaType MCP server: independent STDIO executable, optional and off
-//! by default. An MCP client launches it; it exits when the client
-//! disconnects. No daemon, no network listener, no polling, no idle
-//! process. Stdout is reserved for the MCP protocol; diagnostics go to
-//! stderr. Built on the official Rust MCP SDK (`rmcp`).
+//! MCP server over STDIO: launched by an MCP client
+//! (`avatype-agent mcp`, or the deprecated bare `avatype-mcp`
+//! alias); exits when the client disconnects, on stdin EOF, or on
+//! SIGINT/SIGTERM. No daemon, no network listener, no polling, no
+//! idle process. Stdout is reserved for the MCP protocol;
+//! diagnostics go to stderr and never contain transcript content.
+//! Built on the official Rust MCP SDK (`rmcp`).
 //!
 //! Filesystem access is restricted to configured roots
-//! (`--root <dir>` repeatable, or `AVATYPE_MCP_ROOTS` path list;
+//! (`--root <dir>` repeatable, config `roots`, or the
+//! `AVATYPE_AGENT_ROOTS` / legacy `AVATYPE_MCP_ROOTS` path list;
 //! default: current working directory). Destructive/export side
 //! effects require an explicit `confirm: true` argument. Long
 //! operations return job IDs; poll with `get_job_status`.
+//! Tool arguments are strictly validated (unknown keys, wrong
+//! types and out-of-range integers are rejected) — the JSON
+//! schemas are enforced here, not just advertised.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use rmcp::model::{
@@ -28,11 +33,14 @@ use serde_json::{json, Map, Value};
 use avatype_media::error::MediaError;
 use avatype_media::service::{job_to_json, PipelineRequest};
 use avatype_media::subtitles::SubtitleFormat;
-use avatype_media::{AvaTypeService, ServiceConfig};
+use avatype_media::AvaTypeService;
+
+use crate::Mode;
 
 #[derive(Clone)]
 struct AvaTypeMcp {
     service: Arc<AvaTypeService>,
+    mode: Mode,
 }
 
 fn schema(properties: Value, required: &[&str]) -> Arc<Map<String, Value>> {
@@ -120,7 +128,10 @@ impl Args {
             .map(|s| s.to_string())
     }
     fn opt_u32(&self, key: &str) -> Option<u32> {
-        self.0.get(key).and_then(|v| v.as_u64()).map(|v| v as u32)
+        self.0
+            .get(key)
+            .and_then(|v| v.as_u64())
+            .and_then(|v| u32::try_from(v).ok())
     }
     fn opt_u64(&self, key: &str) -> Option<u64> {
         self.0.get(key).and_then(|v| v.as_u64())
@@ -139,8 +150,129 @@ impl Args {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum ArgType {
+    Str,
+    Bool,
+    /// Non-negative integer; `max` bounds u32 fields so a value
+    /// like 2^32 can never silently truncate to track 0.
+    Int(u64),
+    Object,
+}
+
+/// Allowed arguments per tool. Anything else is rejected: silently
+/// ignoring a misspelled `confirm`/`output_path` (or accepting a
+/// string where a boolean was meant) is how side-effect gates get
+/// bypassed by accident.
+fn arg_spec(name: &str) -> Option<&'static [(&'static str, ArgType)]> {
+    use ArgType::*;
+    const PIPELINE: &[(&str, ArgType)] = &[
+        ("path", Str),
+        ("audio_track", Int(u32::MAX as u64)),
+        ("language", Str),
+        ("pack_id", Str),
+        ("profile", Str),
+        ("create_subtitles", Bool),
+        ("target_language", Str),
+        ("translation_provider", Str),
+        ("translation_endpoint", Str),
+        ("translation_model", Str),
+        ("translation_api_key_env", Str),
+        ("confirm_external_translation", Bool),
+        ("terminology", Object),
+    ];
+    Some(match name {
+        "list_supported_languages" | "list_models" | "list_jobs" => &[],
+        "get_model_status" | "verify_model" | "download_model" => &[("pack_id", Str)],
+        "remove_model" => &[("pack_id", Str), ("confirm", Bool)],
+        "inspect_media" | "list_audio_tracks" | "get_media_metadata" => &[("path", Str)],
+        "extract_audio" => &[
+            ("path", Str),
+            ("audio_track", Int(u32::MAX as u64)),
+            ("output_path", Str),
+            ("confirm", Bool),
+        ],
+        "transcribe_audio" | "transcribe_media" => PIPELINE,
+        "get_transcript" => &[("transcript_id", Str)],
+        "export_transcript" => &[
+            ("transcript_id", Str),
+            ("format", Str),
+            ("output_path", Str),
+            ("confirm", Bool),
+        ],
+        "create_subtitles" => &[("transcript_id", Str), ("profile", Str)],
+        "get_subtitles" => &[("subtitle_id", Str)],
+        "edit_subtitle_cue" => &[
+            ("subtitle_id", Str),
+            ("cue_id", Int(u64::MAX)),
+            ("start_ms", Int(u64::MAX)),
+            ("end_ms", Int(u64::MAX)),
+            ("original", Str),
+            ("translated", Str),
+            ("speaker", Str),
+        ],
+        "translate_subtitles" => &[
+            ("subtitle_id", Str),
+            ("target_language", Str),
+            ("translation_provider", Str),
+            ("translation_endpoint", Str),
+            ("translation_model", Str),
+            ("translation_api_key_env", Str),
+            ("confirm_external_translation", Bool),
+            ("terminology", Object),
+        ],
+        "export_subtitles" => &[
+            ("subtitle_id", Str),
+            ("format", Str),
+            ("output_path", Str),
+            ("bilingual", Bool),
+            ("confirm", Bool),
+        ],
+        "mux_subtitles" => &[
+            ("input_path", Str),
+            ("subtitle", Str),
+            ("output_path", Str),
+            ("language", Str),
+            ("confirm", Bool),
+        ],
+        "get_job_status" | "cancel_job" | "retry_job" => &[("job_id", Str)],
+        _ => return None,
+    })
+}
+
+fn validate_args(name: &str, args: &Map<String, Value>) -> Result<(), MediaError> {
+    let spec = arg_spec(name)
+        .ok_or_else(|| MediaError::InvalidArgument(format!("unknown tool {name}")))?;
+    for (key, value) in args {
+        let ty = spec
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, t)| *t)
+            .ok_or_else(|| {
+                MediaError::InvalidArgument(format!("unknown argument {key:?} for tool {name}"))
+            })?;
+        let ok = match ty {
+            ArgType::Str => value.as_str().is_some_and(|s| s.len() <= 100_000),
+            ArgType::Bool => value.is_boolean(),
+            ArgType::Int(max) => value.as_u64().is_some_and(|v| v <= max),
+            ArgType::Object => value.as_object().is_some_and(|o| {
+                o.len() <= 1000
+                    && o.values()
+                        .all(|v| v.as_str().is_some_and(|s| s.len() <= 10_000))
+            }),
+        };
+        if !ok {
+            return Err(MediaError::InvalidArgument(format!(
+                "argument {key:?} for tool {name} has the wrong type or is out of range"
+            )));
+        }
+    }
+    Ok(())
+}
+
 impl AvaTypeMcp {
     fn call(&self, name: &str, args: Args) -> Result<Value, MediaError> {
+        validate_args(name, &args.0)?;
         let s = &self.service;
         Ok(match name {
             "list_supported_languages" => s.list_languages()?,
@@ -367,6 +499,25 @@ fn prompt_defs() -> Vec<Prompt> {
 }
 
 fn prompt_text(name: &str, args: &Map<String, Value>) -> Result<String, MediaError> {
+    // Required prompt arguments must actually be present; silently
+    // substituting "" would hand the client a broken instruction.
+    for def in prompt_defs() {
+        if def.name == name {
+            for arg in def.arguments.unwrap_or_default() {
+                if arg.required == Some(true)
+                    && args
+                        .get(&arg.name)
+                        .and_then(|v| v.as_str())
+                        .is_none_or(|s| s.is_empty())
+                {
+                    return Err(MediaError::InvalidArgument(format!(
+                        "prompt {name} requires a non-empty {:?} argument",
+                        arg.name
+                    )));
+                }
+            }
+        }
+    }
     let get = |k: &str| {
         args.get(k)
             .and_then(|v| v.as_str())
@@ -413,7 +564,7 @@ impl ServerHandler for AvaTypeMcp {
                 .enable_prompts()
                 .build(),
         )
-        .with_server_info(Implementation::new("avatype-mcp", env!("CARGO_PKG_VERSION")))
+        .with_server_info(Implementation::new(self.mode.binary_name(), env!("CARGO_PKG_VERSION")))
         .with_instructions(
             "AvaType offline transcription/subtitles. Long operations return job ids; poll get_job_status. \
              FFmpeg is an optional system dependency (never bundled/auto-installed); typed errors carry install instructions to show the user. \
@@ -559,83 +710,85 @@ impl ServerHandler for AvaTypeMcp {
     }
 }
 
-fn parse_args() -> Result<ServiceConfig, String> {
-    let mut config = ServiceConfig::local_default();
-    let mut roots: Vec<PathBuf> = Vec::new();
-    let mut iter = std::env::args().skip(1);
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--root" => {
-                let dir = iter.next().ok_or("--root needs a directory")?;
-                roots.push(PathBuf::from(dir));
-            }
-            "--data-dir" => {
-                config.data_dir = PathBuf::from(iter.next().ok_or("--data-dir needs a directory")?);
-            }
-            "--help" | "-h" => {
-                println!(
-                    "avatype-mcp — AvaType MCP server (STDIO, optional, off by default)\n\n\
-                     Usage: avatype-mcp [--root <dir>]... [--data-dir <dir>]\n\
-                     An MCP client launches this process and speaks MCP over stdin/stdout.\n\
-                     Filesystem access is restricted to --root dirs (default: current directory;\n\
-                     or AVATYPE_MCP_ROOTS path list). Diagnostics go to stderr."
-                );
-                std::process::exit(0);
-            }
-            "--version" => {
-                println!("avatype-mcp {}", env!("CARGO_PKG_VERSION"));
-                std::process::exit(0);
-            }
-            other => return Err(format!("unknown argument {other} (try --help)")),
+/// Run the MCP server on stdio until the client disconnects
+/// (stdin EOF), or SIGINT/SIGTERM arrives. Returns a process exit
+/// code: 0 for clean shutdown (including signals), 1 on failure.
+pub fn serve(service: Arc<AvaTypeService>, mode: Mode) -> i32 {
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{}: failed to start runtime: {e}", mode.binary_name());
+            return 1;
         }
-    }
-    if roots.is_empty() {
-        if let Some(env_roots) = std::env::var_os("AVATYPE_MCP_ROOTS") {
-            roots = std::env::split_paths(&env_roots).collect();
+    };
+    let code = runtime.block_on(async move {
+        eprintln!(
+            "{} {} ready on stdio (roots: {:?}); stdout is protocol-only",
+            mode.binary_name(),
+            env!("CARGO_PKG_VERSION"),
+            service.config.allowed_roots
+        );
+        if mode == Mode::McpAlias {
+            eprintln!(
+                "avatype-mcp is deprecated since 0.5.0; migrate the client config to: avatype-agent mcp"
+            );
         }
-    }
-    if roots.is_empty() {
-        roots.push(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    }
-    config.allowed_roots = roots;
-    Ok(config)
+        let server = AvaTypeMcp { service, mode };
+        let running = match server.serve(rmcp::transport::stdio()).await {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("{}: failed to serve stdio: {e}", mode.binary_name());
+                return 1;
+            }
+        };
+        tokio::select! {
+            result = running.waiting() => match result {
+                Ok(_) => {
+                    eprintln!("{}: client disconnected, exiting cleanly", mode.binary_name());
+                    0
+                }
+                Err(e) => {
+                    eprintln!("{}: session ended with error: {e}", mode.binary_name());
+                    1
+                }
+            },
+            signal = shutdown_signal() => {
+                eprintln!("{}: received {signal}, shutting down", mode.binary_name());
+                0
+            }
+        }
+    });
+    // Exit directly instead of dropping the runtime: the stdio
+    // transport's blocking stdin reader would otherwise keep
+    // runtime shutdown waiting on a stdin that may stay open
+    // after SIGTERM. Protocol output is flushed per message by
+    // rmcp and diagnostics are unbuffered stderr.
+    std::process::exit(code);
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() {
-    let config = match parse_args() {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("avatype-mcp: {e}");
-            std::process::exit(2);
-        }
-    };
-    let roots = config.allowed_roots.clone();
-    let service = match AvaTypeService::new(config) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("avatype-mcp: failed to initialize: {e}");
-            std::process::exit(1);
-        }
-    };
-    eprintln!(
-        "avatype-mcp {} ready on stdio (roots: {:?}); stdout is protocol-only",
-        env!("CARGO_PKG_VERSION"),
-        roots
-    );
-    let server = AvaTypeMcp { service };
-    match server.serve(rmcp::transport::stdio()).await {
-        Ok(running) => {
-            if let Err(e) = running.waiting().await {
-                eprintln!("avatype-mcp: session ended with error: {e}");
-                std::process::exit(1);
+async fn shutdown_signal() -> &'static str {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut term = match signal(SignalKind::terminate()) {
+            Ok(s) => s,
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+                return "SIGINT";
             }
-            eprintln!("avatype-mcp: client disconnected, exiting cleanly");
+        };
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => "SIGINT",
+            _ = term.recv() => "SIGTERM",
         }
-        Err(e) => {
-            eprintln!("avatype-mcp: failed to serve stdio: {e}");
-            std::process::exit(1);
-        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+        "SIGINT"
     }
 }
 
@@ -643,4 +796,66 @@ async fn main() {
 #[allow(dead_code)]
 fn _content_marker() -> ContentBlock {
     ContentBlock::text("")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: Value) -> Map<String, Value> {
+        v.as_object().cloned().unwrap()
+    }
+
+    #[test]
+    fn strict_arg_validation() {
+        // Unknown keys, wrong types, negative/fractional/overflowing
+        // integers are all rejected instead of coerced or ignored.
+        assert!(validate_args("list_models", &args(json!({"bogus": 1}))).is_err());
+        assert!(validate_args(
+            "remove_model",
+            &args(json!({"pack_id": "en-fa", "confirm": "yes"}))
+        )
+        .is_err());
+        assert!(validate_args(
+            "extract_audio",
+            &args(json!({"path": "a.wav", "audio_track": -1}))
+        )
+        .is_err());
+        assert!(validate_args(
+            "extract_audio",
+            &args(json!({"path": "a.wav", "audio_track": 1.5}))
+        )
+        .is_err());
+        assert!(validate_args(
+            "extract_audio",
+            &args(json!({"path": "a.wav", "audio_track": 4294967296u64}))
+        )
+        .is_err());
+        assert!(validate_args("nope", &args(json!({}))).is_err());
+        assert!(validate_args(
+            "transcribe_media",
+            &args(json!({"path": "a.mp4", "language": "fa", "create_subtitles": true}))
+        )
+        .is_ok());
+        assert!(validate_args("list_models", &args(json!({}))).is_ok());
+    }
+
+    #[test]
+    fn prompt_requires_its_arguments() {
+        assert!(prompt_text("transcribe_media", &args(json!({}))).is_err());
+        assert!(prompt_text("transcribe_media", &args(json!({"path": "a.mp4"}))).is_ok());
+    }
+
+    #[test]
+    fn tool_surface_is_24_tools_6_resources_5_prompts() {
+        assert_eq!(tool_defs().len(), 24);
+        assert_eq!(prompt_defs().len(), 5);
+        for tool in tool_defs() {
+            assert!(
+                arg_spec(&tool.name).is_some(),
+                "no arg spec for {}",
+                tool.name
+            );
+        }
+    }
 }
