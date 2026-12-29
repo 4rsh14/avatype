@@ -73,7 +73,7 @@ cd apps/android
 
 `compileSdk` and `targetSdk` are **37** (Android 17, released
 2026-06-16); `minSdk` stays 26 (Android 8). CI installs the
-`platforms;android-37` platform, build-tools 37.0.0 and NDK r30
+`platforms;android-37.0` platform, build-tools 37.0.0 and NDK r30
 (30.0.16248370). An earlier note here claimed the android-37
 platform was unreleased; that was wrong — the CI environment
 simply did not have it installed.

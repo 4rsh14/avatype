@@ -96,7 +96,7 @@ that produced them.
 ## Android 17 (SDK 37) upgrade
 
 - compileSdk/targetSdk 37, minSdk 26; CI installs platform
-  android-37, build-tools 37.0.0 and NDK r30, and runs Android
+  android-37.0, build-tools 37.0.0 and NDK r30, and runs Android
   unit tests, lint, APK/AAB builds and the 16 KB page-size
   alignment checks (`zipalign -c -P 16` plus ELF `LOAD`
   alignment) — evidence level: compiled + unit.
