@@ -64,3 +64,34 @@ when the handoff fails. This is code-reviewed only: no Xcode is
 available in the dev environment, so it is uncompiled locally and
 must be verified by CI (simulator) and on a physical device (see
 `DEVICE_TESTING.md` at the repo root).
+
+## 0.4.0: tabs, onboarding, interface language
+
+Home (voice-first state card, recent transcript, copy/share),
+History (local-only, App Group, keep-history toggle defaulting
+on, cap 100), Models (searchable 73 languages with pack sizes;
+download only after an explicit confirm showing pack, size and
+covered languages), Settings (appearance / interface language /
+dictation / history & privacy / about, mirroring desktop).
+Onboarding is light-touch and skippable; returning users are
+never forced through it. iOS cannot detect whether its keyboard
+is enabled, so that step is instructions only.
+
+Interface language is Persian/English/Arabic, resolved like
+Android: explicit in-app choice > per-app language
+(`preferredLocalizations`; bundle declares en/fa/ar) > system
+locales > dictation language > English. Never country/SIM/IP/
+timezone. Strings are a stable-key Swift table in
+`Shared/InterfaceLanguage.swift` (shared by app and keyboard,
+no XcodeGen change); `python3 apps/ios/scripts/check-strings.py`
+verifies fa/en/ar parity. RTL layout for fa/ar. The keyboard
+extension's static `PrimaryLanguage` stays `fa-IR` while its
+visible UI follows the resolved language. Theme tokens match
+Android/desktop: dark default (`#101117`/`#191A24`/`#A78BFA`,
+mint `#5EEAD4` recording-only), light/system in Settings;
+buttons are at least 44pt.
+
+Evidence label: this code is syntax-parsed and reviewed only —
+no Xcode/macOS in the dev environment, so it is
+**unverified-compile** until CI (simulator) and a physical
+device run it. No physical claim is made.
