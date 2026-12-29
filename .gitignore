@@ -2,7 +2,4 @@
 target/
 node_modules/
 dist/
-apps/desktop/src-tauri/icons/icon.png
-apps/desktop/src-tauri/icons/icon.ico
-apps/desktop/src-tauri/icons/icon.icns
 gen/

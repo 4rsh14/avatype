@@ -21,6 +21,7 @@ targets:
         MARKETING_VERSION: "0.3.0"
         CURRENT_PROJECT_VERSION: "5"
         INFOPLIST_FILE: AvaType/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: AvaType/AvaType.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Shared/avatype_ffi.h
         LIBRARY_SEARCH_PATHS[sdk=iphoneos*]: $(SRCROOT)/../../target/aarch64-apple-ios/release
