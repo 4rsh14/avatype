@@ -18,6 +18,7 @@ pub mod text;
 #[cfg(feature = "tinyasr")]
 pub mod engine;
 pub mod languages;
+pub mod long_recording;
 
 use serde::{Deserialize, Serialize};
 
