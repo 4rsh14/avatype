@@ -70,7 +70,8 @@ jobs:
         run: |
           set -euxo pipefail
           APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
-          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" | tail -5
+          ZA=$("$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" 2>&1) || { echo "::error::zipalign: $(echo "$ZA" | grep -v '(OK' | tail -5 | tr '\n' ' ')"; exit 1; }
+          echo "$ZA" | grep -E '\.so|Verification' 
           READELF=$(find "$ANDROID_HOME/ndk/30.0.16248370" -name llvm-readelf -type f | head -1)
           READELF="$READELF" python3 - <<'PY'
           import glob, os, subprocess, sys
