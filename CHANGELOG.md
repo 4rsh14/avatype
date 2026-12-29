@@ -13,6 +13,29 @@ standalone `avatype-agent`, redesigned download page and full
 0.5.0 documentation. Not tagged or published yet; entries are
 completed as each phase lands.
 
+### Added (distribution & docs)
+- All 73+1 READMEs updated for 0.5.0 (root English, Persian full,
+  71 preliminary/machine-translated READMEs get the current English
+  status note via `scripts/update-readmes-050.py`, CI-checked);
+  stale "0.4.0 unreleased" claims corrected (v0.4.0 is current).
+- Install guide (EN/FA) with three desktop paths: copyable
+  AI-agent prompt, verified one-line installer, direct downloads.
+- Verified installers `scripts/install.sh` / `scripts/install.ps1`
+  (arch detection, SHA-256 verification against release
+  `SHA256SUMS.txt`, `--dry-run`, `--agent` activates with 0.5.0
+  agent archives) + fixture tests in CI.
+- Agent-integration guide (EN/FA full set incl. per-OS pages and
+  examples; honest stubs in the other 71 languages).
+- Redesigned download page staged in `site/` (platform selector,
+  3 desktop methods, Android/iOS honesty, fa RTL); links only real
+  v0.4.0 artifacts until 0.5.0 publishes.
+- Release workflow: distinct `AvaType-Agent-<version>-<os>-<arch>`
+  archives (Linux/Windows/macOS arm64+x86_64) in the expected
+  artifact set, covered by `SHA256SUMS.txt`; size budget tracks
+  `avatype-agent` separately.
+- 0.5.0 release notes draft (EN/FA, marked unpublished); platform
+  matrix updated for 0.5.0 scope.
+
 ## [0.4.0] - Unreleased
 
 Visual identity, redesign and update-systems release. Not tagged or
