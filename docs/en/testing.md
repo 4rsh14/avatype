@@ -92,3 +92,15 @@ that produced them.
   findings and flagged risks live in `TESTING_MATRIX.md`.
 - Full gate results with exact counts:
   [engineering-report-0.4.0.md](engineering-report-0.4.0.md).
+
+## Android 17 (SDK 37) upgrade
+
+- compileSdk/targetSdk 37, minSdk 26; CI installs platform
+  android-37, build-tools 37.0.0 and NDK r30, and runs Android
+  unit tests, lint, APK/AAB builds and the 16 KB page-size
+  alignment checks (`zipalign -c -P 16` plus ELF `LOAD`
+  alignment) — evidence level: compiled + unit.
+- No API 37 emulator run and no physical Android 17 device test
+  exist yet; edge-to-edge layout, IME bottom row, predictive
+  back and dictation on Android 17 are unverified beyond code
+  inspection.

@@ -69,52 +69,57 @@ cd apps/android
 (Gradle 9.9.4, distribution SHA-256 pinned in
 `gradle/wrapper/gradle-wrapper.properties`.)
 
-## targetSdk: deliberately 34 (compileSdk 36)
+## targetSdk 37 (compileSdk 37, Android 17)
 
-`targetSdk` stays at **34** for now. This is a decision, not an
-oversight:
+`compileSdk` and `targetSdk` are **37** (Android 17, released
+2026-06-16); `minSdk` stays 26 (Android 8). CI installs the
+`platforms;android-37` platform, build-tools 37.0.0 and NDK r30
+(30.0.16248370). An earlier note here claimed the android-37
+platform was unreleased; that was wrong — the CI environment
+simply did not have it installed.
 
-- No Google Play publication is authorized, so Play's target-API
-  deadline is not a reason to ship an unverified behaviour change.
-  Sideloaded/self-signed APKs install and run fine at 34 on
-  Android 15/16.
-- The main Android 15 (targetSdk 35) behaviour change that affects
-  this app is **enforced edge-to-edge**: the activity content is
-  drawn behind the transparent status/navigation bars. Neither
-  `MainActivity` (programmatic `ScrollView` + root padding) nor the
-  IME input view currently applies window-insets padding, so at 35
-  the title/status area and the bottom controls would sit under
-  the system bars. The other 35 changes do not apply here: there
-  is no foreground service (so no FGS type/timeout restrictions),
-  no media/photo-picker use, no boot receiver.
-- There is no Android SDK/emulator or physical device in the dev
-  environment, so the edge-to-edge result cannot be verified yet.
-  Raising blind risks exactly the class of "shipped broken on the
-  phone" failure this project has already had.
+Behaviour changes audited for targetSdk 35/36/37:
 
-To raise to 35 later, in one change, with verification:
+- **Edge-to-edge (35, opt-out removed at 36)** — handled.
+  `MainActivity` and `ShareActivity` call
+  `WindowCompat.setDecorFitsSystemWindows(window, false)` and pad
+  content by the system-bar/display-cutout insets
+  (`Insets.kt`); the IME input view pads its bottom row by the
+  navigation-bar inset. Both gesture and 3-button navigation are
+  covered by the same listener.
+- **Predictive back (36)** — handled. No `onBackPressed()` /
+  `KEYCODE_BACK` overrides exist; the manifest opts in explicitly
+  with `android:enableOnBackInvokedCallback="true"` so Android
+  13–15 get the same callback dispatch.
+- **16 KB page sizes (35+)** — handled in build, verified in CI.
+  Native libs are built with NDK r30 (16 KB ELF alignment by
+  default) and AGP 9.5.3 zip-aligns uncompressed `.so` entries;
+  the mobile-build workflow runs `zipalign -c -P 16` and checks
+  every 64-bit `LOAD` segment alignment is at least 16384.
+- **Large-screen orientation/resizability (36, opt-out removed
+  at 37)** — no action: no activity locks orientation or
+  resizability; layouts are programmatic and scrollable. Tablet/
+  foldable rendering is still unverified (no emulator/device
+  evidence yet).
+- **Foreground-service timeouts/types, BOOT_COMPLETED limits
+  (35)** — not applicable: no foreground service, no boot
+  receiver.
+- **Photo/media permissions, exact alarms, notifications** — not
+  applicable: the only permissions are `RECORD_AUDIO` and
+  `INTERNET`; no media access, alarms or notifications.
+- **Local-network permission, SMS OTP delay, content-capture,
+  background-activity-launch hardening (37)** — not applicable:
+  no LAN sockets (model downloads are public HTTPS), no SMS
+  reading, no `setContentCaptureEnabled` use, and the only
+  activity launch from the IME is the containing app on explicit
+  user tap.
 
-1. `MainActivity`: call
-   `WindowCompat.setDecorFitsSystemWindows(window, false)` (or
-   `enableEdgeToEdge()`) and add a
-   `ViewCompat.setOnApplyWindowInsetsListener` on the root that
-   adds the system-bar insets to the existing base padding
-   (do not just add insets on top of the current layout while
-   still targeting 34 — that double-pads).
-2. IME input view: same insets listener, at minimum the bottom
-   (navigation-bar) inset, so the mic button row is not obscured;
-   verify with both gesture and 3-button navigation.
-3. Check status/navigation bar icon contrast against the dark
-   theme (`windowLightStatusBar=false` already set; navigation
-   bar appearance needs the same check).
-4. Bump `targetSdk = 35`, then verify on an Android 15+ emulator
-   **and** a physical device: app top/bottom spacing, IME bottom
-   row, rotation, dictation start/stop, and the recording bar.
-   Label the evidence emulator/physical in the commit/PR.
-5. Only then consider 36 (Android 16 removes the
-   `windowOptOutEdgeToEdgeEnforcement` opt-out and adds
-   large-screen orientation/resizability rules; the programmatic
-   layouts should be checked on a tablet/foldable form factor).
+Verification status: compiled + unit tests + lint in CI.
+Emulator (API 37) and physical-device evidence do not exist yet;
+edge-to-edge spacing, IME bottom row and dictation on Android 17
+still need that check before any "works on Android 17" claim
+beyond compiled/unit level.
+
 
 ## Download confirmation and cancellation
 

@@ -198,6 +198,9 @@ class AvaTypeImeService : InputMethodService() {
         }
         root.addView(openAppButton)
 
+        // targetSdk 37 edge-to-edge: keep the mic row above the
+        // navigation bar in gesture and 3-button modes.
+        root.applySystemBarInsets(top = false)
         refreshState()
         if (recorder.isRecording || finishingRecording) {
             // Input view recreated mid-dictation (e.g. rotation):
