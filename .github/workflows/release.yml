@@ -243,6 +243,13 @@ jobs:
             --key-pass env:ANDROID_KEY_PASSWORD \
             --out "$RUNNER_TEMP/AvaType-signed.apk" "$RUNNER_TEMP/aligned.apk"
           "$BUILD_TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/AvaType-signed.apk"
+          # Pinned-certificate + identity/versionCode guard: a
+          # different keystore could not upgrade existing signed
+          # installs in place.
+          python3 scripts/check-android-install-path.py \
+            --signed-apk "$RUNNER_TEMP/AvaType-signed.apk" \
+            --aapt2 "$BUILD_TOOLS/aapt2" \
+            --apksigner "$BUILD_TOOLS/apksigner"
           cp "$AAB" "$RUNNER_TEMP/AvaType-signed.aab"
           jarsigner -keystore "$KEYSTORE" \
             -storepass:env ANDROID_KEYSTORE_PASSWORD \
@@ -277,8 +284,9 @@ jobs:
             collect "$RUNNER_TEMP/AvaType-signed.apk" "AvaType-${VERSION}-android.apk"
             collect "$RUNNER_TEMP/AvaType-signed.aab" "AvaType-${VERSION}-android.aab"
           else
-            # Only the debug-signed APK, clearly named as a testing
-            # build. No unsigned release APK/AAB is collected, ever:
+            # Only the debug-signed APK (separate app.avatype.debug
+            # testing app, installs alongside the signed release),
+            # clearly named as a testing build. No unsigned release APK/AAB is collected, ever:
             # Android cannot install them. The signed self-signed
             # release APK lives on the project page (see notes).
             collect "apps/android/app/build/outputs/apk/debug/*.apk" \
@@ -743,9 +751,14 @@ jobs:
                   "(signing certificate SHA-256 fingerprint: `"
                   + fingerprint + "`). The only Android file attached "
                   "here is `-android-debug-installable-for-testing.apk`, "
-                  "a debug-signed build for testing only (different "
-                  "signature: uninstall it before installing the "
-                  "signed release APK, and vice versa). CI will sign "
+                  "a debug-signed build for testing only. Since "
+                  "0.5.1 it is a separate testing app (AvaType "
+                  "Debug, app.avatype.debug) that installs "
+                  "alongside the signed release and never blocks "
+                  "it; it is not an update to it. Only a pre-0.5.1 "
+                  "debug install (which used app.avatype) must be "
+                  "uninstalled once before the signed APK "
+                  "installs. CI will sign "
                   "the release APK/AAB automatically once the four "
                   "ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD "
                   "/ ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD secrets "
@@ -843,8 +856,11 @@ jobs:
             self-signed release APK linked from the project page
             https://4rsh14.github.io/avatype/ , with the
             `-android-debug-installable-for-testing.apk` attached
-            here as a debug-signed build for testing only (different
-            signature -- uninstall one before installing the other).
+            here as a debug-signed build for testing only (since
+            0.5.1 a separate AvaType Debug app that installs
+            alongside the signed release, not an update to it;
+            only a pre-0.5.1 debug install must be uninstalled
+            once first).
           - iOS: labelled simulator build only
             (`-ios-simulator.zip`); it cannot be installed on a device.
           - Desktop dictation streams live partials; Android streams
