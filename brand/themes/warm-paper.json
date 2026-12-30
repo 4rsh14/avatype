@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "warm-paper",
+  "name": "Warm Paper",
+  "mode": "light",
+  "colors": {
+    "bg": "#FAF6EF",
+    "surface": "#FFFDF8",
+    "surfaceRaised": "#FFFFFF",
+    "border": "#E3D9C8",
+    "text": "#2B2118",
+    "textMuted": "#5C4B38",
+    "textFaint": "#7A6A55",
+    "accent": "#B4552D",
+    "accentStrong": "#96431F",
+    "onAccent": "#FFFFFF",
+    "focus": "#96431F",
+    "recording": "#0E7C6B",
+    "success": "#2E7D32",
+    "warning": "#9A6206",
+    "danger": "#B3261E"
+  },
+  "radius": { "small": 10, "medium": 14, "large": 18 },
+  "spacing": { "unit": 4 },
+  "author": "AvaType",
+  "description": "Example theme: warm cream paper, ink-brown text, terracotta accent. Recording stays teal so it never reads as the accent."
+}

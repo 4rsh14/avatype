@@ -31,11 +31,13 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{json, Map, Value};
 
 use avatype_core::format::{detect_intent, format_text, FormatProfile, Intent};
+use avatype_core::theme::{self, ThemeStore};
 use avatype_media::error::MediaError;
 use avatype_media::service::{job_to_json, PipelineRequest};
 use avatype_media::subtitles::SubtitleFormat;
 use avatype_media::AvaTypeService;
 
+use crate::cli::{contrast_json, theme_media_err, theme_summary_json};
 use crate::Mode;
 
 #[derive(Clone)]
@@ -92,6 +94,10 @@ fn tool_defs() -> Vec<Tool> {
         Tool::new("format_text", "Intent-aware local formatting of dictated text (deterministic, no LLM, never invents facts). intent: casual|formal|email|technical_report|notes|bullets|numbered_list|summary|verbatim|prose; omit to detect. verbatim is byte-identical; summary is extractive only.", schema(json!({"text": prop("string", "Text to format (max 100000 chars)"), "intent": prop("string", "Formatting intent; omit to detect from markers"), "profile": {"type": "object", "description": "Optional FormatProfile overrides (dictionary, vocabulary, normalize_persian, capitalize_sentences, terminal_punctuation, summary_max_sentences, digit_style)"}}), &["text"])),
         Tool::new("detect_intent", "Detect the formatting intent of dictated text from explicit markers (never returns verbatim; ambiguous text is prose)", schema(json!({"text": prop("string", "Text to classify")}), &["text"])),
         Tool::new("language_availability", "Multilingual model registry: one pack serves many languages. With language: availability of that language (installed/covering packs). Without: full pack registry snapshot + all-language availability. Read-only.", schema(json!({"language": prop("string", "Optional language code, e.g. fa")}), &[])),
+        Tool::new("validate_theme", "Validate a theme JSON object (format v1, data only, 64 KiB cap): required color roles, #RRGGBB, WCAG contrast minimums, recording color distinguishable from accent/danger. Returns valid + contrast ratios, or valid=false with the specific error. Read-only; validate before apply_theme.", schema(json!({"theme": {"type": "object", "description": "Theme object: {schemaVersion:1, id, name, mode:dark|light, colors:{bg,surface,surfaceRaised,border,text,textMuted,textFaint,accent,accentStrong,onAccent,focus,recording,success,warning,danger}, radius?, spacing?, author?, description?}"}}), &["theme"])),
+        Tool::new("list_theme_presets", "List theme presets (pure-black default, soft-dark, light) as full theme JSON, installed custom themes, the current selection and curated accents. Read-only.", schema(json!({}), &[])),
+        Tool::new("apply_theme", "Apply a theme: exactly one of preset_id, custom_id (installed), or theme (full theme JSON object, validated then installed). Writes only under the data dir themes/ store; an invalid theme leaves the current theme untouched. Side effect: requires confirm=true (ask the user first, preview with validate_theme/list_theme_presets).", schema(json!({"preset_id": prop("string", "Preset id: pure-black|soft-dark|light"), "custom_id": prop("string", "Installed custom theme id"), "theme": {"type": "object", "description": "Full theme JSON object to import and apply"}, "confirm": confirm}), &["confirm"])),
+        Tool::new("export_theme", "Export a theme as JSON: id is a preset id, an installed custom id, or current (default). With output_path (inside an allowed root) writes the file instead; export side effect requires confirm=true then.", schema(json!({"id": prop("string", "Preset/custom theme id, or current (default)"), "output_path": prop("string", "Optional output path inside an allowed root"), "confirm": confirm}), &[])),
     ]
 }
 
@@ -189,7 +195,15 @@ fn arg_spec(name: &str) -> Option<&'static [(&'static str, ArgType)]> {
         ("terminology", Object),
     ];
     Some(match name {
-        "list_supported_languages" | "list_models" | "list_jobs" => &[],
+        "list_supported_languages" | "list_models" | "list_jobs" | "list_theme_presets" => &[],
+        "validate_theme" => &[("theme", Json)],
+        "apply_theme" => &[
+            ("preset_id", Str),
+            ("custom_id", Str),
+            ("theme", Json),
+            ("confirm", Bool),
+        ],
+        "export_theme" => &[("id", Str), ("output_path", Str), ("confirm", Bool)],
         "get_model_status" | "verify_model" | "download_model" => &[("pack_id", Str)],
         "remove_model" => &[("pack_id", Str), ("confirm", Bool)],
         "inspect_media" | "list_audio_tracks" | "get_media_metadata" => &[("path", Str)],
@@ -461,6 +475,102 @@ impl AvaTypeMcp {
                     }),
                 }
             }
+            // Themes are data only: passed as JSON objects (never
+            // paths, so no root escape), size-capped and validated
+            // by avatype-core before anything is written. The store
+            // lives under the configured data dir, like transcripts.
+            "validate_theme" => {
+                let raw = args
+                    .0
+                    .get("theme")
+                    .ok_or_else(|| {
+                        MediaError::InvalidArgument("missing required argument theme".into())
+                    })?
+                    .to_string();
+                match theme::parse_theme_str(&raw) {
+                    Ok(theme) => json!({
+                        "valid": true,
+                        "theme": serde_json::to_value(&theme)?,
+                        "contrast": contrast_json(&theme),
+                    }),
+                    Err(e) => json!({"valid": false, "error": e.to_string()}),
+                }
+            }
+            "list_theme_presets" => {
+                let store = ThemeStore::new(s.config.data_dir.clone());
+                let selection = store.current_selection().map_err(theme_media_err)?;
+                json!({
+                    "presets": theme::presets().iter()
+                        .map(|t| serde_json::to_value(t).unwrap_or_default())
+                        .collect::<Vec<_>>(),
+                    "default_preset": theme::DEFAULT_PRESET_ID,
+                    "curated_accents": theme::CURATED_ACCENTS.iter()
+                        .map(|(id, hex)| json!({"id": id, "hex": hex}))
+                        .collect::<Vec<_>>(),
+                    "installed_custom": store.list_custom().iter().map(|installed| {
+                        match &installed.theme {
+                            Ok(t) => theme_summary_json(t),
+                            Err(e) => json!({"id": installed.id, "error": e.to_string()}),
+                        }
+                    }).collect::<Vec<_>>(),
+                    "current": {"kind": selection.kind, "id": selection.id},
+                })
+            }
+            "apply_theme" => {
+                args.require_confirm("apply_theme")?;
+                let store = ThemeStore::new(s.config.data_dir.clone());
+                let sources = [
+                    args.opt_str("preset_id").is_some(),
+                    args.opt_str("custom_id").is_some(),
+                    args.0.contains_key("theme"),
+                ]
+                .iter()
+                .filter(|present| **present)
+                .count();
+                if sources != 1 {
+                    return Err(MediaError::InvalidArgument(
+                        "apply_theme needs exactly one of preset_id, custom_id, theme".into(),
+                    ));
+                }
+                let applied = if let Some(id) = args.opt_str("preset_id") {
+                    store.apply_preset(&id).map_err(theme_media_err)?
+                } else if let Some(id) = args.opt_str("custom_id") {
+                    store.apply_installed(&id).map_err(theme_media_err)?
+                } else {
+                    let raw = args.0["theme"].to_string();
+                    store
+                        .import_and_apply(raw.as_bytes())
+                        .map_err(theme_media_err)?
+                };
+                let selection = store.current_selection().map_err(theme_media_err)?;
+                json!({
+                    "applied": theme_summary_json(&applied),
+                    "selection": {"kind": selection.kind, "id": selection.id},
+                })
+            }
+            "export_theme" => {
+                let store = ThemeStore::new(s.config.data_dir.clone());
+                let theme = match args.opt_str("id").as_deref() {
+                    None | Some("current") => store.current_theme().map_err(theme_media_err)?,
+                    Some(id) if theme::is_preset_id(id) => {
+                        theme::preset(id).expect("preset id checked")
+                    }
+                    Some(id) => store.installed_theme(id).map_err(theme_media_err)?,
+                };
+                match args.opt_str("output_path") {
+                    Some(output_path) => {
+                        args.require_confirm("export_theme with output_path")?;
+                        let out = avatype_media::media::validate_output_path(
+                            std::path::Path::new(&output_path),
+                            &s.config.allowed_roots,
+                            true,
+                        )?;
+                        std::fs::write(&out, format!("{}\n", theme.to_json()))?;
+                        json!({"theme_id": theme.id, "output_path": out.to_string_lossy()})
+                    }
+                    None => json!({"theme": serde_json::to_value(&theme)?}),
+                }
+            }
             other => return Err(MediaError::InvalidArgument(format!("unknown tool {other}"))),
         })
     }
@@ -623,7 +733,8 @@ impl ServerHandler for AvaTypeMcp {
             "AvaType offline transcription/subtitles. Long operations return job ids; poll get_job_status. \
              FFmpeg is an optional system dependency (never bundled/auto-installed); typed errors carry install instructions to show the user. \
              Translation is disabled by default and external providers need explicit user authorization. \
-             Destructive/export tools require confirm=true.",
+             Destructive/export tools require confirm=true. \
+             Themes are JSON data (validate_theme before apply_theme with confirm=true; list_theme_presets shows presets/current).",
         )
     }
 
@@ -901,8 +1012,83 @@ mod tests {
     }
 
     #[test]
-    fn tool_surface_is_27_tools_6_resources_5_prompts() {
-        assert_eq!(tool_defs().len(), 27);
+    fn theme_tools_validate_apply_export() {
+        let dir =
+            std::env::temp_dir().join(format!("avatype-agent-theme-mcp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let service = AvaTypeService::new(avatype_media::ServiceConfig {
+            data_dir: dir.clone(),
+            model_dir: None,
+            allowed_roots: vec![dir.clone()],
+        })
+        .unwrap();
+        let mcp = AvaTypeMcp {
+            service,
+            mode: Mode::Agent,
+        };
+        let call = |name: &str, v: Value| mcp.call(name, Args(args(v)));
+
+        let listed = call("list_theme_presets", json!({})).unwrap();
+        assert_eq!(listed["presets"].as_array().unwrap().len(), 3);
+        assert_eq!(listed["current"]["id"], "pure-black");
+
+        // Invalid theme: valid=false with the specific error, no throw.
+        let bad = call("validate_theme", json!({"theme": {"schemaVersion": 1}})).unwrap();
+        assert_eq!(bad["valid"], false);
+        assert!(bad["error"].as_str().unwrap().contains("missing"));
+
+        // A preset exported, renamed, validates and applies as custom.
+        let exported = call("export_theme", json!({"id": "pure-black"})).unwrap();
+        let mut custom = exported["theme"].clone();
+        custom["id"] = "agent-made".into();
+        custom["name"] = "Agent Made".into();
+        let ok = call("validate_theme", json!({"theme": custom.clone()})).unwrap();
+        assert_eq!(ok["valid"], true);
+        // Apply needs confirm and exactly one source.
+        assert!(call("apply_theme", json!({"theme": custom.clone()})).is_err());
+        assert!(call(
+            "apply_theme",
+            json!({"theme": custom.clone(), "preset_id": "light", "confirm": true})
+        )
+        .is_err());
+        let applied = call("apply_theme", json!({"theme": custom, "confirm": true})).unwrap();
+        assert_eq!(applied["applied"]["id"], "agent-made");
+        let current = call("export_theme", json!({})).unwrap();
+        assert_eq!(current["theme"]["id"], "agent-made");
+        // Invalid apply leaves current untouched.
+        assert!(call(
+            "apply_theme",
+            json!({"theme": {"schemaVersion": 1}, "confirm": true})
+        )
+        .is_err());
+        let current = call("export_theme", json!({"id": "current"})).unwrap();
+        assert_eq!(current["theme"]["id"], "agent-made");
+        // Export to a path inside the root needs confirm.
+        let out = dir.join("theme-out.json");
+        assert!(call(
+            "export_theme",
+            json!({"output_path": out.to_string_lossy()})
+        )
+        .is_err());
+        call(
+            "export_theme",
+            json!({"output_path": out.to_string_lossy(), "confirm": true}),
+        )
+        .unwrap();
+        assert!(theme::parse_theme(&std::fs::read(&out).unwrap()).is_ok());
+        // Path traversal outside the root is refused.
+        assert!(call(
+            "export_theme",
+            json!({"output_path": "/tmp/avatype-theme-escape.json", "confirm": true})
+        )
+        .is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tool_surface_is_31_tools_6_resources_5_prompts() {
+        assert_eq!(tool_defs().len(), 31);
         assert_eq!(prompt_defs().len(), 5);
         for tool in tool_defs() {
             assert!(
