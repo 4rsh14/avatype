@@ -502,7 +502,11 @@ class KeyboardView(
             if (!shift.active && key.type == KeyType.TEXT &&
                 layoutId != KeyboardLayoutId.ENGLISH &&
                 shifted != null && shifted != key.label &&
-                shifted.length <= 2
+                shifted.length <= 2 &&
+                // Combining vowel marks (ّ ً ٌ …) render as
+                // noise at hint size; long-press still works.
+                Character.getType(shifted[0]) !=
+                Character.NON_SPACING_MARK.toInt()
             ) {
                 hintText = shifted
                 hintColor = AvaTheme.muted
@@ -530,8 +534,8 @@ class KeyboardView(
             ).apply {
                 marginStart = dp(KEY_GAP_DP / 2)
                 marginEnd = dp(KEY_GAP_DP / 2)
-                topMargin = dp(4)
-                bottomMargin = dp(4)
+                topMargin = dp(3)
+                bottomMargin = dp(3)
             }
         }
         when (key.type) {
@@ -1019,11 +1023,11 @@ class KeyboardView(
         private const val TRANSPARENT = 0
 
         // Gboard-comparable rhythm: 48dp smart strip, 56dp
-        // key rows (48dp key + 4dp margins top/bottom), 6dp
-        // horizontal key gap, 8dp key corner radius.
+        // key rows (50dp key + 3dp margins top/bottom), 6dp
+        // horizontal key gap, 7dp key corner radius.
         private const val STRIP_HEIGHT_DP = 48
         private const val KEY_ROW_HEIGHT_DP = 56
         private const val KEY_GAP_DP = 6
-        private const val KEY_RADIUS_DP = 8
+        private const val KEY_RADIUS_DP = 7
     }
 }

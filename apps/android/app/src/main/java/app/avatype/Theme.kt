@@ -34,7 +34,7 @@ fun Context.tintedIcon(
  * surface `#171922`, accent `#A78BFA`, and recording mint
  * `#5EEAD4` used sparingly (recording state and the voiceprint
  * waveform only). Light: background `#F6F5FA`, accent `#7657C8`.
- * Corner radii are 16–20dp for cards, 8dp for keyboard keys,
+ * Corner radii are 16–20dp for cards, 7dp for keyboard keys,
  * pills fully rounded. Type is the system font — no bundled
  * font, keeping the app small.
  *
