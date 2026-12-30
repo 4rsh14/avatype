@@ -1,48 +1,40 @@
 # Vendored TinyASR
 
-Source of dkaraush/tinyasr at commit 39021c5372df3d311c9968583c60331e03ab097b
-(API version 10), vendored unmodified except Cargo.toml packaging fields.
-Vendored because the crates.io release (0.1.0) is API version 9 with a
-different interface, and a git dependency clones ~1.5 GB of models.
-Licence of this snapshot: GPL-3.0-or-later (see LICENSE). Models are
-NOT vendored; they are downloaded and verified by avatype-core's
-model manager.
+Source of dkaraush/tinyasr at commit
+c2e03f26442ab2e4b9e14c3919a85eede2f86d84 (2026-12-29, API
+version 10), vendored unmodified except Cargo.toml packaging
+fields (`publish = false`, lint allowances; upstream's
+`include`/`readme`/`profile.release` fields are not carried
+over). Vendored because the crates.io release (0.1.0) is API
+version 9 with a different interface, and a git dependency
+clones ~1.5 GB of models. Licence of this snapshot: Apache-2.0
+(see LICENSE). Models are NOT vendored; they are downloaded and
+verified by avatype-core's model manager.
 
-## PENDING: update to the post-relicense upstream
+## Relicense history
 
 Upstream relicensed TinyASR (code, quantized weights, float32
 checkpoints) from GPL-3.0-or-later to Apache-2.0 on 2026-12-29
-(commit ded454f, "License update from GPL-v3 to Apache 2.0", after
-8bdecc4 "license exception for app stores"; later HEAD c2e03f2 was
-a README mention). AvaType's own code moved to Apache-2.0 for
-0.5.1 on that basis.
+(commit ded454f, "License update from GPL-v3 to Apache 2.0",
+after 8bdecc4 "license exception for app stores", which
+ded454f removed again; c2e03f2 was HEAD at fetch time, a README
+Zipformer mention). AvaType's own code moved to Apache-2.0 for
+0.5.1 on that basis, and this vendored tree was updated from
+the pre-relicense commit 39021c5 to c2e03f2 for 0.5.1.
 
-This vendored tree has **not** been updated yet: the upstream
-fetch for the 0.5.1 licence work failed a security
-execution-risk check, so the new upstream content was not checked
-out, copied, built or diffed locally. Public reporting of
-ded454f describes a licence-only change (LICENSE rewritten,
-LICENSE-EXCEPTION.md removed, Cargo.toml licence field flipped),
-but that has **not** been verified against the actual diff here —
-do not treat it as verified.
+Verified diff 39021c5 → c2e03f2 (2026-12-30): 3 files changed
+(`Cargo.toml`, `LICENSE`, `README.md`; 206 insertions, 679
+deletions). `Cargo.toml` only flips the licence field to
+Apache-2.0 (dropping `license-file`); `LICENSE` is rewritten
+from GPL-3.0 to Apache-2.0; `README.md` changes the licence
+line, adds a Zipformer mention and updates a RAM figure.
+`src/` and `include/` are byte-identical between the two
+commits (blob-hash verified) — no code or API changes. The
+README itself is not vendored. Upstream ships no NOTICE file;
+attribution is kept in AvaType's root `NOTICE`.
 
-Before any 0.5.1 build is distributed as Apache-2.0, someone with
-approval to process the upstream content must:
-
-1. Fetch upstream and diff 39021c5 against the chosen
-   post-relicense commit (ded454f or later); record the exact
-   commit here and whether code/API changed or only licence
-   files.
-2. Replace this tree with that snapshot (keeping AvaType
-   packaging fields such as `publish = false`), so `LICENSE`
-   here becomes Apache-2.0 and preserve upstream
-   copyright/NOTICE attributions.
-3. Flip the TinyASR entries in `NOTICE`,
-   `THIRD_PARTY_LICENSES.md`, `scripts/generate-license-inventory.py`,
-   `models/manifest.json` (`engine.commit`/`engine.license`) and
-   `scripts/update-manifest.py`, and remove the PENDING notes.
-4. Run the tinyasr crate tests / workspace tests and the CI
-   licence gate (which fails on this GPL snapshot by design).
-
-Until then, a combined AvaType build still carries this GPL
-snapshot and must not be described or distributed as Apache-2.0.
+Model caveat: the pinned Hugging Face revision in
+`models/manifest.json` (7a22af6, pinned 2026-12-28) predates
+the relicense. The weights are Apache-2.0 upstream, but the pin
+must not move until post-relicense file hashes are verified
+against the manifest.
