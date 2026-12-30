@@ -1,231 +1,311 @@
 <!DOCTYPE html>
-<html lang="en">
+<!-- AvaType download page — v0.5.0, deployed to gh-pages. All links point at the real published v0.5.0 GitHub Release; checksums in its SHA256SUMS.txt. -->
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<title>AvaType — offline voice typing in 73 languages</title>
-<meta name="description" content="AvaType (آواتایپ) is a free, open-source, offline-first voice typing app powered by TinyASR: 73 languages in 38 downloadable model packs, desktop streaming dictation, Android/iOS voice keyboards. No account, no cloud, no tracking.">
-<link rel="canonical" href="https://4rsh14.github.io/avatype/">
-<meta name="theme-color" content="#101117">
-<link rel="icon" href="assets/logo.png">
-<meta property="og:title" content="AvaType — offline voice typing in 73 languages">
-<meta property="og:description" content="Free, open-source, offline-first voice typing powered by TinyASR. 73 languages, 38 model packs, no account, no cloud, no tracking.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://4rsh14.github.io/avatype/">
+<title>AvaType · آواتایپ — Download</title>
+<meta name="description" content="AvaType: free, open-source, offline-first voice typing in 73 languages. Download for Linux, Windows, macOS, Android.">
 <style>
   :root{
-    --bg:#101117; --panel:#191a24; --panel2:#0b0c12; --border:#2e3042;
-    --text:#f2f1f8; --dim:#b3b0c4; --cyan:#a78bfa; --green:#5eead4;
-    --red:#fda4af; --amber:#fcd34d; --purple:#c4b0fc;
+    --bg:#0d1117; --surface:#161b22; --surface2:#1c2330; --text:#e6edf3;
+    --muted:#9aa7b4; --border:#2a3342; --accent:#2dd4bf; --accent2:#38bdf8;
+    --warn:#fbbf24; --radius:14px;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "DejaVu Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
-  a{color:var(--cyan);text-decoration:none}
-  a:hover{text-decoration:underline}
-  code{font-family:ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:.9em}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-  header.top{position:sticky;top:0;z-index:10;background:rgba(16,17,23,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
-  header.top .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
-  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;color:var(--text)}
-  .logo:hover{text-decoration:none}
-  nav{margin-left:auto;display:flex;gap:18px;font-size:15px}
-  nav a{color:var(--dim)}
-  nav a:hover{color:var(--text);text-decoration:none}
-  .hero{padding:64px 0 30px;text-align:center}
-  .hero h1{font-size:clamp(36px,6vw,60px);margin:0 0 12px;letter-spacing:-.02em}
-  .hero h1 .accent{color:var(--cyan)}
-  .hero p.lede{color:var(--dim);font-size:19px;max-width:720px;margin:0 auto 26px}
-  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
-  .btn{display:inline-block;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:10px 20px;font-weight:600}
-  .btn:hover{text-decoration:none;border-color:var(--cyan)}
-  .btn.primary{background:#2a2145;border-color:var(--cyan)}
-  .hero img.logo-img{width:128px;height:128px;border-radius:28px}
-  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
-  .shots figure{margin:0;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px}
-  .shots img{width:100%;height:auto;border-radius:8px;display:block}
-  .shots figcaption{color:var(--dim);font-size:14px;padding:8px 4px 2px}
-  video.promo{width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:#000}
-  [dir=rtl]{font-family:Tahoma,"DejaVu Sans",system-ui,sans-serif}
-  section{padding:26px 0}
-  h2{font-size:26px;margin:0 0 6px}
-  .sub{color:var(--dim);margin:0 0 18px;max-width:760px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column}
-  .card:hover{border-color:var(--cyan)}
-  .card h3{margin:0 0 6px;font-size:19px}
-  .card h3 a{color:var(--text)}
-  .card h3 a:hover{color:var(--cyan);text-decoration:none}
-  .card p{color:var(--dim);margin:0 0 14px;flex:1}
-  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-  .tag{font-size:12px;border:1px solid var(--border);background:var(--panel2);border-radius:999px;padding:2px 10px;color:var(--dim)}
-  .links{display:flex;gap:16px;font-size:14px;flex-wrap:wrap}
-  .featured{border-color:var(--cyan)}
-  .badge{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--cyan);margin-bottom:8px}
-  .note{border:1px solid var(--border);background:var(--panel2);border-radius:14px;padding:16px 20px;color:var(--dim)}
-  .note strong{color:var(--amber)}
-  footer{border-top:1px solid var(--border);padding:26px 0 40px;color:var(--dim);font-size:14px}
-  footer .wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
-  footer nav{margin-left:auto}
-  @media(max-width:640px){header.top .wrap{flex-wrap:wrap}nav{margin-left:0;flex-basis:100%;gap:14px;font-size:14px}}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+    line-height:1.55}
+  a{color:var(--accent2)}
+  .wrap{max-width:960px;margin:0 auto;padding:24px 16px 64px}
+  header{text-align:center;padding:32px 0 8px}
+  .bars{display:flex;gap:4px;justify-content:center;align-items:center;height:44px}
+  .bars i{display:block;width:6px;border-radius:3px;background:linear-gradient(180deg,var(--accent),var(--accent2))}
+  h1{font-size:2.2rem;margin:12px 0 4px}
+  .tag{color:var(--muted);margin:0 0 16px}
+  .badge{display:inline-block;border:1px solid var(--border);border-radius:999px;
+    padding:2px 12px;margin:2px;font-size:.85rem;color:var(--muted);background:var(--surface)}
+  .badge strong{color:var(--accent)}
+  .preview{border:1px dashed var(--warn);border-radius:var(--radius);
+    padding:12px 16px;margin:20px 0;background:rgba(251,191,36,.06)}
+  .preview strong{color:var(--warn)}
+  .langbar{text-align:end}
+  .langbar button{background:var(--surface);color:var(--text);border:1px solid var(--border);
+    border-radius:8px;padding:6px 14px;cursor:pointer}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 16px}
+  .tabs button{flex:1;min-width:120px;background:var(--surface);color:var(--muted);
+    border:1px solid var(--border);border-radius:var(--radius);padding:12px;cursor:pointer;
+    font-size:1rem}
+  .tabs button[aria-selected="true"]{color:var(--text);border-color:var(--accent);
+    background:var(--surface2)}
+  .panel{display:none}
+  .panel.active{display:block}
+  .card{background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:18px;margin:14px 0}
+  .card h3{margin-top:0}
+  .method{color:var(--accent);font-weight:600}
+  pre{background:#0a0e14;border:1px solid var(--border);border-radius:10px;
+    padding:12px;overflow-x:auto;direction:ltr;text-align:left;font-size:.85rem}
+  .copy{background:var(--accent);color:#04211c;border:0;border-radius:8px;
+    padding:8px 16px;font-weight:600;cursor:pointer}
+  .dl{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+  .dl a{background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+    padding:10px 14px;text-decoration:none;color:var(--text)}
+  .dl a:hover{border-color:var(--accent)}
+  .dl small{display:block;color:var(--muted)}
+  .muted{color:var(--muted)} .warn{color:var(--warn)}
+  table{width:100%;border-collapse:collapse}
+  td,th{border-bottom:1px solid var(--border);padding:8px;text-align:start}
+  footer{color:var(--muted);text-align:center;margin-top:40px;font-size:.9rem}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="logo" href="https://4rsh14.github.io/">4rsh14</a>
-  <nav>
-    <a href="#download">Download</a>
-    <a href="#screenshots">Screenshots</a>
-    <a href="#features">Features</a>
-    <a href="#limitations">Limitations</a>
-    <a href="https://github.com/4rsh14/avatype">GitHub</a>
-  </nav>
-</div></header>
-
 <div class="wrap">
-  <div class="hero">
-    <img class="logo-img" src="assets/logo.png" alt="AvaType voiceprint logo" width="128" height="128">
-    <h1>Ava<span class="accent">Type</span> · آواتایپ</h1>
-    <p class="lede" style="font-size:22px;color:var(--text)">Speak. It types — fully offline.</p>
-    <p class="lede">Free, open-source, offline-first voice typing powered by TinyASR.
-    73 languages in 38 downloadable model packs — Persian and English first-class.
-    No account, no cloud, no tracking. Your voice never leaves your device.</p>
-    <div class="cta">
-      <a class="btn primary" href="https://github.com/4rsh14/avatype/releases/tag/v0.4.0">Download v0.4.0</a>
-      <a class="btn" href="https://github.com/4rsh14/avatype">Source code</a>
+  <div class="langbar">
+    <button id="langToggle" type="button">فارسی</button>
+  </div>
+  <header>
+    <div class="bars" aria-hidden="true">
+      <i style="height:14px"></i><i style="height:26px"></i><i style="height:40px"></i>
+      <i style="height:22px"></i><i style="height:34px"></i><i style="height:16px"></i>
+      <i style="height:28px"></i>
     </div>
-    <p class="sub" style="margin:0 auto">GPL-3.0-or-later · Rust core + Tauri 2 desktop · Android &amp; iOS voice keyboards</p>
-    <p class="sub" dir="rtl" lang="fa" style="margin:14px auto 0">آواتایپ تایپ صوتی کاملاً آفلاین است: حرف بزنید، روی همان دستگاه به متن تبدیل می‌شود و هیچ‌جا ارسال نمی‌شود — بدون حساب، بدون ابر، بدون تله‌متری. نسخهٔ 0.4.0 با طراحی تازه منتشر شده است.</p>
+    <h1>AvaType · آواتایپ</h1>
+    <p class="tag" data-en="Speak. It types — fully offline, in 73 languages."
+       data-fa="حرف بزنید، تایپ می‌شود — کاملاً آفلاین، به ۷۳ زبان."></p>
+    <div>
+      <span class="badge"><strong>v0.5.0</strong> <span data-en="current published release" data-fa="نسخهٔ منتشرشدهٔ فعلی"></span></span>
+      <span class="badge">GPL-3.0-or-later</span>
+      <span class="badge" data-en="No account · No cloud · No telemetry" data-fa="بدون حساب · بدون ابر · بدون تله‌متری"></span>
+    </div>
+  </header>
+
+
+  <nav class="tabs" role="tablist" aria-label="Platform">
+    <button role="tab" data-panel="linux" aria-selected="true">Linux</button>
+    <button role="tab" data-panel="windows" aria-selected="false">Windows</button>
+    <button role="tab" data-panel="macos" aria-selected="false">macOS</button>
+    <button role="tab" data-panel="android" aria-selected="false">Android</button>
+    <button role="tab" data-panel="ios" aria-selected="false">iOS</button>
+  </nav>
+
+  <!-- Desktop panels share the 3-method structure -->
+  <section class="panel active" id="panel-linux" role="tabpanel">
+    <div class="card">
+      <h3><span class="method" data-en="Method 1" data-fa="روش ۱"></span> — <span data-en="Ask your AI agent" data-fa="از ایجنت هوش مصنوعی بخواهید"></span></h3>
+      <p class="muted" data-en="Copy this prompt into an agent with terminal access. It detects OS/arch, downloads the correct v0.5.0 artifact, verifies SHA-256, installs, and reports. Review before pasting."
+         data-fa="این پرامپت را در ایجنتی با دسترسی ترمینال بچسبانید. سیستم‌عامل/معماری را تشخیص می‌دهد، فایل درست v0.5.0 را دانلود و SHA-256 را راستی‌آزمایی می‌کند، نصب می‌کند و گزارش می‌دهد. قبل از چسباندن مرورش کنید."></p>
+      <pre id="agentPrompt"></pre>
+      <button class="copy" type="button" data-copy="agentPrompt" data-en="Copy prompt" data-fa="کپی پرامپت"></button>
+    </div>
+    <div class="card">
+      <h3><span class="method" data-en="Method 2" data-fa="روش ۲"></span> — <span data-en="Verified one-line installer" data-fa="نصب‌کنندهٔ تک‌خطی راستی‌آزمایی‌شده"></span></h3>
+      <p class="muted" data-en="Download, inspect, then run — blind pipe-to-shell is not the only path. The installer verifies SHA-256 against the release checksums before installing."
+         data-fa="دانلود کنید، بررسی کنید، بعد اجرا کنید — لوله‌کردن کورکورانه تنها مسیر نیست. نصب‌کننده قبل از نصب SHA-256 را با چک‌سام‌های انتشار راستی‌آزمایی می‌کند."></p>
+      <pre id="linuxInstall">curl -fsSLO https://raw.githubusercontent.com/4rsh14/avatype/main/scripts/install.sh
+less install.sh
+sh install.sh --dry-run
+sh install.sh</pre>
+      <button class="copy" type="button" data-copy="linuxInstall" data-en="Copy commands" data-fa="کپی دستورها"></button>
+    </div>
+    <div class="card">
+      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.5.0)" data-fa="دانلود مستقیم (v0.5.0)"></span></h3>
+      <div class="dl">
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-linux-x86_64.AppImage">AppImage<small>Linux x86_64 · v0.5.0 · 86.2 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-linux-x86_64.deb">DEB<small>Linux x86_64 · v0.5.0 · 6.9 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-linux-x86_64.rpm">RPM<small>Linux x86_64 · v0.5.0 · 6.9 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-linux-x86_64.tar.gz">avatype-agent<small>Linux x86_64 · v0.5.0 · 5.9 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.5.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.5.0"></small></a>
+      </div>
+      <p class="muted" data-en="Wayland: bind a compositor shortcut to avatype --toggle; text insertion uses wl-copy/wtype/ydotool when present, else clipboard fallback with a notice."
+         data-fa="در Wayland میانبر کامپوزیتور را به avatype --toggle ببندید؛ درج متن با wl-copy/wtype/ydotool انجام می‌شود و در نبودشان به کلیپ‌بورد برمی‌گردد و اطلاع می‌دهد."></p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-windows" role="tabpanel">
+    <div class="card">
+      <h3><span class="method" data-en="Method 1" data-fa="روش ۱"></span> — <span data-en="Ask your AI agent" data-fa="از ایجنت هوش مصنوعی بخواهید"></span></h3>
+      <p class="muted" data-en="Same copyable prompt as Linux (it detects Windows itself) — see the Linux tab, or the install guide."
+         data-fa="همان پرامپت قابل کپی لینوکس (خودش ویندوز را تشخیص می‌دهد) — زبانهٔ لینوکس یا راهنمای نصب را ببینید."></p>
+    </div>
+    <div class="card">
+      <h3><span class="method" data-en="Method 2" data-fa="روش ۲"></span> — <span data-en="Verified installer (PowerShell)" data-fa="نصب‌کنندهٔ راستی‌آزمایی‌شده (PowerShell)"></span></h3>
+      <pre id="winInstall">Invoke-WebRequest https://raw.githubusercontent.com/4rsh14/avatype/main/scripts/install.ps1 -OutFile install.ps1
+notepad install.ps1
+.\install.ps1 -DryRun
+.\install.ps1</pre>
+      <button class="copy" type="button" data-copy="winInstall" data-en="Copy commands" data-fa="کپی دستورها"></button>
+    </div>
+    <div class="card">
+      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.5.0)" data-fa="دانلود مستقیم (v0.5.0)"></span></h3>
+      <div class="dl">
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-windows-x86_64-setup.exe">Setup EXE<small>Windows x64 · v0.5.0 · 3.6 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-windows-x86_64.msi">MSI<small>Windows x64 · v0.5.0 · 5.1 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-windows-x86_64.zip">avatype-agent<small>Windows x64 · v0.5.0 · 5.9 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.5.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.5.0"></small></a>
+      </div>
+      <p class="warn" data-en="Unsigned build: expect a SmartScreen warning (More info → Run anyway). Verify SHA-256 first."
+         data-fa="بیلد بدون امضاست: هشدار SmartScreen را انتظار داشته باشید (More info ← Run anyway). اول SHA-256 را راستی‌آزمایی کنید."></p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-macos" role="tabpanel">
+    <div class="card">
+      <h3><span class="method" data-en="Method 1" data-fa="روش ۱"></span> — <span data-en="Ask your AI agent" data-fa="از ایجنت هوش مصنوعی بخواهید"></span></h3>
+      <p class="muted" data-en="Same copyable prompt as Linux (it detects macOS/arch itself) — see the Linux tab, or the install guide."
+         data-fa="همان پرامپت قابل کپی لینوکس (خودش مک/معماری را تشخیص می‌دهد) — زبانهٔ لینوکس یا راهنمای نصب را ببینید."></p>
+    </div>
+    <div class="card">
+      <h3><span class="method" data-en="Method 2" data-fa="روش ۲"></span> — <span data-en="Verified one-line installer" data-fa="نصب‌کنندهٔ تک‌خطی راستی‌آزمایی‌شده"></span></h3>
+      <pre id="macInstall">curl -fsSLO https://raw.githubusercontent.com/4rsh14/avatype/main/scripts/install.sh
+less install.sh
+sh install.sh --dry-run
+sh install.sh</pre>
+      <button class="copy" type="button" data-copy="macInstall" data-en="Copy commands" data-fa="کپی دستورها"></button>
+    </div>
+    <div class="card">
+      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.5.0)" data-fa="دانلود مستقیم (v0.5.0)"></span></h3>
+      <div class="dl">
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-macos-arm64.dmg">DMG<small>macOS Apple Silicon · v0.5.0 · 5.0 MB · ad-hoc signed</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-macos-x86_64.dmg">DMG<small>macOS Intel · v0.5.0 · 5.4 MB · ad-hoc signed</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-macos-arm64.tar.gz">avatype-agent<small>macOS Apple Silicon · v0.5.0 · 5.2 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-macos-x86_64.tar.gz">avatype-agent<small>macOS Intel · v0.5.0 · 5.7 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.5.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.5.0"></small></a>
+      </div>
+      <p class="warn" data-en="Ad-hoc signed, not notarized: first launch right-click → Open."
+         data-fa="امضای ad-hoc و بدون notarize: اجرای اول راست‌کلیک ← Open."></p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-android" role="tabpanel">
+    <div class="card">
+      <h3 data-en="Android APK (v0.5.0)" data-fa="APK اندروید (v0.5.0)"></h3>
+      <p data-en="The signed (self-signed) v0.5.0 release APK is being prepared and will replace the v0.4.0 signed APK linked here; until then the v0.5.0 debug APK below is the installable 0.5.0 build (testing). The GitHub Release carries a clearly labelled debug-signed APK for testing only — different signature, so uninstall one before installing the other. Never install an unsigned APK."
+         data-fa="APK انتشارِ امضاشدهٔ (خودامضا) v0.5.0 در حال آماده‌سازی است و جای APK امضاشدهٔ v0.4.0 لینک‌شده در اینجا را می‌گیرد؛ تا آن زمان APK دیباگ v0.5.0 در پایین بیلد قابل نصب 0.5.0 برای تست است. انتشار GitHub APK دیباگِ برچسب‌دار برای تست دارد — امضایش فرق می‌کند، پس قبل از نصب دیگری اولی را حذف کنید. هرگز APK بدون امضا نصب نکنید."></p>
+      <div class="dl">
+        <a href="AvaType-0.4.0-android.apk" data-en="Signed APK v0.4.0 (previous) — signed v0.5.0 APK is being prepared" data-fa="APK امضاشدهٔ v0.4.0 (قبلی) — APK امضاشدهٔ v0.5.0 در حال آماده‌سازی است"></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-android-debug-installable-for-testing.apk">Debug APK<small data-en="testing only · v0.5.0 · 13.0 MB" data-fa="فقط برای تست · v0.5.0 · 13.0 MB"></small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
+      </div>
+      <p class="muted" data-en="Signing certificate SHA-256: 77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50"
+         data-fa="اثرانگشت گواهی امضا SHA-256: 77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50"></p>
+      <h4 data-en="Activate the keyboard" data-fa="فعال‌سازی کیبورد"></h4>
+      <ol>
+        <li data-en="Open AvaType, download a model pack, grant microphone permission." data-fa="آواتایپ را باز کنید، بستهٔ مدل بگیرید، اجازهٔ میکروفون بدهید."></li>
+        <li data-en="Settings → System → Languages & input → On-screen keyboard → Manage keyboards → enable AvaType." data-fa="تنظیمات ← سیستم ← زبان‌ها و ورودی ← کیبورد روی صفحه ← مدیریت کیبوردها ← AvaType را فعال کنید."></li>
+        <li data-en="Default keyboard (optional): same path → Default keyboard → AvaType, or use the keyboard-switch button in any text field." data-fa="کیبورد پیش‌فرض (اختیاری): همان مسیر ← کیبورد پیش‌فرض ← AvaType، یا دکمهٔ تعویض کیبورد در هر فیلد متنی."></li>
+        <li data-en="Update: install the newer signed APK over the old one (same certificate keeps data). Not on Google Play." data-fa="به‌روزرسانی: APK امضاشدهٔ جدید را روی قبلی نصب کنید (همان گواهی، داده‌ها می‌مانند). روی Google Play نیست."></li>
+      </ol>
+      <p class="muted" data-en="Permissions: microphone for dictation. Recognition needs no network; the model download is the only network use. 0.5.0 adds the full QWERTY/Persian keyboard."
+         data-fa="مجوزها: میکروفون برای دیکته. تشخیص به شبکه نیاز ندارد؛ تنها استفاده از شبکه دانلود مدل است. کیبورد کامل QWERTY/فارسی در 0.5.0 آمده است."></p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-ios" role="tabpanel">
+    <div class="card">
+      <h3 data-en="iOS — honest status" data-fa="iOS — وضعیت صادقانه"></h3>
+      <p data-en="There is no App Store or TestFlight build and no signed IPA (that needs an Apple Developer account). Releases contain a labelled unsigned simulator build only, which cannot be installed on an iPhone. Developers can build from source and sideload with AltStore/SideStore and a free Apple ID."
+         data-fa="نسخهٔ App Store/TestFlight و IPA امضاشده وجود ندارد (حساب Apple Developer می‌خواهد). انتشارها فقط بیلد برچسب‌دار و بدون امضای شبیه‌ساز دارند که روی آیفون نصب نمی‌شود. توسعه‌دهندگان می‌توانند از سورس بسازند و با AltStore/SideStore و Apple ID رایگان سایدلود کنند."></p>
+      <div class="dl">
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-ios-simulator.zip">iOS Simulator build<small data-en="simulator only · unsigned · v0.5.0 · 0.6 MB" data-fa="فقط شبیه‌ساز · بدون امضا · v0.5.0 · 0.6 MB"></small></a>
+      </div>
+      <p class="muted" data-en="iOS keyboard extensions cannot access the microphone (Apple restriction, never bypassed): record in the app, insert from the keyboard."
+         data-fa="اکستنشن کیبورد iOS به میکروفون دسترسی ندارد (محدودیت اپل، هرگز دور زده نمی‌شود): در برنامه ضبط کنید، از کیبورد درج کنید."></p>
+    </div>
+  </section>
+
+  <div class="card">
+    <h3 data-en="App or agent?" data-fa="برنامه یا agent؟"></h3>
+    <table>
+      <tr><th></th><th data-en="AvaType app" data-fa="برنامهٔ آواتایپ"></th><th>avatype-agent</th></tr>
+      <tr>
+        <td data-en="For" data-fa="برای"></td>
+        <td data-en="Humans dictating anywhere (GUI, hotkey, keyboard)" data-fa="انسان‌ها، دیکته در همه‌جا (رابط گرافیکی، میانبر، کیبورد)"></td>
+        <td data-en="AI agents / programs (MCP stdio + CLI, no GUI)" data-fa="ایجنت‌ها/برنامه‌ها (MCP روی stdio + CLI، بدون رابط)"></td>
+      </tr>
+      <tr>
+        <td data-en="Status" data-fa="وضعیت"></td>
+        <td><strong>v0.5.0</strong> <span data-en="published" data-fa="منتشرشده"></span></td>
+        <td><strong>v0.5.0</strong> <span data-en="published — archives below per platform" data-fa="منتشرشده — آرشیوها در هر پلتفرم"></span></td>
+      </tr>
+    </table>
+    <p class="muted" data-en="Stable = latest published release (v0.5.0). Prerelease/development builds are labelled and never presented as stable. Release notes:"
+       data-fa="پایدار یعنی آخرین انتشار منتشرشده (v0.5.0). بیلدهای پیش‌انتشار/توسعه برچسب دارند و هرگز پایدار جا زده نمی‌شوند. یادداشت انتشار:"></p>
+    <p>
+      <a href="https://github.com/4rsh14/avatype/releases">GitHub Releases</a> ·
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/install.md" data-en="Install guide" data-fa="راهنمای نصب"></a> ·
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/agent-integration/README.md" data-en="Agent integration" data-fa="یکپارچه‌سازی ایجنت"></a> ·
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/troubleshooting.md" data-en="Troubleshooting / help" data-fa="رفع اشکال / راهنما"></a>
+    </p>
+    <p class="muted" data-en="Requirements: 64-bit Linux/Windows/macOS or Android; ~100 MB for the app plus 36.6–46.3 MB per speech model pack (one-time, SHA-256 verified); microphone. No account or API key."
+       data-fa="نیازمندی‌ها: لینوکس/ویندوز/مک ۶۴بیتی یا اندروید؛ حدود ۱۰۰ مگابایت برای برنامه + 36.6 تا 46.3 مگابایت برای هر بستهٔ مدل (یک‌بار، با راستی‌آزمایی SHA-256)؛ میکروفون. بدون حساب و کلید API."></p>
   </div>
 
-  <section id="screenshots">
-    <h2>See the 0.4.0 redesign</h2>
-    <p class="sub">A 22-second silent promo (Persian + English captions) and screenshots of the
-    real 0.4.0 desktop UI in its built-in demo mode — sample data with a visible
-    “Demo data” badge, rendered on the build host, not photos of a phone.
-    0.4.0 is released; it has not yet been physically tested on the
-    maintainer's devices.</p>
-    <video class="promo" controls preload="none" poster="assets/video/poster.png" width="1920" height="1080">
-      <source src="assets/video/avatype-0.4.0-promo.mp4" type="video/mp4">
-      Your browser cannot play this video — <a href="assets/video/avatype-0.4.0-promo.mp4">download the MP4</a>.
-    </video>
-    <div class="shots" style="margin-top:14px">
-      <figure><img src="assets/screenshots/01-voice-studio-fa-recording.png" alt="Voice Studio in Persian while recording" loading="lazy"><figcaption>Voice Studio — Persian, recording (RTL, dark) · <span dir="rtl" lang="fa">استودیوی صدا</span></figcaption></figure>
-      <figure><img src="assets/screenshots/02-voice-studio-en-completed.png" alt="Voice Studio in English after dictation" loading="lazy"><figcaption>Voice Studio — English, done (LTR, dark)</figcaption></figure>
-      <figure><img src="assets/screenshots/03-media-studio-fa.png" alt="Media Studio in Persian" loading="lazy"><figcaption>Media Studio — file → transcript &amp; subtitles · <span dir="rtl" lang="fa">استودیوی رسانه</span></figcaption></figure>
-      <figure><img src="assets/screenshots/04-models-en.png" alt="Speech model packs" loading="lazy"><figcaption>Speech models — 73 languages, 38 packs</figcaption></figure>
-      <figure><img src="assets/screenshots/05-onboarding-fa.png" alt="Onboarding in Persian" loading="lazy"><figcaption>Onboarding (Persian) · <span dir="rtl" lang="fa">راه‌اندازی</span></figcaption></figure>
-      <figure><img src="assets/screenshots/08-mini-studio-fa-recording.png" alt="Floating Mini Studio in Persian while recording" loading="lazy"><figcaption>Floating Mini Studio · <span dir="rtl" lang="fa">مینی‌استودیو</span></figcaption></figure>
-    </div>
-  </section>
-
-  <section id="download">
-    <h2>Download v0.4.0</h2>
-    <p class="sub">Installers from the official GitHub Release, with SHA-256 checksums
-    (<a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt</a>).
-    Model packs (36.6–46.3 MB each) download once inside the app, then everything works offline.</p>
-    <div class="grid">
-      <div class="card featured">
-        <div class="badge">Desktop · Linux x86_64</div>
-        <h3>Linux</h3>
-        <p>Streaming dictation with global hotkey, tray, and text insertion into any app.</p>
-        <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-linux-x86_64.AppImage">AppImage</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-linux-x86_64.deb">.deb</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-linux-x86_64.rpm">.rpm</a>
-        </div>
-      </div>
-      <div class="card">
-        <div class="badge">Desktop · Windows x86_64</div>
-        <h3>Windows</h3>
-        <p>Streaming dictation with global hotkey, tray, and text insertion into any app. Unsigned build — Windows may warn on first run.</p>
-        <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-windows-x86_64-setup.exe">Setup (.exe)</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-windows-x86_64.msi">MSI</a>
-        </div>
-      </div>
-      <div class="card">
-        <div class="badge">Desktop · macOS</div>
-        <h3>macOS</h3>
-        <p>Apple Silicon and Intel builds, ad-hoc signed so they run on Apple Silicon; unnotarized — right-click → Open on first launch.</p>
-        <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-macos-arm64.dmg">Apple Silicon (.dmg)</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-macos-x86_64.dmg">Intel (.dmg)</a>
-        </div>
-      </div>
-      <div class="card">
-        <div class="badge">Mobile · Android</div>
-        <h3>Android</h3>
-        <p>Voice-dictation keyboard (not a full QWERTY keyboard) with <strong>live streaming</strong>:
-        partial text updates as you speak, final text is inserted on stop (batch fallback).
-        Fully offline after the model pack downloads. The release APK below is
-        <strong>signed (self-signed, installable)</strong> — certificate SHA-256
-        <code>77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50</code>,
-        APK SHA-256 <code>54066b751061c3111b5d38ce555c67bffe72711f7d3dcd7b17fa4669f13c5ba1</code>.
-        Not Play-signed; nothing is on Google Play.</p>
-        <div class="links">
-          <a href="AvaType-0.4.0-android.apk">Signed release APK (install this)</a>
-          <a href="AvaType-0.4.0-android.aab">Signed AAB</a>
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-android-debug-installable-for-testing.apk">Debug APK (testing)</a>
-        </div>
-      </div>
-      <div class="card">
-        <div class="badge">Mobile · iOS</div>
-        <h3>iOS</h3>
-        <p>Voice-dictation keyboard: the containing app records (Apple does not allow microphone
-        access in keyboard extensions), the keyboard inserts the pending text.
-        v0.4.0 ships a <strong>simulator build only</strong> — there is no signed IPA or App Store release yet.</p>
-        <div class="links">
-          <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-ios-simulator.zip">Simulator .app (.zip)</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="features">
-    <h2>Features</h2>
-    <p class="sub">Built on Telegram's TinyASR with a Rust core shared across every platform.</p>
-    <div class="grid">
-      <div class="card"><h3>73 languages, 38 packs</h3>
-        <p>Pick the model pack for your languages (36.6–46.3 MB per pack, SHA-256 verified,
-        resumable downloads). Quality varies by language — Persian and English are first-class.</p>
-        <div class="tags"><span class="tag">TinyASR</span><span class="tag">Offline</span><span class="tag">RTL aware</span></div></div>
-      <div class="card"><h3>Desktop streaming</h3>
-        <p>Live transcription while you speak, global hotkey (toggle or push-to-talk),
-        tray controls, microphone selection, personal dictionary, local history.</p>
-        <div class="tags"><span class="tag">Tauri 2</span><span class="tag">Linux</span><span class="tag">Windows</span><span class="tag">macOS</span></div></div>
-      <div class="card"><h3>Private by design</h3>
-        <p>No account, no cloud, no telemetry in core functionality. Audio is processed
-        on-device; models come from a pinned, checksum-verified manifest.</p>
-        <div class="tags"><span class="tag">GPL-3.0-or-later</span><span class="tag">Open source</span></div></div>
-    </div>
-  </section>
-
-  <section id="limitations">
-    <h2>Honest limitations</h2>
-    <div class="note">
-      <p><strong>Signing:</strong> the Android release APK/AAB above are self-signed and
-      installable (not Play-signed); macOS builds are ad-hoc signed and unnotarized,
-      Windows builds are unsigned (SmartScreen warning; verify SHA256SUMS), and iOS is a
-      simulator build only (device route: AltStore/SideStore with a free Apple ID).
-      Nothing is published to Google Play or the App Store yet.</p>
-      <p><strong>Streaming:</strong> desktop and Android stream live partials (Android falls
-      back to batch if streaming cannot open); iOS is batch mode. The mobile keyboards are
-      voice-dictation keyboards, not full QWERTY keyboards. On Linux/Wayland, text
-      insertion uses wl-copy/wtype/ydotool when present, otherwise clipboard + Ctrl+V notice.</p>
-      <p><strong>Evidence:</strong> CI builds and unit/integration tests pass on all platforms;
-      physical-device testing is still limited, and the 0.4.0 redesign shown above is unreleased and not yet physically tested on the maintainer's devices. The voiceprint logo above is the 0.4.0 brand mark.</p>
-    </div>
-  </section>
+  <footer>
+    AvaType · GPL-3.0-or-later ·
+    <a href="https://github.com/4rsh14/avatype">github.com/4rsh14/avatype</a>
+  </footer>
 </div>
 
-<footer><div class="wrap">
-  <span>AvaType · GPL-3.0-or-later · by <a href="https://4rsh14.github.io/">Arshia (4rsh14)</a></span>
-  <nav>
-    <a href="https://github.com/4rsh14/avatype">GitHub</a>
-    <a href="https://github.com/4rsh14/avatype/releases/tag/v0.4.0">Release v0.4.0</a>
-  </nav>
-</div></footer>
+<script>
+const AGENT_PROMPT = `Install AvaType (offline voice typing, GPL-3.0-or-later) on this machine:
+1. Detect the OS and CPU architecture.
+2. Go to https://github.com/4rsh14/avatype/releases and pick the latest
+   published (non-prerelease) release. Do not invent a version or URL;
+   if unsure, list the release assets first.
+3. Download the desktop artifact matching this OS/arch AND the release
+   SHA256SUMS.txt.
+4. Verify the artifact's SHA-256 against SHA256SUMS.txt. Stop and
+   report if it does not match.
+5. Install using the documented method for the format; request admin
+   only if the format requires it. macOS is ad-hoc signed (first
+   launch right-click -> Open); Windows is unsigned (SmartScreen).
+6. Optionally install avatype-agent from the same release if present
+   (0.5.0+), verify its checksum, and show the MCP config snippet.
+7. Launch AvaType once, confirm it starts, and report exactly what
+   was installed and verified. No untrusted scripts.`;
+document.getElementById('agentPrompt').textContent = AGENT_PROMPT;
+
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(b =>
+      b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+    document.querySelectorAll('.panel').forEach(p =>
+      p.classList.toggle('active', p.id === 'panel-' + btn.dataset.panel));
+  });
+});
+
+document.querySelectorAll('[data-copy]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const text = document.getElementById(btn.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const old = btn.textContent;
+    btn.textContent = document.documentElement.lang === 'fa' ? 'کپی شد ✓' : 'Copied ✓';
+    setTimeout(() => btn.textContent = old, 1600);
+  });
+});
+
+let lang = 'en';
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-en]').forEach(el => {
+    el.textContent = el.dataset[lang];
+  });
+  document.getElementById('langToggle').textContent =
+    lang === 'fa' ? 'English' : 'فارسی';
+}
+document.getElementById('langToggle').addEventListener('click', () => {
+  lang = lang === 'fa' ? 'en' : 'fa';
+  applyLang();
+});
+applyLang();
+</script>
 </body>
 </html>
