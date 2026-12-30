@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **ਕੋਈ ਖਾਤਾ ਨਹੀਂ · ਕੋਈ ਕਲਾਊਡ ਨਹੀਂ · ਕੋਈ API key ਨਹੀਂ · ਕੋਈ ਸਬਸਕ੍ਰਿਪਸ਼ਨ ਨਹੀਂ · ਕੋਈ ਟੈਲੀਮੈਟਰੀ ਨਹੀਂ**
 
@@ -95,7 +95,7 @@ flowchart LR
     Models["📦 ਮਾਡਲ ਪੈਕ 36.6–46.3 MB<br/>ਪਿੰਨ ਕੀਤਾ + SHA-256"] -.-> ASR
 ```
 
-- **ਇੰਜਣ:** TinyASR (ਵੈਂਡਰ ਕੀਤਾ, GPL-3.0-or-later)। ਹਰ ਪਛਾਣ ਵਿੱਚ ਠੀਕ
+- **ਇੰਜਣ:** TinyASR (ਵੈਂਡਰ ਕੀਤਾ, Apache-2.0)। ਹਰ ਪਛਾਣ ਵਿੱਚ ਠੀਕ
   ਇੱਕ ਭਾਸ਼ਾ; "auto" ਪਹਿਲਾਂ ਭਾਸ਼ਾ ਪਛਾਣ ਚਲਾਉਂਦਾ ਹੈ।
 - **ਮਾਡਲ:** Hugging Face (`TelegramMessenger/TinyASR`) ਤੋਂ ਇੱਕ ਵਾਰ
   ਡਾਊਨਲੋਡ, [`models/manifest.json`](../../models/manifest.json) ਵਿੱਚ
@@ -150,8 +150,8 @@ Android ਲਈ NDK ਅਤੇ `cargo-ndk` ਚਾਹੀਦਾ ਹੈ; iOS ਲਈ X
 
 ## 📄 ਲਾਇਸੈਂਸ
 
-GPL-3.0-or-later (ਦੇਖੋ [LICENSE](../../LICENSE))। TinyASR ਕੋਡ ਅਤੇ ਮਾਡਲ
-GPL-3.0-or-later; Silero VAD MIT ਹੈ; TinyASR ਸਿਖਲਾਈ ਡੇਟਾ
+Apache-2.0 (ਦੇਖੋ [LICENSE](../../LICENSE))। TinyASR ਕੋਡ ਅਤੇ ਮਾਡਲ
+Apache-2.0; Silero VAD MIT ਹੈ; TinyASR ਸਿਖਲਾਈ ਡੇਟਾ
 (YODAS v3) CC BY 3.0 ਹੈ। ਪੂਰਾ ਸਿਹਰਾ [NOTICE](../../NOTICE) ਵਿੱਚ।
 
 ## 🤝 ਯੋਗਦਾਨ
@@ -195,5 +195,5 @@ _ਇਹ ਅਨੁਵਾਦ ਮੁੱਢਲਾ/ਮਸ਼ੀਨ-ਅਨੁਵਾਦ
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

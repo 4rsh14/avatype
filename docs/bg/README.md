@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Без акаунт · Без облак · Без API ключ · Без абонамент · Без телеметрия**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Пакет с модели 36.6–46.3 MB<br/>фиксиран + SHA-256"] -.-> ASR
 ```
 
-- **Двигател:** TinyASR (вграден, GPL-3.0-or-later). Точно един език на разпознаване; „auto“ първо изпълнява идентификация на езика.
+- **Двигател:** TinyASR (вграден, Apache-2.0). Точно един език на разпознаване; „auto“ първо изпълнява идентификация на езика.
 - **Модели:** изтеглят се веднъж от Hugging Face (`TelegramMessenger/TinyASR`), фиксирани към commit в [`models/manifest.json`](../../models/manifest.json), с възможност за продължаване, проверка на контролната сума и атомарна инсталация. Поддържа се ръчна/офлайн инсталация от локални файлове.
 - **Десктоп:** глобална клавишна комбинация (Alt+Space), където платформата го позволява, системен трей, вмъкване с резервен вариант през клипборда. При **Wayland** глобалните комбинации се управляват от композитора — вместо това свържете комбинация на композитора с `avatype --toggle`.
 - **Android:** нативно приложение плюс истинска гласова клавиатура, която избирате в системните настройки; диктуваният текст се записва във всяко поле.
@@ -118,7 +118,7 @@ cd apps/desktop && npm ci && npm run tauri dev
 
 ## 📄 Лиценз
 
-GPL-3.0-or-later (вижте [LICENSE](../../LICENSE)). Кодът и моделите на TinyASR са GPL-3.0-or-later; Silero VAD е MIT; данните за обучение на TinyASR (YODAS v3) са CC BY 3.0. Пълно приписване в [NOTICE](../../NOTICE).
+Apache-2.0 (вижте [LICENSE](../../LICENSE)). Кодът и моделите на TinyASR са Apache-2.0; Silero VAD е MIT; данните за обучение на TinyASR (YODAS v3) са CC BY 3.0. Пълно приписване в [NOTICE](../../NOTICE).
 
 ## 🤝 Принос
 
@@ -159,5 +159,5 @@ _Това е първоначален/машинен превод; подобр�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

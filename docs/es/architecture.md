@@ -9,7 +9,7 @@
   - iOS: la aplicación contenedora Swift graba (micrófono), la extensión de teclado solo inserta texto compartido mediante un App Group. Sin intento de eludir la falta documentada de acceso al micrófono en las extensiones de teclado.
   - Linux Wayland: las aplicaciones no pueden registrar atajos globales; la aplicación expone control remoto CLI (`--toggle`, `--cancel`, estilo Handy) para que los usuarios vinculen un atajo del compositor (Hyprland/KDE/GNOME) a él. X11 usa el plugin de atajo global. Inserción de texto: portapapeles + pegado sintético donde se permite, respaldo solo portapapeles, siempre documentado por sesión.
 - **Gestor de modelos**: manifiesto versionado (`models/manifest.json`) con revisión de Hugging Face fijada, tamaño y SHA-256 por paquete, descarga reanudable, instalación atómica (descargar → verificar → renombrar), cancelación, instalación manual/sin conexión. Paquete por defecto: `en-fa`. Solo paquetes de ejecución `.tzf.gz`, nunca checkpoints float32.
-- **Licencia**: GPL-3.0-or-later para todo el producto (código+modelos TinyASR). NOTICE lleva la atribución de TinyASR, Silero VAD (MIT) y YODAS v3 (CC BY 3.0).
+- **Licencia**: Apache-2.0 para todo el producto (código+modelos TinyASR). NOTICE lleva la atribución de TinyASR, Silero VAD (MIT) y YODAS v3 (CC BY 3.0).
 
 ## Por qué no las alternativas
 

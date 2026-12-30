@@ -31,7 +31,7 @@
   download retomável, instalação atómica (baixar → verificar → renomear),
   cancelamento, instalação manual/offline. Pacote padrão: `en-fa`. Apenas
   pacotes de runtime `.tzf.gz`, nunca checkpoints float32.
-- **Licença**: GPL-3.0-or-later para todo o produto (código+modelos do
+- **Licença**: Apache-2.0 para todo o produto (código+modelos do
   TinyASR). O NOTICE contém a atribuição do TinyASR, do Silero VAD (MIT) e
   do YODAS v3 (CC BY 3.0).
 

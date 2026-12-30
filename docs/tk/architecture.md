@@ -9,7 +9,7 @@
   - iOS: Swift saklaýjy programmasy ýazýar (mikrofon), klawiatura giňeltmesi diňe App Group arkaly paýlaşylan teksti goýýar. Klawiatura giňeltmelerinde mikrofon girişiniň resminamalaşdyrylan ýoklugyny aýlanyp geçmek synanyşygy ýok.
   - Linux Wayland: global gysga ýollary programmalar hasaba alyp bilmeýär; programma CLI uzak dolandyryşyny (`--toggle`, `--cancel`, Handy görnüşli) görkezýär, şonuň üçin ulanyjylar kompozitor gysga ýoluny (Hyprland/KDE/GNOME) oňa baglaýar. X11 global gysga ýol goşundysyny ulanýar. Tekst goýma: rugsat berilýän ýerinde alyş-çalyş buferi + emeli ýelme, diňe alyş-çalyş buferi ätiýaçlygy, hemişe sessiýa boýunça resminamalaşdyrylan.
 - **Model dolandyryjy**: wersiýalaşdyrylan manifest (`models/manifest.json`) berkidilen Hugging Face rewiziyasy, paket başyna ululyk we SHA-256, dowam etdirilýän ýükleme, atomik gurnama (ýükle → barla → adyny üýtget), ýatyrmak, el bilen/oflaýn gurnama. Deslapky paket: `en-fa`. Diňe `.tzf.gz` iş wagty paketleri, hiç haçan float32 barlag nokatlary däl.
-- **Ygtyýarnama**: bütin önüm üçin GPL-3.0-or-later (TinyASR kod+modeller). NOTICE TinyASR, Silero VAD (MIT) we YODAS v3 (CC BY 3.0) salgylanmasyny göterýär.
+- **Ygtyýarnama**: bütin önüm üçin Apache-2.0 (TinyASR kod+modeller). NOTICE TinyASR, Silero VAD (MIT) we YODAS v3 (CC BY 3.0) salgylanmasyny göterýär.
 
 ## Näme üçin beýleki wariantlar däl
 

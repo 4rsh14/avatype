@@ -26,7 +26,7 @@ Nichts ist bei Google Play oder im App Store veröffentlicht.
 
 ## Funktionsweise
 
-- **Engine:** TinyASR (vendored, GPL-3.0-or-later), Streaming-Sitzungen mit Live-Teiltext, Erkennung des Redeendes, Zeichensetzung, Großschreibung und Wort-Zeitstempeln. Genau eine Sprache pro Erkennung; „auto“ führt zuerst die Spracherkennung mit tinylid aus.
+- **Engine:** TinyASR (vendored, Apache-2.0), Streaming-Sitzungen mit Live-Teiltext, Erkennung des Redeendes, Zeichensetzung, Großschreibung und Wort-Zeitstempeln. Genau eine Sprache pro Erkennung; „auto“ führt zuerst die Spracherkennung mit tinylid aus.
 - **Modelle:** einmalig von Hugging Face heruntergeladen (`TelegramMessenger/TinyASR`), in `models/manifest.json` fixiert, SHA-256-verifiziert, fortsetzbar, atomar installiert. Manuelle/Offline-Installation aus lokalen `.gz`-Dateien wird unterstützt.
 - **Desktop:** globales Tastaturkürzel (Alt+Space), wo die Plattform es erlaubt, Tray, Texteingabe mit Zwischenablage-Fallback. Unter **Wayland** werden globale Kürzel und synthetische Eingaben vom Compositor gesteuert; binden Sie stattdessen ein Compositor-Kürzel an `avatype --toggle`.
 - **Android:** native App plus eine echte Sprachtastatur (IME), die Sie in den Systemeinstellungen auswählen können; diktierter Text wird in jedes Feld übernommen.
@@ -66,7 +66,7 @@ Android benötigt das NDK und `cargo-ndk`; iOS benötigt Xcode und XcodeGen. Sie
 
 ## Lizenz
 
-GPL-3.0-or-later (siehe [LICENSE](../../LICENSE)). TinyASR-Code und -Modelle sind GPL-3.0-or-later; Silero VAD ist MIT; TinyASR-Trainingsdaten (YODAS v3) sind CC BY 3.0. Vollständige Namensnennung in [NOTICE](../../NOTICE).
+Apache-2.0 (siehe [LICENSE](../../LICENSE)). TinyASR-Code und -Modelle sind Apache-2.0; Silero VAD ist MIT; TinyASR-Trainingsdaten (YODAS v3) sind CC BY 3.0. Vollständige Namensnennung in [NOTICE](../../NOTICE).
 
 ## Mitwirken
 
@@ -107,5 +107,5 @@ _Diese Übersetzung ist eine vorläufige/maschinelle Übersetzung; Verbesserunge
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

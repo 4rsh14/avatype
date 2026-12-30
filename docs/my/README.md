@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **အကောင့်မလို · cloud မလို · API key မလို · စာရင်းသွင်းကြေးမလို · telemetry မရှိ**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 မော်ဒယ်အထုပ် 36.6–46.3 MB<br/>pin လုပ်ထားသည် + SHA-256"] -.-> ASR
 ```
 
-- **Engine:** TinyASR (vendored လုပ်ထားသည်၊ GPL-3.0-or-later)။ အသံမှတ်သားမှုတစ်ခုလျှင် ဘာသာစကား အတိအကျ တစ်မျိုးသာ ရှိသည်၊ "auto" သည် ဘာသာစကား ခွဲခြားသတ်မှတ်ခြင်းကို ဦးစွာ လုပ်ဆောင်သည်။
+- **Engine:** TinyASR (vendored လုပ်ထားသည်၊ Apache-2.0)။ အသံမှတ်သားမှုတစ်ခုလျှင် ဘာသာစကား အတိအကျ တစ်မျိုးသာ ရှိသည်၊ "auto" သည် ဘာသာစကား ခွဲခြားသတ်မှတ်ခြင်းကို ဦးစွာ လုပ်ဆောင်သည်။
 - **မော်ဒယ်များ:** Hugging Face (`TelegramMessenger/TinyASR`) မှ တစ်ကြိမ် ဒေါင်းလုဒ်လုပ်ပြီး [`models/manifest.json`](../../models/manifest.json) တွင် commit တစ်ခုသို့ pin လုပ်ထားသည်၊ ပြန်လည်ဆက်လက် ဒေါင်းလုဒ်လုပ်နိုင်သည်၊ checksum စစ်ဆေးထားပြီး atomic နည်းဖြင့် install လုပ်သည်။ ဒေသခံဖိုင်များမှ လက်ဖြင့်/အော့ဖ်လိုင်း install လုပ်ခြင်းကို ပံ့ပိုးထားသည်။
 - **Desktop:** ပလက်ဖောင်းက ခွင့်ပြုသည့်နေရာတွင် global hotkey (Alt+Space)၊ tray၊ clipboard fallback ဖြင့် ထည့်သွင်းခြင်း ပါဝင်သည်။ **Wayland** တွင် global shortcut များကို compositor က ထိန်းချုပ်သည် — ထိုအစား compositor shortcut တစ်ခုကို `avatype --toggle` နှင့် ချိတ်ဆက်ပါ။
 - **Android:** native အက်ပ်နှင့် စနစ် settings တွင် သင်ရွေးချယ်နိုင်သော အမှန်တကယ် အသံကီးဘုတ် ပါဝင်သည်၊ အသံဖြင့် ပြောဆိုသော စာသားသည် မည်သည့် field တွင်မဆို commit ဖြစ်သည်။
@@ -118,7 +118,7 @@ Android အတွက် NDK နှင့် `cargo-ndk` လိုအပ်သည
 
 ## 📄 လိုင်စင်
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) ကို ကြည့်ပါ)။ TinyASR ကုဒ်နှင့် မော်ဒယ်များသည် GPL-3.0-or-later ဖြစ်သည်၊ Silero VAD သည် MIT ဖြစ်သည်၊ TinyASR လေ့ကျင့်ရေးဒေတာ (YODAS v3) သည် CC BY 3.0 ဖြစ်သည်။ အပြည့်အစုံ ဂုဏ်ပြုဖော်ပြချက်ကို [NOTICE](../../NOTICE) တွင် တွေ့နိုင်သည်။
+Apache-2.0 ([LICENSE](../../LICENSE) ကို ကြည့်ပါ)။ TinyASR ကုဒ်နှင့် မော်ဒယ်များသည် Apache-2.0 ဖြစ်သည်၊ Silero VAD သည် MIT ဖြစ်သည်၊ TinyASR လေ့ကျင့်ရေးဒေတာ (YODAS v3) သည် CC BY 3.0 ဖြစ်သည်။ အပြည့်အစုံ ဂုဏ်ပြုဖော်ပြချက်ကို [NOTICE](../../NOTICE) တွင် တွေ့နိုင်သည်။
 
 ## 🤝 ပူးပေါင်းပါဝင်ခြင်း
 
@@ -161,5 +161,5 @@ GPL-3.0-or-later ([LICENSE](../../LICENSE) ကို ကြည့်ပါ)။ T
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **መለያ የለም · ደመና የለም · የAPI ቁልፍ የለም · ምዝገባ የለም · ቴሌሜትሪ የለም**
 
@@ -94,7 +94,7 @@ flowchart LR
     Models["📦 የሞዴል ጥቅል 36.6–46.3 MB<br/>የተጠበቀ + SHA-256"] -.-> ASR
 ```
 
-- **ሞተር፦** TinyASR (የተካተተ፣ GPL-3.0-or-later)። ለእያንዳንዱ ማወቂያ
+- **ሞተር፦** TinyASR (የተካተተ፣ Apache-2.0)። ለእያንዳንዱ ማወቂያ
   በትክክል አንድ ቋንቋ፤ "auto" መጀመሪያ የቋንቋ መለየትን ያሂዳል።
 - **ሞዴሎች፦** ከHugging Face (`TelegramMessenger/TinyASR`) አንድ ጊዜ
   ይወርዳሉ፣ በ[`models/manifest.json`](../../models/manifest.json) ውስጥ
@@ -149,8 +149,8 @@ Android NDK እና `cargo-ndk` ያስፈልገዋል፤ iOS Xcode እና XcodeGe
 
 ## 📄 ፈቃድ
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) ይመልከቱ)። የTinyASR ኮድ እና
-ሞዴሎች GPL-3.0-or-later ናቸው፤ Silero VAD MIT ነው፤ የTinyASR የሥልጠና
+Apache-2.0 ([LICENSE](../../LICENSE) ይመልከቱ)። የTinyASR ኮድ እና
+ሞዴሎች Apache-2.0 ናቸው፤ Silero VAD MIT ነው፤ የTinyASR የሥልጠና
 ውሂብ (YODAS v3) CC BY 3.0 ነው። ሙሉ እውቅና በ[NOTICE](../../NOTICE) ውስጥ።
 
 ## 🤝 አስተዋጽኦ
@@ -194,5 +194,5 @@ _ይህ የመጀመሪያ/የማሽን ትርጉም ነው፤ ማሻሻያዎ�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

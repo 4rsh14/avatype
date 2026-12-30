@@ -30,7 +30,7 @@
   hervatbare aflaai, atomiese installasie (aflaai → verifieer →
   hernoem), kansellasie, handmatige/vanlyn installasie. Verstekpakket:
   `en-fa`. Slegs `.tzf.gz`-looptydpakkette, nooit float32-kontrolepunte nie.
-- **Lisensie**: GPL-3.0-or-later vir die hele produk (TinyASR-kode+modelle).
+- **Lisensie**: Apache-2.0 vir die hele produk (TinyASR-kode+modelle).
   NOTICE dra TinyASR-, Silero VAD- (MIT) en YODAS v3- (CC BY 3.0)
   erkenning.
 

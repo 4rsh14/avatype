@@ -26,7 +26,7 @@ Rien n'est publié sur Google Play ni sur l'App Store.
 
 ## Fonctionnement
 
-- **Moteur :** TinyASR (vendored, GPL-3.0-or-later), sessions en streaming avec texte partiel en direct, détection de fin de tour, ponctuation, majuscules et horodatages par mot. Exactement une langue par reconnaissance ; « auto » lance d'abord l'identification de langue tinylid.
+- **Moteur :** TinyASR (vendored, Apache-2.0), sessions en streaming avec texte partiel en direct, détection de fin de tour, ponctuation, majuscules et horodatages par mot. Exactement une langue par reconnaissance ; « auto » lance d'abord l'identification de langue tinylid.
 - **Modèles :** téléchargés une fois depuis Hugging Face (`TelegramMessenger/TinyASR`), épinglés dans `models/manifest.json`, vérifiés par SHA-256, reprenables, installés de façon atomique. L'installation manuelle/hors ligne depuis des fichiers `.gz` locaux est prise en charge.
 - **Bureau :** raccourci global (Alt+Space) là où la plateforme le permet, zone de notification, insertion de texte avec repli sur le presse-papiers. Sous **Wayland**, les raccourcis globaux et la saisie synthétique sont contrôlés par le compositeur ; liez plutôt un raccourci du compositeur à `avatype --toggle`.
 - **Android :** application native plus un vrai clavier vocal (IME) que vous pouvez sélectionner dans les paramètres système ; le texte dicté s'insère dans n'importe quel champ.
@@ -66,7 +66,7 @@ Android nécessite le NDK et `cargo-ndk` ; iOS nécessite Xcode et XcodeGen. Voi
 
 ## Licence
 
-GPL-3.0-or-later (voir [LICENSE](../../LICENSE)). Le code et les modèles TinyASR sont sous GPL-3.0-or-later ; Silero VAD est sous MIT ; les données d'entraînement TinyASR (YODAS v3) sont sous CC BY 3.0. Attribution complète dans [NOTICE](../../NOTICE).
+Apache-2.0 (voir [LICENSE](../../LICENSE)). Le code et les modèles TinyASR sont sous Apache-2.0 ; Silero VAD est sous MIT ; les données d'entraînement TinyASR (YODAS v3) sont sous CC BY 3.0. Attribution complète dans [NOTICE](../../NOTICE).
 
 ## Contribuer
 
@@ -107,5 +107,5 @@ _Cette traduction est une traduction initiale/automatique ; les améliorations s
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

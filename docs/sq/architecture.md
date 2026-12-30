@@ -33,7 +33,7 @@
   instalim atomik (shkarko → verifiko → riemërto), anulim, instalim
   manual/jashtë linje. Paketa e parazgjedhur: `en-fa`. Vetëm paketa
   runtime `.tzf.gz`, kurrë checkpoint-e float32.
-- **Licenca**: GPL-3.0-or-later për të gjithë produktin (kodi+modelet
+- **Licenca**: Apache-2.0 për të gjithë produktin (kodi+modelet
   e TinyASR). NOTICE mban atribuimin për TinyASR, Silero VAD (MIT) dhe
   YODAS v3 (CC BY 3.0).
 

@@ -35,7 +35,7 @@
   pārbaude → pārdēvēšana), atcelšanu, manuālu/bezsaistes instalēšanu.
   Noklusējuma pakotne: `en-fa`. Tikai `.tzf.gz` izpildlaika pakotnes,
   nekad float32 kontrolpunkti.
-- **Licence**: GPL-3.0-or-later visam produktam (TinyASR kods+modeļi).
+- **Licence**: Apache-2.0 visam produktam (TinyASR kods+modeļi).
   NOTICE satur TinyASR, Silero VAD (MIT) un YODAS v3 (CC BY 3.0)
   atribūciju.
 

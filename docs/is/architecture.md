@@ -9,7 +9,7 @@
   - iOS: Swift-aðalforrit tekur upp (hljóðnemi), lyklaborðsviðbót setur aðeins inn texta sem deilt er í gegnum App Group. Engin tilraun til að sniðganga skráðan skort á aðgangi að hljóðnema í lyklaborðsviðbótum.
   - Linux Wayland: forrit geta ekki skráð almenna flýtivísa; forritið býður upp á CLI-fjarstýringu (`--toggle`, `--cancel`, í stíl Handy) svo notendur geti bundið flýtivís gluggastjórans (Hyprland/KDE/GNOME) við hana. X11 notar viðbótina fyrir almenna flýtivísa. Textainnsetning: klippiborð + tilbúin líming þar sem leyft er, aðeins klippiborð sem varaúrræði, alltaf skráð fyrir hverja lotu.
 - **Líkanastjóri**: útgáfustýrt yfirlit (`models/manifest.json`) með fastri endurskoðun á Hugging Face, stærð og SHA-256 fyrir hvern pakka, niðurhal sem hægt er að halda áfram, atómísk uppsetning (sækja → staðfesta → endurnefna), afturköllun, handvirk uppsetning án nets. Sjálfgefinn pakki: `en-fa`. Aðeins `.tzf.gz` keyrslupakkar, aldrei float32-gátpunktar.
-- **Leyfi**: GPL-3.0-or-later fyrir alla vöruna (kóði+líkön TinyASR). NOTICE ber heimildatilvísanir fyrir TinyASR, Silero VAD (MIT) og YODAS v3 (CC BY 3.0).
+- **Leyfi**: Apache-2.0 fyrir alla vöruna (kóði+líkön TinyASR). NOTICE ber heimildatilvísanir fyrir TinyASR, Silero VAD (MIT) og YODAS v3 (CC BY 3.0).
 
 ## Af hverju ekki valkostirnir
 

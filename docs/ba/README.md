@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Аккаунт юҡ · Болот юҡ · API асҡысы юҡ · Яҙылыу юҡ · Телеметрия юҡ**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Модель пакеты 36.6–46.3 MB<br/>беркетелгән + SHA-256"] -.-> ASR
 ```
 
-- **Двигатель:** TinyASR (кертелгән, GPL-3.0-or-later). Һәр таныуға теүәл бер тел; «auto» башта телде асыҡлауҙы эшләтеп ебәрә.
+- **Двигатель:** TinyASR (кертелгән, Apache-2.0). Һәр таныуға теүәл бер тел; «auto» башта телде асыҡлауҙы эшләтеп ебәрә.
 - **Моделдәр:** Hugging Face-тан (`TelegramMessenger/TinyASR`) бер тапҡыр йөкләнә, [`models/manifest.json`](../../models/manifest.json) эсендә commit-кә беркетелгән, дауам иттерелә торған, тикшереү суммаһы тикшерелгән, атомлы урынлаштырылған. Урындағы файлдарҙан ҡул менән/офлайн урынлаштырыу ярҙам ителә.
 - **Эш өҫтәле:** платформа рөхсәт иткән ерҙә глобаль тиҙ төймә (Alt+Space), табаҡ, алмашыу буферы альтернативаһы менән индереү. **Wayland**-да глобаль ярлыҡтарҙы композитор идара итә — композитор ярлығын `avatype --toggle` эсенә бәйләгеҙ.
 - **Android:** урындағы ҡушымта һәм система көйләүҙәрендә һайлаған ысын тауыш клавиатураһы; диктовка тексы теләһә ниндәй ҡырға индерелә.
@@ -118,7 +118,7 @@ Android-ға NDK һәм `cargo-ndk` кәрәк; iOS-ҡа Xcode һәм XcodeGen �
 
 ## 📄 Лицензия
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) ҡарағыҙ). TinyASR коды һәм моделдәре GPL-3.0-or-later; Silero VAD — MIT; TinyASR өйрәтеү мәғлүмәттәре (YODAS v3) — CC BY 3.0. Тулы атрибуция [NOTICE](../../NOTICE) эсендә.
+Apache-2.0 ([LICENSE](../../LICENSE) ҡарағыҙ). TinyASR коды һәм моделдәре Apache-2.0; Silero VAD — MIT; TinyASR өйрәтеү мәғлүмәттәре (YODAS v3) — CC BY 3.0. Тулы атрибуция [NOTICE](../../NOTICE) эсендә.
 
 ## 🤝 Өлөш индереү
 
@@ -159,5 +159,5 @@ _Был башлапҡы/машина тәржемәһе һәм уны яҡшы�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

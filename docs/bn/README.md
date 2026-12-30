@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **কোনো অ্যাকাউন্ট নেই · কোনো ক্লাউড নেই · কোনো API key নেই · কোনো সাবস্ক্রিপশন নেই · কোনো টেলিমেট্রি নেই**
 
@@ -95,7 +95,7 @@ flowchart LR
     Models["📦 মডেল প্যাক 36.6–46.3 MB<br/>পিন করা + SHA-256"] -.-> ASR
 ```
 
-- **ইঞ্জিন:** TinyASR (ভেন্ডর করা, GPL-3.0-or-later)। প্রতিটি শনাক্তকরণে
+- **ইঞ্জিন:** TinyASR (ভেন্ডর করা, Apache-2.0)। প্রতিটি শনাক্তকরণে
   ঠিক একটি ভাষা; "auto" প্রথমে ভাষা শনাক্তকরণ চালায়।
 - **মডেল:** Hugging Face (`TelegramMessenger/TinyASR`) থেকে একবার ডাউনলোড
   করা হয়, [`models/manifest.json`](../../models/manifest.json)-এ একটি
@@ -149,8 +149,8 @@ Android-এর জন্য NDK ও `cargo-ndk` দরকার; iOS-এর জ�
 
 ## 📄 লাইসেন্স
 
-GPL-3.0-or-later (দেখুন [LICENSE](../../LICENSE))। TinyASR কোড ও মডেল
-GPL-3.0-or-later; Silero VAD হলো MIT; TinyASR প্রশিক্ষণ ডেটা
+Apache-2.0 (দেখুন [LICENSE](../../LICENSE))। TinyASR কোড ও মডেল
+Apache-2.0; Silero VAD হলো MIT; TinyASR প্রশিক্ষণ ডেটা
 (YODAS v3) হলো CC BY 3.0। সম্পূর্ণ স্বীকৃতি [NOTICE](../../NOTICE)-এ।
 
 ## 🤝 অবদান
@@ -194,5 +194,5 @@ _এই অনুবাদটি প্রাথমিক/মেশিন-অন
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

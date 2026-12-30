@@ -26,7 +26,7 @@
   atomskom instalacijom (preuzmi → provjeri → preimenuj), otkazivanjem, ručnom/offline
   instalacijom. Zadani paket: `en-fa`. Samo runtime paketi `.tzf.gz`, nikada
   float32 kontrolne tačke.
-- **Licenca**: GPL-3.0-or-later za cijeli proizvod (kod+modeli TinyASR-a).
+- **Licenca**: Apache-2.0 za cijeli proizvod (kod+modeli TinyASR-a).
   NOTICE sadrži navođenje zasluga za TinyASR, Silero VAD (MIT) i YODAS v3 (CC BY 3.0).
 
 ## Zašto ne alternative

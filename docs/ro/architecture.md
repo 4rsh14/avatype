@@ -27,7 +27,7 @@
   reluabilă, instalare atomică (descărcare → verificare → redenumire),
   anulare, instalare manuală/offline. Pachet implicit: `en-fa`. Doar pachete
   de rulare `.tzf.gz`, niciodată puncte de control float32.
-- **Licență**: GPL-3.0-or-later pentru întregul produs (cod+modele TinyASR).
+- **Licență**: Apache-2.0 pentru întregul produs (cod+modele TinyASR).
   NOTICE poartă atribuirea TinyASR, Silero VAD (MIT) și YODAS v3 (CC BY 3.0).
 
 ## De ce nu alternativele

@@ -26,7 +26,7 @@
   原子化安装（下载 → 校验 → 重命名）、取消、手动/离线
   安装。默认包：`en-fa`。只用 `.tzf.gz` 运行时包，绝不
   用 float32 检查点。
-- **许可证**：整个产品 GPL-3.0-or-later（TinyASR 代码+模型）。
+- **许可证**：整个产品 Apache-2.0（TinyASR 代码+模型）。
   NOTICE 载有 TinyASR、Silero VAD（MIT）和 YODAS v3（CC BY 3.0）
   的署名。
 

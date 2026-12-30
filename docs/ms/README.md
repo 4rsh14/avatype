@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Tiada akaun · Tiada cloud · Tiada kunci API · Tiada langganan · Tiada telemetri**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Pakej model 36.6–46.3 MB<br/>dipin + SHA-256"] -.-> ASR
 ```
 
-- **Enjin:** TinyASR (tervendor, GPL-3.0-or-later). Tepat satu bahasa setiap pengecaman; "auto" menjalankan pengenalpastian bahasa dahulu.
+- **Enjin:** TinyASR (tervendor, Apache-2.0). Tepat satu bahasa setiap pengecaman; "auto" menjalankan pengenalpastian bahasa dahulu.
 - **Model:** dimuat turun sekali dari Hugging Face (`TelegramMessenger/TinyASR`), dipin pada commit dalam [`models/manifest.json`](../../models/manifest.json), boleh disambung, disahkan checksum, dipasang secara atomik. Pemasangan manual/luar talian daripada fail tempatan disokong.
 - **Desktop:** hotkey global (Alt+Space) di tempat platform membenarkannya, dulang, penyisipan dengan sandaran papan keratan. Di **Wayland** pintasan global dikawal compositor — ikat pintasan compositor kepada `avatype --toggle` sebaliknya.
 - **Android:** aplikasi natif serta papan kekunci suara sebenar yang anda pilih dalam tetapan sistem; teks dikte masuk ke mana-mana medan.
@@ -118,7 +118,7 @@ Tiada akaun, tiada cloud, tiada kunci API, tiada telemetri atau analitik, tiada 
 
 ## 📄 Lesen
 
-GPL-3.0-or-later (lihat [LICENSE](../../LICENSE)). Kod dan model TinyASR ialah GPL-3.0-or-later; Silero VAD ialah MIT; data latihan TinyASR (YODAS v3) ialah CC BY 3.0. Atribusi penuh dalam [NOTICE](../../NOTICE).
+Apache-2.0 (lihat [LICENSE](../../LICENSE)). Kod dan model TinyASR ialah Apache-2.0; Silero VAD ialah MIT; data latihan TinyASR (YODAS v3) ialah CC BY 3.0. Atribusi penuh dalam [NOTICE](../../NOTICE).
 
 ## 🤝 Menyumbang
 
@@ -161,5 +161,5 @@ _Terjemahan ini ialah terjemahan awal/mesin; sumbangan untuk memperbaikinya amat
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

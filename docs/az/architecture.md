@@ -30,7 +30,7 @@
   (yüklə → yoxla → yenidən adlandır), ləğv etmə, əl ilə/oflayn quraşdırma
   ilə versiyalanmış manifest (`models/manifest.json`). Standart paket:
   `en-fa`. Yalnız `.tzf.gz` iş vaxtı paketləri, heç vaxt float32 yoxlama nöqtələri.
-- **Lisenziya**: bütün məhsul üçün GPL-3.0-or-later (TinyASR kodu+modelləri).
+- **Lisenziya**: bütün məhsul üçün Apache-2.0 (TinyASR kodu+modelləri).
   NOTICE TinyASR, Silero VAD (MIT) və YODAS v3 (CC BY 3.0) istinadlarını daşıyır.
 
 ## Niyə alternativlər deyil

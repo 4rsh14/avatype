@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Ҳисоб нест · Абр нест · Калиди API нест · Обуна нест · Телеметрия нест**
 
@@ -97,7 +97,7 @@ flowchart LR
     Models["📦 Бастаҳои модел 36.6–46.3 MB<br/>собит + SHA-256"] -.-> ASR
 ```
 
-- **Муҳаррик:** TinyASR (ҷойгиршуда, GPL-3.0-or-later). Дақиқан як забон
+- **Муҳаррик:** TinyASR (ҷойгиршуда, Apache-2.0). Дақиқан як забон
   барои ҳар шинохтан; «auto» аввал муайянкунии забонро иҷро мекунад.
 - **Моделҳо:** як бор аз Hugging Face
   (`TelegramMessenger/TinyASR`) зеркашӣ мешаванд, ба коммит дар
@@ -155,8 +155,8 @@ Android ба NDK ва `cargo-ndk` ниёз дорад; iOS ба Xcode ва Xcode
 
 ## 📄 Иҷозатнома
 
-GPL-3.0-or-later (ба [LICENSE](../../LICENSE) нигаред). Коди TinyASR ва
-моделҳо GPL-3.0-or-later мебошанд; Silero VAD MIT аст; маълумоти омӯзишии
+Apache-2.0 (ба [LICENSE](../../LICENSE) нигаред). Коди TinyASR ва
+моделҳо Apache-2.0 мебошанд; Silero VAD MIT аст; маълумоти омӯзишии
 TinyASR (YODAS v3) CC BY 3.0 аст. Ишораи пурра дар [NOTICE](../../NOTICE).
 
 ## 🤝 Саҳмгузорӣ
@@ -203,5 +203,5 @@ _Ин тарҷумаи аввалӣ/мошинӣ аст; беҳтар карда
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

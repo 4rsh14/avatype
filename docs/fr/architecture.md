@@ -9,7 +9,7 @@
   - iOS : l'application contenante Swift enregistre (microphone), l'extension clavier insère seulement le texte partagé via un App Group. Aucune tentative de contourner l'absence documentée d'accès au microphone dans les extensions clavier.
   - Linux Wayland : les raccourcis globaux ne peuvent pas être enregistrés par les applications ; l'application expose un contrôle à distance CLI (`--toggle`, `--cancel`, style Handy) pour que les utilisateurs y lient un raccourci du compositeur (Hyprland/KDE/GNOME). X11 utilise le plugin de raccourci global. Insertion de texte : presse-papiers + collage synthétique là où c'est permis, repli presse-papiers seul, toujours documenté par session.
 - **Gestion des modèles** : manifeste versionné (`models/manifest.json`) avec révision Hugging Face épinglée, taille et SHA-256 par pack, téléchargement reprenable, installation atomique (télécharger → vérifier → renommer), annulation, installation manuelle/hors ligne. Pack par défaut : `en-fa`. Uniquement des packs d'exécution `.tzf.gz`, jamais de checkpoints float32.
-- **Licence** : GPL-3.0-or-later pour tout le produit (code+modèles TinyASR). NOTICE porte l'attribution TinyASR, Silero VAD (MIT) et YODAS v3 (CC BY 3.0).
+- **Licence** : Apache-2.0 pour tout le produit (code+modèles TinyASR). NOTICE porte l'attribution TinyASR, Silero VAD (MIT) et YODAS v3 (CC BY 3.0).
 
 ## Pourquoi pas les alternatives
 

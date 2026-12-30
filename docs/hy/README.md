@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Առանց հաշվի · Առանց ամպի · Առանց API բանալու · Առանց բաժանորդագրության · Առանց հեռաչափման**
 
@@ -80,7 +80,7 @@ flowchart LR
     Models["📦 Մոդելների փաթեթ 36.6–46.3 MB<br/>ամրագրված + SHA-256"] -.-> ASR
 ```
 
-- **Շարժիչ.** TinyASR (ներկառուցված, GPL-3.0-or-later)։ Ճշգրտորեն մեկ լեզու յուրաքանչյուր ճանաչման համար; «auto»-ն նախ գործարկում է լեզվի նույնականացումը։
+- **Շարժիչ.** TinyASR (ներկառուցված, Apache-2.0)։ Ճշգրտորեն մեկ լեզու յուրաքանչյուր ճանաչման համար; «auto»-ն նախ գործարկում է լեզվի նույնականացումը։
 - **Մոդելներ.** մեկ անգամ ներբեռնվում են Hugging Face-ից (`TelegramMessenger/TinyASR`), ամրագրված են commit-ի վրա [`models/manifest.json`](../../models/manifest.json)-ում, վերսկսելի են, ստուգվում են ստուգիչ գումարով, տեղադրվում են ատոմային կերպով։ Աջակցվում է ձեռքով/առանց ինտերնետի տեղադրում տեղական ֆայլերից։
 - **Աշխատասեղան.** գլոբալ դյուրանցում (Alt+Space), որտեղ հարթակը թույլ է տալիս, սկուտեղ, տեղադրում՝ փոխանակման բուֆերի պահեստային տարբերակով։ **Wayland**-ում գլոբալ դյուրանցումները վերահսկվում են կոմպոզիտորի կողմից — փոխարենը կապեք կոմպոզիտորի դյուրանցումը `avatype --toggle`-ի հետ։
 - **Android.** բնիկ հավելված և իրական ձայնային ստեղնաշար, որը ընտրում եք համակարգի կարգավորումներում; թելադրված տեքստը մուտքագրվում է ցանկացած դաշտում։
@@ -120,7 +120,7 @@ Android-ին անհրաժեշտ են NDK-ն և `cargo-ndk`-ը; iOS-ին՝ Xcode 
 
 ## 📄 Արտոնագիր
 
-GPL-3.0-or-later (տես [LICENSE](../../LICENSE))։ TinyASR-ի կոդը և մոդելները GPL-3.0-or-later են; Silero VAD-ը MIT է; TinyASR-ի ուսուցման տվյալները (YODAS v3) CC BY 3.0 են։ Ամբողջական վերագրումը՝ [NOTICE](../../NOTICE)-ում։
+Apache-2.0 (տես [LICENSE](../../LICENSE))։ TinyASR-ի կոդը և մոդելները Apache-2.0 են; Silero VAD-ը MIT է; TinyASR-ի ուսուցման տվյալները (YODAS v3) CC BY 3.0 են։ Ամբողջական վերագրումը՝ [NOTICE](../../NOTICE)-ում։
 
 ## 🤝 Ներդրում
 
@@ -161,5 +161,5 @@ GPL-3.0-or-later (տես [LICENSE](../../LICENSE))։ TinyASR-ի կոդը և մո
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

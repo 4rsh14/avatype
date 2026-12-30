@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Аккаунт жоқ · Бұлт жоқ · API кілті жоқ · Жазылым жоқ · Телеметрия жоқ**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Модель пакеті 36.6–46.3 MB<br/>бекітілген + SHA-256"] -.-> ASR
 ```
 
-- **Қозғалтқыш:** TinyASR (енгізілген, GPL-3.0-or-later). Әр тануға дәл бір тіл; «auto» алдымен тілді анықтауды іске қосады.
+- **Қозғалтқыш:** TinyASR (енгізілген, Apache-2.0). Әр тануға дәл бір тіл; «auto» алдымен тілді анықтауды іске қосады.
 - **Модельдер:** Hugging Face-тен (`TelegramMessenger/TinyASR`) бір рет жүктеледі, [`models/manifest.json`](../../models/manifest.json) ішінде commit-ке бекітілген, жалғастырылатын, бақылау сомасы тексерілген, атомдық орнатылған. Жергілікті файлдардан қолмен/офлайн орнату қолданылады.
 - **Жұмыс үстелі:** платформа рұқсат еткен жерде жаһандық жылдам перне (Alt+Space), науа, алмасу буфері баламасымен енгізу. **Wayland**-да жаһандық таңбашаларды композитор басқарады — композитор таңбашасын `avatype --toggle` ішіне байлаңыз.
 - **Android:** жергілікті қолданба және жүйе параметрлерінде таңдайтын нақты дауыстық пернетақта; диктовка мәтіні кез келген өріске енгізіледі.
@@ -118,7 +118,7 @@ Android-ға NDK және `cargo-ndk` керек; iOS-қа Xcode және XcodeG
 
 ## 📄 Лицензия
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) қараңыз). TinyASR коды мен модельдері GPL-3.0-or-later; Silero VAD — MIT; TinyASR оқыту деректері (YODAS v3) — CC BY 3.0. Толық атрибуция [NOTICE](../../NOTICE) ішінде.
+Apache-2.0 ([LICENSE](../../LICENSE) қараңыз). TinyASR коды мен модельдері Apache-2.0; Silero VAD — MIT; TinyASR оқыту деректері (YODAS v3) — CC BY 3.0. Толық атрибуция [NOTICE](../../NOTICE) ішінде.
 
 ## 🤝 Үлес қосу
 
@@ -159,5 +159,5 @@ _Бұл бастапқы/машиналық аударма және оны жа�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

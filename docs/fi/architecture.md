@@ -9,7 +9,7 @@
   - iOS: Swift-sisältävä sovellus nauhoittaa (mikrofoni), näppäimistölaajennus vain lisää App Groupin kautta jaettua tekstiä. Ei yritystä kiertää dokumentoitua mikrofonioikeuden puuttumista näppäimistölaajennuksissa.
   - Linux Wayland: sovellukset eivät voi rekisteröidä yleisiä pikanäppäimiä; sovellus tarjoaa CLI-etäohjauksen (`--toggle`, `--cancel`, Handy-tyylisesti), jotta käyttäjät sitovat kompositorin pikanäppäimen (Hyprland/KDE/GNOME) siihen. X11 käyttää yleisen pikanäppäimen liitännäistä. Tekstin lisäys: leikepöytä + synteettinen liittäminen, missä sallittua, pelkkä leikepöytä varana, aina dokumentoituna istuntokohtaisesti.
 - **Mallien hallinta**: versioitu manifesti (`models/manifest.json`), jossa on kiinnitetty Hugging Face -revisio, pakettikohtainen koko ja SHA-256, jatkettava lataus, atominen asennus (lataa → varmenna → nimeä uudelleen), peruutus, manuaalinen/offline-asennus. Oletuspaketti: `en-fa`. Vain `.tzf.gz`-ajonaikapaketit, ei koskaan float32-tarkistuspisteitä.
-- **Lisenssi**: GPL-3.0-or-later koko tuotteelle (TinyASR-koodi+mallit). NOTICE sisältää TinyASR:n, Silero VAD:n (MIT) ja YODAS v3:n (CC BY 3.0) tekijämaininnat.
+- **Lisenssi**: Apache-2.0 koko tuotteelle (TinyASR-koodi+mallit). NOTICE sisältää TinyASR:n, Silero VAD:n (MIT) ja YODAS v3:n (CC BY 3.0) tekijämaininnat.
 
 ## Miksi ei vaihtoehtoja
 

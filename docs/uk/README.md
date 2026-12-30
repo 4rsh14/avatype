@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Без облікового запису · Без хмари · Без ключа API · Без підписки · Без телеметрії**
 
@@ -102,7 +102,7 @@ flowchart LR
     Models["📦 Пакет моделей 36.6–46.3 МБ<br/>зафіксовано + SHA-256"] -.-> ASR
 ```
 
-- **Рушій:** TinyASR (вендорений, GPL-3.0-or-later). Рівно одна мова
+- **Рушій:** TinyASR (вендорений, Apache-2.0). Рівно одна мова
   на одне розпізнавання; режим «auto» спочатку запускає визначення
   мови.
 - **Моделі:** один раз завантажуються з Hugging Face
@@ -164,8 +164,8 @@ cd apps/desktop && npm ci && npm run tauri dev
 
 ## 📄 Ліцензія
 
-GPL-3.0-or-later (див. [LICENSE](../../LICENSE)). Код і моделі
-TinyASR поширюються за GPL-3.0-or-later; Silero VAD — за MIT; дані
+Apache-2.0 (див. [LICENSE](../../LICENSE)). Код і моделі
+TinyASR поширюються за Apache-2.0; Silero VAD — за MIT; дані
 для навчання TinyASR (YODAS v3) — за CC BY 3.0. Повні відомості про
 авторство — у файлі [NOTICE](../../NOTICE).
 
@@ -211,5 +211,5 @@ _Це початковий/машинний переклад; покращенн
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **בלי חשבון · בלי ענן · בלי מפתח API · בלי מנוי · בלי טלמטריה**
 
@@ -96,7 +96,7 @@ flowchart LR
     Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
-- **מנוע:** TinyASR (מוטמע, GPL-3.0-or-later). בדיוק שפה
+- **מנוע:** TinyASR (מוטמע, Apache-2.0). בדיוק שפה
   אחת לכל זיהוי; מצב "auto" מריץ קודם זיהוי שפה.
 - **מודלים:** מורדים פעם אחת מ־Hugging Face
   (`TelegramMessenger/TinyASR`), מקובעים ל־commit ב־
@@ -152,8 +152,8 @@ Android דורש את ה־NDK ואת `cargo-ndk`; ‏iOS דורש Xcode ו־Xcod
 
 ## 📄 רישיון
 
-GPL-3.0-or-later (ראו [LICENSE](../../LICENSE)). קוד ומודלי TinyASR
-הם GPL-3.0-or-later; ‏Silero VAD הוא MIT; נתוני האימון של TinyASR
+Apache-2.0 (ראו [LICENSE](../../LICENSE)). קוד ומודלי TinyASR
+הם Apache-2.0; ‏Silero VAD הוא MIT; נתוני האימון של TinyASR
 ‏(YODAS v3) הם CC BY 3.0. ייחוס מלא ב־[NOTICE](../../NOTICE).
 
 ## 🤝 תרומה
@@ -200,5 +200,5 @@ _הערה: זהו תרגום ראשוני/מכונה; שיפורים יתקבל�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

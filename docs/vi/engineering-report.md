@@ -1,5 +1,12 @@
 # Báo cáo kỹ thuật — 2026-12-28
 
+> **Licence update (2026-12-30):** upstream TinyASR relicensed
+> to Apache-2.0 on 2026-12-29 and AvaType's own code is
+> Apache-2.0 from 0.5.1 (releases ≤0.5.0 were
+> GPL-3.0-or-later). Licence statements below describe the
+> situation when this report was written; see
+> `../en/licensing.md` for the current position.
+
 Trạng thái trung thực của AvaType 0.2.0 (chưa phát hành). Các nhãn
 bằng chứng: đã biên dịch / đơn vị / tích hợp / trình giả lập / thiết
 bị thật.

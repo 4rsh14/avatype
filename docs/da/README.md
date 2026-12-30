@@ -33,7 +33,7 @@ Intet er udgivet på Google Play eller App Store.
 
 ## Sådan virker det
 
-- **Motor:** TinyASR (indlejret, GPL-3.0-or-later), streamende sessioner
+- **Motor:** TinyASR (indlejret, Apache-2.0), streamende sessioner
   med deltekst i realtid, detektion af turens slutning, tegnsætning,
   stort begyndelsesbogstav og ordtidsstempler. Præcis ét sprog pr.
   genkendelse; "auto" kører sprogidentifikationen tinylid først.
@@ -93,8 +93,8 @@ Se [arkitektur](architecture.md) og
 
 ## Licens
 
-GPL-3.0-or-later (se [LICENSE](../../LICENSE)). TinyASR-kode og
--modeller er GPL-3.0-or-later; Silero VAD er MIT; TinyASR's
+Apache-2.0 (se [LICENSE](../../LICENSE)). TinyASR-kode og
+-modeller er Apache-2.0; Silero VAD er MIT; TinyASR's
 træningsdata (YODAS v3) er CC BY 3.0. Fuld attribution i
 [NOTICE](../../NOTICE).
 
@@ -139,5 +139,5 @@ engelsk og persisk sammen; platformpåstande kræver mærkede testbevis.
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

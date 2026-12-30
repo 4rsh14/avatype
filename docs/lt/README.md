@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Jokios paskyros · Jokios debesijos · Jokio API rakto · Jokios prenumeratos · Jokios telemetrijos**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Modelio paketas 36.6–46.3 MB<br/>užfiksuotas + SHA-256"] -.-> ASR
 ```
 
-- **Variklis:** TinyASR (įtrauktas į repozitoriją, GPL-3.0-or-later). Vienam atpažinimui — lygiai viena kalba; režimas „auto“ pirmiausia atlieka kalbos identifikavimą.
+- **Variklis:** TinyASR (įtrauktas į repozitoriją, Apache-2.0). Vienam atpažinimui — lygiai viena kalba; režimas „auto“ pirmiausia atlieka kalbos identifikavimą.
 - **Modeliai:** vieną kartą atsisiunčiami iš Hugging Face (`TelegramMessenger/TinyASR`), užfiksuoti pagal commit'ą faile [`models/manifest.json`](../../models/manifest.json), atsisiuntimą galima tęsti, kontrolinė suma patikrinama, diegiama atomiškai. Palaikomas rankinis / neprisijungus atliekamas diegimas iš vietinių failų.
 - **Darbalaukis:** visuotinis spartusis klavišas (Alt+Space), kur platforma tai leidžia, sistemos dėklas, įterpimas su iškarpinės atsarginiu variantu. **Wayland** aplinkoje visuotinius sparčiuosius klavišus valdo kompozitorius — vietoj to susiekite kompozitoriaus spartųjį klavišą su `avatype --toggle`.
 - **Android:** natyvi programėlė ir tikra balso klaviatūra, kurią pasirenkate sistemos nustatymuose; padiktuotas tekstas įrašomas į bet kurį lauką.
@@ -118,7 +118,7 @@ Jokios paskyros, jokios debesijos, jokių API raktų, jokios telemetrijos ar ana
 
 ## 📄 Licencija
 
-GPL-3.0-or-later (žr. [LICENSE](../../LICENSE)). TinyASR kodas ir modeliai platinami pagal GPL-3.0-or-later; Silero VAD — pagal MIT; TinyASR mokymo duomenys (YODAS v3) — pagal CC BY 3.0. Visas priskyrimas faile [NOTICE](../../NOTICE).
+Apache-2.0 (žr. [LICENSE](../../LICENSE)). TinyASR kodas ir modeliai platinami pagal Apache-2.0; Silero VAD — pagal MIT; TinyASR mokymo duomenys (YODAS v3) — pagal CC BY 3.0. Visas priskyrimas faile [NOTICE](../../NOTICE).
 
 ## 🤝 Prisidėjimas
 
@@ -161,5 +161,5 @@ _Tai preliminarus / mašininis vertimas; patobulinimai labai laukiami._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

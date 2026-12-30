@@ -9,7 +9,7 @@
   - iOS: Swift containing app এ record কৰে (microphone), keyboard extension এ কেৱল App Group ৰ জৰিয়তে ভাগ কৰা text সন্নিৱেশ কৰে। Keyboard extensions ত microphone access নথকাৰ নথিভুক্ত অভাৱ bypass কৰাৰ কোনো চেষ্টা নাই।
   - Linux Wayland: apps এ global shortcuts register কৰিব নোৱাৰে; app এ CLI remote control (`--toggle`, `--cancel`, Handy-style) প্ৰকাশ কৰে যাতে ব্যৱহাৰকাৰীয়ে এটা compositor shortcut (Hyprland/KDE/GNOME) ইয়াৰ সৈতে বান্ধে। X11 এ global-shortcut plugin ব্যৱহাৰ কৰে। Text insertion: অনুমতি থাকিলে clipboard + synthetic paste, clipboard-only fallback, প্ৰতি session অনুযায়ী সদায় নথিভুক্ত।
 - **Model manager**: versioned manifest (`models/manifest.json`) pinned Hugging Face revision, per-pack size আৰু SHA-256, resumable download, atomic install (download → verify → rename), cancellation, manual/offline install ৰ সৈতে। Default pack: `en-fa`। কেৱল `.tzf.gz` runtime packs, কেতিয়াও float32 checkpoints নহয়।
-- **Licence**: সম্পূৰ্ণ উৎপাদৰ বাবে GPL-3.0-or-later (TinyASR code+models)। NOTICE এ TinyASR, Silero VAD (MIT) আৰু YODAS v3 (CC BY 3.0) attribution বহন কৰে।
+- **Licence**: সম্পূৰ্ণ উৎপাদৰ বাবে Apache-2.0 (TinyASR code+models)। NOTICE এ TinyASR, Silero VAD (MIT) আৰু YODAS v3 (CC BY 3.0) attribution বহন কৰে।
 
 ## বিকল্পবোৰ কিয় নহয়
 

@@ -8,7 +8,7 @@
 [![Darbvirsmas būvējums](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobilais būvējums](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Drošība](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![Licence: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![Licence: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Bez konta · Bez mākoņa · Bez API atslēgas · Bez abonementa · Bez telemetrijas**
 
@@ -100,7 +100,7 @@ flowchart LR
     Models["📦 Modeļa pakotne 36.6–46.3 MB<br/>piesprausta + SHA-256"] -.-> ASR
 ```
 
-- **Dzinējs:** TinyASR (iekļauts krātuvē, GPL-3.0-or-later). Tieši viena
+- **Dzinējs:** TinyASR (iekļauts krātuvē, Apache-2.0). Tieši viena
   valoda katrā atpazīšanā; režīms “auto” vispirms palaiž valodas
   identifikāciju.
 - **Modeļi:** vienreiz lejupielādēti no Hugging Face
@@ -159,8 +159,8 @@ Skatiet [privātumu](privacy.md).
 
 ## 📄 Licence
 
-GPL-3.0-or-later (skatiet [LICENSE](../../LICENSE)). TinyASR kods un
-modeļi ir GPL-3.0-or-later; Silero VAD ir MIT; TinyASR apmācības dati
+Apache-2.0 (skatiet [LICENSE](../../LICENSE)). TinyASR kods un
+modeļi ir Apache-2.0; Silero VAD ir MIT; TinyASR apmācības dati
 (YODAS v3) ir CC BY 3.0. Pilna atribūcija failā [NOTICE](../../NOTICE).
 
 ## 🤝 Ieguldījumi
@@ -205,5 +205,5 @@ _Šis ir sākotnējs mašīntulkojums, un tā uzlabojumi ir ļoti gaidīti._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

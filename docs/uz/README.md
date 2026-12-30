@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Hisob yoʻq · Bulut yoʻq · API kaliti yoʻq · Obuna yoʻq · Telemetriya yoʻq**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Model paketi 36.6–46.3 MB<br/>qotirilgan + SHA-256"] -.-> ASR
 ```
 
-- **Dvigatel:** TinyASR (loyihaga kiritilgan, GPL-3.0-or-later). Har bir tanishda aniq bitta til; "auto" avval tilni aniqlashni ishga tushiradi.
+- **Dvigatel:** TinyASR (loyihaga kiritilgan, Apache-2.0). Har bir tanishda aniq bitta til; "auto" avval tilni aniqlashni ishga tushiradi.
 - **Modellar:** Hugging Facedan (`TelegramMessenger/TinyASR`) bir marta yuklab olinadi, [`models/manifest.json`](../../models/manifest.json) da maʼlum bir reviziyaga qotirilgan, davom ettirilishi mumkin, nazorat summasi tekshiriladi, atomik oʻrnatiladi. Mahalliy fayllardan qoʻlda/oflayn oʻrnatish qoʻllab-quvvatlanadi.
 - **Ish stoli:** platforma ruxsat bergan joyda global tezkor tugma (Alt+Space), tray, almashish buferi zaxira varianti bilan kiritish. **Wayland** da global tezkor tugmalar kompozitor tomonidan boshqariladi — buning oʻrniga kompozitor tezkor tugmasini `avatype --toggle` ga bogʻlang.
 - **Android:** mahalliy ilova va tizim sozlamalarida tanlaydigan haqiqiy ovoz klaviaturasi; diktovka qilingan matn istalgan maydonga kiritiladi.
@@ -118,7 +118,7 @@ Hisob yoʻq, bulut yoʻq, API kalitlari yoʻq, telemetriya yoki analitika yoʻq,
 
 ## 📄 Litsenziya
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) ga qarang). TinyASR kodi va modellari GPL-3.0-or-later; Silero VAD — MIT; TinyASR oʻqitish maʼlumotlari (YODAS v3) — CC BY 3.0. Toʻliq mualliflik koʻrsatmasi [NOTICE](../../NOTICE) da.
+Apache-2.0 ([LICENSE](../../LICENSE) ga qarang). TinyASR kodi va modellari Apache-2.0; Silero VAD — MIT; TinyASR oʻqitish maʼlumotlari (YODAS v3) — CC BY 3.0. Toʻliq mualliflik koʻrsatmasi [NOTICE](../../NOTICE) da.
 
 ## 🤝 Hissa qoʻshish
 
@@ -159,5 +159,5 @@ _Bu dastlabki/mashina tarjimasi; uni yaxshilash boʻyicha takliflar mamnuniyat b
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).
