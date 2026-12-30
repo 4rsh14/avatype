@@ -10,8 +10,10 @@ import UIKit
 /// It also offers basic editing keys so it can stay the active
 /// keyboard; switch keyboards for typing.
 ///
-/// 0.4.0 tokens (dark default, light/system from the app's
-/// preference in the App Group) and fa/en/ar interface strings
+/// 0.5.2 tokens (pure-black default, soft-dark/light/system and
+/// curated accent from the app's preference in the App Group;
+/// see Shared/Theme.swift for the iOS limits) and fa/en/ar
+/// interface strings
 /// with RTL layout for fa/ar. Every button is at least 44pt tall.
 /// The extension's PrimaryLanguage stays fa-IR (static plist
 /// attribute; Persian is first-class) while the visible UI
@@ -25,20 +27,18 @@ final class KeyboardViewController: UIInputViewController {
         Strings.t(key, uiLanguage)
     }
 
-    private var isDark: Bool {
-        switch AppPrefs.themeMode {
-        case .dark: return true
-        case .light: return false
-        case .system: return traitCollection.userInterfaceStyle == .dark
-        }
+    /// Resolved theme colours; re-read on each appearance so a
+    /// mode/accent change in the app applies next time the
+    /// keyboard opens.
+    private var theme: AvaThemeColors {
+        AvaThemeResolver.resolve(
+            mode: AppPrefs.themeMode, accentId: AppPrefs.accentId,
+            systemDark: traitCollection.userInterfaceStyle == .dark
+        ).colors
     }
 
     private func color(_ hex: Int) -> UIColor {
-        UIColor(
-            red: CGFloat((hex >> 16) & 0xff) / 255,
-            green: CGFloat((hex >> 8) & 0xff) / 255,
-            blue: CGFloat(hex & 0xff) / 255,
-            alpha: 1)
+        UIColor(avaHex: hex)
     }
 
     override func viewDidLoad() {
@@ -47,10 +47,10 @@ final class KeyboardViewController: UIInputViewController {
         let rtl = uiLanguage == "fa" || uiLanguage == "ar"
         view.semanticContentAttribute = rtl
             ? .forceRightToLeft : .forceLeftToRight
-        view.backgroundColor = color(isDark ? 0x101117 : 0xf8f7fb)
-        view.tintColor = color(isDark ? 0xa78bfa : 0x7657c8)
+        view.backgroundColor = color(theme.bg)
+        view.tintColor = color(theme.accent)
 
-        statusLabel.textColor = color(isDark ? 0xf2f0fa : 0x1b1a24)
+        statusLabel.textColor = color(theme.text)
         statusLabel.textAlignment = .center
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
         statusLabel.numberOfLines = 0
@@ -117,24 +117,22 @@ final class KeyboardViewController: UIInputViewController {
         button.layer.cornerRadius = 24
         button.layer.borderWidth = 1
         if filled {
-            button.backgroundColor = color(isDark ? 0xa78bfa : 0x7657c8)
-            button.layer.borderColor =
-                color(isDark ? 0xa78bfa : 0x7657c8).cgColor
-            button.setTitleColor(
-                color(isDark ? 0x1b1430 : 0xffffff), for: .normal)
-            button.setTitleColor(
-                color(isDark ? 0xa7a3bc : 0x5c5a6e), for: .disabled)
+            button.backgroundColor = color(theme.accent)
+            button.layer.borderColor = color(theme.accent).cgColor
+            button.setTitleColor(color(theme.onAccent), for: .normal)
+            button.setTitleColor(color(theme.textFaint), for: .disabled)
         } else {
-            button.backgroundColor = color(isDark ? 0x191a24 : 0xffffff)
-            button.layer.borderColor =
-                color(isDark ? 0x2a2b3a : 0xe2def0).cgColor
-            button.setTitleColor(
-                color(isDark ? 0xf2f0fa : 0x1b1a24), for: .normal)
+            button.backgroundColor = color(theme.surfaceRaised)
+            button.layer.borderColor = color(theme.border).cgColor
+            button.setTitleColor(color(theme.text), for: .normal)
         }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        view.backgroundColor = color(theme.bg)
+        view.tintColor = color(theme.accent)
+        statusLabel.textColor = color(theme.text)
         refreshStatus()
     }
 
@@ -147,10 +145,12 @@ final class KeyboardViewController: UIInputViewController {
                 statusLabel.text = pending
                 insertButton.isEnabled = true
                 // Mint only for the ready-to-insert state.
-                insertButton.backgroundColor = color(
-                    isDark ? 0x5eead4 : 0x0d9488)
-                insertButton.layer.borderColor = color(
-                    isDark ? 0x5eead4 : 0x0d9488).cgColor
+                insertButton.backgroundColor = color(theme.recording)
+                insertButton.layer.borderColor =
+                    color(theme.recording).cgColor
+                insertButton.setTitleColor(
+                    color(AvaThemeResolver.bestOnColor(theme.recording)),
+                    for: .normal)
             } else {
                 statusLabel.text = t("kb_no_text")
                 insertButton.isEnabled = false

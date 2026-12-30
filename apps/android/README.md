@@ -42,12 +42,21 @@ declared. Recording only happens while the activity or the IME is
 visible. Pausing the activity, finishing input in the IME, or
 hiding the IME window discards the partial recording (clearing
 any composing text) instead of continuing to record unseen.
-The app and IME use the 0.4.0 tokens: dark by default
-(background `#101117`, surface `#191A24`, accent `#A78BFA`,
-recording mint `#5EEAD4` only for the recording state and the
-voiceprint waveform motif), with light (`#F8F7FB` / `#7657C8`)
-and system options in Settings. Touch targets are at least
-44dp; radii are 16–20dp.
+The app, IME keyboard and recording bar use the 0.5.2 theme
+system (`ThemeSpec.kt`): pure black by default (background
+`#000000`, surfaces `#0A0A0A`/`#141414`, white text, violet
+`#A78BFA` only as a small accent, recording mint `#2DD4BF` only
+for the recording state and the voiceprint waveform peak; no
+purple gradients). Settings → Appearance offers pure-black /
+soft-dark / light / system / dynamic (Material You, Android
+12+) / custom modes, a curated accent picker plus custom hex
+(contrast-checked; the recording colour always stays distinct
+from the accent), a live preview, and theme JSON import/export
+(format v1, data-only, 64KiB cap, validated before anything is
+stored — an invalid import keeps the current theme). Existing
+explicit light/system choices are kept on upgrade; explicit
+dark and no choice move to pure black. Touch targets are at
+least 44dp; radii are 16–20dp unless a custom theme sets them.
 
 ## Language and model pack
 

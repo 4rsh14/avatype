@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window chrome follows the dark default tokens; programmatic
-         views use AvaTheme (dark default / light / system). -->
+    <!-- Window chrome follows the pure-black default tokens;
+         programmatic views use AvaTheme (pure-black default /
+         soft-dark / light / system / dynamic / custom). -->
     <style name="Theme.AvaType" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">@color/avatype_accent</item>
         <item name="colorPrimaryDark">@color/avatype_background</item>
