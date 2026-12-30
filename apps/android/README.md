@@ -53,11 +53,25 @@ and system options in Settings. Touch targets are at least
 
 There is no default language. The user picks a dictation language
 in the containing app; the language and its model pack are persisted
-together and validated (language must belong to the pack) before
+together and validated (the pack must cover the language) before
 download, engine creation or transcription. The IME only cycles
 languages within the already-selected pack. Missing or invalid
 selections surface as typed errors (FFI codes 5/10/11), never as a
 silent fallback.
+
+A language can be covered by several of the 38 packs (20 are
+multi-language; English alone is in en-fa, en-km, en-es-it-pt and
+en-ru-uk, Persian in en-fa and fa, Bengali in bn and
+gu-bn-pa-si-or-as). `DictationLanguage.packs` lists every covering
+pack, smallest download first, and `ModelPacks.resolvePack` picks
+the current pack when it covers the language and is installed,
+else the smallest installed covering pack, else the smallest
+covering download. So selecting English with only en-es-it-pt on
+disk reuses that pack with no download, rows show a language as
+installed when any covering pack is, and deleting en-fa while
+en-km remains keeps English available (Persian then needs the fa
+pack). There is no in-app pack-deletion UI; availability is
+recomputed from a fresh scan of all 38 packs on launch/resume.
 
 Model-pack downloads are deduplicated across concurrent callers.
 The Android JNI `ensureModel` call has no progress or cancellation
@@ -132,8 +146,9 @@ beyond compiled/unit level.
 
 ## Download confirmation and cancellation
 
-Model downloads never start silently: selecting a language whose
-pack is not installed first asks, showing pack, size and covered
+Model downloads never start silently: selecting a language with
+no covering pack installed first asks, showing the smallest
+covering pack, its size and covered
 languages (Home download action, Models dialog, onboarding
 button). Progress is indeterminate — the JNI call reports no
 percentage and none is invented. Cancellation is real:

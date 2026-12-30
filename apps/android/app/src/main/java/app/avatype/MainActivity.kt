@@ -127,6 +127,9 @@ class MainActivity : AppCompatActivity() {
     private class LanguageRow(
         val container: LinearLayout,
         val subtitle: TextView,
+        val coverage: TextView,
+        val description: TextView,
+        val recommendedBadge: TextView,
         val pill: Button,
     )
 
@@ -357,17 +360,19 @@ class MainActivity : AppCompatActivity() {
             language?.let { ModelPacks.title(it) }
                 ?: getString(R.string.value_not_selected),
         ))
+        val homePack = language?.let { resolvedPack(it) }
         stateCard.addView(stateRow(
             "model", getString(R.string.card_model),
             when {
-                language == null -> getString(R.string.value_not_selected)
-                downloadingPack == language.pack ->
+                language == null || homePack == null ->
+                    getString(R.string.value_not_selected)
+                downloadingPack in language.packs ->
                     getString(R.string.value_downloading)
-                modelReady -> "${language.pack} · " +
+                modelReady -> "$homePack · " +
                     getString(R.string.value_installed)
-                else -> "${language.pack} · " +
+                else -> "$homePack · " +
                     getString(R.string.value_not_downloaded) +
-                    (ModelPacks.sizeLabel(language.pack)
+                    (ModelPacks.sizeLabel(homePack)
                         ?.let { " · $it" } ?: "")
             },
         ))
@@ -393,7 +398,8 @@ class MainActivity : AppCompatActivity() {
             !modelReady && downloadingPack == null ->
                 stateCard.addView(pillButton(
                     getString(R.string.action_download) + " · " +
-                        (ModelPacks.sizeLabel(language.pack) ?: language.pack),
+                        (homePack?.let { ModelPacks.sizeLabel(it) }
+                            ?: language.pack),
                     filled = false,
                 ) { confirmDownload(language) })
             !micGranted() -> stateCard.addView(pillButton(
@@ -707,7 +713,9 @@ class MainActivity : AppCompatActivity() {
         // the rest alphabetically by English name. Presentation only.
         val ordered = Languages.all.sortedWith(
             compareBy<DictationLanguage>(
-                { if (it.pack == ModelPacks.RECOMMENDED_PACK) 0 else 1 },
+                {
+                    if (ModelPacks.RECOMMENDED_PACK in it.packs) 0 else 1
+                },
                 { if (it.code == "fa") 0 else 1 },
                 { it.english },
             ),
@@ -716,7 +724,7 @@ class MainActivity : AppCompatActivity() {
                 language.english.lowercase().contains(query) ||
                 language.native.lowercase().contains(query) ||
                 language.code.contains(query) ||
-                language.pack.contains(query)
+                language.packs.any { it.contains(query) }
         }
         if (ordered.isEmpty()) {
             list.addView(muted(getString(R.string.models_no_results), 15f)
@@ -729,9 +737,41 @@ class MainActivity : AppCompatActivity() {
         refreshLanguageRows()
     }
 
+    /**
+     * The pack this language would use right now: current pack if
+     * it covers the language and is installed, else smallest
+     * installed covering pack, else smallest covering download.
+     */
+    private fun resolvedPack(language: DictationLanguage): String =
+        ModelPacks.resolvePack(
+            language, installedPacks,
+            currentPack = EngineHolder.pack(this),
+        )
+
     /** One row: name, state/size, coverage, description, pill. */
     private fun languageRow(language: DictationLanguage): View {
         val subtitle = muted("", 13f)
+        val coverage = muted("", 12f).apply {
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        }
+        val description = muted("", 12f).apply {
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setPadding(0, dp(2), 0, 0)
+        }
+        // Shown only while the resolved pack is the recommended
+        // one; refreshLanguageRows toggles it as packs install.
+        val recommendedBadge = TextView(this).apply {
+            text = getString(R.string.pack_recommended)
+            textSize = 11f
+            setTextColor(AvaTheme.accent)
+            background = AvaTheme.pill(this@MainActivity, filled = false)
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4); bottomMargin = dp(4) }
+            visibility = View.GONE
+        }
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -740,27 +780,10 @@ class MainActivity : AppCompatActivity() {
             addView(body(ModelPacks.title(language), 16f).apply {
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             })
-            if (language.pack == ModelPacks.RECOMMENDED_PACK) {
-                addView(TextView(this@MainActivity).apply {
-                    text = getString(R.string.pack_recommended)
-                    textSize = 11f
-                    setTextColor(AvaTheme.accent)
-                    background = AvaTheme.pill(this@MainActivity, filled = false)
-                    setPadding(dp(8), dp(2), dp(8), dp(2))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = dp(4); bottomMargin = dp(4) }
-                })
-            }
+            addView(recommendedBadge)
             addView(subtitle)
-            addView(muted(ModelPacks.coverageLabel(this@MainActivity, language), 12f)
-                .apply { textDirection = View.TEXT_DIRECTION_FIRST_STRONG })
-            addView(muted(ModelPacks.description(this@MainActivity, language), 12f)
-                .apply {
-                    textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-                    setPadding(0, dp(2), 0, 0)
-                })
+            addView(coverage)
+            addView(description)
         }
         val pill = Button(this).apply {
             textSize = 14f
@@ -785,7 +808,9 @@ class MainActivity : AppCompatActivity() {
             addView(texts)
             addView(pill)
         }
-        rowViews[language.code] = LanguageRow(row, subtitle, pill)
+        rowViews[language.code] = LanguageRow(
+            row, subtitle, coverage, description, recommendedBadge, pill,
+        )
         return row
     }
 
@@ -794,17 +819,31 @@ class MainActivity : AppCompatActivity() {
         for ((code, row) in rowViews) {
             val language = Languages.byCode(code) ?: continue
             val selected = code == lang
-            val installed = language.pack in installedPacks
-            val downloading = language.pack == downloadingPack
-            val size = ModelPacks.sizeLabel(language.pack)
+            val resolved = resolvedPack(language)
+            val installed = ModelPacks.isLanguageAvailable(
+                language, installedPacks,
+            )
+            val downloading = downloadingPack in language.packs
+            val size = ModelPacks.sizeLabel(resolved)
             row.subtitle.text = buildString {
                 append(getString(when {
                     downloading -> R.string.value_downloading
                     installed -> R.string.value_installed
                     else -> R.string.value_not_downloaded
                 }))
+                append(" · ").append(resolved)
                 if (size != null) append(" · ").append(size)
             }
+            row.coverage.text =
+                ModelPacks.coverageLabel(this, language, resolved)
+            row.description.text =
+                ModelPacks.description(this, language, resolved)
+            row.recommendedBadge.visibility =
+                if (resolved == ModelPacks.RECOMMENDED_PACK) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
             row.pill.text = getString(when {
                 downloading -> R.string.value_downloading
                 selected && installed -> R.string.action_selected
@@ -836,15 +875,40 @@ class MainActivity : AppCompatActivity() {
     /**
      * Scan which packs are already on disk (off the UI thread; the
      * native check is a filesystem probe) so rows can show
-     * Downloaded vs size. Rows show size until the scan lands.
+     * Downloaded vs size. All 38 manifest packs are probed — the
+     * old scan over each language's smallest pack missed packs no
+     * language pins to (fa). The set is replaced, not unioned, so
+     * a deleted pack stops counting: delete en-fa while en-km
+     * remains and English stays available while Persian does not
+     * (unless fa is installed). If the persisted pack vanished
+     * but another covering pack remains, the selection is
+     * re-resolved onto it instead of demanding a re-download.
+     * Rows show size until the scan lands.
      */
     private fun refreshInstalledPacks() {
-        val packs = Languages.all.map { it.pack }.distinct()
         thread {
-            val found = packs.filter { EngineHolder.isPackInstalled(this, it) }
+            val found = EngineHolder.installedPacks(this)
             runOnUiThread {
+                installedPacks.clear()
                 installedPacks.addAll(found)
+                val selection = EngineHolder.selectionOrNull(this)
+                val repaired = selection != null &&
+                    selection.pack !in found &&
+                    ModelPacks.isLanguageAvailable(
+                        selection.language, found,
+                    )
+                if (repaired) {
+                    // setSelection probes covering packs and picks
+                    // the smallest installed one.
+                    runCatching {
+                        EngineHolder.setSelection(
+                            this, selection.language,
+                        )
+                    }
+                    checkModelReady()
+                }
                 refreshLanguageRows()
+                if (repaired && onboardingStep < 0) render()
             }
         }
     }
@@ -854,7 +918,7 @@ class MainActivity : AppCompatActivity() {
             setStatus(getString(R.string.status_finish_first))
             return
         }
-        if (selected.pack in installedPacks) {
+        if (ModelPacks.isLanguageAvailable(selected, installedPacks)) {
             applySelection(selected)
             return
         }
@@ -877,14 +941,17 @@ class MainActivity : AppCompatActivity() {
 
     /** Ask, then download. Cancelling changes nothing at all. */
     private fun confirmDownload(language: DictationLanguage) {
-        val coverage = ModelPacks.packLanguages(language.pack)
+        // Only reached when no covering pack is installed, so the
+        // resolved pack is the smallest covering download.
+        val pack = resolvedPack(language)
+        val coverage = ModelPacks.packLanguages(pack)
             .joinToString(", ") { ModelPacks.isolate(it.native, it.rtl) }
         AlertDialog.Builder(this)
             .setTitle(R.string.download_confirm_title)
             .setMessage(getString(
                 R.string.download_confirm_body,
-                language.pack,
-                ModelPacks.sizeLabel(language.pack) ?: "?",
+                pack,
+                ModelPacks.sizeLabel(pack) ?: "?",
                 coverage,
             ))
             .setPositiveButton(R.string.action_download) { _, _ ->
@@ -1305,20 +1372,22 @@ class MainActivity : AppCompatActivity() {
                 .apply { setPadding(0, dp(10), 0, 0) })
             return
         }
-        val coverage = ModelPacks.packLanguages(language.pack)
+        val pack = resolvedPack(language)
+        val coverage = ModelPacks.packLanguages(pack)
             .joinToString(", ") { ModelPacks.isolate(it.native, it.rtl) }
         content.addView(body(getString(
             R.string.ob_model_body,
-            language.pack,
-            ModelPacks.sizeLabel(language.pack) ?: "?",
+            pack,
+            ModelPacks.sizeLabel(pack) ?: "?",
             coverage,
         )).apply { setPadding(0, dp(10), 0, 0) })
         when {
-            downloadingPack == language.pack -> content.addView(
+            downloadingPack in language.packs -> content.addView(
                 body(getString(R.string.status_downloading_model))
                     .apply { setPadding(0, dp(12), 0, 0) },
             )
-            language.pack in installedPacks || modelReady -> content.addView(
+            ModelPacks.isLanguageAvailable(language, installedPacks) ||
+                modelReady -> content.addView(
                 body(getString(R.string.ob_model_ready))
                     .apply { setPadding(0, dp(12), 0, 0) },
             )
@@ -1328,7 +1397,7 @@ class MainActivity : AppCompatActivity() {
                 content.addView(pillButton(
                     getString(
                         R.string.ob_model_download,
-                        ModelPacks.sizeLabel(language.pack) ?: language.pack,
+                        ModelPacks.sizeLabel(pack) ?: pack,
                     ),
                     filled = true,
                 ) {
@@ -1362,8 +1431,10 @@ class MainActivity : AppCompatActivity() {
             false
         }
         if (modelReady) {
-            lang?.let { Languages.byCode(it)?.pack }
-                ?.let { installedPacks.add(it) }
+            // The persisted pack (possibly an alternative covering
+            // pack, and isModelInstalled may have just repaired
+            // it), never assumed to be the smallest covering one.
+            EngineHolder.pack(this)?.let { installedPacks.add(it) }
         }
     }
 
@@ -1384,7 +1455,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         ensuringModel = true
-        val pack = Languages.byCode(chosen)?.pack
+        val pack = EngineHolder.selectionOrNull(this)?.pack
+            ?: Languages.byCode(chosen)?.let { resolvedPack(it) }
         downloadingPack = pack
         refreshLanguageRows()
         updateMicButton()
@@ -1459,9 +1531,12 @@ class MainActivity : AppCompatActivity() {
             checkModelReady()
         }
         // Mic/keyboard state may have changed in system settings
-        // while we were away; reflect it honestly.
+        // while we were away; reflect it honestly. Packs may also
+        // have been installed/deleted outside the app: re-scan so
+        // row availability follows the disk.
         if (!recorder.isRecording && !finishingRecording) {
             render()
+            refreshInstalledPacks()
         }
     }
 
