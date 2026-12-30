@@ -92,7 +92,7 @@ or physical evidence for 0.4.0 yet. Mini Studio placement and
 always-on-top on Wayland are compositor decisions. See
 [engineering-report-0.4.0.md](engineering-report-0.4.0.md).
 
-## 0.5.0 scope by platform (in development, unpublished)
+## 0.5.0 scope by platform (published 2026-12-30)
 
 | Capability | Linux | Windows | macOS | Android | iOS |
 |---|---|---|---|---|---|
@@ -104,7 +104,7 @@ always-on-top on Wayland are compositor decisions. See
 | `avatype-agent` (MCP stdio + CLI, no GUI) | yes | yes | yes | no | no |
 | Local HTTP API | **not built** (MCP+CLI suffice; see agent docs) | — | — | — | — |
 
-Evidence labels at draft time: core/agent unit+integration tests
+Evidence labels at publish time: core/agent unit+integration tests
 on Linux; Android CI compile/lint/unit (emulator where run);
 Windows/macOS/iOS CI-compiled only. No physical-device evidence
 for 0.5.0 yet. FFmpeg remains an optional system dependency,

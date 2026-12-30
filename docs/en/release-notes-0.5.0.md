@@ -1,14 +1,17 @@
-# AvaType 0.5.0 release notes — DRAFT, UNPUBLISHED
+# AvaType 0.5.0 release notes
 
-> **Status: in development.** 0.5.0 is not tagged or published; no
-> 0.5.0 downloads, checksums, or store listings exist. The current
-> published release is **v0.4.0**. This draft is completed as each
-> phase lands and finalized only at publish time, after the
-> maintainer's merge/publish approval. Physical-device testing
-> (maintainer's Galaxy A52s + Linux) is still pending; evidence
-> below is labelled compiled/unit/integration/emulator/physical.
+> **Status: published (2026-12-30).** **v0.5.0 is the current
+> release**; downloads and `SHA256SUMS.txt` are on
+> [GitHub Releases](https://github.com/4rsh14/avatype/releases) and
+> the [project page](https://4rsh14.github.io/avatype/) (the signed
+> Android APK is hosted on the project page). Nothing is on Google
+> Play or the App Store. Physical-device testing (maintainer's
+> Galaxy A52s + Linux), emulator testing and real-client
+> (third-party MCP client) testing are still pending; evidence
+> below is labelled compiled/unit/integration/emulator/physical
+> and none of it is a physical-device claim.
 
-## Highlights (planned scope, honesty-labelled per item)
+## Highlights (honesty-labelled per item)
 
 - **Multilingual model registry** — one pack, many languages, for
   all 20 multi-language packs (en-fa is only an example): each
@@ -42,9 +45,9 @@
 - **Download page + installers** — platform selector; three
   desktop paths (copyable AI-agent prompt, verified one-line
   installer, direct downloads); Android APK guidance; honest iOS
-  status. Until publish, the page keeps pointing at real v0.4.0
-  artifacts labelled as such.
-- **Docs** — all 73+1 READMEs updated for 0.5.0; agent-integration
+  status. At publish the page was activated for the real v0.5.0
+  artifacts, labelled as such.
+- **Docs** — all 74 READMEs updated for 0.5.0; agent-integration
   guide (EN/FA full, stubs elsewhere); install guide; platform
   matrix updated.
 
@@ -57,7 +60,15 @@ GPL-3.0-or-later throughout (TinyASR).
 
 ## Known limitations
 
-Recognition quality measured for fa/en synthetic speech only;
-Windows/macOS/iOS not physically tested; updater signing keys,
-Android CI signing secrets, and the ydotool decision remain
-pending the maintainer.
+Recognition quality measured for fa/en synthetic speech only
+(the code-switching benchmark is synthetic post-processing
+evidence, and TinyASR still recognizes one language per session
+acoustically); no physical-device, emulator or real-client
+testing yet (Galaxy A52s + Linux pending; Windows/macOS/iOS not
+physically tested). Planned, not implemented: swipe/gesture
+typing, an Arabic typing layout, and incremental/progressive
+insertion during recording. Updater signing keys, the
+`ANDROID_*` CI signing secrets, and the ydotool decision remain
+pending the maintainer. FFmpeg/FFprobe are optional system
+dependencies (never bundled); core voice typing never needs
+them.

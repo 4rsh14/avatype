@@ -1,7 +1,7 @@
 # avatype-agent on Linux
 
-Status: implemented (dev-host tested). 0.5.0 unpublished — build
-from source today; release archive appears with 0.5.0.
+Status: implemented (dev-host tested), published in 0.5.0 —
+download the release archive or build from source.
 
 ```sh
 # From source (today)
@@ -9,7 +9,7 @@ git clone https://github.com/4rsh14/avatype && cd avatype
 cargo build --release -p avatype-agent
 install -Dm755 target/release/avatype-agent ~/.local/bin/avatype-agent
 
-# From a published 0.5.0+ release (when it exists)
+# From the published 0.5.0+ release
 tar -xzf AvaType-Agent-<version>-linux-x86_64.tar.gz
 install -Dm755 avatype-agent ~/.local/bin/avatype-agent
 # verify first: sha256sum -c SHA256SUMS.txt --ignore-missing

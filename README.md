@@ -62,8 +62,8 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
 > **Honest label:** these are the real 0.4.0 desktop UI rendered in
 > its built-in demo mode (sample data, visible "Demo data" badge, no
 > backend running) on the build host — not photos of a phone.
-> **v0.4.0 is the current published release**; **0.5.0 is in
-> development and not published yet**. Physical-device testing is
+> **v0.5.0 is the current published release** (the screenshots
+> and promo still show the 0.4.0 UI). Physical-device testing is
 > still pending; see platform status below.
 
 ## 🇮🇷 فارسی
@@ -84,10 +84,10 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   binary (other languages/packs not yet benchmarked).
 - **System-wide dictation** — global hotkey and text insertion on
   desktop, a keyboard (IME) on Android, and a compliant app +
-  keyboard-extension flow on iOS. In 0.4.0 the Android keyboard is
-  voice-first; 0.5.0 (in development) makes it a full keyboard —
-  English QWERTY + Persian layout, clipboard, emoji, suggestions —
-  with voice still primary.
+  keyboard-extension flow on iOS. Since 0.5.0 the Android
+  keyboard is a full keyboard — English QWERTY + Persian layout
+  (with ZWNJ), clipboard, emoji, suggestions — with voice still
+  primary (in 0.4.0 it was voice-first only).
 - **Live text on desktop** — streaming partial results with
   punctuation, capitalization, word timestamps and end-of-turn
   detection. Android dictation also streams live partials in the
@@ -104,9 +104,9 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   See [docs/en/mcp-integration.md](docs/en/mcp-integration.md).
   **AI agents:** follow the step-by-step setup tutorial in
   [docs/agent-integration/README.md](docs/agent-integration/README.md)
-  ([فارسی](docs/agent-integration/README.fa.md)) — in 0.4.0 the MCP
-  binary builds from source; a standalone agent binary is planned
-  for 0.5.0.
+  ([فارسی](docs/agent-integration/README.fa.md)) — since 0.5.0 a
+  standalone `avatype-agent` binary ships in per-OS/arch release
+  archives (MCP stdio + CLI); in 0.4.0 it built from source only.
 - **Redesign + identity (0.4.0)** — voiceprint logo and design
   system, Voice Studio desktop with floating Mini Studio, redesigned
   Android/iOS apps, skippable onboarding everywhere, interface in
@@ -118,7 +118,7 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   build, nothing downloads or installs from a check, and signatures
   are reported unverified until a signing key is configured. See
   [docs/en/updates.md](docs/en/updates.md).
-- **0.5.0 (in development, unpublished)** — all 20 multilingual
+- **0.5.0 (current published release)** — all 20 multilingual
   packs registered once for all their languages in core and every
   shell (e.g. one en-fa pack serves English + Persian, and English
   is equally served by an installed en-es-it-pt — no duplicate
@@ -129,7 +129,7 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   streaming recording without the old fixed 120-second cap; and
   `avatype-agent`, a standalone no-GUI binary (MCP over stdio + CLI)
   evolving `avatype-mcp`, whose name keeps working as an alias.
-  See [0.5.0 release notes (draft)](docs/en/release-notes-0.5.0.md)
+  See [0.5.0 release notes](docs/en/release-notes-0.5.0.md)
   and [agent integration](docs/en/agent-integration/README.md).
 
 ## 📊 Measured performance
@@ -151,8 +151,8 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.0, early development. Test evidence is labelled
-honestly — compiled is not the same as physically tested.
+Version 0.5.0, the current published release. Test evidence is
+labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |
 |---|---|
@@ -160,22 +160,23 @@ honestly — compiled is not the same as physically tested.
 | Rust core (model manager, audio, text, storage) | ✅ unit + integration tests |
 | CLI (`download-model`, `languages`, `transcribe`, `doctor`) | ✅ end-to-end on Linux |
 | Desktop app (Tauri 2, Voice Studio + Mini Studio, fa/en/ar RTL UI, all-language picker) | ✅ builds in CI; real mic/insertion testing pending |
-| Android app + IME keyboard (0.4.0 voice-first; 0.5.0 full keyboard in development) | 🟡 code complete, CI compile gate; physical test pending |
+| Android app + IME keyboard (full keyboard since 0.5.0, SDK 37; 0.4.0 was voice-first) | 🟡 code complete, CI compile gate; physical/emulator test pending |
 | iOS app + keyboard extension (0.4.0 redesign) | 🟡 code complete, unsigned simulator build in CI |
-| `avatype-agent` standalone binary (0.5.0, in development) | 🟡 MCP stdio + CLI; unpublished |
+| `avatype-agent` standalone binary (0.5.0) | 🟡 MCP stdio + CLI in per-OS/arch release archives; real-client test pending |
 | CI/CD (tests, bundles, APK/AAB, tagged releases) | ✅ workflows live |
 
 Nothing is published to Google Play or the App Store. Branding is
 the voiceprint logo (0.4.0, `brand/`). The screenshots and promo
 video above show the real 0.4.0 UI in demo mode with sample data,
-rendered on the build host. v0.4.0 is published; 0.5.0 is in
-development, unpublished, and not yet physically tested on the
-maintainer's phone or computer.
+rendered on the build host. v0.5.0 is published but not yet
+physically tested on the maintainer's phone or computer.
 
 ## ⬇️ Download & install
 
-Current published release: **v0.4.0** (0.5.0 is not published yet —
-no 0.5.0 download links exist). Three desktop install paths, all
+Current published release: **v0.5.0** — downloads on
+[GitHub Releases](https://github.com/4rsh14/avatype/releases) and
+the [project page](https://4rsh14.github.io/avatype/). Three
+desktop install paths, all
 checksum-verified against the release `SHA256SUMS.txt`:
 
 1. **Ask your AI agent** — copy the install prompt from the
@@ -242,7 +243,7 @@ flowchart LR
   system settings; live streaming partials via composing text,
   final text committed into any field on stop (batch fallback).
   0.5.0 adds the full QWERTY/Persian keyboard, clipboard, emoji,
-  suggestions, and long/streaming recording (in development).
+  suggestions, and long/streaming recording.
 - **iOS:** keyboard extensions cannot access the microphone (Apple
   restriction, never bypassed). Record in the AvaType app; the
   keyboard extension inserts the text via the shared App Group.
@@ -281,7 +282,7 @@ translations are preliminary/machine translations and may lag.
 - [Install guide](docs/en/install.md)
 - [Agent integration (avatype-agent / MCP)](docs/en/agent-integration/README.md)
 - [Android keyboard](docs/en/android-keyboard.md)
-- [0.5.0 release notes (draft, unpublished)](docs/en/release-notes-0.5.0.md)
+- [0.5.0 release notes](docs/en/release-notes-0.5.0.md)
 - [Physical-device testing checklists](DEVICE_TESTING.md)
 
 ## 🔒 Privacy

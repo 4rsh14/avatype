@@ -786,15 +786,73 @@ jobs:
           that everything works offline. Recognition quality is not
           claimed to be equal for all 73 languages.
 
-          - Desktop (Linux AppImage/DEB/RPM, Windows MSI/NSIS, macOS
-            arm64 + x86_64 DMG): streaming dictation with live partials.
-          - Android: live streaming dictation (partials as you speak,
-            final text committed on stop; batch fallback) in the app
-            and in a voice-dictation keyboard (IME). It is a voice
-            keyboard, not a full QWERTY keyboard.
-          - iOS: keyboard extensions have no microphone access (Apple
-            restriction, not bypassed); record in the AvaType app and
-            insert the text from the keyboard extension.
+          What is new in 0.5.0:
+          - Multilingual model registry: all 20 multi-language packs
+            register/download once and serve every language they cover
+            in the core and every shell (desktop/Android/iOS). en-fa is
+            only an example -- overlapping packs coexist, so a language
+            covered by any installed pack needs no duplicate download,
+            and update/delete syncs every dependent language. Manual
+            pack download/install is still allowed.
+          - Code-switching preservation: mixed Persian/English stays
+            mixed in one sentence, Latin technical terms are kept, no
+            forced single language and no silent translation. Honest
+            limit: TinyASR still recognizes one language per session
+            acoustically; the code-switching benchmark is synthetic
+            post-processing evidence, labelled as such, not an
+            acoustic accuracy claim.
+          - Intent-aware local formatting: 10 intents (casual, formal,
+            email, technical report, notes, bullets, numbered, summary,
+            verbatim, prose), deterministic and on-device, no external
+            LLM, never invents facts; verbatim is byte-identical.
+          - Full Android keyboard (compileSdk/targetSdk 37, Android 17;
+            minSdk 26): English QWERTY + Persian layout with ZWNJ,
+            fast fa/en switch, clipboard history, emoji picker,
+            suggestions/spelling, height/themes, RTL/LTR punctuation,
+            voice dictation still primary. Password fields get no
+            voice, suggestions or clipboard capture.
+          - Long recording: the fixed 120-second cap is removed --
+            chunked recording/transcription with bounded memory,
+            pause/resume and interruption recovery where the platform
+            supports it.
+          - `avatype-agent` archives: standalone no-GUI binary per
+            OS/arch (MCP over stdio + CLI, 27 tools, JSON output,
+            structured errors; no daemon, no network listener).
+            `avatype-mcp` keeps working as a deprecated alias.
+          - Download page + verified installers (project page):
+            platform selector, copyable AI-agent install prompt,
+            verified one-line installer, and direct downloads.
+          - Documentation: all 74 READMEs updated for 0.5.0 (English
+            and Persian maintained; the other 71 are preliminary/
+            machine-translated and carry a current English status
+            note), plus the EN/FA agent-integration guide.
+
+          Which file for whom:
+          - Desktop app: the installer/bundle for your OS --
+            Linux x86_64 AppImage/DEB/RPM, Windows x86_64 MSI or
+            NSIS setup, macOS DMG for your CPU (arm64 or x86_64).
+          - AI agents / headless use: the `AvaType-Agent-{v}-<os>-<arch>`
+            archive for your OS/arch (Linux x86_64, Windows x86_64,
+            macOS arm64 or x86_64) -- MCP stdio + CLI, no GUI.
+          - Android: follow the Android signing note below -- either
+            the CI-signed release APK attached here, or (when CI
+            signing secrets are not configured) the signed
+            self-signed release APK linked from the project page
+            https://4rsh14.github.io/avatype/ , with the
+            `-android-debug-installable-for-testing.apk` attached
+            here as a debug-signed build for testing only (different
+            signature -- uninstall one before installing the other).
+          - iOS: labelled simulator build only
+            (`-ios-simulator.zip`); it cannot be installed on a device.
+          - Desktop dictation streams live partials; Android streams
+            live partials in the app and keyboard (batch fallback);
+            iOS keyboard extensions have no microphone access (Apple
+            restriction, not bypassed) -- record in the AvaType app
+            and insert the text from the keyboard extension.
+          - Media/subtitle features (desktop/CLI) use your system
+            FFmpeg/FFprobe as an optional dependency -- never bundled,
+            never auto-installed; core voice typing never needs it
+            and WAV transcription works without it.
 
           Signing status and first-run notes for this release:
           - {android_line}
@@ -802,21 +860,26 @@ jobs:
           - {apple_line}
           - {windows_line}
           - Nothing is published to Google Play or the App Store.
-            Changes in this version: see CHANGELOG.md and
-            docs/en/release-notes-0.4.0.md in the repository.
-            0.4.0 adds the voiceprint identity/design system,
-            desktop Voice Studio + floating Mini Studio, Android
-            and iOS redesigns, automatic fa/en/ar interface
-            language, onboarding, media/subtitle/MCP from 0.3.0,
-            and opt-in update checks. No physical-device testing
-            yet; updater auto-install is inactive until signing
-            keys are configured.
+            Full changes: see CHANGELOG.md and
+            docs/en/release-notes-0.5.0.md (Persian:
+            docs/fa/release-notes-0.5.0.md) in the repository.
 
-          Verify downloads against SHA256SUMS.txt. A CycloneDX SBOM (`-sbom.cdx.json`, generated from the committed Cargo/npm lockfiles; Android/iOS/system dependencies not included) is attached. Test evidence is
-          labelled compiled / unit / integration / emulator / physical
-          in the engineering report; several platforms are
-          compile-gated only and real-microphone accuracy is not yet
-          measured. Branding is the voiceprint logo (0.4.0).
+          Honest limits: no physical-device, emulator or real-client
+          (third-party MCP client) testing of 0.5.0 yet -- maintainer
+          testing on a Galaxy A52s and Linux is still pending, so
+          evidence is compiled/unit/integration/CI only and
+          real-microphone accuracy is not yet measured. Planned, not
+          implemented: swipe/gesture typing, an Arabic typing layout,
+          and incremental/progressive insertion during recording.
+          Updater signing keys, the ANDROID_* CI signing secrets and
+          the ydotool decision remain pending the maintainer, so
+          updater auto-install stays inactive. Branding is the
+          voiceprint logo (introduced in 0.4.0).
+
+          Verify downloads against SHA256SUMS.txt. A CycloneDX SBOM
+          (`-sbom.cdx.json`, generated from the committed Cargo/npm
+          lockfiles; Android/iOS/system dependencies not included)
+          is attached.
           """
           open("release-notes.md", "w").write(notes)
           print(notes)

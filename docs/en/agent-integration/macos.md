@@ -1,11 +1,11 @@
 # avatype-agent on macOS
 
 Status: CI-built (arm64 + x86_64), ad-hoc signed, not notarized,
-not physically tested by the maintainer. 0.5.0 unpublished —
-build from source today; release archives appear with 0.5.0.
+not physically tested by the maintainer. Published in 0.5.0 —
+download the release archive or build from source.
 
 ```sh
-# From a published 0.5.0+ release (when it exists)
+# From the published 0.5.0+ release
 tar -xzf AvaType-Agent-<version>-macos-arm64.tar.gz   # or -macos-x86_64
 install -Dm755 avatype-agent ~/.local/bin/avatype-agent
 # verify first: shasum -a 256 -c SHA256SUMS.txt  (your file's line)

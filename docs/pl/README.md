@@ -177,13 +177,14 @@ jednostkowe / integracyjne / emulator / fizyczne urządzenie).
 _To tłumaczenie jest wstępne/maszynowe, a jego ulepszenie jest mile widziane._
 
 
+
 ---
 
 > **AvaType 0.5.0 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** 0.5.0 is in development and **not published
-> yet**; the current published release is **v0.4.0** — download it
-> from <https://github.com/4rsh14/avatype/releases> or the project
+> and Persian docs):** **v0.5.0 is the current published release**
+> (2026-12-30) — download it from
+> <https://github.com/4rsh14/avatype/releases> or the project
 > page <https://4rsh14.github.io/avatype/>. What 0.5.0 adds:
 > multilingual model packs registered once for all their languages
 > (e.g. one en-fa pack serves English and Persian; 73 language
@@ -206,6 +207,7 @@ _To tłumaczenie jest wstępne/maszynowe, a jego ulepszenie jest mile widziane._
 > only; Android's signed APK is self-signed and hosted on the
 > project page; macOS is ad-hoc signed/not notarized and Windows
 > is unsigned; nothing is published to Google Play or the App
-> Store; physical-device testing of 0.5.0 is still pending.
+> Store; physical-device, emulator and real-client testing
+> of 0.5.0 is still pending (Galaxy A52s + Linux).
 > GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

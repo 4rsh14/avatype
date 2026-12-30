@@ -5,15 +5,14 @@
 This tutorial is written so that **an AI agent can follow it end to
 end by itself** to set up AvaType's MCP server for its user, and so
 that a human can do the same steps manually. It covers the current
-**0.5.0** line. The current published release is still **v0.4.0**;
-0.5.0 is in development and unpublished, so until it ships you
-build from source (this branch) exactly as below.
+**0.5.0** line, the current published release (**v0.5.0**,
+2026-12-30). Download the per-OS agent archive from GitHub
+Releases, or build from source exactly as below.
 
-> **Honest status up front.** Neither the v0.4.0 release nor any
-> 0.5.0 pre-release contains a downloadable agent binary yet:
-> there are **no agent download links** until 0.5.0 is published,
-> when per-OS `AvaType-Agent-<version>-<os>-<arch>` archives join
-> the GitHub Release (SHA-256 covered). In 0.5.0 the MCP server
+> **Honest status up front.** The v0.5.0 GitHub Release carries
+> downloadable per-OS `AvaType-Agent-<version>-<os>-<arch>`
+> archives (SHA-256 covered by `SHA256SUMS.txt`); building from
+> source below remains a supported alternative. In 0.5.0 the MCP server
 > becomes the standalone **`avatype-agent`** binary (MCP stdio +
 > CLI, no GUI/daemon/listener); the old **`avatype-mcp`** name
 > keeps working as a deprecated alias with the same tools, so
@@ -27,7 +26,7 @@ build from source (this branch) exactly as below.
 
 | Piece | What it is |
 |---|---|
-| AvaType desktop/Android/iOS app | The voice-typing product end users install (0.4.0 release). Not needed for MCP. |
+| AvaType desktop/Android/iOS app | The voice-typing product end users install (0.5.0 release). Not needed for MCP. |
 | `avatype-agent` | The standalone, optional agent binary: MCP over STDIO (`avatype-agent mcp`) plus a CLI (`transcribe`, `models`, `format`, `registry`, `doctor`, …) with `--json` output. An MCP client launches it as a child process; it exits when the client exits. No daemon, no port, no network listener, off by default. |
 | `avatype-mcp` | Deprecated alias binary (pre-0.5.0 name): bare `avatype-mcp` serves the same MCP tools, so existing configs keep working. |
 | `avatype` CLI | Optional companion binary: model download, `doctor` diagnostics, WAV/media transcription from a terminal. |
@@ -382,14 +381,14 @@ versions of these workflows that clients can offer directly.
   subtitles, exports, job metadata). Nothing else is installed:
   no service, no autostart, no registry entries.
 
-## Honest limits (0.5.0, unpublished)
+## Honest limits (0.5.0)
 
 - Experimental; exercised via the STDIO smoke test and unit/
   integration tests, **not yet verified against every real MCP
   client** — client config examples above are standard shapes.
-- Source build only until 0.5.0 publishes agent archives; no
-  signed/notarized agent artifact exists yet (Windows unsigned,
-  macOS ad-hoc when published).
+- Agent archives are published with 0.5.0 but no
+  signed/notarized agent artifact exists (Windows unsigned,
+  macOS ad-hoc signed, not notarized); verify SHA-256.
 - Formatting is deterministic heuristics (extractive summary,
   marker-based intent detection), not an LLM; mixed fa/en
   code-switching is preserved in post-processing, but the acoustic

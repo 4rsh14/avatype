@@ -17,7 +17,7 @@ STUB = """# AvaType agent integration (avatype-agent)
 > [Persian](../../fa/agent-integration/README.md); this page may
 > lag and is not a full translation yet. Improvements welcome.
 
-`avatype-agent` (0.5.0, in development, unpublished) is AvaType's
+`avatype-agent` (0.5.0, the current published release) is AvaType's
 standalone no-GUI binary for AI agents: MCP over stdio plus a CLI,
 fully offline after a one-time model download. It evolves the
 0.3.0 `avatype-mcp` binary, whose name keeps working as an alias.
@@ -29,7 +29,7 @@ security, offline behaviour and honest limitations.
 
 count = 0
 for lang_dir in sorted((ROOT / "docs").iterdir()):
-    if not lang_dir.is_dir() or lang_dir.name in ("en", "fa", "assets"):
+    if not lang_dir.is_dir() or lang_dir.name in ("en", "fa", "assets", "agent-integration"):
         continue
     target = lang_dir / "agent-integration" / "README.md"
     target.parent.mkdir(exist_ok=True)

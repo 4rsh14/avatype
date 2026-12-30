@@ -1,7 +1,9 @@
 # Agent integration: avatype-agent
 
-Status: **in development (0.5.0, unpublished)**. Until 0.5.0 is
-published, build `avatype-agent` from source (below). The MCP
+Status: **published (0.5.0, 2026-12-30)**. Download the per-OS
+`AvaType-Agent-<version>-<os>-<arch>` archive from GitHub
+Releases (verify SHA-256), or build `avatype-agent` from source
+(below). The MCP
 surface itself is **implemented** since 0.3.0 as `avatype-mcp`;
 0.5.0 renames/evolves it into `avatype-agent` and keeps
 `avatype-mcp` working as a deprecated alias — existing MCP client

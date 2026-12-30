@@ -5,13 +5,14 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
-## [0.5.0] - Unreleased
+## [0.5.0] - 2026-12-30
 
 Multilingual model registry, code-switching, intent-aware
 formatting, full Android keyboard, long/streaming recording,
 standalone `avatype-agent`, redesigned download page and full
-0.5.0 documentation. Not tagged or published yet; entries are
-completed as each phase lands.
+0.5.0 documentation. Published 2026-12-30 (GitHub Releases +
+project page); no physical-device, emulator or real-client
+testing yet.
 
 ### Fixed (multi-pack shells)
 - All shells (desktop, Android, iOS) now derive language
@@ -129,7 +130,8 @@ completed as each phase lands.
 
 ### Changed
 - `avatype-mcp` is now a deprecated alias binary: bare invocation
-  still serves the same 24 tools / 6 resources / 5 prompts over
+  still serves the same MCP surface (27 tools in 0.5.0 after the
+  integration additions above) / 6 resources / 5 prompts over
   STDIO with the same defaults, so existing MCP client configs
   keep working; migrate to `avatype-agent mcp`. The MCP server
   name follows the binary invoked. `avatype mcp-info` now prints
@@ -143,10 +145,11 @@ completed as each phase lands.
   being coerced or ignored; required prompt arguments must be
   present instead of silently substituting an empty string.
 ### Added (distribution & docs)
-- All 73+1 READMEs updated for 0.5.0 (root English, Persian full,
+- All 74 READMEs updated for 0.5.0 (root English, Persian full,
   71 preliminary/machine-translated READMEs get the current English
   status note via `scripts/update-readmes-050.py`, CI-checked);
-  stale "0.4.0 unreleased" claims corrected (v0.4.0 is current).
+  stale unpublished/draft claims finalized at publish (v0.5.0 is
+  the current release).
 - Install guide (EN/FA) with three desktop paths: copyable
   AI-agent prompt, verified one-line installer, direct downloads.
 - Verified installers `scripts/install.sh` / `scripts/install.ps1`
@@ -155,15 +158,15 @@ completed as each phase lands.
   agent archives) + fixture tests in CI.
 - Agent-integration guide (EN/FA full set incl. per-OS pages and
   examples; honest stubs in the other 71 languages).
-- Redesigned download page staged in `site/` (platform selector,
-  3 desktop methods, Android/iOS honesty, fa RTL); links only real
-  v0.4.0 artifacts until 0.5.0 publishes.
+- Redesigned download page in `site/` (platform selector,
+  3 desktop methods, Android/iOS honesty, fa RTL), activated for
+  the real v0.5.0 artifacts at publish.
 - Release workflow: distinct `AvaType-Agent-<version>-<os>-<arch>`
   archives (Linux/Windows/macOS arm64+x86_64) in the expected
   artifact set, covered by `SHA256SUMS.txt`; size budget tracks
   `avatype-agent` separately.
-- 0.5.0 release notes draft (EN/FA, marked unpublished); platform
-  matrix updated for 0.5.0 scope.
+- 0.5.0 release notes (EN/FA, published); platform matrix
+  updated for 0.5.0 scope.
 
 ## [0.4.0] - Unreleased
 
