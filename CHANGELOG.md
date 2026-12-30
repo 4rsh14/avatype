@@ -13,6 +13,18 @@ standalone `avatype-agent`, redesigned download page and full
 0.5.0 documentation. Not tagged or published yet; entries are
 completed as each phase lands.
 
+### Fixed (multi-pack shells)
+- All shells (desktop, Android, iOS) now derive language
+  availability from installed packs for **every** multi-language
+  pack, not only `en-fa`: a language is available if any installed
+  pack covers it, selecting it reuses an installed covering pack
+  (current preferred, else smallest installed), and download is
+  offered only when nothing installed covers it. Overlaps
+  (en via en-fa/en-km/en-es-it-pt/en-ru-uk, fa via en-fa/fa, bn
+  via bn/gu-bn-pa-si-or-as) and deletion sync included; shell
+  covering lists are parity-checked against the manifest
+  (38 packs / 73 languages / 20 multi-language).
+
 ### Added (integration)
 - Agent exposes the 0.5.0 core: MCP tools `format_text`,
   `detect_intent`, `language_availability` (27 tools total;

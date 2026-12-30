@@ -10,11 +10,13 @@
 
 ## Highlights (planned scope, honesty-labelled per item)
 
-- **Multilingual model registry** — one pack, many languages:
-  en-fa registers/downloads once and serves English + Persian;
-  update/delete syncs every dependent language; >2-language packs
-  supported. *(Implemented in core; unit-tested — see engineering
-  report at publish time.)*
+- **Multilingual model registry** — one pack, many languages, for
+  all 20 multi-language packs (en-fa is only an example): each
+  registers/downloads once and serves all its languages in core
+  and every shell (desktop/Android/iOS); a language covered by
+  any installed pack needs no new download; update/delete syncs
+  every dependent language. *(Implemented; unit-tested — see
+  engineering report at publish time.)*
 - **Code-switching** — mixed Persian/English preserved in one
   sentence, Latin technical terms kept, no forced single language,
   no silent translation; TinyASR limits documented honestly;

@@ -98,8 +98,22 @@ is the single implementation surfaces use:
 
 Evidence label: **unit** (registry tests with a local counting HTTP
 server prove download counts, delete/update sync, >2-language
-packs, migration and rebuild). Shell adoption of these APIs is a
-later phase; existing CLI/desktop/MCP paths keep working meanwhile.
+packs, migration and rebuild). This is generic over all 20
+multi-language packs, not just `en-fa`: every shell (desktop,
+Android, iOS) now derives language availability from installed
+packs — a language is available if **any** installed pack covers
+it, selecting it reuses an installed covering pack (current pack
+preferred, else smallest installed), and a download is offered
+only when no installed pack covers it (smallest covering pack).
+Overlap languages resolve the same way: English via `en-fa`,
+`en-km`, `en-es-it-pt` or `en-ru-uk`; Persian via `en-fa` or
+`fa`; Bengali via `bn` or `gu-bn-pa-si-or-as`. Deleting one
+covering pack keeps the language available while another remains.
+Shell covering lists are parity-checked against the manifest by
+`scripts/check-languages.py` (38 packs / 73 languages / 20
+multi-language). No shell has an in-app pack-delete UI yet;
+deletion sync is via rescan/selection repair plus core
+`remove_pack`. Physical-device verification is still pending.
 
 ## Code-switching: what is and is not supported (0.5.0)
 

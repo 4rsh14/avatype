@@ -118,9 +118,11 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   build, nothing downloads or installs from a check, and signatures
   are reported unverified until a signing key is configured. See
   [docs/en/updates.md](docs/en/updates.md).
-- **0.5.0 (in development, unpublished)** — multilingual packs
-  registered once for all their languages (one en-fa pack serves
-  English + Persian, no duplicate downloads); mixed Persian/English
+- **0.5.0 (in development, unpublished)** — all 20 multilingual
+  packs registered once for all their languages in core and every
+  shell (e.g. one en-fa pack serves English + Persian, and English
+  is equally served by an installed en-es-it-pt — no duplicate
+  downloads); mixed Persian/English
   code-switching preserved in one sentence; intent-aware local
   formatting (casual/formal/email/notes/bullets/verbatim, no cloud
   LLM, never invents facts); full Android keyboard (above); long /
