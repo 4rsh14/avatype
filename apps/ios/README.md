@@ -87,9 +87,14 @@ no XcodeGen change); `python3 apps/ios/scripts/check-strings.py`
 verifies fa/en/ar parity. RTL layout for fa/ar. The keyboard
 extension's static `PrimaryLanguage` stays `fa-IR` while its
 visible UI follows the resolved language. Theme tokens match
-Android/desktop: dark default (`#101117`/`#191A24`/`#A78BFA`,
-mint `#5EEAD4` recording-only), light/system in Settings;
-buttons are at least 44pt.
+Android/desktop (`Shared/Theme.swift`): pure-black default
+(`#000000`/`#0A0A0A`, violet `#A78BFA` as a small accent, mint
+`#2DD4BF` recording-only), soft-dark/light/system modes and a
+curated accent in Settings, shared with the keyboard extension
+through the App Group; buttons are at least 44pt. iOS limits:
+no dynamic/wallpaper colour and no custom theme JSON import
+(Android/desktop have both); the extension only reads the
+stored mode/accent.
 
 Evidence label: this code is syntax-parsed and reviewed only —
 no Xcode/macOS in the dev environment, so it is
