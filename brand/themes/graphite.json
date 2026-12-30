@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "graphite",
+  "name": "Graphite",
+  "mode": "dark",
+  "colors": {
+    "bg": "#0E0E0E",
+    "surface": "#171717",
+    "surfaceRaised": "#202020",
+    "border": "#2E2E2E",
+    "text": "#F5F5F5",
+    "textMuted": "#C9C9C9",
+    "textFaint": "#9C9C9C",
+    "accent": "#FFFFFF",
+    "accentStrong": "#FFFFFF",
+    "onAccent": "#111111",
+    "focus": "#FFFFFF",
+    "recording": "#2DD4BF",
+    "success": "#34D399",
+    "warning": "#FBBF24",
+    "danger": "#F87171"
+  },
+  "radius": { "small": 8, "medium": 12, "large": 16 },
+  "spacing": { "unit": 4 },
+  "author": "AvaType",
+  "description": "Example theme: monochrome graphite with a white accent. Only semantic colors (recording mint, success, warning, danger) carry hue."
+}

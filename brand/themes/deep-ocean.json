@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "deep-ocean",
+  "name": "Deep Ocean",
+  "mode": "dark",
+  "colors": {
+    "bg": "#04121E",
+    "surface": "#08202F",
+    "surfaceRaised": "#0D2E42",
+    "border": "#1C435C",
+    "text": "#EAF6FF",
+    "textMuted": "#B9D2E2",
+    "textFaint": "#87A6BB",
+    "accent": "#38BDF8",
+    "accentStrong": "#7DD3FC",
+    "onAccent": "#04263B",
+    "focus": "#7DD3FC",
+    "recording": "#34D399",
+    "success": "#4ADE80",
+    "warning": "#FBBF24",
+    "danger": "#FB7185"
+  },
+  "radius": { "small": 12, "medium": 16, "large": 22 },
+  "spacing": { "unit": 4 },
+  "author": "AvaType",
+  "description": "Example theme: deep-sea navy surfaces with a sky accent. Recording is emerald, clearly apart from the blue accent and rose danger."
+}

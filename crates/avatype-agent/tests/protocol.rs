@@ -89,7 +89,7 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         .iter()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 27, "tools: {names:?}");
+    assert_eq!(names.len(), 31, "tools: {names:?}");
     for expected in [
         "transcribe_media",
         "create_subtitles",
@@ -102,6 +102,10 @@ fn exercise_session(client: &mut Client, outside_path: &Path) {
         "format_text",
         "detect_intent",
         "language_availability",
+        "validate_theme",
+        "list_theme_presets",
+        "apply_theme",
+        "export_theme",
     ] {
         assert!(names.contains(&expected), "missing tool {expected}");
     }

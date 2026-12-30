@@ -14,6 +14,7 @@ pub mod model_manager;
 pub mod registry;
 pub mod storage;
 pub mod text;
+pub mod theme;
 
 #[cfg(feature = "tinyasr")]
 pub mod engine;
