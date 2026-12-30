@@ -7,12 +7,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -23,6 +25,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
+import android.widget.Toast
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -45,9 +48,10 @@ import kotlin.concurrent.thread
  * AvaType keyboard is voice-primary with a full fa/en typing
  * keyboard underneath (see AvaTypeImeService).
  *
- * Design tokens: dark by default (#101117 / #191A24 / #A78BFA,
- * recording mint #5EEAD4 sparingly), light and system themes in
- * Settings; interface language fa/en/ar resolved by
+ * Design tokens: pure black by default (#000000 / #0A0A0A,
+ * violet #A78BFA as a small accent, recording mint #2DD4BF
+ * sparingly), soft-dark/light/system/dynamic/custom themes and
+ * accent choice in Settings (ThemeSpec.kt); interface language fa/en/ar resolved by
  * [LocaleResolver] (explicit > per-app > system > dictation
  * language > English), RTL for fa/ar. Every touch target is at
  * least 44dp. No new permissions and no foreground service:
@@ -75,6 +79,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var content: LinearLayout
     private lateinit var bottomNav: LinearLayout
+    private var rootView: LinearLayout? = null
+    private var scrollView: ScrollView? = null
     private val tabButtons = mutableMapOf<Tab, Button>()
 
     // Home views, rebuilt on each render; null on other tabs.
@@ -166,6 +172,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(20), dp(16), dp(24))
         }
+        rootView = root
         val scroll = ScrollView(this).apply {
             setBackgroundColor(AvaTheme.background)
             addView(content)
@@ -173,6 +180,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
             )
         }
+        scrollView = scroll
         root.addView(scroll)
         bottomNav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -218,6 +226,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
+        // Live theme preview: chrome backgrounds follow the
+        // currently resolved palette on every render, so picking
+        // a mode/accent in Settings repaints the whole app.
+        rootView?.setBackgroundColor(AvaTheme.background)
+        scrollView?.setBackgroundColor(AvaTheme.background)
+        if (::bottomNav.isInitialized) {
+            bottomNav.setBackgroundColor(AvaTheme.surface)
+        }
         content.removeAllViews()
         rowViews.clear()
         modelsList = null
@@ -978,16 +994,70 @@ class MainActivity : AppCompatActivity() {
         appearance.addView(body(getString(R.string.settings_appearance), 16f))
         val mode = AppPrefs.themeMode(this)
         appearance.addView(optionRow(
-            getString(R.string.theme_dark), mode == ThemeMode.DARK,
-        ) { setTheme(ThemeMode.DARK) })
+            getString(R.string.theme_pure_black),
+            mode == ThemeMode.PURE_BLACK,
+        ) { setTheme(ThemeMode.PURE_BLACK) })
+        appearance.addView(optionRow(
+            getString(R.string.theme_soft_dark),
+            mode == ThemeMode.SOFT_DARK,
+        ) { setTheme(ThemeMode.SOFT_DARK) })
         appearance.addView(optionRow(
             getString(R.string.theme_light), mode == ThemeMode.LIGHT,
         ) { setTheme(ThemeMode.LIGHT) })
         appearance.addView(optionRow(
             getString(R.string.theme_system), mode == ThemeMode.SYSTEM,
         ) { setTheme(ThemeMode.SYSTEM) })
+        if (AvaTheme.dynamicAvailable()) {
+            appearance.addView(optionRow(
+                getString(R.string.theme_dynamic),
+                mode == ThemeMode.DYNAMIC,
+            ) { setTheme(ThemeMode.DYNAMIC) })
+        } else {
+            appearance.addView(muted(
+                getString(R.string.theme_dynamic_note), 12f,
+            ).apply { setPadding(0, dp(6), 0, 0) })
+        }
+        val customTheme = AppPrefs.customTheme(this)
+        if (customTheme != null) {
+            appearance.addView(optionRow(
+                getString(R.string.theme_custom, customTheme.name),
+                mode == ThemeMode.CUSTOM,
+            ) { setTheme(ThemeMode.CUSTOM) })
+        }
         appearance.addView(muted(getString(R.string.theme_note), 12f)
             .apply { setPadding(0, dp(6), 0, 0) })
+
+        appearance.addView(body(
+            getString(R.string.theme_accent), 15f,
+        ).apply { setPadding(0, dp(14), 0, 0) })
+        if (mode == ThemeMode.DYNAMIC || mode == ThemeMode.CUSTOM) {
+            appearance.addView(muted(
+                getString(R.string.theme_accent_locked), 12f,
+            ).apply { setPadding(0, dp(6), 0, 0) })
+        } else {
+            appearance.addView(accentSwatches())
+            appearance.addView(muted(
+                getString(R.string.theme_accent_note), 12f,
+            ).apply { setPadding(0, dp(6), 0, 0) })
+        }
+
+        appearance.addView(body(
+            getString(R.string.theme_preview), 15f,
+        ).apply { setPadding(0, dp(14), 0, 6) })
+        appearance.addView(themePreview())
+
+        appearance.addView(pillButton(
+            getString(R.string.theme_import), filled = false,
+        ) { importThemeFile() })
+        appearance.addView(pillButton(
+            getString(R.string.theme_import_paste), filled = false,
+        ) { importThemePaste() })
+        appearance.addView(pillButton(
+            getString(R.string.theme_export), filled = false,
+        ) { exportThemeFile() })
+        appearance.addView(pillButton(
+            getString(R.string.theme_share), filled = false,
+        ) { shareTheme() })
         content.addView(appearance)
 
         val uiLanguage = card()
@@ -1200,6 +1270,389 @@ class MainActivity : AppCompatActivity() {
         // Status/navigation icon contrast follows the new palette.
         enableEdgeToEdge()
         render()
+    }
+
+    private fun setAccent(choice: AccentChoice) {
+        if (recorder.isRecording || finishingRecording) return
+        AppPrefs.setAccentChoice(this, choice)
+        AvaTheme.apply(this)
+        render()
+    }
+
+    private fun accentLabel(id: String): String = getString(
+        when (id) {
+            "mint" -> R.string.accent_mint
+            "blue" -> R.string.accent_blue
+            "amber" -> R.string.accent_amber
+            "rose" -> R.string.accent_rose
+            "white" -> R.string.accent_white
+            else -> R.string.accent_violet
+        },
+    )
+
+    /** Curated accent circles (48dp) + a custom-hex entry. */
+    private fun accentSwatches(): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+        }
+        val choice = AppPrefs.accentChoice(this)
+        fun swatch(color: Int, selected: Boolean, label: String): Button =
+            Button(this).apply {
+                text = if (selected) "✓" else ""
+                textSize = 16f
+                setTextColor(bestOnColor(color))
+                contentDescription = label
+                minWidth = dp(48)
+                minimumWidth = dp(48)
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                stateListAnimator = null
+                elevation = 0f
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(color)
+                    setStroke(
+                        dp(if (selected) 3 else 1),
+                        if (selected) AvaTheme.text else AvaTheme.border,
+                    )
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+                    .apply { marginEnd = dp(8) }
+            }
+        for (accent in CURATED_ACCENTS) {
+            val color = parseHexColor(
+                if (AvaTheme.isDark) accent.darkHex else accent.lightHex,
+            ) ?: AvaTheme.accent
+            row.addView(swatch(
+                color,
+                choice == AccentChoice.Curated(accent.id),
+                accentLabel(accent.id),
+            ).apply {
+                setOnClickListener {
+                    setAccent(AccentChoice.Curated(accent.id))
+                }
+            })
+        }
+        val custom = choice as? AccentChoice.Custom
+        row.addView(swatch(
+            custom?.let { parseHexColor(it.hex) } ?: AvaTheme.surfaceRaised,
+            custom != null,
+            getString(R.string.theme_accent_custom),
+        ).apply {
+            if (custom == null) {
+                text = "+"
+                setTextColor(AvaTheme.text)
+            }
+            setOnClickListener { customAccentDialog() }
+        })
+        return row
+    }
+
+    private fun customAccentDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.theme_accent_custom_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(AvaTheme.text)
+            setHintTextColor(AvaTheme.muted)
+            (AppPrefs.accentChoice(this@MainActivity)
+                as? AccentChoice.Custom)?.let { setText(it.hex) }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.theme_accent_custom_title)
+            .setView(input)
+            .setPositiveButton(R.string.action_apply) { _, _ ->
+                val value = input.text.toString().trim()
+                val normalized = parseHexColor(value)
+                    ?.let { colorToHex(it) }
+                // Validate against the preset the accent will sit
+                // on (system follows the OS brightness).
+                val base = when (AppPrefs.themeMode(this)) {
+                    ThemeMode.SOFT_DARK -> ThemePresets.SOFT_DARK
+                    ThemeMode.LIGHT -> ThemePresets.LIGHT
+                    ThemeMode.SYSTEM -> if (AvaTheme.isDark) {
+                        ThemePresets.PURE_BLACK
+                    } else {
+                        ThemePresets.LIGHT
+                    }
+                    else -> ThemePresets.PURE_BLACK
+                }
+                val error = if (normalized == null) {
+                    "accent must be a #RRGGBB hex colour"
+                } else {
+                    validateCustomAccent(normalized, base)
+                }
+                if (error != null || normalized == null) {
+                    Toast.makeText(
+                        this,
+                        getString(
+                            R.string.theme_accent_invalid,
+                            error ?: value,
+                        ),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                } else {
+                    setAccent(AccentChoice.Custom(normalized))
+                }
+            }
+            .setNegativeButton(R.string.mic_cancel, null)
+            .show()
+    }
+
+    /**
+     * Live preview of the resolved theme: sample text, accent and
+     * recording pills, and keyboard-key fills. The whole settings
+     * screen repaints on every change too; this card shows the
+     * keyboard/recording colours that are not on this screen.
+     */
+    private fun themePreview(): LinearLayout {
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = AvaTheme.card(
+                this@MainActivity, fill = AvaTheme.background,
+            )
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        preview.addView(body(getString(R.string.theme_preview_text), 15f))
+        preview.addView(muted(getString(R.string.tagline), 12f))
+        val pills = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        pills.addView(Button(this).apply {
+            text = getString(R.string.theme_accent)
+            textSize = 13f
+            minHeight = dp(44)
+            minimumHeight = dp(44)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+                .apply { marginEnd = dp(6) }
+            AvaTheme.stylePillButton(this, filled = true)
+            isClickable = false
+        })
+        pills.addView(Button(this).apply {
+            text = "● " + getString(R.string.theme_preview_recording)
+            textSize = 13f
+            minHeight = dp(44)
+            minimumHeight = dp(44)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+                .apply { marginStart = dp(6) }
+            AvaTheme.stylePillButton(
+                this, filled = true, fillColor = AvaTheme.recording,
+            )
+            isClickable = false
+        })
+        preview.addView(pills)
+        val keys = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(AvaTheme.keyBackground)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        for ((label, fill, textColor) in listOf(
+            Triple("ق", AvaTheme.keySurface, AvaTheme.keyText),
+            Triple("A", AvaTheme.keySurface, AvaTheme.keyText),
+            Triple("⇧", AvaTheme.functionKeySurface,
+                AvaTheme.functionKeyText),
+            Triple("⌫", AvaTheme.functionKeySurface,
+                AvaTheme.functionKeyText),
+        )) {
+            keys.addView(TextView(this).apply {
+                text = label
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                background = AvaTheme.keySurfaceDrawable(
+                    this@MainActivity, fill, AvaTheme.keyPressed,
+                )
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+                    .apply { marginStart = dp(3); marginEnd = dp(3) }
+            })
+        }
+        preview.addView(keys)
+        return preview
+    }
+
+    // -- Theme import/export (data-only JSON, format v1) ---------------
+
+    /** The currently resolved theme as an exportable theme. */
+    private fun currentThemeExport(): CustomTheme {
+        val mode = AppPrefs.themeMode(this)
+        if (mode == ThemeMode.CUSTOM) {
+            AppPrefs.customTheme(this)?.let { return it }
+        }
+        val (id, name) = when (mode) {
+            ThemeMode.SOFT_DARK -> "soft-dark" to "Soft Dark"
+            ThemeMode.LIGHT -> "light" to "Light"
+            ThemeMode.DYNAMIC -> "dynamic" to "Dynamic (Material You)"
+            ThemeMode.SYSTEM -> if (AvaTheme.isDark) {
+                "pure-black" to "Pure Black"
+            } else {
+                "light" to "Light"
+            }
+            else -> "pure-black" to "Pure Black"
+        }
+        return CustomTheme(
+            id = id, name = name, dark = AvaTheme.isDark,
+            colors = AvaTheme.colors, radius = AvaTheme.radius,
+        )
+    }
+
+    private fun importThemeFile() {
+        if (recorder.isRecording || finishingRecording) return
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            // Validation, not the picker filter, decides what is a
+            // theme; many file managers hide .json otherwise.
+            type = "*/*"
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_IMPORT_THEME)
+    }
+
+    private fun exportThemeFile() {
+        val theme = currentThemeExport()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "avatype-theme-${theme.id}.json")
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_EXPORT_THEME)
+    }
+
+    private fun shareTheme() {
+        val theme = currentThemeExport()
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "avatype-theme-${theme.id}.json")
+            putExtra(Intent.EXTRA_TEXT, themeToJson(theme))
+        }
+        startActivity(
+            Intent.createChooser(intent, getString(R.string.theme_share)),
+        )
+    }
+
+    private fun importThemePaste() {
+        if (recorder.isRecording || finishingRecording) return
+        val input = EditText(this).apply {
+            hint = getString(R.string.theme_import_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 6
+            setTextColor(AvaTheme.text)
+            setHintTextColor(AvaTheme.muted)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.theme_import_title)
+            .setView(input)
+            .setPositiveButton(R.string.action_apply) { _, _ ->
+                applyImportedTheme(input.text.toString())
+            }
+            .setNegativeButton(R.string.mic_cancel, null)
+            .show()
+    }
+
+    /**
+     * Validate then apply an imported theme. Invalid input shows
+     * the validation errors and leaves the current theme exactly
+     * as it was; nothing is stored before validation passes.
+     */
+    private fun applyImportedTheme(json: String) {
+        when (val result = parseThemeJson(json)) {
+            is ThemeParseResult.Ok -> {
+                AppPrefs.setCustomTheme(this, result.theme)
+                AvaTheme.apply(this)
+                enableEdgeToEdge()
+                render()
+                Toast.makeText(
+                    this,
+                    getString(R.string.theme_imported, result.theme.name),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            is ThemeParseResult.Invalid -> {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.theme_import_invalid_title)
+                    .setMessage(getString(
+                        R.string.theme_import_invalid,
+                        result.errors.joinToString("\n"),
+                    ))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+        }
+    }
+
+    @Deprecated("File-picker results; no activity-result dependency")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            REQUEST_IMPORT_THEME -> {
+                // Read at most the 64KiB cap (+1 to detect overflow);
+                // a huge file is rejected without loading it whole.
+                val bytes = runCatching {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        val buffer = ByteArray(THEME_JSON_MAX_BYTES + 1)
+                        var total = 0
+                        while (total < buffer.size) {
+                            val read = stream.read(
+                                buffer, total, buffer.size - total,
+                            )
+                            if (read < 0) break
+                            total += read
+                        }
+                        buffer.copyOf(total)
+                    }
+                }.getOrNull()
+                if (bytes == null) {
+                    Toast.makeText(
+                        this, R.string.theme_file_error, Toast.LENGTH_LONG,
+                    ).show()
+                } else if (bytes.size > THEME_JSON_MAX_BYTES) {
+                    applyImportedTheme(
+                        // Oversized: let the validator produce the
+                        // size error without decoding the file.
+                        " ".repeat(THEME_JSON_MAX_BYTES + 1),
+                    )
+                } else {
+                    applyImportedTheme(String(bytes, Charsets.UTF_8))
+                }
+            }
+            REQUEST_EXPORT_THEME -> {
+                val written = runCatching {
+                    contentResolver.openOutputStream(uri, "wt")?.use {
+                        it.write(
+                            themeToJson(currentThemeExport())
+                                .toByteArray(Charsets.UTF_8),
+                        )
+                    } != null
+                }.getOrDefault(false)
+                Toast.makeText(
+                    this,
+                    if (written) {
+                        R.string.theme_exported
+                    } else {
+                        R.string.theme_file_error
+                    },
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
     }
 
     private fun setUiLanguage(code: String?) {
@@ -1874,5 +2327,7 @@ class MainActivity : AppCompatActivity() {
         private const val INSERTED_VISIBLE_MS = 1200L
         private const val ELAPSED_TICK_MS = 500L
         private const val REQUEST_RECORD_AUDIO = 1
+        private const val REQUEST_IMPORT_THEME = 2
+        private const val REQUEST_EXPORT_THEME = 3
     }
 }
