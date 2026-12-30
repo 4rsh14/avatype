@@ -1,6 +1,70 @@
-# Licence compatibility report — AvaType 0.3.0
+# Licence compatibility report — AvaType
 
-Status: engineering audit, **not legal advice**. Prepared for the 0.3.0
+Status: engineering audit, **not legal advice**.
+
+## 0.5.1 update (2026-12-30) — supersedes the 0.3.0 conclusions below
+
+What changed: upstream TinyASR relicensed its code, quantized
+model weights and float32 checkpoints from GPL-3.0-or-later to
+**Apache-2.0 on 2026-12-29** (commit `ded454f`; the app-store
+licence exception added a day earlier was removed). That was the
+only copyleft component forcing AvaType's distribution licence
+(the old §2/§3 analysis). AvaType's own code therefore moves to
+**Apache-2.0 from 0.5.1**. Releases ≤0.5.0 remain
+GPL-3.0-or-later for copies already distributed; nothing below
+rewrites that history.
+
+Dependency audit for Apache-2.0 distribution (full detail in
+`THIRD_PARTY_LICENSES.md`):
+
+- Rust root lockfile (180 locked) and desktop lockfile (521
+  locked): no third-party copyleft-only crate. Permissive
+  MIT/Apache-2.0/BSD/ISC/Zlib/Unlicense/0BSD/Unicode-3.0/
+  CDLA-Permissive-2.0/BSL-1.0, `r-efi` taken under its
+  MIT/Apache-2.0 alternative, and five file-level **MPL-2.0**
+  crates in the desktop tree (`cssparser`, `cssparser-macros`,
+  `dtoa-short`, `selectors`, `option-ext` via `dom_query`/`dirs`).
+  MPL-2.0 §3.2/§3.3 permit executable distribution inside a
+  larger Apache-2.0 work with source-availability information and
+  notices kept; no Exhibit B "Incompatible With Secondary
+  Licenses" marking was found on their source files.
+- npm (85 locked): the 12 MPL-2.0 entries are `lightningcss` +
+  platform binaries, `dev: true` via Vite — build-time only, not
+  bundled into the shipped frontend.
+- Android: AndroidX Apache-2.0 ships; JUnit 4 EPL-1.0 is
+  test-only. iOS: Apple frameworks only, no third-party Swift deps.
+- FFmpeg stays external/unbundled (§5 analysis unchanged);
+  Silero VAD MIT and YODAS v3 CC BY 3.0 attribution stay.
+- The CI licence gate now fails on copyleft-only Rust deps
+  (dual-licensed crates pass on a permissive OR-alternative;
+  MPL-2.0 is noted, not failed).
+
+**Two pending items block distributing 0.5.1 as Apache-2.0:**
+
+1. The vendored TinyASR snapshot is still pre-relicense
+   `39021c5` (GPL). The upstream fetch for this work failed a
+   security execution-risk check, so the new upstream content was
+   not checked out, copied or diffed; public reporting describes
+   `ded454f` as licence-only, unverified here. The vendored tree
+   must be updated to a post-relicense commit, diffed, and tested
+   first (`crates/tinyasr/VENDORED.md` has the checklist). The CI
+   licence gate fails on the GPL snapshot by design until then.
+2. The pinned Hugging Face model revision (`7a22af6…`, pinned
+   2026-12-28) predates the relicense. Weights are Apache-2.0
+   upstream, but repinning needs post-relicense file hashes
+   verified against `models/manifest.json` — not done, and the
+   pin must not move silently.
+
+Store distribution: the old §8 GPL/store conflict no longer
+applies to 0.5.1+ under Apache-2.0; it still describes ≤0.5.0.
+Store publication remains a project decision, not a licence one.
+
+---
+
+## Historical report — AvaType 0.3.0 (superseded above)
+
+
+Prepared for the 0.3.0
 media/MCP work on branch `feat/avatype-0.3.0-media-mcp`. Where this
 report says "open question", a qualified lawyer (or the external review
 noted at the end) needs to decide; the code should not silently assume

@@ -58,9 +58,13 @@ MCP tools over the same manager (see
 
 ## Licence note
 
-TinyASR code and models are GPL-3.0-or-later, which is why the whole
-AvaType distribution is GPL-3.0-or-later. Attribution is in NOTICE.
-Model packs must not be relabelled under a different licence.
+TinyASR code and models were relicensed to Apache-2.0 upstream on
+2026-12-29, and AvaType's own code is Apache-2.0 from 0.5.1
+(≤0.5.0 was GPL-3.0-or-later). Attribution is in NOTICE. The
+pinned Hugging Face revision predates the relicense; repinning
+still needs post-relicense file hashes verified against the
+manifest — do not silently repin. Model packs must not be
+relabelled under a different licence.
 
 ## Multilingual registry (0.5.0 core)
 

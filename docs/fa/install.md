@@ -14,7 +14,7 @@
 پرامپتِ اجراکنندهٔ دستور، مرورش کنید):
 
 ```text
-Install AvaType (offline voice typing, GPL-3.0-or-later) on this
+Install AvaType (offline voice typing, Apache-2.0) on this
 machine:
 1. Detect the OS and CPU architecture.
 2. Go to https://github.com/4rsh14/avatype/releases and pick the

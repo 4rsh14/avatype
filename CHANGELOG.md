@@ -5,6 +5,20 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+### Changed (licence)
+- AvaType's own code is relicensed to **Apache-2.0** for 0.5.1,
+  after upstream TinyASR relicensed its code, quantized weights
+  and float32 checkpoints from GPL-3.0-or-later to Apache-2.0 on
+  2026-12-29 (commit `ded454f`). Releases ≤0.5.0 remain
+  GPL-3.0-or-later for copies already distributed. Dependency
+  audit found no copyleft blocking Apache-2.0 distribution
+  (MPL-2.0 file-level components documented; FFmpeg stays
+  external; Silero VAD MIT and YODAS v3 CC BY 3.0 unchanged).
+  Pending before a 0.5.1 Apache-2.0 distribution: update the
+  vendored TinyASR snapshot from pre-relicense `39021c5` to a
+  post-relicense commit, and verify hashes before repinning the
+  model manifest revision (pinned 2026-12-28, pre-relicense).
+
 ## [0.5.0] - 2026-12-30
 
 Multilingual model registry, code-switching, intent-aware

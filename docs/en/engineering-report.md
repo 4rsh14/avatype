@@ -1,5 +1,11 @@
 # Engineering report — 2026-12-29
 
+> **Licence update (2026-12-30):** upstream TinyASR relicensed to
+> Apache-2.0 on 2026-12-29 and AvaType's own code is Apache-2.0
+> from 0.5.1 (≤0.5.0 GPL-3.0-or-later). Licence statements below
+> describe the situation when this report was written; see
+> licensing.md for the current position.
+
 Honest state of AvaType 0.2.2. Evidence labels:
 compiled / unit / integration / emulator / physical.
 
