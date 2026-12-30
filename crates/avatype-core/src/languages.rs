@@ -225,6 +225,91 @@ mod tests {
         assert!(language("fa").unwrap().rtl);
     }
 
+    #[test]
+    fn manifest_wide_multipack_parity() {
+        // 38 packs / 73 unique languages / 20 multi-language packs,
+        // generically: covering lists derived from the manifest
+        // must match packs_for_language for EVERY language, not
+        // just the en-fa example.
+        let manifest = Manifest::embedded().unwrap();
+        assert_eq!(manifest.packs.len(), 38);
+        assert_eq!(
+            manifest
+                .packs
+                .iter()
+                .filter(|p| p.languages.len() > 1)
+                .count(),
+            20,
+            "multi-language packs"
+        );
+        let mut unique: Vec<&str> = manifest
+            .packs
+            .iter()
+            .flat_map(|p| p.languages.iter().map(|l| l.as_str()))
+            .collect();
+        let covering_entries = unique.len();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), 73);
+        assert_eq!(covering_entries, 78, "73 languages + 5 overlap entries");
+        for code in &unique {
+            // Independent derivation: filter manifest, smallest first
+            // (stable, so ties keep manifest order like core).
+            let mut expected: Vec<&crate::manifest::Pack> = manifest
+                .packs
+                .iter()
+                .filter(|p| p.languages.iter().any(|l| l == code))
+                .collect();
+            expected.sort_by_key(|p| p.total_bytes());
+            let actual: Vec<&str> = packs_for_language(&manifest, code)
+                .iter()
+                .map(|p| p.id.as_str())
+                .collect();
+            assert_eq!(
+                actual,
+                expected.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+                "covering packs for {code}"
+            );
+            assert!(!actual.is_empty(), "{code} covered");
+            // Smallest-first really is ascending by total bytes.
+            let bytes: Vec<u64> = packs_for_language(&manifest, code)
+                .iter()
+                .map(|p| p.total_bytes())
+                .collect();
+            assert!(bytes.windows(2).all(|w| w[0] <= w[1]), "{code}: {bytes:?}");
+        }
+        // The only overlap languages, exact covering lists
+        // (smallest download first by total manifest bytes).
+        let covering = |code: &str| -> Vec<&str> {
+            packs_for_language(&manifest, code)
+                .iter()
+                .map(|p| p.id.as_str())
+                .collect()
+        };
+        assert_eq!(
+            covering("en"),
+            vec!["en-fa", "en-km", "en-es-it-pt", "en-ru-uk"]
+        );
+        assert_eq!(covering("fa"), vec!["en-fa", "fa"]);
+        assert_eq!(covering("bn"), vec!["bn", "gu-bn-pa-si-or-as"]);
+        let overlaps: Vec<&&str> = unique
+            .iter()
+            .filter(|code| covering(code).len() > 1)
+            .collect();
+        assert_eq!(overlaps, vec![&"bn", &"en", &"fa"]);
+        // Every multi-language pack serves all of its languages:
+        // each appears in that language's covering list.
+        for pack in manifest.packs.iter().filter(|p| p.languages.len() > 1) {
+            for code in &pack.languages {
+                assert!(
+                    covering(code).contains(&pack.id.as_str()),
+                    "{} must cover {code}",
+                    pack.id
+                );
+            }
+        }
+    }
+
     fn langs(codes: &[&str]) -> Vec<String> {
         codes.iter().map(|c| c.to_string()).collect()
     }

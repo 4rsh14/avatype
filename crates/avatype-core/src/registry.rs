@@ -902,6 +902,81 @@ mod tests {
     }
 
     #[test]
+    fn ensure_language_generic_fr_de_and_tr_az_no_redownload() {
+        // Genericity beyond en-fa: ensuring the second language of
+        // fr-de / tr-az reuses the installed pack, zero downloads.
+        let dir = test_dir("frde-traz");
+        let fr_de = fixture("fr-de", &["fr", "de"], b"fr-de rec");
+        let tr_az = fixture("tr-az", &["tr", "az"], b"tr-az rec");
+        let mut payloads = fr_de.payloads.clone();
+        payloads.extend(tr_az.payloads.clone());
+        let server = Server::start(payloads);
+        let mm = manager(
+            &dir,
+            vec![fr_de.pack.clone(), tr_az.pack.clone()],
+            Some(&server),
+        );
+        let cancel = AtomicBool::new(false);
+        let report = mm.ensure_language("fr", &cancel, &mut |_| {}).unwrap();
+        assert_eq!(report.pack_id, "fr-de");
+        assert!(!report.reused_installed_pack);
+        let report = mm.ensure_language("az", &cancel, &mut |_| {}).unwrap();
+        assert_eq!(report.pack_id, "tr-az");
+        assert!(!report.reused_installed_pack);
+        let before = server.total_requests();
+        for (code, pack_id) in [("de", "fr-de"), ("tr", "tr-az")] {
+            let report = mm.ensure_language(code, &cancel, &mut |_| {}).unwrap();
+            assert_eq!(report.pack_id, pack_id, "{code}");
+            assert!(report.reused_installed_pack, "{code}");
+            assert!(mm.language_availability(code).available, "{code}");
+        }
+        assert_eq!(server.total_requests(), before, "no redundant download");
+        assert_eq!(mm.installed_languages(), vec!["az", "de", "fr", "tr"]);
+        assert_eq!(mm.sync_registry_file().unwrap().registry.packs.len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_one_overlap_pack_keeps_english_via_the_other() {
+        // en is covered by both en-fa and en-km: deleting one must
+        // keep English available (and reusable, zero download)
+        // while the deleted pack's other language goes away.
+        let dir = test_dir("overlap-delete");
+        let en_fa = fixture("en-fa", &["en", "fa"], b"en-fa rec");
+        let en_km = fixture("en-km", &["en", "km"], b"en-km rec");
+        let mut payloads = en_fa.payloads.clone();
+        payloads.extend(en_km.payloads.clone());
+        let server = Server::start(payloads);
+        let mm = manager(
+            &dir,
+            vec![en_fa.pack.clone(), en_km.pack.clone()],
+            Some(&server),
+        );
+        let cancel = AtomicBool::new(false);
+        mm.ensure_pack(&en_fa.pack, &cancel, &mut |_| {}).unwrap();
+        mm.ensure_pack(&en_km.pack, &cancel, &mut |_| {}).unwrap();
+        assert_eq!(mm.installed_languages(), vec!["en", "fa", "km"]);
+
+        let removal = mm.remove_pack("en-fa").unwrap();
+        assert_eq!(removal.languages_still_available, vec!["en"]);
+        assert_eq!(removal.languages_now_unavailable, vec!["fa"]);
+        assert!(mm.language_availability("en").available);
+        assert_eq!(
+            mm.language_availability("en").installed_packs,
+            vec!["en-km".to_string()]
+        );
+        assert!(!mm.language_availability("fa").available);
+        assert_eq!(mm.pack_for_language("en").unwrap().id, "en-km");
+        // Ensuring English after the deletion reuses en-km.
+        let before = server.total_requests();
+        let report = mm.ensure_language("en", &cancel, &mut |_| {}).unwrap();
+        assert_eq!(report.pack_id, "en-km");
+        assert!(report.reused_installed_pack);
+        assert_eq!(server.total_requests(), before, "no redundant download");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn more_than_two_languages_one_record_delete_syncs_all() {
         let dir = test_dir("six");
         let balkan = fixture(

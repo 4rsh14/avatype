@@ -165,14 +165,41 @@ fn current_settings_dto() -> SettingsDto {
 
 // ------------------------------------------------- pure selection logic
 
-type PackLangs = Vec<(String, Vec<String>)>;
+/// One catalog entry per manifest pack: (id, languages, total
+/// bytes, installed). Installed state comes from the core registry
+/// snapshot (verified files, shared assets hashed once), so every
+/// selection decision below is installed-aware: a language covered
+/// by ANY installed pack is available, however many packs cover it.
+type PackLangs = Vec<(String, Vec<String>, u64, bool)>;
 
 fn pack_langs(mm: &ModelManager) -> PackLangs {
+    let installed: std::collections::HashMap<String, bool> = mm
+        .registry_snapshot()
+        .into_iter()
+        .map(|r| (r.pack_id, r.installed))
+        .collect();
     mm.manifest
         .packs
         .iter()
-        .map(|p| (p.id.clone(), p.languages.clone()))
+        .map(|p| {
+            (
+                p.id.clone(),
+                p.languages.clone(),
+                p.total_bytes(),
+                installed.get(&p.id).copied().unwrap_or(false),
+            )
+        })
         .collect()
+}
+
+/// Smallest installed pack covering `lang`, if any (core
+/// `packs_for_language` order: smallest download first).
+fn smallest_installed_covering<'a>(packs: &'a PackLangs, lang: &str) -> Option<&'a str> {
+    packs
+        .iter()
+        .filter(|(_, langs, _, installed)| *installed && langs.iter().any(|l| l == lang))
+        .min_by_key(|(_, _, bytes, _)| *bytes)
+        .map(|(id, _, _, _)| id.as_str())
 }
 
 /// Validate a (pack, language) pair. `lang == "auto"` is always allowed
@@ -180,9 +207,9 @@ fn pack_langs(mm: &ModelManager) -> PackLangs {
 /// language must belong to the pack. Empty pack id is an error here —
 /// callers must pass the stored selection, not rely on a default.
 fn validate_selection(packs: &PackLangs, pack_id: &str, lang: &str) -> Result<Selection, String> {
-    let (_, langs) = packs
+    let (_, langs, _, _) = packs
         .iter()
-        .find(|(id, _)| id == pack_id)
+        .find(|(id, _, _, _)| id == pack_id)
         .ok_or_else(|| format!("unknown model pack {pack_id:?}"))?;
     if lang != "auto" && !langs.iter().any(|l| l == lang) {
         return Err(format!(
@@ -196,19 +223,71 @@ fn validate_selection(packs: &PackLangs, pack_id: &str, lang: &str) -> Result<Se
     })
 }
 
-/// Startup normalization of persisted settings: an unknown pack falls
-/// back to the manifest default pack, a language outside the pack
-/// resets to "auto". Never invents a language.
+/// Startup normalization of persisted settings, installed-aware.
+/// A persisted pack that is installed is kept as-is (language
+/// outside it resets to "auto"). When the persisted pack is NOT
+/// installed (deleted, or never downloaded) but the persisted
+/// language is covered by an installed pack, the smallest installed
+/// covering pack is selected instead — e.g. en-fa persisted with
+/// only en-es-it-pt installed still dictates English with no
+/// download. For "auto", the smallest installed pack covering
+/// every language of the persisted pack is selected, preserving
+/// the auto-detection scope. Otherwise the persisted pack stays
+/// the download target; an unknown pack falls back to the manifest
+/// default pack + "auto". Never invents a language.
 fn normalize_selection(
     packs: &PackLangs,
     default_pack_id: &str,
     pack_id: &str,
     lang: &str,
 ) -> Selection {
-    if let Ok(sel) = validate_selection(packs, pack_id, lang) {
-        return sel;
+    let persisted = packs.iter().find(|(id, _, _, _)| id == pack_id);
+    if let Some((_, langs, _, installed)) = persisted {
+        if *installed {
+            let lang = if lang == "auto" || langs.iter().any(|l| l == lang) {
+                lang.to_string()
+            } else {
+                "auto".to_string()
+            };
+            return Selection {
+                pack_id: pack_id.to_string(),
+                lang,
+            };
+        }
     }
-    if packs.iter().any(|(id, _)| id == pack_id) {
+    if lang != "auto" && !lang.is_empty() {
+        if let Some(covering) = smallest_installed_covering(packs, lang) {
+            return Selection {
+                pack_id: covering.to_string(),
+                lang: lang.to_string(),
+            };
+        }
+    }
+    if let Some((_, langs, _, _)) = persisted {
+        if lang == "auto" || lang.is_empty() {
+            // Auto: reuse an installed pack that covers the whole
+            // persisted pack, smallest first.
+            let superset = packs
+                .iter()
+                .filter(|(_, other, _, installed)| {
+                    *installed && langs.iter().all(|l| other.iter().any(|o| o == l))
+                })
+                .min_by_key(|(_, _, bytes, _)| *bytes);
+            if let Some((id, _, _, _)) = superset {
+                return Selection {
+                    pack_id: id.clone(),
+                    lang: "auto".into(),
+                };
+            }
+        }
+        if validate_selection(packs, pack_id, lang).is_ok() {
+            // Valid pair, just not downloaded yet: keep it as the
+            // download target rather than silently switching packs.
+            return Selection {
+                pack_id: pack_id.to_string(),
+                lang: lang.to_string(),
+            };
+        }
         // Pack exists, language doesn't belong to it.
         return Selection {
             pack_id: pack_id.to_string(),
@@ -233,19 +312,29 @@ fn apply_selection_change(
     new_lang: &str,
     dictating: bool,
 ) -> Result<Selection, String> {
-    let (_, langs) = packs
+    let (_, langs, _, installed) = packs
         .iter()
-        .find(|(id, _)| id == new_pack_id)
+        .find(|(id, _, _, _)| id == new_pack_id)
         .ok_or_else(|| format!("unknown model pack {new_pack_id:?}"))?;
     let lang = if new_lang == "auto" || langs.iter().any(|l| l == new_lang) {
         new_lang.to_string()
     } else {
         "auto".to_string()
     };
-    let next = Selection {
-        pack_id: new_pack_id.to_string(),
-        lang,
+    // Language-first requests reuse an installed covering pack: if
+    // the requested pack is not installed but another installed
+    // pack covers the explicit language, select that instead of
+    // pointing dictation at a pack that would need a download.
+    // "auto" keeps the requested pack (it may be an intentional
+    // download target).
+    let pack_id = if !installed && lang != "auto" {
+        smallest_installed_covering(packs, &lang)
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| new_pack_id.to_string())
+    } else {
+        new_pack_id.to_string()
     };
+    let next = Selection { pack_id, lang };
     if dictating && next != *current {
         return Err(
             "cannot change model pack or language while dictating; stop dictation first".into(),
@@ -706,6 +795,22 @@ fn get_status(state: State<'_, AppState>) -> Result<Status, String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
     let sel = state.selection.lock().unwrap().clone();
     let pack = resolve_pack(&mm, &sel.pack_id)?;
+    // If the selected pack was removed while running but an
+    // installed pack covers the dictation language, report that
+    // effective selection (dictation resolves the same way) instead
+    // of claiming no model is installed.
+    let (sel, pack) = if mm.is_installed(&pack) {
+        (sel, pack)
+    } else {
+        let default_id = mm
+            .manifest
+            .default_pack()
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| sel.pack_id.clone());
+        let effective = normalize_selection(&pack_langs(&mm), &default_id, &sel.pack_id, &sel.lang);
+        let effective_pack = resolve_pack(&mm, &effective.pack_id)?;
+        (effective, effective_pack)
+    };
     Ok(Status {
         model_installed: mm.is_installed(&pack),
         model_dir: mm.dir.display().to_string(),
@@ -1743,7 +1848,22 @@ fn run_dictation(
     cancel_flag: &AtomicBool,
 ) -> Result<(), String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-    let pack = resolve_pack(&mm, &sel.pack_id)?;
+    let mut pack = resolve_pack(&mm, &sel.pack_id)?;
+    // Deletion sync at dictation time: if the selected pack is not
+    // installed but an installed pack covers the dictation language
+    // (or, for "auto", the whole selected pack), dictate with that
+    // pack instead of demanding a redundant download.
+    if !mm.is_installed(&pack) {
+        let default_id = mm
+            .manifest
+            .default_pack()
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| sel.pack_id.clone());
+        let effective = normalize_selection(&pack_langs(&mm), &default_id, &sel.pack_id, &sel.lang);
+        if effective.pack_id != sel.pack_id {
+            pack = resolve_pack(&mm, &effective.pack_id)?;
+        }
+    }
     // Validate the explicit language against the pack before recording.
     if sel.lang != "auto" {
         resolve_language(&sel.lang, None, &pack.languages)?;
@@ -1751,7 +1871,7 @@ fn run_dictation(
     if !mm.is_installed(&pack) {
         return Err(format!(
             "model pack {:?} is not installed; download it first",
-            sel.pack_id
+            pack.id
         ));
     }
     let settings = storage().settings();
@@ -2599,12 +2719,19 @@ fn initial_selection() -> Selection {
                 .default_pack()
                 .map(|p| p.id.clone())
                 .unwrap_or_else(|| settings.model_pack.clone());
-            normalize_selection(
+            let sel = normalize_selection(
                 &packs,
                 &default_id,
                 &settings.model_pack,
                 &settings.dictation_language,
-            )
+            );
+            // Persist a changed normalization (e.g. persisted pack
+            // deleted, language now served by another installed
+            // pack) so settings, status and the UI agree.
+            if sel.pack_id != settings.model_pack || sel.lang != settings.dictation_language {
+                let _ = persist_selection(&sel);
+            }
+            sel
         }
         Err(_) => Selection {
             pack_id: settings.model_pack,
@@ -2823,10 +2950,25 @@ mod tests {
 
     fn packs() -> PackLangs {
         vec![
-            ("en-fa".into(), vec!["en".into(), "fa".into()]),
-            ("de".into(), vec!["de".into()]),
-            ("multi".into(), vec!["fr".into(), "es".into()]),
+            ("en-fa".into(), vec!["en".into(), "fa".into()], 100, true),
+            ("de".into(), vec!["de".into()], 100, true),
+            ("multi".into(), vec!["fr".into(), "es".into()], 100, true),
         ]
+    }
+
+    /// (id, languages, bytes, installed) catalog builder for the
+    /// multi-pack overlap cases.
+    fn catalog(rows: &[(&str, &[&str], u64, bool)]) -> PackLangs {
+        rows.iter()
+            .map(|(id, langs, bytes, installed)| {
+                (
+                    id.to_string(),
+                    langs.iter().map(|l| l.to_string()).collect(),
+                    *bytes,
+                    *installed,
+                )
+            })
+            .collect()
     }
 
     #[test]
@@ -2856,12 +2998,197 @@ mod tests {
                 lang: "auto".into()
             }
         );
-        // Unknown pack falls back to default pack + auto (not a language).
+        // Unknown pack, but the language is covered by an installed
+        // pack: that pack serves it, language preserved.
         assert_eq!(
             normalize_selection(&packs(), "en-fa", "gone", "fa"),
             Selection {
                 pack_id: "en-fa".into(),
+                lang: "fa".into()
+            }
+        );
+        // Unknown pack + auto falls back to default pack + auto.
+        assert_eq!(
+            normalize_selection(&packs(), "en-fa", "gone", "auto"),
+            Selection {
+                pack_id: "en-fa".into(),
                 lang: "auto".into()
+            }
+        );
+    }
+
+    #[test]
+    fn normalize_reuses_installed_covering_pack_for_overlap_languages() {
+        // en-es-it-pt installed, en-fa (persisted) not: English is
+        // already available, no en-fa download may be demanded.
+        let cat = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, false),
+            ("en-km", &["en", "km"], 36_657_524, false),
+            ("en-es-it-pt", &["en", "es", "it", "pt"], 38_731_524, true),
+            ("en-ru-uk", &["en", "ru", "uk"], 39_930_618, false),
+        ]);
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "en"),
+            Selection {
+                pack_id: "en-es-it-pt".into(),
+                lang: "en".into()
+            }
+        );
+        // A language-first change request resolves the same way.
+        let cur = Selection {
+            pack_id: "en-es-it-pt".into(),
+            lang: "auto".into(),
+        };
+        assert_eq!(
+            apply_selection_change(&cat, &cur, "en-fa", "en", false).unwrap(),
+            Selection {
+                pack_id: "en-es-it-pt".into(),
+                lang: "en".into()
+            }
+        );
+        // Persian is not covered by the installed pack: the
+        // persisted pack stays the download target.
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "fa"),
+            Selection {
+                pack_id: "en-fa".into(),
+                lang: "fa".into()
+            }
+        );
+        // Persisted pack installed wins over other covering packs.
+        let cat = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, true),
+            ("en-es-it-pt", &["en", "es", "it", "pt"], 38_731_524, true),
+        ]);
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "en"),
+            Selection {
+                pack_id: "en-fa".into(),
+                lang: "en".into()
+            }
+        );
+        // Overlap with en-km as the only installed English pack.
+        let cat = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, false),
+            ("en-km", &["en", "km"], 36_657_524, true),
+            ("en-es-it-pt", &["en", "es", "it", "pt"], 38_731_524, false),
+        ]);
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "en"),
+            Selection {
+                pack_id: "en-km".into(),
+                lang: "en".into()
+            }
+        );
+        // Smallest installed covering pack wins when several are in.
+        let cat = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, false),
+            ("en-km", &["en", "km"], 36_657_524, true),
+            ("en-ru-uk", &["en", "ru", "uk"], 39_930_618, true),
+        ]);
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "en").pack_id,
+            "en-km"
+        );
+    }
+
+    #[test]
+    fn normalize_generic_multilingual_packs_fr_de_tr_az_six_lang() {
+        // fr-de / tr-az: second language of an installed pack is
+        // available even when the persisted pack is gone.
+        let cat = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, false),
+            ("fr-de", &["fr", "de"], 38_804_276, true),
+            ("tr-az", &["tr", "az"], 37_843_179, true),
+        ]);
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "de"),
+            Selection {
+                pack_id: "fr-de".into(),
+                lang: "de".into()
+            }
+        );
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "az"),
+            Selection {
+                pack_id: "tr-az".into(),
+                lang: "az".into()
+            }
+        );
+        // Six-language pack: any of its languages resolves to it,
+        // and "auto" for a persisted subset pack reuses it too.
+        let cat = catalog(&[
+            ("hr", &["hr"], 40_000_000, false),
+            (
+                "bg-sr-hr-bs-sl-mk",
+                &["bg", "sr", "hr", "bs", "sl", "mk"],
+                43_322_593,
+                true,
+            ),
+        ]);
+        for code in ["bg", "sr", "hr", "bs", "sl", "mk"] {
+            assert_eq!(
+                normalize_selection(&cat, "bg-sr-hr-bs-sl-mk", "hr", code),
+                Selection {
+                    pack_id: "bg-sr-hr-bs-sl-mk".into(),
+                    lang: code.into()
+                },
+                "{code}"
+            );
+        }
+        assert_eq!(
+            normalize_selection(&cat, "bg-sr-hr-bs-sl-mk", "hr", "auto"),
+            Selection {
+                pack_id: "bg-sr-hr-bs-sl-mk".into(),
+                lang: "auto".into()
+            }
+        );
+        // Auto with no installed superset keeps the persisted pack
+        // as the intentional download target.
+        let cat = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, false),
+            ("en-es-it-pt", &["en", "es", "it", "pt"], 38_731_524, true),
+        ]);
+        assert_eq!(
+            normalize_selection(&cat, "en-fa", "en-fa", "auto"),
+            Selection {
+                pack_id: "en-fa".into(),
+                lang: "auto".into()
+            }
+        );
+    }
+
+    #[test]
+    fn normalize_after_pack_deletion_keeps_overlap_language() {
+        // Both English packs installed: persisted en-fa kept.
+        let before = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, true),
+            ("en-km", &["en", "km"], 36_657_524, true),
+        ]);
+        assert_eq!(
+            normalize_selection(&before, "en-fa", "en-fa", "en").pack_id,
+            "en-fa"
+        );
+        // en-fa deleted (no delete UI in desktop; core remove_pack
+        // or external removal): English syncs to en-km, Persian
+        // has no installed covering pack and stays on en-fa as the
+        // download target.
+        let after = catalog(&[
+            ("en-fa", &["en", "fa"], 36_641_314, false),
+            ("en-km", &["en", "km"], 36_657_524, true),
+        ]);
+        assert_eq!(
+            normalize_selection(&after, "en-fa", "en-fa", "en"),
+            Selection {
+                pack_id: "en-km".into(),
+                lang: "en".into()
+            }
+        );
+        assert_eq!(
+            normalize_selection(&after, "en-fa", "en-fa", "fa"),
+            Selection {
+                pack_id: "en-fa".into(),
+                lang: "fa".into()
             }
         );
     }
