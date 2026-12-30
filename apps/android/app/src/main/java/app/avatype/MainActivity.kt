@@ -166,13 +166,14 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(20), dp(16), dp(24))
         }
-        root.addView(ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(AvaTheme.background)
             addView(content)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
             )
-        })
+        }
+        root.addView(scroll)
         bottomNav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(AvaTheme.surface)
@@ -206,10 +207,12 @@ class MainActivity : AppCompatActivity() {
             bottomNav.addView(button)
         }
         root.addView(bottomNav)
-        // targetSdk 37 edge-to-edge: keep the scroll content below
-        // the status bar/cutout and the bottom nav above the
-        // navigation bar (gesture and 3-button alike).
-        content.applySystemBarInsets(bottom = false)
+        // targetSdk 37 edge-to-edge: insets go on the non-scrolling
+        // ScrollView viewport (clipToPadding clips scrolled content
+        // below the status bar) and on the bottom nav above the
+        // navigation bar (gesture and 3-button alike). Putting the
+        // top inset on the scrolling child would let it scroll away.
+        scroll.applySystemBarInsets(bottom = false)
         bottomNav.applySystemBarInsets(top = false)
         setContentView(root)
     }
@@ -1194,6 +1197,8 @@ class MainActivity : AppCompatActivity() {
         if (recorder.isRecording || finishingRecording) return
         AppPrefs.setThemeMode(this, mode)
         AvaTheme.apply(this)
+        // Status/navigation icon contrast follows the new palette.
+        enableEdgeToEdge()
         render()
     }
 
