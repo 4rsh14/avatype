@@ -26,8 +26,10 @@ jobs:
           - os: macos-latest
             label: macos-arm64
             target: aarch64-apple-darwin
-          # No retired Intel runners: cross-compile x86_64 on macos-latest.
-          - os: macos-latest
+          # x86_64 builds natively on the Intel pool; the
+          # Apple-silicon pool is capacity-starved (Dec 2026) and
+          # macos-latest jobs were repeatedly queue-cancelled.
+          - os: macos-15-intel
             label: macos-x86_64
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}

@@ -550,7 +550,8 @@ jobs:
           - os: macos-latest
             label: macos-arm64
             target: aarch64-apple-darwin
-          - os: macos-latest
+          # Intel pool for x86_64 (Apple-silicon capacity, Dec 2026).
+          - os: macos-15-intel
             label: macos-x86_64
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}

@@ -42,7 +42,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS core tests run on the Intel pool: Apple-silicon
+        # (macos-latest) runners are capacity-starved and jobs were
+        # repeatedly queue-cancelled before starting (Dec 2026).
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
