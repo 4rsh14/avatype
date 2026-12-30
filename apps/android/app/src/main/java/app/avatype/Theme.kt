@@ -3,27 +3,55 @@ package app.avatype
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.widget.Button
 
 /** Density-independent pixels for this context. */
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 /**
- * AvaType 0.4.0 design tokens, shared with desktop/iOS.
+ * AvaType design tokens (0.5.1 keyboard pass).
  *
- * Dark is the default theme: background `#101117`, surface
- * `#191A24`, accent `#A78BFA`, and recording mint `#5EEAD4` used
- * sparingly (recording state and the voiceprint waveform only).
- * Light: background `#F8F7FB`, accent `#7657C8`. Corner radii are
- * 16–20dp for cards; pills stay fully rounded. Type is the system
- * font (Vazirmatn where the platform provides it, native
- * otherwise) — no bundled font, keeping the app small.
+ * Dark is the default theme: near-black background `#0B0C10`,
+ * surface `#171922`, accent `#A78BFA`, and recording mint
+ * `#5EEAD4` used sparingly (recording state and the voiceprint
+ * waveform only). Light: background `#F6F5FA`, accent `#7657C8`.
+ * Corner radii are 16–20dp for cards, 8dp for keyboard keys,
+ * pills fully rounded. Type is the system font — no bundled
+ * font, keeping the app small.
  *
- * The dark values also live in res/values/colors.xml for the
- * AppCompat window theme; the in-app preference (dark default /
- * light / system) decides the palette via [AvaTheme.apply].
- * Keep colors.xml in sync with [DARK].
+ * On Android 12+ (API 31) the palette is derived from the
+ * Material You dynamic-color resources
+ * (`android.R.color.system_*`) so the app and keyboard follow
+ * the user's wallpaper palette; below API 31, and for the
+ * recording/error brand colours, the static [DARK]/[LIGHT]
+ * fallbacks below are used. No Material library is bundled for
+ * this — the framework resources are enough and cost no APK
+ * size. Dynamic mapping (dark / light):
+ *
+ * - background: neutral1_1000 / neutral1_50
+ * - surface: neutral1_900 / neutral1_10
+ * - border: neutral2_700 / neutral2_100
+ * - text: neutral1_100 / neutral1_900
+ * - muted: neutral2_200 / neutral2_700
+ * - accent: accent1_200 / accent1_600
+ * - onAccent: accent1_800 / accent1_0
+ * - accentContainer: accent1_700 / accent1_100
+ * - onAccentContainer: accent1_100 / accent1_900
+ * - keyBackground (keyboard tray): neutral1_900 / neutral2_100
+ * - keySurface (letter keys): neutral1_800 / neutral1_10
+ * - keyPressed: neutral1_700 / neutral1_100
+ * - functionKeySurface: neutral2_900 / neutral2_200
+ * - functionKeyPressed: neutral2_700 / neutral2_300
+ * - keyText: neutral1_100 / neutral1_900
+ * - functionKeyText: neutral2_100 / neutral2_800
+ *
+ * The static dark values also live in res/values/colors.xml for
+ * the AppCompat window theme; the in-app preference (dark
+ * default / light / system) decides dark vs light via
+ * [AvaTheme.apply]. Keep colors.xml in sync with [DARK].
  */
 object AvaTheme {
     class Palette(
@@ -36,24 +64,45 @@ object AvaTheme {
         val onAccent: Int,
         val recording: Int,
         val error: Int,
+        val accentContainer: Int,
+        val onAccentContainer: Int,
+        /** Keyboard tray behind the keys. */
+        val keyBackground: Int,
+        /** Letter/number key fill. */
+        val keySurface: Int,
+        val keyPressed: Int,
+        /** Shift/backspace/enter/123/globe key fill. */
+        val functionKeySurface: Int,
+        val functionKeyPressed: Int,
+        val keyText: Int,
+        val functionKeyText: Int,
     )
 
     val DARK = Palette(
-        background = 0xFF101117.toInt(),
-        surface = 0xFF191A24.toInt(),
-        border = 0xFF2A2B3A.toInt(),
-        text = 0xFFF2F0FA.toInt(),
-        muted = 0xFFA7A3BC.toInt(),
+        background = 0xFF0B0C10.toInt(),
+        surface = 0xFF171922.toInt(),
+        border = 0xFF2C2E3D.toInt(),
+        text = 0xFFF4F2FA.toInt(),
+        muted = 0xFFB0ABC2.toInt(),
         accent = 0xFFA78BFA.toInt(),
         onAccent = 0xFF1B1430.toInt(),
         recording = 0xFF5EEAD4.toInt(),
         error = 0xFFF87171.toInt(),
+        accentContainer = 0xFF3B2E63.toInt(),
+        onAccentContainer = 0xFFE6DEFF.toInt(),
+        keyBackground = 0xFF101117.toInt(),
+        keySurface = 0xFF262838.toInt(),
+        keyPressed = 0xFF3A3C52.toInt(),
+        functionKeySurface = 0xFF17181F.toInt(),
+        functionKeyPressed = 0xFF2A2B3A.toInt(),
+        keyText = 0xFFF4F2FA.toInt(),
+        functionKeyText = 0xFFD8D3E8.toInt(),
     )
 
     val LIGHT = Palette(
-        background = 0xFFF8F7FB.toInt(),
+        background = 0xFFF6F5FA.toInt(),
         surface = 0xFFFFFFFF.toInt(),
-        border = 0xFFE2DEF0.toInt(),
+        border = 0xFFE0DCEC.toInt(),
         text = 0xFF1B1A24.toInt(),
         muted = 0xFF5C5A6E.toInt(),
         accent = 0xFF7657C8.toInt(),
@@ -62,6 +111,15 @@ object AvaTheme {
         // recording colour, never a general accent.
         recording = 0xFF0D9488.toInt(),
         error = 0xFFB3261E.toInt(),
+        accentContainer = 0xFFE3DBFA.toInt(),
+        onAccentContainer = 0xFF3A2A6B.toInt(),
+        keyBackground = 0xFFECEAF3.toInt(),
+        keySurface = 0xFFFFFFFF.toInt(),
+        keyPressed = 0xFFDDD9EC.toInt(),
+        functionKeySurface = 0xFFD8D4E6.toInt(),
+        functionKeyPressed = 0xFFC6C0DC.toInt(),
+        keyText = 0xFF1B1A24.toInt(),
+        functionKeyText = 0xFF3E3B52.toInt(),
     )
 
     @Volatile
@@ -69,8 +127,65 @@ object AvaTheme {
 
     /** Resolve and install the palette for [context]'s preference. */
     fun apply(context: Context): Palette {
-        palette = if (AppPrefs.isDark(context)) DARK else LIGHT
+        val dark = AppPrefs.isDark(context)
+        palette = dynamicPalette(context, dark)
+            ?: if (dark) DARK else LIGHT
         return palette
+    }
+
+    /**
+     * Material You palette from framework dynamic-color
+     * resources, or null below Android 12. The `system_*`
+     * colour ids only exist on API 31+, so every read is behind
+     * the version check; recording/error stay brand colours.
+     */
+    private fun dynamicPalette(context: Context, dark: Boolean): Palette? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        fun c(resId: Int): Int = context.getColor(resId)
+        val base = if (dark) DARK else LIGHT
+        return if (dark) {
+            Palette(
+                background = c(android.R.color.system_neutral1_1000),
+                surface = c(android.R.color.system_neutral1_900),
+                border = c(android.R.color.system_neutral2_700),
+                text = c(android.R.color.system_neutral1_100),
+                muted = c(android.R.color.system_neutral2_200),
+                accent = c(android.R.color.system_accent1_200),
+                onAccent = c(android.R.color.system_accent1_800),
+                recording = base.recording,
+                error = base.error,
+                accentContainer = c(android.R.color.system_accent1_700),
+                onAccentContainer = c(android.R.color.system_accent1_100),
+                keyBackground = c(android.R.color.system_neutral1_900),
+                keySurface = c(android.R.color.system_neutral1_800),
+                keyPressed = c(android.R.color.system_neutral1_700),
+                functionKeySurface = c(android.R.color.system_neutral2_900),
+                functionKeyPressed = c(android.R.color.system_neutral2_700),
+                keyText = c(android.R.color.system_neutral1_100),
+                functionKeyText = c(android.R.color.system_neutral2_100),
+            )
+        } else {
+            Palette(
+                background = c(android.R.color.system_neutral1_50),
+                surface = c(android.R.color.system_neutral1_10),
+                border = c(android.R.color.system_neutral2_100),
+                text = c(android.R.color.system_neutral1_900),
+                muted = c(android.R.color.system_neutral2_700),
+                accent = c(android.R.color.system_accent1_600),
+                onAccent = c(android.R.color.system_accent1_0),
+                recording = base.recording,
+                error = base.error,
+                accentContainer = c(android.R.color.system_accent1_100),
+                onAccentContainer = c(android.R.color.system_accent1_900),
+                keyBackground = c(android.R.color.system_neutral2_100),
+                keySurface = c(android.R.color.system_neutral1_10),
+                keyPressed = c(android.R.color.system_neutral1_100),
+                functionKeySurface = c(android.R.color.system_neutral2_200),
+                functionKeyPressed = c(android.R.color.system_neutral2_300),
+                keyText = c(android.R.color.system_neutral1_900),
+                functionKeyText = c(android.R.color.system_neutral2_800),
+            )
+        }
     }
 
     val background: Int get() = palette.background
@@ -85,6 +200,15 @@ object AvaTheme {
     val onAccent: Int get() = palette.onAccent
     val recording: Int get() = palette.recording
     val error: Int get() = palette.error
+    val accentContainer: Int get() = palette.accentContainer
+    val onAccentContainer: Int get() = palette.onAccentContainer
+    val keyBackground: Int get() = palette.keyBackground
+    val keySurface: Int get() = palette.keySurface
+    val keyPressed: Int get() = palette.keyPressed
+    val functionKeySurface: Int get() = palette.functionKeySurface
+    val functionKeyPressed: Int get() = palette.functionKeyPressed
+    val keyText: Int get() = palette.keyText
+    val functionKeyText: Int get() = palette.functionKeyText
 
     /** Rounded card background: surface fill, hairline border. */
     fun card(
@@ -98,6 +222,34 @@ object AvaTheme {
         cornerRadius = context.dp(radiusDp).toFloat()
         setColor(fill)
         if (strokeDp > 0) setStroke(context.dp(strokeDp), stroke)
+    }
+
+    /**
+     * Key surface with pressed feedback: a state list (resting
+     * [fill], pressed [pressedFill]) under a ripple clipped to
+     * the same corner radius. No border — letter vs function
+     * keys are separated by fill contrast and elevation, the
+     * way modern keyboards do it.
+     */
+    fun keySurfaceDrawable(
+        context: Context,
+        fill: Int,
+        pressedFill: Int,
+        radiusDp: Int = 8,
+    ): RippleDrawable {
+        fun shape(color: Int) = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = context.dp(radiusDp).toFloat()
+            setColor(color)
+        }
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(pressedFill))
+            addState(intArrayOf(), shape(fill))
+        }
+        val rippleColor = ColorStateList.valueOf(
+            (pressedFill and 0x00FFFFFF) or 0x66000000,
+        )
+        return RippleDrawable(rippleColor, states, shape(0xFFFFFFFF.toInt()))
     }
 
     /** Pill background: accent-filled, or surface with an outline. */
