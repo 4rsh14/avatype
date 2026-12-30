@@ -109,9 +109,14 @@ media-file transcription only (never bundled, never auto-installed).
    release key; certificate SHA-256 fingerprint
    `77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`).
    The GitHub Release instead carries a clearly labelled
-   debug-signed APK for testing only — different signature, so
-   uninstall one before installing the other. Never install an
-   unsigned APK (Android rejects it as an invalid package).
+   debug-signed APK for testing only. Since 0.5.1 it is a
+   separate testing app (**AvaType Debug**, `app.avatype.debug`)
+   that installs alongside the signed release — not an update to
+   it, and its keyboard is a separate system-settings entry.
+   Only a pre-0.5.1 debug install (which used `app.avatype`)
+   must be uninstalled once, losing its app data, before the
+   signed APK installs. Never install an unsigned APK (Android
+   rejects it as an invalid package).
 2. Allow install from your browser/files app when Android asks.
 3. Open AvaType, download a model pack, grant microphone permission.
 4. Enable the keyboard: Settings → System → Languages & input →

@@ -89,6 +89,16 @@ cd apps/android
 ./gradlew assembleDebug
 ```
 
+`assembleDebug` builds the separate testing app
+**AvaType Debug** (`app.avatype.debug`, debug-signed) that
+installs alongside the signed release (`app.avatype`) and never
+blocks its in-place updates; its IME is a distinct entry in
+system keyboard settings. Only a pre-0.5.1 debug install, which
+used `app.avatype`, must be uninstalled once (app data lost)
+before the signed APK installs. CI runs
+`scripts/check-android-install-path.py` on the built debug and
+release APKs to keep it that way.
+
 (Gradle 9.9.4, distribution SHA-256 pinned in
 `gradle/wrapper/gradle-wrapper.properties`.)
 
