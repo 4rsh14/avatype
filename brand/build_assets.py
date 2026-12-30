@@ -11,7 +11,13 @@ text generated from the same constants. Run from anywhere:
     python3 brand/build_assets.py
 
 Outputs: brand/*.svg, brand/png/*.png, desktop Tauri icons, Android
-adaptive-icon resources, and the iOS AppIcon asset catalog.
+adaptive-icon resources, the iOS AppIcon asset catalog, and the
+project-page favicon / apple-touch-icon / Open Graph image in site/.
+
+0.5.1 premium pass: one geometry everywhere, bolder bars/line/dot so
+the mark survives 16px, near-black tile (#08080D) with a barely-there
+vertical lift (#171724 at the top) on raster/SVG primary renders.
+Android adaptive foreground/monochrome stay flat (vector, safe zone).
 """
 import json
 import pathlib
@@ -27,19 +33,20 @@ BRAND = ROOT / "brand"
 CANVAS = 512
 TILE_RADIUS = 112
 BAR_CENTERS_X = [116, 186, 256, 326, 396]
-BAR_HEIGHTS = [120, 208, 304, 208, 120]  # A-like peak, centre tallest
-BAR_WIDTH = 52
-BAR_CENTER_Y = 232
-LINE_X, LINE_Y, LINE_W, LINE_H = 90, 408, 210, 30  # transcript line
-DOT_CX, DOT_CY, DOT_R = 345, 423, 17  # cursor dot
+BAR_HEIGHTS = [132, 220, 316, 220, 132]  # A-like peak, centre tallest
+BAR_WIDTH = 58
+BAR_CENTER_Y = 228
+LINE_X, LINE_Y, LINE_W, LINE_H = 88, 412, 216, 34  # transcript line
+DOT_CX, DOT_CY, DOT_R = 350, 429, 20  # cursor dot
 
 # --- Palette (see docs/en/design-system.md) --------------------------------
-DARK_BG = "#101117"
-DARK_SURFACE = "#191A24"
+DARK_BG = "#08080D"
+DARK_TILE_TOP = "#171724"  # subtle top lift on the primary tile
+DARK_SURFACE = "#101018"
 ACCENT = "#A78BFA"
 ACCENT_STRONG_DARK = "#C4B5FD"
 MINT = "#5EEAD4"
-MUTED_DARK = "#8B87A3"
+MUTED_DARK = "#8E8AA3"
 LIGHT_BG = "#F8F7FB"
 ACCENT_LIGHT = "#7657C8"
 ACCENT_STRONG_LIGHT = "#5E3FA8"
@@ -84,10 +91,17 @@ def write_svg(name, body, view_box="0 0 512 512", title="AvaType logo", extra=""
 
 def build_svgs():
     # Primary: dark tile, for app icons / avatars / dark surfaces.
+    gradient = (
+        "<defs><linearGradient id=\"tile\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
+        f'<stop offset="0" stop-color="{DARK_TILE_TOP}"/>'
+        f'<stop offset="1" stop-color="{DARK_BG}"/>'
+        "</linearGradient></defs>\n  "
+    )
     write_svg(
         "logo-primary.svg",
-        svg_symbol(ACCENT, ACCENT_STRONG_DARK, MUTED_DARK, ACCENT_STRONG_DARK, DARK_BG),
+        svg_symbol(ACCENT, ACCENT_STRONG_DARK, MUTED_DARK, ACCENT_STRONG_DARK, "url(#tile)"),
         title="AvaType — آواتایپ",
+        extra=gradient,
     )
     # Symbol only: transparent, accent bars.
     write_svg(
@@ -171,7 +185,29 @@ def draw_symbol(size, bar, center_bar, line, dot, tile=None, square=False):
     d = ImageDraw.Draw(img)
     s = size * ss / CANVAS
     if tile:
-        if square:  # iOS: full-bleed, system applies the mask
+        if tile == DARK_BG:
+            # Near-black tile with a subtle vertical lift, masked to
+            # the tile shape (square for iOS, rounded elsewhere).
+            top = tuple(int(DARK_TILE_TOP[i:i + 2], 16) for i in (1, 3, 5))
+            bottom = tuple(int(DARK_BG[i:i + 2], 16) for i in (1, 3, 5))
+            grad = Image.new("RGBA", (1, size * ss))
+            for yy in range(size * ss):
+                f = yy / max(1, size * ss - 1)
+                grad.putpixel((0, yy), tuple(
+                    round(top[i] + (bottom[i] - top[i]) * f) for i in range(3)
+                ) + (255,))
+            grad = grad.resize((size * ss, size * ss))
+            mask = Image.new("L", (size * ss, size * ss), 0)
+            md = ImageDraw.Draw(mask)
+            if square:
+                md.rectangle([0, 0, size * ss, size * ss], fill=255)
+            else:
+                md.rounded_rectangle(
+                    [0, 0, size * ss - 1, size * ss - 1],
+                    radius=TILE_RADIUS * s, fill=255,
+                )
+            img.paste(grad, (0, 0), mask)
+        elif square:  # iOS: full-bleed, system applies the mask
             d.rectangle([0, 0, size * ss, size * ss], fill=tile)
         else:
             d.rounded_rectangle(
@@ -384,9 +420,36 @@ def build_ios_icon():
     print("wrote iOS AppIcon")
 
 
+def build_site_assets():
+    """Project-page favicon, apple-touch-icon and OG image (site/)."""
+    site = ROOT / "site"
+    site.mkdir(exist_ok=True)
+    primary(64).save(site / "favicon.png")
+    primary(180, square=True).convert("RGB").save(site / "apple-touch-icon.png")
+    # OG image 1200x630: near-black, centred mark, wordmark text.
+    og = Image.new("RGB", (1200, 630), DARK_BG)
+    mark = primary(300)
+    og.paste(mark, (450, 70), mark)
+    try:
+        from PIL import ImageFont
+
+        bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        d = ImageDraw.Draw(og)
+        d.text((600, 430), "AvaType", font=ImageFont.truetype(bold, 84),
+               fill="#F6F5FB", anchor="ma")
+        d.text((600, 535), "Speak. It types — fully offline, in 73 languages.",
+               font=ImageFont.truetype(regular, 34), fill="#ABA8BC", anchor="ma")
+    except Exception:
+        pass  # mark-only OG is still valid; text is best-effort
+    og.save(site / "og.png", optimize=True)
+    print("wrote site favicon/apple-touch/og")
+
+
 if __name__ == "__main__":
     build_svgs()
     build_pngs()
     build_desktop_icons()
     build_android_icons()
     build_ios_icon()
+    build_site_assets()
