@@ -13,7 +13,7 @@
 // contrast minimums (text/bg, text/surface, textMuted/bg and
 // onAccent/accent >= 4.5; textFaint/bg and recording/bg >= 3) and a
 // recording colour clearly distinct from accent and danger
-// (Euclidean RGB distance >= 75). Invalid themes are rejected
+// (CIELAB delta-E >= 25, same rule as avatype-core). Invalid themes are rejected
 // without touching the current theme.
 //
 // Recording stays distinguishable for every accent choice: when an
@@ -77,7 +77,7 @@ export interface ThemePrefShape {
 }
 
 export const THEME_FILE_MAX_BYTES = 64 * 1024;
-export const RECORDING_MIN_DISTANCE = 75;
+export const RECORDING_MIN_DISTANCE = 25; // CIELAB delta-E
 export const DEFAULT_RADIUS: ThemeRadius = { small: 14, medium: 20, large: 28 };
 export const DEFAULT_SPACING_UNIT = 4;
 
@@ -225,11 +225,27 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** Euclidean distance in RGB space, 0..~441. */
+/** CIELAB delta-E*ab between two hex colours (core rule: >= 25). */
 export function colorDistance(a: string, b: string): number {
-  const [r1, g1, b1] = rgb(a);
-  const [r2, g2, b2] = rgb(b);
-  return Math.hypot(r1 - r2, g1 - g2, b1 - b2);
+  const lab = (hex: string): [number, number, number] => {
+    const lin = rgb(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    const [r, g, bl] = lin;
+    const xyz = [
+      (r * 0.4124 + g * 0.3576 + bl * 0.1805) / 0.95047,
+      r * 0.2126 + g * 0.7152 + bl * 0.0722,
+      (r * 0.0193 + g * 0.1192 + bl * 0.9505) / 1.08883,
+    ];
+    const f = xyz.map((t) =>
+      t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116,
+    );
+    return [116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])];
+  };
+  const [l1, a1, b1] = lab(a);
+  const [l2, a2, b2] = lab(b);
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
 }
 
 /** Black or white, whichever reads better on `hex`. Always >= ~4.58. */

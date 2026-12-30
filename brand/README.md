@@ -75,7 +75,7 @@ stored per brightness.
 
 Recording is semantic and must stay distinguishable from the
 accent and from danger in every mode/accent (Euclidean RGB
-distance >= 75, contrast >= 3 on the background). When an accent
+CIELAB delta-E >= 25, contrast >= 3 on the background). When an accent
 would collide — curated mint is the recording colour itself —
 recording switches to the first alternate in
 `recordingAlternates` that passes both rules (fuchsia on dark,

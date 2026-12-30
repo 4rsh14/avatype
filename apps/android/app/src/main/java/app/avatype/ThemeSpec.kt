@@ -227,20 +227,41 @@ fun contrastRatio(a: Int, b: Int): Double {
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
 
-/** Euclidean RGB distance, 0 (identical) to ~441. */
+/** CIELAB delta-E*ab between two colours (core rule: >= 25). */
 fun colorDistance(a: Int, b: Int): Double {
-    val dr = channel(a, 16) - channel(b, 16)
-    val dg = channel(a, 8) - channel(b, 8)
-    val db = channel(a, 0) - channel(b, 0)
-    return sqrt((dr * dr + dg * dg + db * db).toDouble())
+    fun lab(color: Int): DoubleArray {
+        fun lin(shift: Int): Double {
+            val c = channel(color, shift) / 255.0
+            return if (c <= 0.04045) c / 12.92
+            else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        val r = lin(16); val g = lin(8); val bl = lin(0)
+        val xyz = doubleArrayOf(
+            (r * 0.4124 + g * 0.3576 + bl * 0.1805) / 0.95047,
+            r * 0.2126 + g * 0.7152 + bl * 0.0722,
+            (r * 0.0193 + g * 0.1192 + bl * 0.9505) / 1.08883,
+        )
+        val f = xyz.map {
+            if (it > 0.008856) Math.cbrt(it) else 7.787 * it + 16.0 / 116
+        }
+        return doubleArrayOf(
+            116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2]),
+        )
+    }
+    val x = lab(a); val y = lab(b)
+    return sqrt(
+        (x[0] - y[0]) * (x[0] - y[0]) +
+            (x[1] - y[1]) * (x[1] - y[1]) +
+            (x[2] - y[2]) * (x[2] - y[2]),
+    )
 }
 
 /**
- * Minimum RGB distance for the recording colour to read as a
- * different state from the accent/danger colours. Blue accent
- * vs mint recording is ~91; a near-mint custom accent is <40.
+ * Minimum CIELAB delta-E for the recording colour to read as a
+ * different state from accent/danger (same rule as avatype-core;
+ * presets measure 93-102, mint accent = recording measures 0).
  */
-const val RECORDING_MIN_DISTANCE = 64.0
+const val RECORDING_MIN_DISTANCE = 25.0
 
 fun recordingDistinguishable(colors: ThemeColors): Boolean =
     colorDistance(colors.recording, colors.accent) >=

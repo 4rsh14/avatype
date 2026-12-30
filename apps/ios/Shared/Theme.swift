@@ -150,15 +150,33 @@ enum AvaThemeResolver {
     }
 
     static func recordingDistinguishable(_ colors: AvaThemeColors) -> Bool {
-        distance(colors.recording, colors.accent) >= 64 &&
-            distance(colors.recording, colors.danger) >= 64
+        distance(colors.recording, colors.accent) >= 25 &&
+            distance(colors.recording, colors.danger) >= 25
     }
 
+    /// CIELAB delta-E*ab (same rule as avatype-core: >= 25).
     static func distance(_ a: Int, _ b: Int) -> Double {
-        let dr = Double(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF))
-        let dg = Double(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF))
-        let db = Double((a & 0xFF) - (b & 0xFF))
-        return (dr * dr + dg * dg + db * db).squareRoot()
+        func lab(_ color: Int) -> [Double] {
+            func lin(_ shift: Int) -> Double {
+                let c = Double((color >> shift) & 0xFF) / 255.0
+                return c <= 0.04045 ? c / 12.92
+                    : pow((c + 0.055) / 1.055, 2.4)
+            }
+            let r = lin(16), g = lin(8), bl = lin(0)
+            let xyz = [
+                (r * 0.4124 + g * 0.3576 + bl * 0.1805) / 0.95047,
+                r * 0.2126 + g * 0.7152 + bl * 0.0722,
+                (r * 0.0193 + g * 0.1192 + bl * 0.9505) / 1.08883,
+            ]
+            let f = xyz.map {
+                $0 > 0.008856 ? cbrt($0) : 7.787 * $0 + 16.0 / 116.0
+            }
+            return [116 * f[1] - 16, 500 * (f[0] - f[1]),
+                    200 * (f[1] - f[2])]
+        }
+        let x = lab(a), y = lab(b)
+        return zip(x, y).map { ($0 - $1) * ($0 - $1) }
+            .reduce(0, +).squareRoot()
     }
 
     static func mix(_ a: Int, _ b: Int, _ fraction: Double) -> Int {
