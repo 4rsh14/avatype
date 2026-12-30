@@ -2,7 +2,7 @@ name: Mobile build
 on:
   push:
     branches: [main, dev]
-    paths: ["apps/android/**", "apps/ios/**", "crates/**", ".cargo/config.toml", ".github/workflows/mobile-build.yml"]
+    paths: ["apps/android/**", "apps/ios/**", "crates/**", ".cargo/config.toml", "scripts/check-android-install-path.py", ".github/workflows/mobile-build.yml"]
   pull_request:
   workflow_dispatch:
 
@@ -91,8 +91,24 @@ jobs:
               print(f"::error::16KB alignment failed: {bad}")
           sys.exit(1 if bad else 0)
           PY
-      # CI artifacts are unsigned (release) / debug-signed (debug) and
-      # are named as such; they are not production builds.
+      # Install-path guard: debug must be the separate testing app
+      # (app.avatype.debug) and release app.avatype with a
+      # versionCode above the previous signed release, so debug and
+      # signed installs coexist and signed upgrades in place. The
+      # pinned-certificate assertion runs in release.yml, where a
+      # signed artifact exists.
+      - name: Verify Android install path (debug vs release identity)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEBUG_APK=$(compgen -G "apps/android/app/build/outputs/apk/debug/*.apk")
+          RELEASE_APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
+          python3 scripts/check-android-install-path.py \
+            --debug-apk "$DEBUG_APK" --release-apk "$RELEASE_APK" \
+            --aapt2 "$ANDROID_HOME/build-tools/37.0.0/aapt2"
+      # CI artifacts are unsigned (release) / debug-signed (debug,
+      # separate app.avatype.debug testing app) and are named as
+      # such; they are not production builds.
       - name: Collect artifacts with honest names
         shell: bash
         run: |

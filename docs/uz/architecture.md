@@ -9,7 +9,7 @@
   - iOS: Swift oʻz ichiga olgan ilova yozib oladi (mikrofon), klaviatura kengaytmasi faqat App Group orqali ulashilgan matnni kiritadi. Klaviatura kengaytmalarida mikrofonga kirish yoʻqligi hujjatlashtirilganini chetlab oʻtishga urinish yoʻq.
   - Linux Wayland: global tezkor tugmalar ilovalar tomonidan roʻyxatdan oʻtkazila olmaydi; ilova CLI masofadan boshqarishni (`--toggle`, `--cancel`, Handy uslubida) taqdim etadi, shunda foydalanuvchilar kompozitor tezkor tugmasini (Hyprland/KDE/GNOME) unga bogʻlaydi. X11 global tezkor tugma plaginidan foydalanadi. Matn kiritish: ruxsat berilgan joyda almashish buferi + sintetik joylashtirish, faqat almashish buferi zaxira varianti, har bir sessiya uchun har doim hujjatlashtirilgan.
 - **Model menejeri**: versiyalangan manifest (`models/manifest.json`), qotirilgan Hugging Face reviziyasi, har bir paket oʻlchami va SHA-256, davom ettiriladigan yuklab olish, atomik oʻrnatish (yuklab olish → tekshirish → qayta nomlash), bekor qilish, qoʻlda/oflayn oʻrnatish. Standart paket: `en-fa`. Faqat `.tzf.gz` ish vaqti paketlari, hech qachon float32 nazorat nuqtalari emas.
-- **Litsenziya**: butun mahsulot uchun GPL-3.0-or-later (TinyASR kodi+modellari). NOTICE TinyASR, Silero VAD (MIT) va YODAS v3 (CC BY 3.0) mualliflik koʻrsatmalarini oʻz ichiga oladi.
+- **Litsenziya**: butun mahsulot uchun Apache-2.0 (TinyASR kodi+modellari). NOTICE TinyASR, Silero VAD (MIT) va YODAS v3 (CC BY 3.0) mualliflik koʻrsatmalarini oʻz ichiga oladi.
 
 ## Nima uchun alternativalar emas
 

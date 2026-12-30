@@ -44,16 +44,20 @@ observed on the device.
 Prerequisites: a signed release APK (self-signed; certificate
 SHA-256 fingerprint in `docs/en/platforms.md`) **or** the
 release's `-android-debug-installable-for-testing.apk`
-(debug-signed, testing only). The two have different signatures:
-**uninstall one before installing the other**, or Android refuses
-the install. Never test with an unsigned APK — Android cannot
+(debug-signed, testing only). Since 0.5.1 the debug build is a
+separate app (**AvaType Debug**, `app.avatype.debug`) that
+installs alongside the signed release, so the two no longer
+block each other; note which one you enabled as keyboard. Only
+a pre-0.5.1 debug install (as `app.avatype`) must be uninstalled
+once — losing its app data — before the signed APK installs. Never test with an unsigned APK — Android cannot
 install it ("invalid package") and that failure says nothing
 about the app. Note which artifact you used.
 
 ### A1. Install (signed APK)
 
-- Steps: uninstall any previous AvaType build with a different
-  signature (debug vs signed release). Install the signed APK
+- Steps: if a pre-0.5.1 debug build is installed as
+  `app.avatype`, uninstall it once first (its app data is lost);
+  a 0.5.1+ AvaType Debug install may stay. Install the signed APK
   (allow install-from-this-source if prompted). Launch it.
 - Expected: install succeeds without "invalid package" /
   signature-conflict errors; the app opens to the language list
@@ -62,10 +66,13 @@ about the app. Note which artifact you used.
 
 ### A2. Install (debug testing APK, if used)
 
-- Steps: uninstall the signed build first, then install the
-  `-android-debug-installable-for-testing.apk`. Launch it.
-- Expected: same as A1. Record that results are from the
-  debug-signed artifact.
+- Steps: install the
+  `-android-debug-installable-for-testing.apk` (since 0.5.1 it
+  installs alongside the signed build as **AvaType Debug**; no
+  uninstall needed). Launch AvaType Debug and enable its
+  keyboard entry if testing the IME.
+- Expected: same as A1, in the separate Debug app. Record that
+  results are from the debug-signed artifact.
 - [ ] Pass
 
 ### A3. First language + model download

@@ -47,8 +47,17 @@ signed release APK linked from https://4rsh14.github.io/avatype/
 (certificate SHA-256 fingerprint
 `77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`),
 or the release's `-android-debug-installable-for-testing.apk`.
-If switching between the debug and signed builds, uninstall the
-old one first — their signatures differ.
+Since 0.5.1 that debug build is a separate testing app
+(**AvaType Debug**, `app.avatype.debug`) that installs alongside
+the signed release and never blocks it — it is not an update to
+the signed app, and its keyboard is a separate entry in system
+settings (enable the one matching the build you use). One
+exception: a **pre-0.5.1** debug build was installed as
+`app.avatype` with a debug signature, so if one is on the phone
+the signed APK cannot install over it. Uninstall that old debug
+build once — this deletes its app data (models, history,
+dictionary) — then install the signed APK; after that, signed
+updates install in place and keep your data.
 
 **macOS says the app is damaged / from an unidentified developer**
 The DMG is ad-hoc signed, not notarized (notarization needs a paid

@@ -1,41 +1,71 @@
 import AVFoundation
 import SwiftUI
 
-/// AvaType 0.4.0 design tokens, shared with Android/desktop.
-/// Dark by default: background #101117, surface #191A24, accent
-/// #A78BFA, recording mint #5EEAD4 sparingly. Light: #F8F7FB /
-/// #7657C8. Radii 16–20. System font (Vazirmatn where the
+/// AvaType 0.5.1 design tokens, shared with Android/desktop
+/// (brand/tokens.json; Material 3 role names in comments).
+/// Dark by default, near-black: background/surface #08080D,
+/// surfaceContainer #12121B, accent (primary) #A78BFA,
+/// recording mint (tertiary) #5EEAD4 sparingly. Light: #F8F7FB /
+/// #7657C8. Radii 16-20, xl 28. System font (Vazirmatn where the
 /// platform provides it, native otherwise); no bundled font.
 struct AvaPalette {
-    let background: Color
-    let surface: Color
-    let border: Color
-    let text: Color
-    let muted: Color
-    let accent: Color
+    let background: Color          // M3 background / surface
+    let surface: Color             // M3 surfaceContainerLow
+    let surfaceContainer: Color    // M3 surfaceContainer
+    let surfaceContainerHigh: Color
+    let primaryContainer: Color
+    let onPrimaryContainer: Color
+    let border: Color              // M3 outlineVariant
+    let text: Color                // M3 onSurface
+    let muted: Color               // M3 onSurfaceVariant
+    let accent: Color              // brand primary fill
     let onAccent: Color
-    let recording: Color
+    let recording: Color           // M3 tertiary, live state only
 
     static let dark = AvaPalette(
-        background: Color(red: 0x10 / 255, green: 0x11 / 255, blue: 0x17 / 255),
-        surface: Color(red: 0x19 / 255, green: 0x1a / 255, blue: 0x24 / 255),
-        border: Color(red: 0x2a / 255, green: 0x2b / 255, blue: 0x3a / 255),
-        text: Color(red: 0xf2 / 255, green: 0xf0 / 255, blue: 0xfa / 255),
-        muted: Color(red: 0xa7 / 255, green: 0xa3 / 255, blue: 0xbc / 255),
+        background: Color(red: 0x08 / 255, green: 0x08 / 255, blue: 0x0d / 255),
+        surface: Color(red: 0x10 / 255, green: 0x10 / 255, blue: 0x18 / 255),
+        surfaceContainer: Color(red: 0x12 / 255, green: 0x12 / 255, blue: 0x1b / 255),
+        surfaceContainerHigh: Color(red: 0x1b / 255, green: 0x1b / 255, blue: 0x28 / 255),
+        primaryContainer: Color(red: 0x3b / 255, green: 0x2a / 255, blue: 0x6b / 255),
+        onPrimaryContainer: Color(red: 0xe9 / 255, green: 0xe2 / 255, blue: 0xff / 255),
+        border: Color(red: 0x26 / 255, green: 0x26 / 255, blue: 0x35 / 255),
+        text: Color(red: 0xf6 / 255, green: 0xf5 / 255, blue: 0xfb / 255),
+        muted: Color(red: 0xab / 255, green: 0xa8 / 255, blue: 0xbc / 255),
         accent: Color(red: 0xa7 / 255, green: 0x8b / 255, blue: 0xfa / 255),
-        onAccent: Color(red: 0x1b / 255, green: 0x14 / 255, blue: 0x30 / 255),
+        onAccent: Color(red: 0x1b / 255, green: 0x10 / 255, blue: 0x35 / 255),
         recording: Color(red: 0x5e / 255, green: 0xea / 255, blue: 0xd4 / 255)
     )
     static let light = AvaPalette(
         background: Color(red: 0xf8 / 255, green: 0xf7 / 255, blue: 0xfb / 255),
         surface: .white,
-        border: Color(red: 0xe2 / 255, green: 0xde / 255, blue: 0xf0 / 255),
+        surfaceContainer: Color(red: 0xed / 255, green: 0xea / 255, blue: 0xf6 / 255),
+        surfaceContainerHigh: Color(red: 0xe7 / 255, green: 0xe3 / 255, blue: 0xf4 / 255),
+        primaryContainer: Color(red: 0xe9 / 255, green: 0xe2 / 255, blue: 0xff / 255),
+        onPrimaryContainer: Color(red: 0x2a / 255, green: 0x1a / 255, blue: 0x52 / 255),
+        border: Color(red: 0xdd / 255, green: 0xd9 / 255, blue: 0xea / 255),
         text: Color(red: 0x1b / 255, green: 0x1a / 255, blue: 0x24 / 255),
-        muted: Color(red: 0x5c / 255, green: 0x5a / 255, blue: 0x6e / 255),
+        muted: Color(red: 0x55 / 255, green: 0x53 / 255, blue: 0x6b / 255),
         accent: Color(red: 0x76 / 255, green: 0x57 / 255, blue: 0xc8 / 255),
         onAccent: .white,
-        recording: Color(red: 0x0d / 255, green: 0x94 / 255, blue: 0x88 / 255)
+        recording: Color(red: 0x0f / 255, green: 0x76 / 255, blue: 0x6e / 255)
     )
+}
+
+/// Spacing / radius / type tokens (brand/tokens.json).
+enum AvaTokens {
+    static let space1: CGFloat = 4
+    static let space2: CGFloat = 8
+    static let space3: CGFloat = 12
+    static let space4: CGFloat = 16
+    static let space5: CGFloat = 24
+    static let space6: CGFloat = 32
+    static let radiusSm: CGFloat = 12
+    static let radiusMd: CGFloat = 16
+    static let radiusLg: CGFloat = 20
+    static let radiusXl: CGFloat = 28
+    static let touchMin: CGFloat = 44
+    static let touchPrimary: CGFloat = 56
 }
 
 /// The voiceprint waveform motif: drawn bars, no image asset.

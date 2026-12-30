@@ -1,4 +1,4 @@
-# Android keyboard and long recording (0.5.0)
+# Android keyboard and long recording (0.5.1)
 
 AvaType's Android keyboard is **voice-first with a full typing
 keyboard underneath**. The big Speak button stays on top; below
@@ -19,7 +19,7 @@ on real hardware until that happens.
   layouts, RTL-correct for Persian. Dedicated **ZWNJ**
   (نیم‌فاصله) key; shifted Persian forms آ ژ ؤ ئ ة ي ك ى ء إ أ
   and vowel marks.
-- Fast fa/en switching: 🌐 key or long-press on the spacebar.
+- Fast fa/en switching: globe key or long-press on the spacebar.
   The last layout is remembered; first run follows the
   interface language.
 - Shift (one-shot) and caps lock (double-tap), backspace with
@@ -30,7 +30,7 @@ on real hardware until that happens.
   long-press any letter for its shifted form),
   Latin punctuation and Persian punctuation (؟ ، ؛ « » ٪)
   side by side. Number/phone/date fields open on symbols.
-- Cursor keys in the toolbar and **spacebar-drag** cursor
+- Cursor keys in the smart strip and **spacebar-drag** cursor
   movement (visual left/right, the standard behaviour).
 - **Suggestions**: strip with bundled Persian + English
   wordlists (assets, ~9.4 KB total), prefix completion plus
@@ -45,8 +45,22 @@ on real hardware until that happens.
 - **Emoji picker**: 8 bundled categories (~240 emoji, no
   network), recent emoji stored locally (cap 32).
 - **Height** (compact/normal/tall) and theme (dark default,
-  light/system) follow the 0.4.0 design tokens; settings live
-  in the app's Settings tab.
+  light/system) settings live in the app's Settings tab.
+- **0.5.1 redesign**: one smart top strip — suggestions while
+  typing, toolbar actions (clipboard, emoji, cursor,
+  settings) otherwise, and always the toolbar in password
+  fields — instead of two stacked rows. Real key surfaces
+  with distinct letter/function fills, elevation, ripple and
+  pressed states, a key-preview popup on letter keys, vector
+  icons instead of text glyphs, long-press shifted-form
+  hints on Persian/symbol keys, and modern bottom-row /
+  spacebar proportions. Colours follow Material You dynamic
+  colour on Android 12+ (framework `system_*` resources, no
+  bundled Material library), with the AvaType near-black dark
+  palette as the default fallback and a light palette.
+  Emoji/clipboard panels match the same tokens. Visual QA
+  was done on labelled replica renders (fa/en, dark/light);
+  on-device verification is still pending, as above.
 
 ### Long recording
 
@@ -124,6 +138,6 @@ on real hardware until that happens.
    model pack, allow the microphone.
 2. Settings → enable the AvaType keyboard in Android keyboard
    settings, then switch to it in any text field.
-3. Speak, or type. 🌐 switches fa/en; 📋 opens clipboard
-   history; 😀 opens emoji; ⚙ opens AvaType settings (height,
-   suggestions, clipboard, max dictation length).
+3. Speak, or type. The globe key switches fa/en; the strip
+   icons open clipboard history, emoji and AvaType settings
+   (height, suggestions, clipboard, max dictation length).

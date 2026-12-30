@@ -14,14 +14,24 @@ android {
         // are applied in MainActivity, ShareActivity and the IME
         // input view; see "targetSdk 37" in apps/android/README.md.
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.5.0"
+        // 8 for 0.5.1: signed-over-signed upgrade over 0.5.0 (7).
+        versionCode = 8
+        versionName = "0.5.1"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
     buildTypes {
+        debug {
+            // Separate testing app (app.avatype.debug, "AvaType
+            // Debug") that installs alongside the signed release
+            // instead of colliding with it: same applicationId with
+            // a different (debug) certificate is what blocked
+            // install-over-previous. Its IME is likewise a distinct
+            // entry; enable the one matching the build you test.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

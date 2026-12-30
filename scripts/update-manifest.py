@@ -58,13 +58,18 @@ def main():
             "revision": revision,
             "pinned_at": "2026-12-28",
             "note": "Checksums are authoritative; revision is a pinned HF commit.",
+            "license_note": "Pinned revision predates upstream TinyASR relicense to "
+  "Apache-2.0 (2026-12-29); weights are Apache-2.0 upstream. Repin only after "
+  "verifying post-relicense file hashes against this manifest.",
         },
         "engine": {
             "name": "tinyasr",
             "repo": "https://github.com/dkaraush/tinyasr",
-            "commit": "39021c5372df3d311c9968583c60331e03ab097b",
+            "commit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
             "api_version": 10,
-            "license": "GPL-3.0-or-later",
+            "license": "Apache-2.0",
+            "license_note": "Vendored snapshot @c2e03f2 (2026-12-29) is post-relicense "
+  "Apache-2.0; upstream relicensed from GPL-3.0-or-later on 2026-12-29 (ded454f).",
         },
         "packs": packs,
     }

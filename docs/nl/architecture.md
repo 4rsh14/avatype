@@ -28,7 +28,7 @@
   hervatbare download, atomaire installatie (downloaden → verifiëren →
   hernoemen), annulering, handmatige/offline installatie. Standaardpakket:
   `en-fa`. Alleen `.tzf.gz`-runtimepakketten, nooit float32-checkpoints.
-- **Licentie**: GPL-3.0-or-later voor het hele product (TinyASR-code+
+- **Licentie**: Apache-2.0 voor het hele product (TinyASR-code+
   modellen). NOTICE bevat attributie voor TinyASR, Silero VAD (MIT) en
   YODAS v3 (CC BY 3.0).
 

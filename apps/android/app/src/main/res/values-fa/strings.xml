@@ -175,7 +175,8 @@
     <string name="kb_open_settings">باز کردن تنظیمات آواتایپ</string>
     <string name="kb_personal_added">%1$s به فرهنگ شما اضافه شد</string>
     <string name="kb_shift">شیفت</string>
-    <string name="kb_suggestions_hint">پیشنهادها هنگام تایپ اینجا می‌آیند</string>
+    <string name="kb_back_to_keyboard">بازگشت به کیبورد</string>
+    <string name="kb_caps_lock">قفل حروف بزرگ روشن است</string>
     <string name="kb_switch_language">تغییر زبان کیبورد</string>
     <string name="kb_symbols">اعداد و نمادها</string>
     <string name="settings_clipboard_history">تاریخچهٔ کلیپ‌بورد</string>

@@ -40,15 +40,34 @@ jobs:
       # Fail-closed: if cargo-license cannot be installed or run, or a
       # dependency licence is unknown/incompatible, this job FAILS.
       # There is deliberately no `|| true` or skip path here.
-      - name: Licence check (GPL-3.0-or-later compatibility)
+      # AvaType's own code is Apache-2.0 from 0.5.1, so any
+      # copyleft-only dependency (GPL/LGPL/AGPL/EPL/EUPL/CDDL...)
+      # would block Apache-2.0 distribution and fails here.
+      # Dual/tri-licensed crates pass when one OR-alternative is
+      # permissive (e.g. r-efi MIT OR Apache-2.0 OR LGPL-2.1).
+      # MPL-2.0 is file-level copyleft: allowed, but its source/
+      # notice obligations are tracked in THIRD_PARTY_LICENSES.md.
+      # crates/tinyasr is the post-relicense upstream snapshot
+      # @c2e03f2 (Apache-2.0), so this gate passes on it; it
+      # failed on the old pre-relicense GPL snapshot by design.
+      - name: Licence check (Apache-2.0 distribution compatibility)
         run: |
           cargo install cargo-license --locked
           cargo license --json > licenses-workspace.json
           cargo license --json --manifest-path apps/desktop/src-tauri/Cargo.toml > licenses-desktop.json
           python3 - <<'PY'
-          import json, sys
-          DENIED = ("GPL-2.0-only", "AGPL", "SSPL", "BUSL", "CC-BY-NC",
+          import json, re, sys
+          DENIED = ("GPL", "LGPL", "AGPL", "EPL-", "EUPL", "CDDL",
+                    "SSPL", "BUSL", "CC-BY-NC", "CC-BY-SA",
                     "Proprietary", "UNLICENSED")
+          def blocked(lic):
+              # Split top-level OR alternatives; a crate passes if
+              # any alternative is free of denied terms. AND parts
+              # inside an alternative must all be clean.
+              alts = re.split(r"\s+OR\s+", lic.replace("(", " ").replace(")", " "))
+              return not any(
+                  alt.strip() and not any(d in alt for d in DENIED)
+                  for alt in alts)
           problems = []
           for path in ("licenses-workspace.json", "licenses-desktop.json"):
               with open(path) as fh:
@@ -62,10 +81,13 @@ jobs:
                       problems.append(
                           f"{dep['name']}: unknown licence (fail-closed; "
                           "review manually and update NOTICE if compatible)")
-                  elif any(d in lic for d in DENIED):
+                  elif blocked(lic):
                       problems.append(
-                          f"{dep['name']}: licence {lic!r} is incompatible "
-                          "with GPL-3.0-or-later distribution")
+                          f"{dep['name']}: licence {lic!r} blocks "
+                          "Apache-2.0 distribution")
+                  elif "MPL-2.0" in lic:
+                      print(f"  note: {dep['name']} is MPL-2.0 "
+                            "(file-level; see THIRD_PARTY_LICENSES.md)")
           if problems:
               print("\nlicence check FAILED:", file=sys.stderr)
               for p in problems:

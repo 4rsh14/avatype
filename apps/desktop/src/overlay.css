@@ -1,12 +1,12 @@
 /* Recording overlay pill. Separate vite entry from the main window,
-   so the 0.4.0 dark tokens are duplicated from styles.css — keep in
+   so the 0.5.1 dark tokens are duplicated from styles.css — keep in
    sync. The window itself is transparent; only the pill paints. */
 :root {
   color-scheme: dark;
-  --panel: #191a24;
-  --border: #2e3042;
-  --text: #f2f1f8;
-  --muted: #b3b0c4;
+  --panel: #12121b;
+  --border: #2e2e42;
+  --text: #f6f5fb;
+  --muted: #aba8bc;
   --accent: #a78bfa;
   --recording: #5eead4;
   font-family: Vazirmatn, system-ui, "Segoe UI", Tahoma, sans-serif;

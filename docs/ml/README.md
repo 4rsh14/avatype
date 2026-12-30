@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **അക്കൗണ്ട് ഇല്ല · ക്ലൗഡ് ഇല്ല · API കീ ഇല്ല · സബ്‌സ്‌ക്രിപ്‌ഷൻ ഇല്ല · ടെലിമെട്രി ഇല്ല**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 മോഡൽ പാക്ക് 36.6–46.3 MB<br/>പിൻ ചെയ്തതും SHA-256 ഉള്ളതും"] -.-> ASR
 ```
 
-- **എഞ്ചിൻ:** TinyASR (വെൻഡർ ചെയ്തത്, GPL-3.0-or-later). ഓരോ തിരിച്ചറിയലിനും കൃത്യമായി ഒരു ഭാഷ; "auto" ആദ്യം ഭാഷാ തിരിച്ചറിയൽ നടത്തുന്നു.
+- **എഞ്ചിൻ:** TinyASR (വെൻഡർ ചെയ്തത്, Apache-2.0). ഓരോ തിരിച്ചറിയലിനും കൃത്യമായി ഒരു ഭാഷ; "auto" ആദ്യം ഭാഷാ തിരിച്ചറിയൽ നടത്തുന്നു.
 - **മോഡലുകൾ:** Hugging Face-ൽ നിന്ന് (`TelegramMessenger/TinyASR`) ഒരിക്കൽ ഡൗൺലോഡ് ചെയ്യുന്നു, [`models/manifest.json`](../../models/manifest.json)-ൽ ഒരു കമ്മിറ്റിൽ പിൻ ചെയ്തത്, തുടരാവുന്നത്, ചെക്ക്‌സം പരിശോധിച്ചത്, ആറ്റോമികമായി ഇൻസ്റ്റാൾ ചെയ്തത്. പ്രാദേശിക ഫയലുകളിൽ നിന്ന് മാനുവൽ/ഓഫ്‌ലൈൻ ഇൻസ്റ്റാളേഷൻ പിന്തുണയ്ക്കുന്നു.
 - **ഡെസ്‌ക്‌ടോപ്പ്:** പ്ലാറ്റ്‌ഫോം അനുവദിക്കുന്നിടത്ത് ഗ്ലോബൽ ഹോട്ട്‌കീ (Alt+Space), ട്രേ, ക്ലിപ്പ്ബോർഡ് ഫോൾബാക്കോടെ ടെക്‌സ്‌റ്റ് ചേർക്കൽ. **Wayland**-ൽ ഗ്ലോബൽ കുറുക്കുവഴികൾ കമ്പോസിറ്റർ നിയന്ത്രിക്കുന്നു — പകരം ഒരു കമ്പോസിറ്റർ കുറുക്കുവഴി `avatype --toggle`-ലേക്ക് ബന്ധിപ്പിക്കുക.
 - **Android:** നേറ്റീവ് ആപ്പും സിസ്റ്റം ക്രമീകരണങ്ങളിൽ നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന യഥാർത്ഥ വോയ്‌സ് കീബോർഡും; ഡിക്ടേറ്റ് ചെയ്ത ടെക്‌സ്‌റ്റ് ഏത് ഫീൽഡിലും ഉറപ്പിക്കുന്നു.
@@ -120,7 +120,7 @@ Android-ന് NDK-യും `cargo-ndk`-യും വേണം; iOS-ന് Xcod
 
 ## 📄 ലൈസൻസ്
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) കാണുക). TinyASR കോഡും മോഡലുകളും GPL-3.0-or-later ആണ്; Silero VAD MIT ആണ്; TinyASR പരിശീലന ഡാറ്റ (YODAS v3) CC BY 3.0 ആണ്. പൂർണ്ണ അംഗീകാരം [NOTICE](../../NOTICE)-ൽ.
+Apache-2.0 ([LICENSE](../../LICENSE) കാണുക). TinyASR കോഡും മോഡലുകളും Apache-2.0 ആണ്; Silero VAD MIT ആണ്; TinyASR പരിശീലന ഡാറ്റ (YODAS v3) CC BY 3.0 ആണ്. പൂർണ്ണ അംഗീകാരം [NOTICE](../../NOTICE)-ൽ.
 
 ## 🤝 സംഭാവന ചെയ്യുക
 
@@ -132,36 +132,40 @@ _ഈ വിവർത്തനം പ്രാഥമികവും യന്ത�
 
 
 
+
 ---
 
-> **AvaType 0.5.0 status note (English; this translation is
+> **AvaType 0.5.1 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
 > and Persian docs):** **v0.5.0 is the current published release**
-> (2026-12-30) — download it from
+> (2026-12-30, GPL-3.0-or-later) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. What 0.5.0 adds:
-> multilingual model packs registered once for all their languages
-> (e.g. one en-fa pack serves English and Persian; 73 language
+> page <https://4rsh14.github.io/avatype/>. **0.5.1 is in
+> development** (not yet published): it relicenses AvaType to
+> Apache-2.0 after upstream TinyASR relicensed its code and model
+> weights, makes Android debug builds a separate testing app
+> (`app.avatype.debug`) so they never block signed updates, and
+> redesigns the Android keyboard and project page with a premium
+> Material-3-aligned design system. 0.5.0 features: multilingual
+> model packs registered once for all their languages (73 language
 > codes across 38 packs, 36.6-46.3 MB per pack), mixed
 > Persian/English code-switching preserved in one sentence,
-> intent-aware local formatting (casual/formal/email/notes/bullets/
-> verbatim and more, no cloud LLM), a full Android keyboard
-> (English QWERTY + Persian layout, clipboard, emoji, suggestions)
-> with voice dictation still primary, long/streaming recording
-> without the old fixed 120-second cap, and `avatype-agent`, a
-> standalone no-GUI binary exposing AvaType over MCP (stdio) and a
-> CLI for AI agents (the previous `avatype-mcp` name keeps working
-> as an alias). Desktop installs get three paths on the download
-> page: a copyable AI-agent install prompt, a verified one-line
-> installer, and direct release downloads with SHA-256 checksums.
-> Honest limits: recognition quality is not claimed equal for all
-> 73 languages (measured evidence covers Persian/English synthetic
-> speech); iOS keyboard extensions cannot access the microphone
-> (Apple restriction) and iOS ships as a labelled simulator build
-> only; Android's signed APK is self-signed and hosted on the
-> project page; macOS is ad-hoc signed/not notarized and Windows
-> is unsigned; nothing is published to Google Play or the App
-> Store; physical-device, emulator and real-client testing
-> of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> intent-aware local formatting (no cloud LLM), a full Android
+> keyboard (English QWERTY + Persian layout, clipboard, emoji,
+> suggestions) with voice dictation still primary, long/streaming
+> recording without the old fixed 120-second cap, and
+> `avatype-agent`, a standalone no-GUI binary exposing AvaType
+> over MCP (stdio) and a CLI for AI agents. Desktop installs get
+> three paths on the download page: a copyable AI-agent install
+> prompt, a verified one-line installer, and direct release
+> downloads with SHA-256 checksums. Honest limits: recognition
+> quality is not claimed equal for all 73 languages (measured
+> evidence covers Persian/English synthetic speech); iOS keyboard
+> extensions cannot access the microphone (Apple restriction) and
+> iOS ships as a labelled simulator build only; Android's signed
+> APK is self-signed and hosted on the project page; macOS is
+> ad-hoc signed/not notarized and Windows is unsigned; nothing is
+> published to Google Play or the App Store; physical-device
+> testing is still pending (Galaxy A52s + Linux).
+> Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

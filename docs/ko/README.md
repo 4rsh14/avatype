@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **계정 없음 · 클라우드 없음 · API 키 없음 · 구독 없음 · 텔레메트리 없음**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 모델 팩 36.6–46.3 MB<br/>고정 + SHA-256"] -.-> ASR
 ```
 
-- **엔진:** TinyASR(벤더링됨, GPL-3.0-or-later). 인식은 한 번에 정확히 한 언어; "auto"는 먼저 언어 식별을 실행합니다.
+- **엔진:** TinyASR(벤더링됨, Apache-2.0). 인식은 한 번에 정확히 한 언어; "auto"는 먼저 언어 식별을 실행합니다.
 - **모델:** Hugging Face(`TelegramMessenger/TinyASR`)에서 한 번만 다운로드하고 [`models/manifest.json`](../../models/manifest.json)에 커밋으로 고정, 재개 가능, 체크섬 검증, 원자적으로 설치. 로컬 파일에서의 수동/오프라인 설치도 지원합니다.
 - **데스크톱:** 플랫폼이 허용하는 곳에서는 전역 단축키(Alt+Space), 트레이, 클립보드 폴백을 갖춘 삽입. **Wayland**에서는 전역 단축키를 컴포지터가 제어합니다 — 대신 컴포지터 단축키를 `avatype --toggle`에 바인딩하세요.
 - **Android:** 네이티브 앱과 시스템 설정에서 선택할 수 있는 실제 음성 키보드. 받아쓴 텍스트는 모든 필드에 확정됩니다.
@@ -118,7 +118,7 @@ Android에는 NDK와 `cargo-ndk`가, iOS에는 Xcode와 XcodeGen이 필요합니
 
 ## 📄 라이선스
 
-GPL-3.0-or-later([LICENSE](../../LICENSE) 참조). TinyASR 코드와 모델은 GPL-3.0-or-later; Silero VAD는 MIT; TinyASR 학습 데이터(YODAS v3)는 CC BY 3.0. 전체 출처 표시는 [NOTICE](../../NOTICE)에 있습니다.
+Apache-2.0([LICENSE](../../LICENSE) 참조). TinyASR 코드와 모델은 Apache-2.0; Silero VAD는 MIT; TinyASR 학습 데이터(YODAS v3)는 CC BY 3.0. 전체 출처 표시는 [NOTICE](../../NOTICE)에 있습니다.
 
 ## 🤝 기여
 
@@ -130,36 +130,40 @@ _이 번역은 초기 기계 번역입니다. 개선 기여를 환영합니다._
 
 
 
+
 ---
 
-> **AvaType 0.5.0 status note (English; this translation is
+> **AvaType 0.5.1 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
 > and Persian docs):** **v0.5.0 is the current published release**
-> (2026-12-30) — download it from
+> (2026-12-30, GPL-3.0-or-later) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. What 0.5.0 adds:
-> multilingual model packs registered once for all their languages
-> (e.g. one en-fa pack serves English and Persian; 73 language
+> page <https://4rsh14.github.io/avatype/>. **0.5.1 is in
+> development** (not yet published): it relicenses AvaType to
+> Apache-2.0 after upstream TinyASR relicensed its code and model
+> weights, makes Android debug builds a separate testing app
+> (`app.avatype.debug`) so they never block signed updates, and
+> redesigns the Android keyboard and project page with a premium
+> Material-3-aligned design system. 0.5.0 features: multilingual
+> model packs registered once for all their languages (73 language
 > codes across 38 packs, 36.6-46.3 MB per pack), mixed
 > Persian/English code-switching preserved in one sentence,
-> intent-aware local formatting (casual/formal/email/notes/bullets/
-> verbatim and more, no cloud LLM), a full Android keyboard
-> (English QWERTY + Persian layout, clipboard, emoji, suggestions)
-> with voice dictation still primary, long/streaming recording
-> without the old fixed 120-second cap, and `avatype-agent`, a
-> standalone no-GUI binary exposing AvaType over MCP (stdio) and a
-> CLI for AI agents (the previous `avatype-mcp` name keeps working
-> as an alias). Desktop installs get three paths on the download
-> page: a copyable AI-agent install prompt, a verified one-line
-> installer, and direct release downloads with SHA-256 checksums.
-> Honest limits: recognition quality is not claimed equal for all
-> 73 languages (measured evidence covers Persian/English synthetic
-> speech); iOS keyboard extensions cannot access the microphone
-> (Apple restriction) and iOS ships as a labelled simulator build
-> only; Android's signed APK is self-signed and hosted on the
-> project page; macOS is ad-hoc signed/not notarized and Windows
-> is unsigned; nothing is published to Google Play or the App
-> Store; physical-device, emulator and real-client testing
-> of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> intent-aware local formatting (no cloud LLM), a full Android
+> keyboard (English QWERTY + Persian layout, clipboard, emoji,
+> suggestions) with voice dictation still primary, long/streaming
+> recording without the old fixed 120-second cap, and
+> `avatype-agent`, a standalone no-GUI binary exposing AvaType
+> over MCP (stdio) and a CLI for AI agents. Desktop installs get
+> three paths on the download page: a copyable AI-agent install
+> prompt, a verified one-line installer, and direct release
+> downloads with SHA-256 checksums. Honest limits: recognition
+> quality is not claimed equal for all 73 languages (measured
+> evidence covers Persian/English synthetic speech); iOS keyboard
+> extensions cannot access the microphone (Apple restriction) and
+> iOS ships as a labelled simulator build only; Android's signed
+> APK is self-signed and hosted on the project page; macOS is
+> ad-hoc signed/not notarized and Windows is unsigned; nothing is
+> published to Google Play or the App Store; physical-device
+> testing is still pending (Galaxy A52s + Linux).
+> Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

@@ -9,7 +9,7 @@
   - iOS: aplikasi penampung Swift merakam (mikrofon), sambungan papan kekunci hanya menyisipkan teks yang dikongsi melalui App Group. Tiada percubaan melewati ketiadaan akses mikrofon yang didokumenkan dalam sambungan papan kekunci.
   - Linux Wayland: pintasan global tidak boleh didaftarkan aplikasi; aplikasi mendedahkan kawalan jauh CLI (`--toggle`, `--cancel`, gaya Handy) supaya pengguna mengikat pintasan compositor (Hyprland/KDE/GNOME) kepadanya. X11 menggunakan plugin pintasan global. Penyisipan teks: papan keratan + tampal sintetik di tempat dibenarkan, sandaran papan keratan sahaja, sentiasa didokumenkan setiap sesi.
 - **Pengurus model**: manifes berversi (`models/manifest.json`) dengan semakan Hugging Face terpin, saiz dan SHA-256 setiap pakej, muat turun boleh disambung, pemasangan atomik (muat turun → sahkan → nama semula), pembatalan, pemasangan manual/luar talian. Pakej lalai: `en-fa`. Hanya pakej runtime `.tzf.gz`, tidak pernah checkpoint float32.
-- **Lesen**: GPL-3.0-or-later untuk seluruh produk (kod+model TinyASR). NOTICE membawa atribusi TinyASR, Silero VAD (MIT) dan YODAS v3 (CC BY 3.0).
+- **Lesen**: Apache-2.0 untuk seluruh produk (kod+model TinyASR). NOTICE membawa atribusi TinyASR, Silero VAD (MIT) dan YODAS v3 (CC BY 3.0).
 
 ## Mengapa bukan alternatif
 

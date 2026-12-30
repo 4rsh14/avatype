@@ -3,7 +3,47 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
-## [Unreleased]
+## [0.5.1] - Unreleased
+
+### Changed (licence)
+- AvaType's own code is relicensed to **Apache-2.0** for 0.5.1,
+  after upstream TinyASR relicensed its code, quantized weights
+  and float32 checkpoints from GPL-3.0-or-later to Apache-2.0 on
+  2026-12-29 (commit `ded454f`). Releases ≤0.5.0 remain
+  GPL-3.0-or-later for copies already distributed. Dependency
+  audit found no copyleft blocking Apache-2.0 distribution
+  (MPL-2.0 file-level components documented; FFmpeg stays
+  external; Silero VAD MIT and YODAS v3 CC BY 3.0 unchanged).
+  The vendored TinyASR snapshot was updated from pre-relicense
+  `39021c5` to post-relicense `c2e03f2` (2026-12-29); the diff is
+  licence/README only, with no code or API changes. The model
+  manifest revision (pinned 2026-12-28, pre-relicense) still
+  needs hash verification before any repin; the weights are
+  Apache-2.0 upstream.
+
+### Fixed (Android install-over-previous)
+- Debug builds are now a separate testing app
+  (`app.avatype.debug`, "AvaType Debug") that installs alongside
+  the signed release (`app.avatype`, versionCode 8) and never
+  blocks signed updates. A pre-0.5.1 debug install under
+  `app.avatype` must be uninstalled once (data-loss warning in
+  troubleshooting) before the signed build installs; after that,
+  signed updates are in-place. CI now guards the install path
+  (debug/release package separation, versionCode increase, pinned
+  signing certificate).
+
+### Changed (design)
+- Gboard-grade Android keyboard: Material You dynamic color
+  (Android 12+, dark fallback), real key surfaces with pressed
+  states and key preview popup, one smart suggestion/toolbar
+  strip, vector icons, modern bottom row with dedicated Persian
+  ZWNJ key. All existing keyboard features preserved.
+- Premium design-system pass: Material-3-aligned tokens across
+  Android, desktop Voice Studio/Mini Studio and iOS; standardized
+  voiceprint logo/icon set (Android adaptive + monochrome,
+  desktop, iOS, favicon/OG); premium mobile-first project page
+  (download links still point at the published v0.5.0 until
+  0.5.1 is published).
 
 ## [0.5.0] - 2026-12-30
 

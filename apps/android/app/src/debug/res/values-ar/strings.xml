@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only override: visibly distinct label everywhere
+     @string/app_name is used (app, share target, IME service and
+     input-method subtypes), so the testing app is never confused
+     with the signed release installed alongside it. -->
+<resources>
+    <string name="app_name">أفاتايب Debug</string>
+</resources>

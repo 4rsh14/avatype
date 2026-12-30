@@ -31,7 +31,10 @@
   atomic install (download → verify → rename), cancellation, manual/offline
   install. Default pack: `en-fa`. Only `.tzf.gz` runtime packs, never
   float32 checkpoints.
-- **Licence**: GPL-3.0-or-later for the whole product (TinyASR code+models).
+- **Licence**: Apache-2.0 for AvaType's own code from 0.5.1
+  (≤0.5.0 GPL-3.0-or-later; TinyASR code+models relicensed
+  Apache-2.0 upstream 2026-12-29, vendored snapshot update
+  pending — see licensing.md).
   NOTICE carries TinyASR, Silero VAD (MIT) and YODAS v3 (CC BY 3.0)
   attribution.
 

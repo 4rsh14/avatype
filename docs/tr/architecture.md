@@ -27,7 +27,7 @@
   indirme, atomik kurulum (indir → doğrula → yeniden adlandır), iptal,
   elle/çevrimdışı kurulum. Varsayılan paket: `en-fa`. Yalnızca `.tzf.gz`
   çalışma zamanı paketleri, asla float32 kontrol noktaları değil.
-- **Lisans**: tüm ürün için GPL-3.0-or-later (TinyASR kodu+modelleri).
+- **Lisans**: tüm ürün için Apache-2.0 (TinyASR kodu+modelleri).
   NOTICE; TinyASR, Silero VAD (MIT) ve YODAS v3 (CC BY 3.0) atıflarını taşır.
 
 ## Alternatifler neden değil

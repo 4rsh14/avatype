@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Hasap ýok · Bulut ýok · API açary ýok · Abuna ýok · Telemetriýa ýok**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Model paketi 36.6–46.3 MB<br/>berkidilen + SHA-256"] -.-> ASR
 ```
 
-- **Hereketlendiriji:** TinyASR (içine alnan, GPL-3.0-or-later). Her tanama üçin takyk bir dil; "auto" ilki dil kesgitlemäni işledýär.
+- **Hereketlendiriji:** TinyASR (içine alnan, Apache-2.0). Her tanama üçin takyk bir dil; "auto" ilki dil kesgitlemäni işledýär.
 - **Modeller:** Hugging Face-den (`TelegramMessenger/TinyASR`) bir gezek ýüklenýär, [`models/manifest.json`](../../models/manifest.json)-da commit-e berkidilen, dowam etdirilýän, barlag jemli barlanan, atomik gurnalan. El bilen/oflaýn gurnama ýerli faýllardan goldanýar.
 - **Iş stoly:** platforma rugsat berýän ýerinde global gysga ýol (Alt+Space), treý, alyş-çalyş buferi ätiýaçlygy bilen goýma. **Wayland**-da global gysga ýollary kompozitor dolandyrýar — onuň ýerine kompozitor gysga ýoluny `avatype --toggle`-a baglaň.
 - **Android:** ulgam sazlamalarynda saýlaýan hakyky ses klawiaturaňyz bilen bilelikde ýerli programma; diktirilen tekst islendik meýdana girýär.
@@ -118,7 +118,7 @@ Hasap ýok, bulut ýok, API açarlary ýok, telemetriýa ýa-da analitika ýok, 
 
 ## 📄 Ygtyýarnama
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE)-e serediň). TinyASR kody we modelleri GPL-3.0-or-later; Silero VAD MIT; TinyASR türgenlik maglumatlary (YODAS v3) CC BY 3.0. Doly salgylanma [NOTICE](../../NOTICE)-da.
+Apache-2.0 ([LICENSE](../../LICENSE)-e serediň). TinyASR kody we modelleri Apache-2.0; Silero VAD MIT; TinyASR türgenlik maglumatlary (YODAS v3) CC BY 3.0. Doly salgylanma [NOTICE](../../NOTICE)-da.
 
 ## 🤝 Goşant
 
@@ -128,36 +128,40 @@ _Bu ilkin/maşyn terjimesidir; gowulandyrmalar hoş garşylanýar._
 
 
 
+
 ---
 
-> **AvaType 0.5.0 status note (English; this translation is
+> **AvaType 0.5.1 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
 > and Persian docs):** **v0.5.0 is the current published release**
-> (2026-12-30) — download it from
+> (2026-12-30, GPL-3.0-or-later) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. What 0.5.0 adds:
-> multilingual model packs registered once for all their languages
-> (e.g. one en-fa pack serves English and Persian; 73 language
+> page <https://4rsh14.github.io/avatype/>. **0.5.1 is in
+> development** (not yet published): it relicenses AvaType to
+> Apache-2.0 after upstream TinyASR relicensed its code and model
+> weights, makes Android debug builds a separate testing app
+> (`app.avatype.debug`) so they never block signed updates, and
+> redesigns the Android keyboard and project page with a premium
+> Material-3-aligned design system. 0.5.0 features: multilingual
+> model packs registered once for all their languages (73 language
 > codes across 38 packs, 36.6-46.3 MB per pack), mixed
 > Persian/English code-switching preserved in one sentence,
-> intent-aware local formatting (casual/formal/email/notes/bullets/
-> verbatim and more, no cloud LLM), a full Android keyboard
-> (English QWERTY + Persian layout, clipboard, emoji, suggestions)
-> with voice dictation still primary, long/streaming recording
-> without the old fixed 120-second cap, and `avatype-agent`, a
-> standalone no-GUI binary exposing AvaType over MCP (stdio) and a
-> CLI for AI agents (the previous `avatype-mcp` name keeps working
-> as an alias). Desktop installs get three paths on the download
-> page: a copyable AI-agent install prompt, a verified one-line
-> installer, and direct release downloads with SHA-256 checksums.
-> Honest limits: recognition quality is not claimed equal for all
-> 73 languages (measured evidence covers Persian/English synthetic
-> speech); iOS keyboard extensions cannot access the microphone
-> (Apple restriction) and iOS ships as a labelled simulator build
-> only; Android's signed APK is self-signed and hosted on the
-> project page; macOS is ad-hoc signed/not notarized and Windows
-> is unsigned; nothing is published to Google Play or the App
-> Store; physical-device, emulator and real-client testing
-> of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> intent-aware local formatting (no cloud LLM), a full Android
+> keyboard (English QWERTY + Persian layout, clipboard, emoji,
+> suggestions) with voice dictation still primary, long/streaming
+> recording without the old fixed 120-second cap, and
+> `avatype-agent`, a standalone no-GUI binary exposing AvaType
+> over MCP (stdio) and a CLI for AI agents. Desktop installs get
+> three paths on the download page: a copyable AI-agent install
+> prompt, a verified one-line installer, and direct release
+> downloads with SHA-256 checksums. Honest limits: recognition
+> quality is not claimed equal for all 73 languages (measured
+> evidence covers Persian/English synthetic speech); iOS keyboard
+> extensions cannot access the microphone (Apple restriction) and
+> iOS ships as a labelled simulator build only; Android's signed
+> APK is self-signed and hosted on the project page; macOS is
+> ad-hoc signed/not notarized and Windows is unsigned; nothing is
+> published to Google Play or the App Store; physical-device
+> testing is still pending (Galaxy A52s + Linux).
+> Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

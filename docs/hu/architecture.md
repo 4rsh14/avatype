@@ -31,7 +31,7 @@
   átnevezés), megszakítással, kézi/offline telepítéssel. Alapértelmezett
   csomag: `en-fa`. Csak `.tzf.gz` futásidejű csomagok, soha float32
   ellenőrzőpontok.
-- **Licenc**: GPL-3.0-or-later az egész termékre (TinyASR kód+modellek).
+- **Licenc**: Apache-2.0 az egész termékre (TinyASR kód+modellek).
   A NOTICE tartalmazza a TinyASR, a Silero VAD (MIT) és a YODAS v3
   (CC BY 3.0) attribúcióját.
 

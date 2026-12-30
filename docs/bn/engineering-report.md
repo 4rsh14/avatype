@@ -1,5 +1,12 @@
 # প্রকৌশল প্রতিবেদন — 2026-12-28
 
+> **Licence update (2026-12-30):** upstream TinyASR relicensed
+> to Apache-2.0 on 2026-12-29 and AvaType's own code is
+> Apache-2.0 from 0.5.1 (releases ≤0.5.0 were
+> GPL-3.0-or-later). Licence statements below describe the
+> situation when this report was written; see
+> `../en/licensing.md` for the current position.
+
 AvaType 0.2.0-এর সৎ অবস্থা (এখনো প্রকাশিত হয়নি)। প্রমাণের লেবেল:
 কম্পাইল করা / ইউনিট / ইন্টিগ্রেশন / এমুলেটর / শারীরিক।
 

@@ -9,7 +9,7 @@
   - iOS: vsebujoča aplikacija Swift snema (mikrofon), razširitev tipkovnice samo vstavi besedilo, deljeno prek App Group. Brez poskusa obhoda dokumentiranega pomanjkanja dostopa do mikrofona v razširitvah tipkovnice.
   - Linux Wayland: aplikacije ne morejo registrirati globalnih bližnjic; aplikacija izpostavi daljinsko upravljanje CLI (`--toggle`, `--cancel`, v slogu Handy), tako da uporabniki nanj vežejo bližnjico skladalnika (Hyprland/KDE/GNOME). X11 uporablja vtičnik za globalne bližnjice. Vstavljanje besedila: odložišče + sintetično lepljenje, kjer je dovoljeno, rezervna možnost samo odložišče, vedno dokumentirano za vsako sejo.
 - **Upravljalnik modelov**: manifest z različicami (`models/manifest.json`) s pripeto revizijo Hugging Face, velikostjo in SHA-256 za vsak paket, prenos z možnostjo nadaljevanja, atomarna namestitev (prenos → preverjanje → preimenovanje), preklic, ročna/namestitev brez povezave. Privzeti paket: `en-fa`. Samo izvajalni paketi `.tzf.gz`, nikoli kontrolne točke float32.
-- **Licenca**: GPL-3.0-or-later za celoten izdelek (koda+modeli TinyASR). NOTICE nosi navedbo TinyASR, Silero VAD (MIT) in YODAS v3 (CC BY 3.0).
+- **Licenca**: Apache-2.0 za celoten izdelek (koda+modeli TinyASR). NOTICE nosi navedbo TinyASR, Silero VAD (MIT) in YODAS v3 (CC BY 3.0).
 
 ## Zakaj ne alternative
 

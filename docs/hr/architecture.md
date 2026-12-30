@@ -34,7 +34,7 @@
   (preuzmi → provjeri → preimenuj), otkazivanje, ručna/izvanmrežna
   instalacija. Zadani paket: `en-fa`. Samo paketi za izvođenje
   `.tzf.gz`, nikada float32 kontrolne točke.
-- **Licenca**: GPL-3.0-or-later za cijeli proizvod (kôd+modeli
+- **Licenca**: Apache-2.0 za cijeli proizvod (kôd+modeli
   TinyASR-a). NOTICE sadrži navođenje izvora za TinyASR, Silero VAD
   (MIT) i YODAS v3 (CC BY 3.0).
 

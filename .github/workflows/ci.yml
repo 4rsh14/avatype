@@ -29,7 +29,7 @@ jobs:
       - name: 73-language / 38-pack parity
         run: python3 scripts/check-languages.py
       - name: All READMEs carry the current status note
-        run: python3 scripts/update-readmes-050.py --check
+        run: python3 scripts/update-readmes.py --check
       - name: Installer fixture tests (checksum/arch/dry-run)
         run: sh scripts/test-install.sh
       - name: Interface string parity fa/en/ar (Android + iOS)

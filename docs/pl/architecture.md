@@ -31,7 +31,7 @@
   (pobierz → zweryfikuj → zmień nazwę), anulowaniem, ręczną instalacją
   offline. Pakiet domyślny: `en-fa`. Tylko pakiety uruchomieniowe
   `.tzf.gz`, nigdy checkpointy float32.
-- **Licencja**: GPL-3.0-or-later dla całego produktu (kod+modele TinyASR).
+- **Licencja**: Apache-2.0 dla całego produktu (kod+modele TinyASR).
   Plik NOTICE zawiera informacje o autorach TinyASR, Silero VAD (MIT)
   i YODAS v3 (CC BY 3.0).
 

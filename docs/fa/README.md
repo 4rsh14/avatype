@@ -10,7 +10,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **بدون حساب کاربری · بدون ابر · بدون کلید API · بدون اشتراک · بدون تله‌متری**
 
@@ -100,7 +100,7 @@ INT4 [TinyASR](https://github.com/dkaraush/tinyasr) تلگرام کار
 
 ## 🖥️ سکوها و وضعیت
 
-نسخهٔ 0.5.0، نسخهٔ منتشرشدهٔ فعلی. مدرک تست صادقانه برچسب‌گذاری شده
+نسخهٔ 0.5.1، در حال توسعه (v0.5.0 نسخهٔ منتشرشدهٔ فعلی است). مدرک تست صادقانه برچسب‌گذاری شده
 است — کامپایل‌شدن با تست فیزیکی یکی نیست.
 
 | بخش | وضعیت |
@@ -184,7 +184,8 @@ flowchart LR
     Models["📦 بستهٔ مدل 36.6 تا 46.3 MB<br/>قفل‌شده + SHA-256"] -.-> ASR
 ```
 
-- **موتور:** TinyASR (وندور شده، GPL-3.0-or-later). هر بازشناسی
+- **موتور:** TinyASR (وندور شده؛ در بالادست در 2026-12-29 به
+  Apache-2.0 تغییر مجوز داد — یادداشت مجوز پایین را ببینید). هر بازشناسی
   دقیقاً یک زبان دارد؛ حالت «auto» اول تشخیص زبان را اجرا می‌کند.
 - **مدل‌ها:** یک بار از Hugging Face
   (`TelegramMessenger/TinyASR`) دانلود می‌شوند، در
@@ -259,10 +260,14 @@ cd apps/desktop && npm ci && npm run tauri dev
 
 ## 📄 مجوز
 
-GPL-3.0-or-later (فایل [LICENSE](../../LICENSE) را ببینید). کد و
-مدل‌های TinyASR تحت GPL-3.0-or-later هستند؛ Silero VAD مجوز MIT
-دارد؛ دادهٔ آموزشی TinyASR (یعنی YODAS v3) مجوز CC BY 3.0 دارد.
-انتساب کامل در [NOTICE](../../NOTICE) است.
+Apache-2.0 برای کد خود آواتایپ از 0.5.1 (فایل
+[LICENSE](../../LICENSE) را ببینید)؛ انتشارهای تا 0.5.0 تحت
+GPL-3.0-or-later بودند و نسخه‌های توزیع‌شده همچنان همان شرایط را
+دارند. کد و مدل‌های TinyASR در بالادست در 2026-12-29 به
+Apache-2.0 تغییر مجوز دادند؛ Silero VAD مجوز MIT دارد؛ دادهٔ
+آموزشی TinyASR (یعنی YODAS v3) مجوز CC BY 3.0 دارد. انتساب کامل
+در [NOTICE](../../NOTICE) و جزئیات در [licensing.md](licensing.md)
+است.
 
 ## 🤝 مشارکت
 

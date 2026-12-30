@@ -63,8 +63,10 @@ claimed.
   (signing certificate SHA-256 fingerprint:
   `77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50`),
   or the release's `-android-debug-installable-for-testing.apk`
-  (debug-signed, testing only; different signature, so uninstall
-  one before installing the other). Releases never contain
+  (debug-signed, testing only; since 0.5.1 a separate
+  **AvaType Debug** app, `app.avatype.debug`, that installs
+  alongside the signed release and is not an update to it — only
+  a pre-0.5.1 debug install must be uninstalled once first). Releases never contain
   unsigned release APK/AAB — Android cannot install them
   ("invalid package"). Once the four `ANDROID_*` keystore secrets
   are configured in GitHub, CI signs the release APK/AAB itself

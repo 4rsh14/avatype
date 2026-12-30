@@ -19,16 +19,16 @@ import zlib
 # Geometry on a 512-unit canvas; keep in sync with brand/build_assets.py.
 TILE_RADIUS = 112
 BAR_CENTERS_X = [116, 186, 256, 326, 396]
-BAR_HEIGHTS = [120, 208, 304, 208, 120]
-BAR_WIDTH = 52
-BAR_CENTER_Y = 232
-LINE = (90, 408, 210, 30)  # x, y, w, h transcript line
-DOT = (345, 423, 17)  # cx, cy, r cursor dot
+BAR_HEIGHTS = [132, 220, 316, 220, 132]
+BAR_WIDTH = 58
+BAR_CENTER_Y = 228
+LINE = (88, 412, 216, 34)  # x, y, w, h transcript line
+DOT = (350, 429, 20)  # cx, cy, r cursor dot
 
-BG = (16, 17, 23)  # #101117
+BG = (8, 8, 13)  # #08080D (flat; committed art has a subtle lift)
 ACCENT = (167, 139, 250)  # #A78BFA
 ACCENT_STRONG = (196, 181, 253)  # #C4B5FD
-MUTED = (139, 135, 163)  # #8B87A3
+MUTED = (142, 138, 163)  # #8E8AA3
 
 
 def _in_rounded_rect(x, y, rx, ry, w, h, r):

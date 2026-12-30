@@ -31,7 +31,7 @@
   ověřit → přejmenovat), rušením, ruční/offline instalací. Výchozí
   balíček: `en-fa`. Pouze runtime balíčky `.tzf.gz`, nikdy checkpointy
   float32.
-- **Licence**: GPL-3.0-or-later pro celý produkt (kód+modely TinyASR).
+- **Licence**: Apache-2.0 pro celý produkt (kód+modely TinyASR).
   NOTICE nese uvedení autorství TinyASR, Silero VAD (MIT) a YODAS v3
   (CC BY 3.0).
 

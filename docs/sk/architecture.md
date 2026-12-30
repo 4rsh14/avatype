@@ -29,7 +29,7 @@
   obnoviteľným sťahovaním, atomickou inštaláciou (stiahnuť → overiť →
   premenovať), zrušením, manuálnou/offline inštaláciou. Predvolený balík:
   `en-fa`. Len runtime balíky `.tzf.gz`, nikdy kontrolné body float32.
-- **Licencia**: GPL-3.0-or-later pre celý produkt (kód+modely TinyASR).
+- **Licencia**: Apache-2.0 pre celý produkt (kód+modely TinyASR).
   NOTICE nesie uvedenie autorstva TinyASR, Silero VAD (MIT) a YODAS v3
   (CC BY 3.0).
 
