@@ -100,6 +100,11 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
 - **Optional MCP server (0.3.0)** — `avatype-mcp`, a separate STDIO
   binary for external AI agents, off by default, no daemon/listener.
   See [docs/en/mcp-integration.md](docs/en/mcp-integration.md).
+  **AI agents:** follow the step-by-step setup tutorial in
+  [docs/agent-integration/README.md](docs/agent-integration/README.md)
+  ([فارسی](docs/agent-integration/README.fa.md)) — in 0.4.0 the MCP
+  binary builds from source; a standalone agent binary is planned
+  for 0.5.0.
 - **Redesign + identity (0.4.0)** — voiceprint logo and design
   system, Voice Studio desktop with floating Mini Studio, redesigned
   Android/iOS apps, skippable onboarding everywhere, interface in

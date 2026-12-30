@@ -12,3 +12,12 @@ Rules:
   download float32 checkpoints for end users.
 - Wayland and iOS-keyboard limitations are documented, never bypassed.
 - Docs ship in English and Persian together.
+
+## MCP setup for agents
+
+AI agents setting up AvaType MCP for a user: follow
+`docs/agent-integration/README.md` end to end (Persian:
+`docs/agent-integration/README.fa.md`). In 0.4.0 `avatype-mcp`
+builds from source only; ask the user before installing system
+packages, keep `--root` as narrow as approved, and never put API
+keys in client config or tool arguments.
