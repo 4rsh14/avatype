@@ -46,7 +46,9 @@ import {
   resolvePackForLanguage,
   resolveSelectionPack,
 } from "./packs";
-import { applyTheme, loadPrefs, savePrefs, type Prefs, type ThemePref, type UpdateCheckPref } from "./prefs";
+import { loadPrefs, savePrefs, type Prefs, type UpdateCheckPref } from "./prefs";
+import { applyThemePref, type ThemePrefShape } from "./theme";
+import { ThemeSettings } from "./ThemeSettings";
 import type {
   DictationPhase,
   HistoryEntry,
@@ -101,7 +103,27 @@ function MainApp() {
   const demo = demoParams();
   const [prefs, setPrefsState] = useState<Prefs>(() => loadPrefs().prefs);
   const prefsExisted = useRef(loadPrefs().existed);
+  // Demo theme/accent params are screenshot starting points only:
+  // the first appearance change in demo mode seeds prefs from them
+  // and then follows the user's clicks like the real app.
+  const [demoThemeActive, setDemoThemeActive] = useState(true);
   const setPrefs = useCallback((patch: Partial<Prefs>) => {
+    const touchesTheme =
+      "theme" in patch || "accentDark" in patch ||
+      "accentLight" in patch || "customTheme" in patch;
+    if (demo && touchesTheme) {
+      setDemoThemeActive(false);
+      patch = {
+        ...(demo.theme && !("theme" in patch) ? { theme: demo.theme } : {}),
+        ...(demo.accent && !("accentDark" in patch)
+          ? { accentDark: { kind: "curated", id: demo.accent } as const }
+          : {}),
+        ...(demo.accent && !("accentLight" in patch)
+          ? { accentLight: { kind: "curated", id: demo.accent } as const }
+          : {}),
+        ...patch,
+      };
+    }
     setPrefsState((prev) => {
       const next = { ...prev, ...patch };
       if (!demo) savePrefs(next);
@@ -201,15 +223,33 @@ function MainApp() {
     }
   }, []);
 
-  // Theme + document language/direction.
+  // Theme + document language/direction. Demo mode overrides the
+  // stored theme/accent for screenshots without persisting them.
+  const demoOverride = demo && demoThemeActive ? demo : null;
+  const effectiveThemePref: ThemePrefShape = {
+    theme: demoOverride?.theme ?? prefs.theme,
+    accentDark: demoOverride?.accent
+      ? { kind: "curated", id: demoOverride.accent }
+      : prefs.accentDark,
+    accentLight: demoOverride?.accent
+      ? { kind: "curated", id: demoOverride.accent }
+      : prefs.accentLight,
+    customTheme: prefs.customTheme,
+  };
   useEffect(() => {
-    applyTheme(demo?.theme ?? prefs.theme);
-    if ((demo?.theme ?? prefs.theme) !== "system") return;
+    applyThemePref(effectiveThemePref);
+    if (effectiveThemePref.theme !== "system") return;
     const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const onChange = () => applyTheme("system");
+    const onChange = () => applyThemePref(effectiveThemePref);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, [prefs.theme, demo?.theme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    effectiveThemePref.theme,
+    effectiveThemePref.accentDark,
+    effectiveThemePref.accentLight,
+    effectiveThemePref.customTheme,
+  ]);
   useEffect(() => applyDocumentLang(uiLang), [uiLang]);
 
   const refresh = useCallback(async () => {
@@ -1083,23 +1123,12 @@ function MainApp() {
 
             <div className="panel settings-section">
               <h3>{t.secAppearance}</h3>
-              <div className="field">
-                <span>{t.theme}</span>
-                <div className="segmented" role="radiogroup" aria-label={t.theme}>
-                  {(["dark", "light", "system"] as ThemePref[]).map((th) => (
-                    <button
-                      key={th}
-                      type="button"
-                      role="radio"
-                      aria-checked={(demo?.theme ?? prefs.theme) === th}
-                      className={(demo?.theme ?? prefs.theme) === th ? "seg active" : "seg"}
-                      onClick={() => setPrefs({ theme: th })}
-                    >
-                      {th === "dark" ? t.themeDark : th === "light" ? t.themeLight : t.themeSystem}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <ThemeSettings
+                t={t}
+                prefs={prefs}
+                effectivePref={effectiveThemePref}
+                onChange={setPrefs}
+              />
               <h4>{t.miniTitle}</h4>
               <p className="hint">{t.miniHint}</p>
               <label className="check">

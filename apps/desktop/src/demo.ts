@@ -2,7 +2,9 @@
 //
 // Activated only by an explicit query string, e.g.
 //   index.html?demo=1                 Studio, idle
-//   index.html?demo=studio&state=recording&lang=fa&theme=dark
+//   index.html?demo=studio&state=recording&lang=fa&theme=pure-black
+//   theme: pure-black|soft-dark|light|system (legacy dark = pure-black)
+//   accent: violet|mint|blue|amber|rose|white (curated accent override)
 //   index.html?demo=media|history|models|dictionary|settings|onboarding
 //   index.html?window=mini&demo=1&state=recording
 // In demo mode no Tauri command is invoked and nothing pretends a
@@ -11,13 +13,15 @@
 // sample state. Normal launches (no ?demo) never touch this file's
 // data.
 import type { UiLang } from "./i18n";
+import type { AccentId, ThemeModePref } from "./theme";
 import type { HistoryEntry, PackInfo, SettingsDto, Status } from "./types";
 
 export interface DemoParams {
   view: string;
   state: string;
   lang: UiLang | null;
-  theme: "dark" | "light" | null;
+  theme: ThemeModePref | null;
+  accent: AccentId | null;
 }
 
 export function demoParams(search: string = window.location.search): DemoParams | null {
@@ -26,11 +30,22 @@ export function demoParams(search: string = window.location.search): DemoParams 
   const view = q.get("demo") || "studio";
   const lang = q.get("lang");
   const theme = q.get("theme");
+  const accent = q.get("accent");
   return {
     view: view === "1" ? "studio" : view,
     state: q.get("state") || "idle",
     lang: lang === "fa" || lang === "en" || lang === "ar" ? lang : null,
-    theme: theme === "dark" || theme === "light" ? theme : null,
+    theme:
+      theme === "pure-black" || theme === "dark"
+        ? "pure-black"
+        : theme === "soft-dark" || theme === "light" || theme === "system"
+          ? theme
+          : null,
+    accent:
+      accent === "violet" || accent === "mint" || accent === "blue" ||
+      accent === "amber" || accent === "rose" || accent === "white"
+        ? accent
+        : null,
   };
 }
 

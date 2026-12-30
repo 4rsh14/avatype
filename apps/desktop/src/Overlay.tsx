@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { strings, type UiLang } from "./i18n";
+import { loadPrefs } from "./prefs";
+import { applyThemePref } from "./theme";
 
 // Recording overlay pill. The Rust side owns the window (show/hide,
 // position, auto-hide timing) and pushes `overlay-state` events;
@@ -48,7 +50,14 @@ export default function Overlay() {
   stateRef.current = state;
 
   useEffect(() => {
+    // Follow the main window's theme/accent/custom theme. Re-read
+    // on every overlay-state event (each dictation) and on storage
+    // events, so a theme change never needs an app restart.
+    const applyStoredTheme = () => applyThemePref(loadPrefs().prefs);
+    applyStoredTheme();
+    window.addEventListener("storage", applyStoredTheme);
     const apply = (p: OverlayPayload) => {
+      applyStoredTheme();
       const uiLang: UiLang = p.lang === "en" || p.lang === "ar" ? p.lang : "fa";
       setLang(uiLang);
       document.documentElement.lang = uiLang;
@@ -86,6 +95,7 @@ export default function Overlay() {
       .then(apply)
       .catch(() => {});
     return () => {
+      window.removeEventListener("storage", applyStoredTheme);
       unlisteners.forEach((p) => p.then((f) => f()));
     };
   }, []);

@@ -1,48 +1,85 @@
-/* AvaType 0.5.1 design tokens (premium near-black pass; brand/tokens.json).
+/* AvaType design tokens (pure-black theme system; brand/tokens.json).
    Motif: voiceprint waveform bars resolving into transcript lines.
-   Dark is the default theme; light is opt-in (Settings → Appearance).
+   Pure black is the default theme; soft-dark and light are opt-in,
+   system follows the OS, and an imported custom theme paints via
+   inline variables from src/theme.ts. The blocks below are the
+   no-JS defaults for each preset — theme.ts sets the same variables
+   inline once JS runs (accent overrides / custom themes).
    Keep the overlay pill tokens (src/overlay.css) in sync by hand —
    it is a separate vite entry and cannot share this file. */
 :root,
+:root[data-theme="pure-black"],
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #08080d;
-  --surface: #101018;
-  --surface-2: #171724;
-  --surface-3: #1f1f2e;
-  --border: #262635;
-  --text: #f6f5fb;
-  --muted: #aba8bc;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #1f1f1f;
+  --border: #262626;
+  --text: #ffffff;
+  --muted: #b8b8b8;
+  --faint: #8a8a8a;
   --accent: #a78bfa;
-  --accent-strong: #c4b0fc;
-  --accent-ink: #1d1233;
+  --accent-strong: #c4b5fd;
+  --accent-ink: #140a2e;
   --accent-soft: rgba(167, 139, 250, 0.14);
-  --recording: #5eead4;
-  --recording-ink: #06302a;
-  --danger: #fda4af;
-  --danger-ink: #3b0a12;
-  --warn: #fcd34d;
-  --shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  --focus: #c4b5fd;
+  --recording: #2dd4bf;
+  --recording-ink: #000000;
+  --success: #34d399;
+  --success-ink: #000000;
+  --danger: #f87171;
+  --danger-ink: #000000;
+  --warn: #fbbf24;
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+:root[data-theme="soft-dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --surface: #1b1b1b;
+  --surface-2: #242424;
+  --surface-3: #2e2e2e;
+  --border: #333333;
+  --text: #f2f2f2;
+  --muted: #c4c4c4;
+  --faint: #9a9a9a;
+  --accent: #a78bfa;
+  --accent-strong: #c4b5fd;
+  --accent-ink: #140a2e;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --focus: #c4b5fd;
+  --recording: #2dd4bf;
+  --recording-ink: #000000;
+  --success: #34d399;
+  --success-ink: #000000;
+  --danger: #f87171;
+  --danger-ink: #000000;
+  --warn: #fbbf24;
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f8f7fb;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f1eff8;
-  --surface-3: #e7e3f4;
-  --border: #d8d3e8;
-  --text: #1c1a28;
-  --muted: #55506e;
-  --accent: #7657c8;
-  --accent-strong: #5f43ab;
+  --surface-2: #ffffff;
+  --surface-3: #ededed;
+  --border: #d9d9d9;
+  --text: #111111;
+  --muted: #444444;
+  --faint: #666666;
+  --accent: #6d4ac8;
+  --accent-strong: #55339e;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(118, 87, 200, 0.1);
+  --accent-soft: rgba(109, 74, 200, 0.1);
+  --focus: #55339e;
   --recording: #0f766e;
   --recording-ink: #ffffff;
-  --danger: #be123c;
+  --success: #047857;
+  --success-ink: #ffffff;
+  --danger: #b91c1c;
   --danger-ink: #ffffff;
   --warn: #92400e;
-  --shadow: 0 18px 44px rgba(60, 45, 120, 0.16);
+  --shadow: 0 18px 44px rgba(17, 17, 17, 0.16);
 }
 :root {
   --radius: 20px;
@@ -53,7 +90,7 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--text); line-height: 1.65; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 h1 { font-size: 22px; margin: 0; line-height: 1.3; }
 h2 { font-size: 26px; letter-spacing: -0.01em; margin: 0; line-height: 1.35; }
 h3 { font-size: 16px; margin: 0 0 8px; }
@@ -157,7 +194,7 @@ p { margin: 0; }
 .seg { background: var(--bg); color: var(--muted); border: 0; padding: 9px 16px; cursor: pointer; min-height: 44px; font-weight: 550; }
 .seg.active { background: var(--accent); color: var(--accent-ink); }
 .modal-backdrop {
-  position: fixed; inset: 0; background: rgba(8, 8, 14, .55);
+  position: fixed; inset: 0; background: rgba(0, 0, 0, .6);
   display: grid; place-items: center; padding: 20px; z-index: 40;
 }
 .modal { max-width: 440px; width: 100%; box-shadow: var(--shadow); line-height: 1.9; }
@@ -170,7 +207,7 @@ p { margin: 0; }
 .phase-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .phase-dot.recording { background: var(--recording); animation: pulse 1.2s ease-in-out infinite; }
 .phase-dot.transcribing { background: var(--accent); animation: pulse .8s ease-in-out infinite; }
-.phase-dot.completed { background: var(--recording); }
+.phase-dot.completed { background: var(--success); }
 .phase-dot.error { background: var(--danger); }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .studio-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
@@ -244,6 +281,54 @@ p { margin: 0; }
   border-radius: var(--radius); padding: 12px 16px; box-shadow: var(--shadow);
 }
 .code-block { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.6; text-align: left; }
+.theme-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-mode {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 48px;
+  background: var(--bg); color: var(--text); border: 1.5px solid var(--border);
+  border-radius: var(--radius-s); padding: 8px 14px 8px 10px; cursor: pointer; font-weight: 600;
+}
+[dir="rtl"] .theme-mode { padding: 8px 10px 8px 14px; }
+.theme-mode:hover { border-color: var(--faint); }
+.theme-mode.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.theme-swatch {
+  display: inline-flex; align-items: flex-end; gap: 3px; width: 44px; height: 30px;
+  border: 1px solid; border-radius: 8px; padding: 5px; flex-shrink: 0;
+}
+.theme-swatch span { flex: 1; border-radius: 2px; }
+.theme-swatch span:nth-child(1) { height: 55%; }
+.theme-swatch span:nth-child(2) { height: 100%; }
+.theme-swatch span:nth-child(3) { height: 75%; }
+.accent-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.accent-chip {
+  min-height: 44px; background: var(--bg); color: var(--text);
+  border: 1.5px solid var(--border); border-radius: 99px; padding: 8px 16px;
+  cursor: pointer; font-weight: 600;
+}
+.accent-chip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.accent-dot {
+  width: 36px; height: 36px; border-radius: 50%; cursor: pointer; flex-shrink: 0;
+  border: 2px solid var(--border); padding: 0;
+}
+.accent-dot:hover { border-color: var(--faint); }
+.accent-dot.active { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.accent-custom { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.accent-custom-inputs { display: inline-flex; gap: 8px; align-items: center; }
+.accent-custom-inputs input[type="color"] {
+  width: 52px; height: 44px; padding: 4px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius-s); cursor: pointer;
+}
+.accent-custom-inputs input:not([type="color"]) {
+  width: 110px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  padding: 10px 12px; min-height: 44px; text-transform: uppercase;
+}
+.theme-preview {
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  background: var(--bg); padding: 14px 16px; display: grid; gap: 8px;
+}
+.theme-preview-sample { font-size: 17px; font-weight: 650; }
+.theme-preview-btn { pointer-events: none; }
+.theme-errors { margin: 6px 0 0; padding-inline-start: 20px; line-height: 1.8; }
 
 /* ---------- media studio ---------- */
 .media-drop {

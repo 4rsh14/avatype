@@ -1,14 +1,20 @@
 /* Recording overlay pill. Separate vite entry from the main window,
-   so the 0.5.1 dark tokens are duplicated from styles.css — keep in
-   sync. The window itself is transparent; only the pill paints. */
+   so the pure-black tokens are duplicated from styles.css as the
+   no-JS default — Overlay.tsx then paints the live theme (mode,
+   accent, imported custom theme) as inline variables via
+   src/theme.ts. The window itself is transparent; only the pill
+   paints. */
 :root {
   color-scheme: dark;
-  --panel: #12121b;
-  --border: #2e2e42;
-  --text: #f6f5fb;
-  --muted: #aba8bc;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --border: #262626;
+  --text: #ffffff;
+  --muted: #b8b8b8;
   --accent: #a78bfa;
-  --recording: #5eead4;
+  --recording: #2dd4bf;
+  --danger: #f87171;
   font-family: Vazirmatn, system-ui, "Segoe UI", Tahoma, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -26,7 +32,7 @@ body { margin: 0; background: transparent; overflow: hidden; color: var(--text);
   align-items: center;
   gap: 10px;
   max-width: 100%;
-  background: var(--panel);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 99px;
   padding: 10px 18px;
@@ -48,15 +54,15 @@ body { margin: 0; background: transparent; overflow: hidden; color: var(--text);
 .pill.recording .dot { background: var(--recording); animation: pulse 1.2s ease-in-out infinite; }
 .pill.transcribing .dot { background: var(--accent); animation: pulse .8s ease-in-out infinite; }
 .pill.inserted .dot, .pill.copied .dot { background: var(--accent); }
-.pill.failed .dot { background: var(--recording); }
+.pill.failed .dot { background: var(--danger); }
 @keyframes pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(94, 234, 212, .45); }
-  50% { opacity: .55; box-shadow: 0 0 0 6px rgba(255, 92, 122, 0); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--recording) 45%, transparent); }
+  50% { opacity: .55; box-shadow: 0 0 0 6px transparent; }
 }
 .pill.transcribing .dot { animation-name: pulse-accent; }
 @keyframes pulse-accent {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(167, 139, 250, .45); }
-  50% { opacity: .55; box-shadow: 0 0 0 6px rgba(66, 221, 244, 0); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { opacity: .55; box-shadow: 0 0 0 6px transparent; }
 }
 .bars {
   display: flex;

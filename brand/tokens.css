@@ -1,65 +1,191 @@
-/* AvaType design tokens, 0.5.1 premium pass. Dark is the default theme.
-   Mirrors brand/tokens.json; see docs/en/design-system.md.
+/* AvaType design tokens, pure-black theme system.
+   Mirrors brand/tokens.json (the source of truth); see brand/README.md.
+   Default preset is pure-black: #000000 ground, neutral grays,
+   violet only as a small accent, no gradients. Accent overrides and
+   imported custom themes paint the same variables inline.
    Use logical properties (margin-inline-start, inset-inline-end, …)
    so Persian RTL and English LTR share one layout. */
 
 :root,
+:root[data-theme="pure-black"],
 :root[data-theme="dark"] {
-  --av-bg: #08080d;
-  --av-surface: #101018;
-  --av-surface-raised: #171724;
-  --av-border: #262635;
-  --av-text: #f6f5fb;
-  --av-text-muted: #aba8bc;
-  --av-text-faint: #8e8aa3;
+  --av-bg: #000000;
+  --av-surface: #0a0a0a;
+  --av-surface-raised: #141414;
+  --av-border: #262626;
+  --av-text: #ffffff;
+  --av-text-muted: #b8b8b8;
+  --av-text-faint: #8a8a8a;
   --av-accent: #a78bfa;
   --av-accent-strong: #c4b5fd;
-  --av-on-accent: #1b1035;
-  --av-recording: #5eead4;
-  --av-danger: #fca5a5;
-  --av-warning: #fcd34d;
-  --av-success: #5eead4;
+  --av-on-accent: #140a2e;
   --av-focus: #c4b5fd;
-  --av-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    0 8px 24px rgba(0, 0, 0, 0.35);
-  --av-shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.55);
-  /* Material 3 roles (dark) — same palette, M3 names. */
-  --av-m3-primary: #c4b5fd; --av-m3-on-primary: #2a1a52;
-  --av-m3-primary-container: #3b2a6b; --av-m3-on-primary-container: #e9e2ff;
-  --av-m3-surface-container-low: #0c0c13; --av-m3-surface-container: #12121b;
-  --av-m3-surface-container-high: #1b1b28; --av-m3-surface-container-highest: #252535;
-  --av-m3-on-surface-variant: #aba8bc; --av-m3-outline: #4a4a5e;
-  --av-m3-outline-variant: #262635;
+  --av-recording: #2dd4bf;
+  --av-success: #34d399;
+  --av-warning: #fbbf24;
+  --av-danger: #f87171;
+  --av-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.45);
+  --av-shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.65);
+  /* Material 3 roles — same palette, M3 names. */
+  --av-m3-primary: #c4b5fd;
+  --av-m3-on-primary: #2a1a52;
+  --av-m3-primary-container: #2e1f5c;
+  --av-m3-on-primary-container: #e9e2ff;
+  --av-m3-secondary: #b8b8b8;
+  --av-m3-on-secondary: #141414;
+  --av-m3-secondary-container: #262626;
+  --av-m3-on-secondary-container: #e5e5e5;
+  --av-m3-tertiary: #2dd4bf;
+  --av-m3-on-tertiary: #04211d;
+  --av-m3-tertiary-container: #0b3d36;
+  --av-m3-on-tertiary-container: #99f6e4;
+  --av-m3-error: #f87171;
+  --av-m3-on-error: #450a0a;
+  --av-m3-error-container: #7f1d1d;
+  --av-m3-on-error-container: #fecaca;
+  --av-m3-background: #000000;
+  --av-m3-on-background: #ffffff;
+  --av-m3-surface: #000000;
+  --av-m3-on-surface: #ffffff;
+  --av-m3-surface-variant: #141414;
+  --av-m3-on-surface-variant: #b8b8b8;
+  --av-m3-surface-container-lowest: #000000;
+  --av-m3-surface-container-low: #0a0a0a;
+  --av-m3-surface-container: #0f0f0f;
+  --av-m3-surface-container-high: #141414;
+  --av-m3-surface-container-highest: #1c1c1c;
+  --av-m3-outline: #525252;
+  --av-m3-outline-variant: #262626;
+  --av-m3-inverse-surface: #f5f5f5;
+  --av-m3-inverse-on-surface: #141414;
+  --av-m3-inverse-primary: #6d4ac8;
+  --av-m3-scrim: #000000;
+  color-scheme: dark;
+}
+
+:root[data-theme="soft-dark"] {
+  --av-bg: #121212;
+  --av-surface: #1b1b1b;
+  --av-surface-raised: #242424;
+  --av-border: #333333;
+  --av-text: #f2f2f2;
+  --av-text-muted: #c4c4c4;
+  --av-text-faint: #9a9a9a;
+  --av-accent: #a78bfa;
+  --av-accent-strong: #c4b5fd;
+  --av-on-accent: #140a2e;
+  --av-focus: #c4b5fd;
+  --av-recording: #2dd4bf;
+  --av-success: #34d399;
+  --av-warning: #fbbf24;
+  --av-danger: #f87171;
+  --av-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.45);
+  --av-shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.65);
+  /* Material 3 roles — same palette, M3 names. */
+  --av-m3-primary: #c4b5fd;
+  --av-m3-on-primary: #2a1a52;
+  --av-m3-primary-container: #2e1f5c;
+  --av-m3-on-primary-container: #e9e2ff;
+  --av-m3-secondary: #c4c4c4;
+  --av-m3-on-secondary: #1b1b1b;
+  --av-m3-secondary-container: #333333;
+  --av-m3-on-secondary-container: #e5e5e5;
+  --av-m3-tertiary: #2dd4bf;
+  --av-m3-on-tertiary: #04211d;
+  --av-m3-tertiary-container: #0b3d36;
+  --av-m3-on-tertiary-container: #99f6e4;
+  --av-m3-error: #f87171;
+  --av-m3-on-error: #450a0a;
+  --av-m3-error-container: #7f1d1d;
+  --av-m3-on-error-container: #fecaca;
+  --av-m3-background: #121212;
+  --av-m3-on-background: #f2f2f2;
+  --av-m3-surface: #121212;
+  --av-m3-on-surface: #f2f2f2;
+  --av-m3-surface-variant: #242424;
+  --av-m3-on-surface-variant: #c4c4c4;
+  --av-m3-surface-container-lowest: #0d0d0d;
+  --av-m3-surface-container-low: #161616;
+  --av-m3-surface-container: #1b1b1b;
+  --av-m3-surface-container-high: #242424;
+  --av-m3-surface-container-highest: #2e2e2e;
+  --av-m3-outline: #5a5a5a;
+  --av-m3-outline-variant: #333333;
+  --av-m3-inverse-surface: #f5f5f5;
+  --av-m3-inverse-on-surface: #141414;
+  --av-m3-inverse-primary: #6d4ac8;
+  --av-m3-scrim: #000000;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --av-bg: #f8f7fb;
+  --av-bg: #fafafa;
   --av-surface: #ffffff;
   --av-surface-raised: #ffffff;
-  --av-border: #ddd9ea;
-  --av-text: #1b1a24;
-  --av-text-muted: #55536b;
-  --av-text-faint: #6e6a85;
-  --av-accent: #7657c8;
-  --av-accent-strong: #5e3fa8;
+  --av-border: #d9d9d9;
+  --av-text: #111111;
+  --av-text-muted: #444444;
+  --av-text-faint: #666666;
+  --av-accent: #6d4ac8;
+  --av-accent-strong: #55339e;
   --av-on-accent: #ffffff;
+  --av-focus: #55339e;
   --av-recording: #0f766e;
-  --av-danger: #b91c1c;
+  --av-success: #047857;
   --av-warning: #92400e;
-  --av-success: #0f766e;
-  --av-focus: #5e3fa8;
-  --av-shadow-card: 0 1px 2px rgba(27, 26, 36, 0.06),
-    0 8px 24px rgba(27, 26, 36, 0.08);
-  --av-shadow-overlay: 0 16px 48px rgba(27, 26, 36, 0.18);
-  --av-m3-primary: #5e3fa8; --av-m3-on-primary: #ffffff;
-  --av-m3-primary-container: #e9e2ff; --av-m3-on-primary-container: #2a1a52;
-  --av-m3-surface-container-low: #f3f1f9; --av-m3-surface-container: #edeaf6;
-  --av-m3-surface-container-high: #e7e3f4; --av-m3-surface-container-highest: #e0daf0;
-  --av-m3-on-surface-variant: #55536b; --av-m3-outline: #7a7694;
-  --av-m3-outline-variant: #ddd9ea;
+  --av-danger: #b91c1c;
+  --av-shadow-card: 0 1px 2px rgba(17, 17, 17, 0.06), 0 8px 24px rgba(17, 17, 17, 0.08);
+  --av-shadow-overlay: 0 16px 48px rgba(17, 17, 17, 0.18);
+  /* Material 3 roles — same palette, M3 names. */
+  --av-m3-primary: #6d4ac8;
+  --av-m3-on-primary: #ffffff;
+  --av-m3-primary-container: #e9e2ff;
+  --av-m3-on-primary-container: #2a1a52;
+  --av-m3-secondary: #444444;
+  --av-m3-on-secondary: #ffffff;
+  --av-m3-secondary-container: #e5e5e5;
+  --av-m3-on-secondary-container: #262626;
+  --av-m3-tertiary: #0f766e;
+  --av-m3-on-tertiary: #ffffff;
+  --av-m3-tertiary-container: #ccfbf1;
+  --av-m3-on-tertiary-container: #04211d;
+  --av-m3-error: #b91c1c;
+  --av-m3-on-error: #ffffff;
+  --av-m3-error-container: #fee2e2;
+  --av-m3-on-error-container: #7f1d1d;
+  --av-m3-background: #fafafa;
+  --av-m3-on-background: #111111;
+  --av-m3-surface: #fafafa;
+  --av-m3-on-surface: #111111;
+  --av-m3-surface-variant: #ededed;
+  --av-m3-on-surface-variant: #444444;
+  --av-m3-surface-container-lowest: #ffffff;
+  --av-m3-surface-container-low: #f5f5f5;
+  --av-m3-surface-container: #efefef;
+  --av-m3-surface-container-high: #e5e5e5;
+  --av-m3-surface-container-highest: #d9d9d9;
+  --av-m3-outline: #737373;
+  --av-m3-outline-variant: #d9d9d9;
+  --av-m3-inverse-surface: #171717;
+  --av-m3-inverse-on-surface: #f5f5f5;
+  --av-m3-inverse-primary: #c4b5fd;
+  --av-m3-scrim: #000000;
   color-scheme: light;
 }
+
+/* Curated accents (data-theme + data-accent). Light values are
+   darker adaptations of the same hues; white becomes near-black
+   mono in light. Recording alternates live in tokens.json. */
+:root[data-accent="mint"] { --av-accent: #2dd4bf; --av-accent-strong: #5eead4; --av-on-accent: #000000; --av-focus: #5eead4; }
+:root[data-accent="blue"] { --av-accent: #60a5fa; --av-accent-strong: #93c5fd; --av-on-accent: #000000; --av-focus: #93c5fd; }
+:root[data-accent="amber"] { --av-accent: #fbbf24; --av-accent-strong: #fcd34d; --av-on-accent: #000000; --av-focus: #fcd34d; }
+:root[data-accent="rose"] { --av-accent: #fb7185; --av-accent-strong: #fda4af; --av-on-accent: #000000; --av-focus: #fda4af; }
+:root[data-accent="white"] { --av-accent: #ffffff; --av-accent-strong: #ffffff; --av-on-accent: #000000; --av-focus: #ffffff; }
+:root[data-theme="light"][data-accent="mint"] { --av-accent: #0f766e; --av-accent-strong: #115e59; --av-on-accent: #ffffff; --av-focus: #115e59; }
+:root[data-theme="light"][data-accent="blue"] { --av-accent: #1d4ed8; --av-accent-strong: #1e40af; --av-on-accent: #ffffff; --av-focus: #1e40af; }
+:root[data-theme="light"][data-accent="amber"] { --av-accent: #92400e; --av-accent-strong: #78350f; --av-on-accent: #ffffff; --av-focus: #78350f; }
+:root[data-theme="light"][data-accent="rose"] { --av-accent: #be123c; --av-accent-strong: #9f1239; --av-on-accent: #ffffff; --av-focus: #9f1239; }
+:root[data-theme="light"][data-accent="white"] { --av-accent: #111111; --av-accent-strong: #000000; --av-on-accent: #ffffff; --av-focus: #000000; }
 
 :root {
   --av-font-fa: "Vazirmatn", "Tahoma", system-ui, sans-serif;
@@ -75,6 +201,7 @@
   --av-leading-fa: 1.9;
   --av-leading-en: 1.55;
   --av-leading-tight: 1.3;
+  --av-space-unit: 4px;
   --av-space-1: 4px;
   --av-space-2: 8px;
   --av-space-3: 12px;
