@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Nincs fiók · Nincs felhő · Nincs API-kulcs · Nincs előfizetés · Nincs telemetria**
 
@@ -97,7 +97,7 @@ flowchart LR
     Models["📦 Modellcsomag 36.6–46.3 MB<br/>rögzítve + SHA-256"] -.-> ASR
 ```
 
-- **Motor:** TinyASR (vendored, GPL-3.0-or-later). Felismerésenként
+- **Motor:** TinyASR (vendored, Apache-2.0). Felismerésenként
   pontosan egy nyelv; az „auto” először nyelvfelismerést futtat.
 - **Modellek:** egyszer töltődnek le a Hugging Face-ről
   (`TelegramMessenger/TinyASR`), egy commitra rögzítve a
@@ -156,8 +156,8 @@ modellletöltés. Lásd az [adatvédelmet](privacy.md).
 
 ## 📄 Licenc
 
-GPL-3.0-or-later (lásd [LICENSE](../../LICENSE)). A TinyASR kódja és
-modelljei GPL-3.0-or-later licencűek; a Silero VAD MIT licencű; a
+Apache-2.0 (lásd [LICENSE](../../LICENSE)). A TinyASR kódja és
+modelljei Apache-2.0 licencűek; a Silero VAD MIT licencű; a
 TinyASR tanítóadatai (YODAS v3) CC BY 3.0 licencűek. A teljes
 attribúció a [NOTICE](../../NOTICE) fájlban található.
 
@@ -203,5 +203,5 @@ _Ez egy kezdeti/gépi fordítás; a javítására tett hozzájárulásokat szív
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

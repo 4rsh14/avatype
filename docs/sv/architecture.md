@@ -34,7 +34,7 @@
   installation (ladda ned → verifiera → byt namn), avbrytning,
   manuell/offline-installation. Standardpaket: `en-fa`. Endast
   `.tzf.gz`-körtidspaket, aldrig float32-kontrollpunkter.
-- **Licens**: GPL-3.0-or-later för hela produkten (TinyASR-kod +
+- **Licens**: Apache-2.0 för hela produkten (TinyASR-kod +
   modeller). NOTICE innehåller attribution för TinyASR, Silero VAD
   (MIT) och YODAS v3 (CC BY 3.0).
 

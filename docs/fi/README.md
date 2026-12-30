@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Ei tiliä · Ei pilveä · Ei API-avainta · Ei tilausta · Ei telemetriaa**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Mallipaketti 36.6–46.3 MB<br/>kiinnitetty + SHA-256"] -.-> ASR
 ```
 
-- **Moottori:** TinyASR (sisällytetty, GPL-3.0-or-later). Tarkalleen yksi kieli tunnistusta kohden; "auto" ajaa kielentunnistuksen ensin.
+- **Moottori:** TinyASR (sisällytetty, Apache-2.0). Tarkalleen yksi kieli tunnistusta kohden; "auto" ajaa kielentunnistuksen ensin.
 - **Mallit:** ladataan kerran Hugging Facesta (`TelegramMessenger/TinyASR`), kiinnitetty committiin tiedostossa [`models/manifest.json`](../../models/manifest.json), jatkettavissa, tarkistussummalla varmennettu, asennetaan atomisesti. Manuaalinen/offline-asennus paikallisista tiedostoista on tuettu.
 - **Työpöytä:** yleinen pikanäppäin (Alt+Space), missä alusta sen sallii, ilmoitusalue, lisäys leikepöytävaralla. **Waylandilla** yleiset pikanäppäimet ovat kompositorin hallinnassa — sido sen sijaan kompositorin pikanäppäin komentoon `avatype --toggle`.
 - **Android:** natiivi sovellus sekä oikea ääninäppäimistö, jonka valitset järjestelmäasetuksista; saneltu teksti vahvistetaan mihin tahansa kenttään.
@@ -118,7 +118,7 @@ Ei tiliä, ei pilveä, ei API-avaimia, ei telemetriaa tai analytiikkaa, ei ään
 
 ## 📄 Lisenssi
 
-GPL-3.0-or-later (katso [LICENSE](../../LICENSE)). TinyASR:n koodi ja mallit ovat GPL-3.0-or-later; Silero VAD on MIT; TinyASR:n koulutusdata (YODAS v3) on CC BY 3.0. Täydellinen tekijämaininta tiedostossa [NOTICE](../../NOTICE).
+Apache-2.0 (katso [LICENSE](../../LICENSE)). TinyASR:n koodi ja mallit ovat Apache-2.0; Silero VAD on MIT; TinyASR:n koulutusdata (YODAS v3) on CC BY 3.0. Täydellinen tekijämaininta tiedostossa [NOTICE](../../NOTICE).
 
 ## 🤝 Osallistuminen
 
@@ -159,5 +159,5 @@ _Tämä on alustava/konekäännös, ja parannukset ovat tervetulleita._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

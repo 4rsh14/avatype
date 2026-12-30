@@ -1,5 +1,11 @@
 # Research: existing projects and TinyASR (2026-12-28)
 
+> **Licence update (2026-12-30):** this report is dated 2026-12-28,
+> when TinyASR was GPL-3.0-or-later. Upstream relicensed TinyASR
+> code and models to Apache-2.0 on 2026-12-29, and AvaType's own
+> code is Apache-2.0 from 0.5.1 (≤0.5.0 GPL). See licensing.md.
+> The GPL statements below describe the situation at research time.
+
 Status: source-level inspection of public READMEs, licences, repository
 structure and workflow lists. No third-party code was executed or copied.
 

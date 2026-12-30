@@ -1,5 +1,12 @@
 # शोध: मौजूदा परियोजनाएँ और TinyASR (2026-12-28)
 
+> **Licence update (2026-12-30):** upstream TinyASR relicensed
+> to Apache-2.0 on 2026-12-29 and AvaType's own code is
+> Apache-2.0 from 0.5.1 (releases ≤0.5.0 were
+> GPL-3.0-or-later). Licence statements below describe the
+> situation when this report was written; see
+> `../en/licensing.md` for the current position.
+
 स्थिति: सार्वजनिक README, लाइसेंस, रिपॉज़िटरी संरचना और वर्कफ़्लो सूचियों का
 सोर्स-स्तरीय निरीक्षण। किसी तृतीय-पक्ष कोड को निष्पादित या कॉपी नहीं किया गया।
 

@@ -32,7 +32,7 @@
   verificer → omdøb), annullering, manuel/offline-installation.
   Standardpakke: `en-fa`. Kun `.tzf.gz`-kørselspakker, aldrig
   float32-checkpoints.
-- **Licens**: GPL-3.0-or-later til hele produktet (TinyASR-kode +
+- **Licens**: Apache-2.0 til hele produktet (TinyASR-kode +
   modeller). NOTICE indeholder attribution til TinyASR, Silero VAD
   (MIT) og YODAS v3 (CC BY 3.0).
 

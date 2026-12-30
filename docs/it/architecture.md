@@ -31,7 +31,7 @@
   rinomina), annullamento, installazione manuale/offline. Pacchetto
   predefinito: `en-fa`. Solo pacchetti runtime `.tzf.gz`, mai checkpoint
   float32.
-- **Licenza**: GPL-3.0-or-later per l'intero prodotto (codice+modelli
+- **Licenza**: Apache-2.0 per l'intero prodotto (codice+modelli
   TinyASR). NOTICE contiene l'attribuzione di TinyASR, Silero VAD (MIT) e
   YODAS v3 (CC BY 3.0).
 

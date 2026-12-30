@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **கணக்கு இல்லை · கிளவுட் இல்லை · API விசை இல்லை · சந்தா இல்லை · டெலிமெட்ரி இல்லை**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 மாதிரித் தொகுப்பு 36.6–46.3 MB<br/>பின் செய்யப்பட்டது + SHA-256"] -.-> ASR
 ```
 
-- **இயந்திரம்:** TinyASR (vendored, GPL-3.0-or-later). ஒரு அங்கீகாரத்திற்கு சரியாக ஒரு மொழி; "auto" முதலில் மொழி அடையாளத்தை இயக்குகிறது.
+- **இயந்திரம்:** TinyASR (vendored, Apache-2.0). ஒரு அங்கீகாரத்திற்கு சரியாக ஒரு மொழி; "auto" முதலில் மொழி அடையாளத்தை இயக்குகிறது.
 - **மாதிரிகள்:** Hugging Face (`TelegramMessenger/TinyASR`) இலிருந்து ஒருமுறை பதிவிறக்கப்படுகின்றன, [`models/manifest.json`](../../models/manifest.json) இல் ஒரு கமிட்டில் பின் செய்யப்பட்டு, மீண்டும் தொடரக்கூடியவை, செக்சம் சரிபார்க்கப்பட்டவை, அணுவாக நிறுவப்படுகின்றன. உள்ளூர் கோப்புகளிலிருந்து கைமுறை/ஆஃப்லைன் நிறுவல் ஆதரிக்கப்படுகிறது.
 - **டெஸ்க்டாப்:** தளம் அனுமதிக்கும் இடத்தில் உலகளாவிய ஹாட்கீ (Alt+Space), ட்ரே, கிளிப்போர்டு மாற்றுடன் செருகல். **Wayland** இல் உலகளாவிய குறுக்குவழிகள் கம்போசிட்டரால் கட்டுப்படுத்தப்படுகின்றன — அதற்குப் பதிலாக கம்போசிட்டர் குறுக்குவழியை `avatype --toggle` உடன் பிணைக்கவும்.
 - **Android:** சொந்த பயன்பாடு மற்றும் அமைப்பு அமைப்புகளில் நீங்கள் தேர்ந்தெடுக்கும் உண்மையான குரல் விசைப்பலகை; சொல்லப்பட்ட உரை எந்தப் புலத்திலும் பதியும்.
@@ -120,7 +120,7 @@ Android க்கு NDK மற்றும் `cargo-ndk` தேவை; iOS க
 
 ## 📄 உரிமம்
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) ஐப் பார்க்கவும்). TinyASR குறியீடும் மாதிரிகளும் GPL-3.0-or-later; Silero VAD MIT; TinyASR பயிற்சித் தரவு (YODAS v3) CC BY 3.0. முழு பண்புக்கூறு [NOTICE](../../NOTICE) இல் உள்ளது.
+Apache-2.0 ([LICENSE](../../LICENSE) ஐப் பார்க்கவும்). TinyASR குறியீடும் மாதிரிகளும் Apache-2.0; Silero VAD MIT; TinyASR பயிற்சித் தரவு (YODAS v3) CC BY 3.0. முழு பண்புக்கூறு [NOTICE](../../NOTICE) இல் உள்ளது.
 
 ## 🤝 பங்களிப்பு
 
@@ -161,5 +161,5 @@ _இது ஆரம்ப/இயந்திர மொழிபெயர்ப�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

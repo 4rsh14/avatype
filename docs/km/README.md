@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **គ្មានគណនី · គ្មានពពក · គ្មានសោ API · គ្មានការជាវ · គ្មានការតាមដាន (telemetry)**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 កញ្ចប់ម៉ូដែល 36.6–46.3 MB<br/>បានកំណត់ជាក់លាក់ + SHA-256"] -.-> ASR
 ```
 
-- **ម៉ាស៊ីន៖** TinyASR (បានបញ្ចូលក្នុងគម្រោង GPL-3.0-or-later)។ ភាសាតែមួយគត់សម្រាប់ការសម្គាល់ម្តងៗ; "auto" ដំណើរការការកំណត់អត្តសញ្ញាណភាសាជាមុនសិន។
+- **ម៉ាស៊ីន៖** TinyASR (បានបញ្ចូលក្នុងគម្រោង Apache-2.0)។ ភាសាតែមួយគត់សម្រាប់ការសម្គាល់ម្តងៗ; "auto" ដំណើរការការកំណត់អត្តសញ្ញាណភាសាជាមុនសិន។
 - **ម៉ូដែល៖** ទាញយកតែម្តងពី Hugging Face (`TelegramMessenger/TinyASR`) ដោយបានកំណត់ទៅ commit មួយនៅក្នុង [`../../models/manifest.json`](../../models/manifest.json) អាចបន្តទាញយកបាន បានផ្ទៀងផ្ទាត់ checksum និងដំឡើងតាមបែប atomic។ ការដំឡើងដោយដៃ/ក្រៅបណ្តាញពីឯកសារក្នុងស្រុកត្រូវបានគាំទ្រ។
 - **Desktop៖** ផ្លូវកាត់សកល (Alt+Space) នៅកន្លែងដែលវេទិកាអនុញ្ញាត ថាសប្រព័ន្ធ (tray) ការបញ្ចូលអត្ថបទជាមួយជម្រើសបម្រុង clipboard។ នៅលើ **Wayland** ផ្លូវកាត់សកលត្រូវបានគ្រប់គ្រងដោយ compositor — សូមចងផ្លូវកាត់របស់ compositor ទៅ `avatype --toggle` ជំនួសវិញ។
 - **Android៖** កម្មវិធីដើម (native) បូកនឹងក្តារចុចសំឡេងពិតប្រាកដដែលអ្នកជ្រើសរើសនៅក្នុងការកំណត់ប្រព័ន្ធ; អត្ថបទដែលនិយាយបញ្ចូលនឹងត្រូវបានបញ្ចូលទៅក្នុងប្រអប់ណាមួយ។
@@ -118,7 +118,7 @@ Android ត្រូវការ NDK និង `cargo-ndk`; iOS ត្រូវ�
 
 ## 📄 អាជ្ញាប័ណ្ណ
 
-GPL-3.0-or-later (សូមមើល [LICENSE](../../LICENSE))។ កូដ និងម៉ូដែល TinyASR គឺ GPL-3.0-or-later; Silero VAD គឺ MIT; ទិន្នន័យបណ្តុះបណ្តាលរបស់ TinyASR (YODAS v3) គឺ CC BY 3.0។ ការទទួលស្គាល់ពេញលេញនៅក្នុង [NOTICE](../../NOTICE)។
+Apache-2.0 (សូមមើល [LICENSE](../../LICENSE))។ កូដ និងម៉ូដែល TinyASR គឺ Apache-2.0; Silero VAD គឺ MIT; ទិន្នន័យបណ្តុះបណ្តាលរបស់ TinyASR (YODAS v3) គឺ CC BY 3.0។ ការទទួលស្គាល់ពេញលេញនៅក្នុង [NOTICE](../../NOTICE)។
 
 ## 🤝 ការរួមចំណែក
 
@@ -163,5 +163,5 @@ _ការបកប្រែនេះគឺជាការបកប្រែដ�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

@@ -9,7 +9,7 @@
   - iOS: Swift pagrindinė programėlė įrašo (mikrofonas), klaviatūros plėtinys tik įterpia tekstą, bendrinamą per App Group. Nebandoma apeiti dokumentuoto mikrofono prieigos trūkumo klaviatūros plėtiniuose.
   - Linux Wayland: programėlės negali registruoti visuotinių sparčiųjų klavišų; programėlė pateikia CLI nuotolinį valdymą (`--toggle`, `--cancel`, Handy stiliumi), kad naudotojai susietų su juo kompozitoriaus spartųjį klavišą (Hyprland/KDE/GNOME). X11 naudoja visuotinio sparčiojo klavišo papildinį. Teksto įterpimas: iškarpinė + sintetinis įklijavimas, kur leidžiama, tik iškarpinės atsarginis variantas, visada dokumentuotas kiekvienai sesijai.
 - **Modelių tvarkyklė**: versijuotas manifestas (`models/manifest.json`) su užfiksuota Hugging Face revizija, kiekvieno paketo dydžiu ir SHA-256, tęsiamu atsisiuntimu, atominiu diegimu (atsisiųsti → patikrinti → pervadinti), atšaukimu, rankiniu / neprisijungus atliekamu diegimu. Numatytasis paketas: `en-fa`. Tik `.tzf.gz` vykdymo paketai, niekada float32 kontroliniai taškai.
-- **Licencija**: GPL-3.0-or-later visam produktui (TinyASR kodas + modeliai). NOTICE faile pateikiamas TinyASR, Silero VAD (MIT) ir YODAS v3 (CC BY 3.0) priskyrimas.
+- **Licencija**: Apache-2.0 visam produktui (TinyASR kodas + modeliai). NOTICE faile pateikiamas TinyASR, Silero VAD (MIT) ir YODAS v3 (CC BY 3.0) priskyrimas.
 
 ## Kodėl ne alternatyvos
 

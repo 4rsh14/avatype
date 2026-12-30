@@ -5,7 +5,11 @@ Read docs/en/research.md and docs/en/architecture.md before changing code.
 
 Rules:
 - No cloud, account, telemetry or API key in core functionality.
-- GPL-3.0-or-later; keep NOTICE attribution current.
+- Apache-2.0 for AvaType's own code from 0.5.1 (releases <=0.5.0
+  were GPL-3.0-or-later and stay so for copies already distributed);
+  keep NOTICE attribution current. The vendored TinyASR is the
+  post-relicense upstream commit c2e03f2 under Apache-2.0 (see
+  crates/tinyasr/VENDORED.md); keep it on a post-relicense commit.
 - Never claim a platform works without test evidence labelled
   compiled/unit/integration/emulator/physical.
 - Model downloads only from the pinned manifest with SHA-256; never

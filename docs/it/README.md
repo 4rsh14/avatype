@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Nessun account · Nessun cloud · Nessuna chiave API · Nessun abbonamento · Nessuna telemetria**
 
@@ -101,7 +101,7 @@ flowchart LR
     Models["📦 Pacchetto modelli 36.6–46.3 MB<br/>fissato + SHA-256"] -.-> ASR
 ```
 
-- **Motore:** TinyASR (vendorizzato, GPL-3.0-or-later). Esattamente una
+- **Motore:** TinyASR (vendorizzato, Apache-2.0). Esattamente una
   lingua per riconoscimento; "auto" esegue prima l'identificazione della
   lingua.
 - **Modelli:** scaricati una sola volta da Hugging Face
@@ -160,8 +160,8 @@ che avvii tu. Vedi [privacy](privacy.md).
 
 ## 📄 Licenza
 
-GPL-3.0-or-later (vedi [LICENSE](../../LICENSE)). Il codice e i modelli
-TinyASR sono GPL-3.0-or-later; Silero VAD è MIT; i dati di addestramento
+Apache-2.0 (vedi [LICENSE](../../LICENSE)). Il codice e i modelli
+TinyASR sono Apache-2.0; Silero VAD è MIT; i dati di addestramento
 TinyASR (YODAS v3) sono CC BY 3.0. Attribuzione completa in
 [NOTICE](../../NOTICE).
 
@@ -207,5 +207,5 @@ _Questa è una traduzione iniziale/automatica; i miglioramenti sono benvenuti._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

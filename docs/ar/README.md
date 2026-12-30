@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **لا حساب · لا سحابة · لا مفتاح API · لا اشتراك · لا تتبّع**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 حزمة نموذج 36.6–46.3 MB<br/>مثبّتة + SHA-256"] -.-> ASR
 ```
 
-- **المحرك:** TinyASR (مضمّن، GPL-3.0-or-later). لغة واحدة بالضبط لكل تعرّف؛ و"auto" يشغّل تحديد اللغة أولًا.
+- **المحرك:** TinyASR (مضمّن، Apache-2.0). لغة واحدة بالضبط لكل تعرّف؛ و"auto" يشغّل تحديد اللغة أولًا.
 - **النماذج:** تُنزَّل مرة واحدة من Hugging Face (`TelegramMessenger/TinyASR`)، مثبّتة على إصدار في [`models/manifest.json`](../../models/manifest.json)، قابلة للاستئناف، مُتحقق من مجموعها الاختباري، ومثبّتة ذريًا. التثبيت اليدوي/دون اتصال من ملفات محلية مدعوم.
 - **سطح المكتب:** اختصار عام (Alt+Space) حيث تسمح المنصة، صينية نظام، إدراج مع بديل الحافظة. على **Wayland** الاختصارات العامة يتحكم بها المؤلّف — اربط اختصار مؤلّف بـ`avatype --toggle` بدلًا من ذلك.
 - **Android:** تطبيق أصلي إضافة إلى لوحة مفاتيح صوتية حقيقية تختارها في إعدادات النظام؛ النص المُملى يُدخَل في أي حقل.
@@ -118,7 +118,7 @@ Android يحتاج NDK و`cargo-ndk`؛ وiOS يحتاج Xcode وXcodeGen. انظ
 
 ## 📄 الترخيص
 
-GPL-3.0-or-later (انظر [LICENSE](../../LICENSE)). كود TinyASR ونماذجه GPL-3.0-or-later؛ وSilero VAD بترخيص MIT؛ وبيانات تدريب TinyASR ‏(YODAS v3) بترخيص CC BY 3.0. الإسناد الكامل في [NOTICE](../../NOTICE).
+Apache-2.0 (انظر [LICENSE](../../LICENSE)). كود TinyASR ونماذجه Apache-2.0؛ وSilero VAD بترخيص MIT؛ وبيانات تدريب TinyASR ‏(YODAS v3) بترخيص CC BY 3.0. الإسناد الكامل في [NOTICE](../../NOTICE).
 
 ## 🤝 المساهمة
 
@@ -159,5 +159,5 @@ _هذه ترجمة أولية/آلية؛ تحسينها مرحّب به._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

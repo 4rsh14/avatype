@@ -31,7 +31,7 @@
   tử (tải xuống → xác minh → đổi tên), hủy bỏ, cài đặt thủ công/ngoại
   tuyến. Gói mặc định: `en-fa`. Chỉ các gói runtime `.tzf.gz`, không
   bao giờ dùng checkpoint float32.
-- **Giấy phép**: GPL-3.0-or-later cho toàn bộ sản phẩm (mã + mô hình
+- **Giấy phép**: Apache-2.0 cho toàn bộ sản phẩm (mã + mô hình
   TinyASR). NOTICE mang ghi công cho TinyASR, Silero VAD (MIT) và
   YODAS v3 (CC BY 3.0).
 

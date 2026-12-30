@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Enginn reikningur · Ekkert ský · Enginn API-lykill · Engin áskrift · Engin fjarvöktun (telemetry)**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Líkanapakki 36.6–46.3 MB<br/>fastur + SHA-256"] -.-> ASR
 ```
 
-- **Vél:** TinyASR (innifalið í verkefninu, GPL-3.0-or-later). Nákvæmlega eitt tungumál í hverri greiningu; „auto“ keyrir tungumálagreiningu fyrst.
+- **Vél:** TinyASR (innifalið í verkefninu, Apache-2.0). Nákvæmlega eitt tungumál í hverri greiningu; „auto“ keyrir tungumálagreiningu fyrst.
 - **Líkön:** sótt einu sinni frá Hugging Face (`TelegramMessenger/TinyASR`), fest við ákveðna endurskoðun í [`models/manifest.json`](../../models/manifest.json), hægt að halda áfram niðurhali, staðfest með gátsummu og sett upp á atómískan hátt. Handvirk uppsetning án nets úr staðbundnum skrám er studd.
 - **Skjáborð:** almennur flýtilykill (Alt+Space) þar sem kerfið leyfir, bakki (tray) og innsetning með klippiborði sem varaúrræði. Á **Wayland** eru almennir flýtivísar stjórnaðir af gluggastjóranum (compositor) — bindu þá flýtivís gluggastjórans við `avatype --toggle` í staðinn.
 - **Android:** innbyggt forrit auk raunverulegs tal-lyklaborðs sem þú velur í kerfisstillingum; dikteraður texti fer inn í hvaða reit sem er.
@@ -118,7 +118,7 @@ Enginn reikningur, ekkert ský, engir API-lyklar, engin fjarvöktun eða greinin
 
 ## 📄 Leyfi
 
-GPL-3.0-or-later (sjá [LICENSE](../../LICENSE)). Kóði og líkön TinyASR eru GPL-3.0-or-later; Silero VAD er MIT; þjálfunargögn TinyASR (YODAS v3) eru CC BY 3.0. Fullar heimildatilvísanir í [NOTICE](../../NOTICE).
+Apache-2.0 (sjá [LICENSE](../../LICENSE)). Kóði og líkön TinyASR eru Apache-2.0; Silero VAD er MIT; þjálfunargögn TinyASR (YODAS v3) eru CC BY 3.0. Fullar heimildatilvísanir í [NOTICE](../../NOTICE).
 
 ## 🤝 Framlög
 
@@ -159,5 +159,5 @@ _Þessi þýðing er upphafleg/vélþýdd; tillögur til úrbóta eru velkomnar.
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

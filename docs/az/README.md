@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Hesab yoxdur · Bulud yoxdur · API açarı yoxdur · Abunə yoxdur · Telemetriya yoxdur**
 
@@ -96,7 +96,7 @@ flowchart LR
     Models["📦 Model paketi 36.6–46.3 MB<br/>sabitlənmiş + SHA-256"] -.-> ASR
 ```
 
-- **Mühərrik:** TinyASR (vendored, GPL-3.0-or-later). Hər tanıma üçün
+- **Mühərrik:** TinyASR (vendored, Apache-2.0). Hər tanıma üçün
   dəqiq bir dil; "auto" əvvəlcə dilin müəyyənləşdirilməsini işlədir.
 - **Modellər:** Hugging Face-dən (`TelegramMessenger/TinyASR`) bir dəfə
   yüklənir, [`models/manifest.json`](../../models/manifest.json) faylında
@@ -153,8 +153,8 @@ yükləməsidir. Baxın: [məxfilik](privacy.md).
 
 ## 📄 Lisenziya
 
-GPL-3.0-or-later (baxın: [LICENSE](../../LICENSE)). TinyASR kodu və
-modelləri GPL-3.0-or-later-dir; Silero VAD MIT-dir; TinyASR təlim
+Apache-2.0 (baxın: [LICENSE](../../LICENSE)). TinyASR kodu və
+modelləri Apache-2.0-dir; Silero VAD MIT-dir; TinyASR təlim
 məlumatları (YODAS v3) CC BY 3.0-dır. Tam istinad
 [NOTICE](../../NOTICE) faylındadır.
 
@@ -200,5 +200,5 @@ _Bu ilkin/maşın tərcüməsidir; təkmilləşdirmələr xoş qarşılanır._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

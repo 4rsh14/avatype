@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Không tài khoản · Không đám mây · Không khóa API · Không đăng ký thuê bao · Không đo lường từ xa (telemetry)**
 
@@ -103,7 +103,7 @@ flowchart LR
     Models["📦 Gói mô hình 36.6–46.3 MB<br/>đã ghim + SHA-256"] -.-> ASR
 ```
 
-- **Công cụ:** TinyASR (được vendored, GPL-3.0-or-later). Mỗi lần nhận
+- **Công cụ:** TinyASR (được vendored, Apache-2.0). Mỗi lần nhận
   dạng chỉ có đúng một ngôn ngữ; chế độ "auto" chạy nhận dạng ngôn ngữ
   trước.
 - **Mô hình:** được tải một lần từ Hugging Face
@@ -165,8 +165,8 @@ mạng duy nhất là lần tải mô hình một lần do bạn khởi đầu. 
 
 ## 📄 Giấy phép
 
-GPL-3.0-or-later (xem [LICENSE](../../LICENSE)). Mã và mô hình
-TinyASR thuộc GPL-3.0-or-later; Silero VAD thuộc MIT; dữ liệu huấn
+Apache-2.0 (xem [LICENSE](../../LICENSE)). Mã và mô hình
+TinyASR thuộc Apache-2.0; Silero VAD thuộc MIT; dữ liệu huấn
 luyện của TinyASR (YODAS v3) thuộc CC BY 3.0. Ghi công đầy đủ trong
 [NOTICE](../../NOTICE).
 
@@ -212,5 +212,5 @@ _Đây là bản dịch sơ bộ/dịch máy; mọi đóng góp cải thiện đ
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

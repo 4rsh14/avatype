@@ -53,12 +53,20 @@ MODEL_MANIFEST = "models/manifest.json"
 # crates/tinyasr/VENDORED.md), so they are stated with that provenance
 # instead of "see crate metadata".
 LOCAL_CRATE_LICENSES = {
-    "avatype-core": ("GPL-3.0-or-later", "workspace Cargo.toml / LICENSE"),
-    "avatype-cli": ("GPL-3.0-or-later", "workspace Cargo.toml / LICENSE"),
-    "avatype-ffi": ("GPL-3.0-or-later", "workspace Cargo.toml / LICENSE"),
-    "avatype-desktop": ("GPL-3.0-or-later", "apps/desktop/src-tauri/Cargo.toml / LICENSE"),
-    "tinyasr": ("GPL-3.0-or-later",
-                "vendored, crates/tinyasr/VENDORED.md and NOTICE"),
+    "avatype-core": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
+    "avatype-cli": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
+    "avatype-ffi": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
+    "avatype-media": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
+    "avatype-agent": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
+    "avatype-update": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
+    "avatype-desktop": ("Apache-2.0", "apps/desktop/src-tauri/Cargo.toml / LICENSE"),
+    # Vendored snapshot is the post-relicense upstream commit
+    # c2e03f2 (2026-12-29); upstream relicensed to Apache-2.0 on
+    # 2026-12-29 (ded454f).
+    "tinyasr": ("Apache-2.0",
+                "vendored post-relicense snapshot @c2e03f2, "
+                "crates/tinyasr/VENDORED.md, crates/tinyasr/LICENSE "
+                "and NOTICE"),
 }
 
 UNKNOWN_CARGO = "see crate metadata (not recorded in Cargo.lock)"
@@ -195,9 +203,11 @@ def model_components(root, manifest_rel, warnings):
                 out.append(component(
                     f"tinyasr-model-{pack.get('id', '?')}",
                     revision, "model-weights", origin,
-                    "GPL-3.0-or-later",
+                    "Apache-2.0",
                     "NOTICE (TinyASR INT4 models, downloaded at runtime, "
-                    "not bundled)",
+                    "not bundled; upstream Apache-2.0 since 2026-12-29, "
+                    "pinned HF revision predates the relicense and "
+                    "repinning still needs hash verification)",
                     lockfile=manifest_rel,
                     languages=languages,
                     file=f.get("path"),
@@ -211,9 +221,14 @@ def model_components(root, manifest_rel, warnings):
             license_source = "NOTICE (Silero VAD, downloaded at runtime)"
             name = "silero-vad model"
         else:
-            # tinylid.bin / tinypar.tpar ship in the same pinned repo but
-            # NOTICE does not name their licence explicitly. Do not guess.
-            license_, license_source = UNKNOWN_MODEL, "absent from manifest/NOTICE"
+            # tinylid.bin / tinypar.tpar ship in models/ in the same
+            # pinned repo; upstream's Apache-2.0 statement covers
+            # tinyasr including the quantized models in models/.
+            # Same pinned-revision caveat as the .tzf weights.
+            license_ = "Apache-2.0"
+            license_source = ("NOTICE (upstream TinyASR Apache-2.0 "
+                              "statement covering models/; pinned HF "
+                              "revision predates the relicense)")
             name = install_as
         out.append(component(
             name, revision, "model-weights", origin, license_,
@@ -281,12 +296,14 @@ def build_inventory(root):
     return {
         "format": "avatype-license-inventory (SPDX-ish, not validated SPDX)",
         "generatedBy": "scripts/generate-license-inventory.py",
-        "distributionLicense": "GPL-3.0-or-later",
+        "distributionLicense": "Apache-2.0",
         "distributionNote": (
-            "AvaType as distributed is GPL-3.0-or-later. Permissively "
-            "licensed components below keep their own licences; their "
-            "presence does not relicense the distribution. See "
-            "LICENSE_COMPATIBILITY_REPORT.md and THIRD_PARTY_LICENSES.md."),
+            "AvaType's own code is Apache-2.0 from 0.5.1 (releases "
+            "<=0.5.0 were GPL-3.0-or-later). Components below keep "
+            "their own licences. The vendored TinyASR snapshot is "
+            "the post-relicense upstream commit c2e03f2 (Apache-2.0). "
+            "See LICENSE_COMPATIBILITY_REPORT.md and "
+            "THIRD_PARTY_LICENSES.md."),
         "inputs": list(CARGO_LOCKS) + [NPM_LOCK, MODEL_MANIFEST],
         "warnings": warnings,
         "componentCount": len(components),

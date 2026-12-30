@@ -8,7 +8,7 @@
 [![Ndërtimi për desktop](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Ndërtimi për celular](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Siguria](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![Licenca: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![Licenca: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Pa llogari · Pa cloud · Pa çelës API · Pa abonim · Pa telemetri**
 
@@ -103,7 +103,7 @@ flowchart LR
     Models["📦 Paketa e modelit 36.6–46.3 MB<br/>e fiksuar + SHA-256"] -.-> ASR
 ```
 
-- **Motori:** TinyASR (i përfshirë në repo, GPL-3.0-or-later). Pikërisht
+- **Motori:** TinyASR (i përfshirë në repo, Apache-2.0). Pikërisht
   një gjuhë për çdo njohje; «auto» ekzekuton më parë identifikimin e
   gjuhës.
 - **Modelet:** shkarkohen një herë nga Hugging Face
@@ -165,8 +165,8 @@ shkarkimi një herë i modelit, që e nisni ju. Shihni
 
 ## 📄 Licenca
 
-GPL-3.0-or-later (shihni [LICENSE](../../LICENSE)). Kodi dhe modelet e
-TinyASR janë GPL-3.0-or-later; Silero VAD është MIT; të dhënat e
+Apache-2.0 (shihni [LICENSE](../../LICENSE)). Kodi dhe modelet e
+TinyASR janë Apache-2.0; Silero VAD është MIT; të dhënat e
 trajnimit të TinyASR (YODAS v3) janë CC BY 3.0. Atribuimi i plotë në
 [NOTICE](../../NOTICE).
 
@@ -212,5 +212,5 @@ _Ky është një përkthim fillestar/makinor; përmirësimet e tij janë të mir
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

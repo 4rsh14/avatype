@@ -30,7 +30,7 @@
   ümbernimetamine), tühistamine, käsitsi/võrguühenduseta paigaldus.
   Vaikepakett: `en-fa`. Ainult `.tzf.gz` käitusaja pakid, mitte kunagi
   float32 kontrollpunktid.
-- **Litsents**: GPL-3.0-or-later kogu tootele (TinyASR-i kood+mudelid).
+- **Litsents**: Apache-2.0 kogu tootele (TinyASR-i kood+mudelid).
   NOTICE sisaldab TinyASR-i, Silero VAD-i (MIT) ja YODAS v3 (CC BY 3.0)
   viitamist.
 

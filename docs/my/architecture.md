@@ -9,7 +9,7 @@
   - iOS။ Swift containing app က အသံဖမ်းသည် (မိုက်ခရိုဖုန်း)၊ keyboard extension က App Group မှတစ်ဆင့် မျှဝေထားသော စာသားကိုသာ ထည့်သွင်းသည်။ Keyboard extension များတွင် မိုက်ခရိုဖုန်း အသုံးပြုခွင့် မရှိခြင်းကို မှတ်တမ်းတင်ထားသည့်အတိုင်း ကျော်လွှားရန် ကြိုးစားခြင်း မရှိပါ။
   - Linux Wayland။ Global shortcut များကို အက်ပ်များက မှတ်ပုံတင်နိုင်မည် မဟုတ်ပါ၊ အက်ပ်က CLI remote control (`--toggle`, `--cancel`၊ Handy ပုံစံ) ကို ထုတ်ဖော်ပေးသောကြောင့် အသုံးပြုသူများက compositor shortcut (Hyprland/KDE/GNOME) ကို ၎င်းနှင့် ချိတ်ဆက်နိုင်သည်။ X11 က global-shortcut plugin ကို အသုံးပြုသည်။ စာသားထည့်သွင်းခြင်း။ ခွင့်ပြုသည့်နေရာတွင် clipboard + synthetic paste၊ clipboard သာရှိသော fallback ဖြစ်ပြီး session အလိုက် အမြဲတမ်း မှတ်တမ်းတင်ထားသည်။
 - **မော်ဒယ်မန်နေဂျာ**။ Version ပါသော manifest (`models/manifest.json`) တွင် pin လုပ်ထားသော Hugging Face revision၊ အထုပ်အလိုက် အရွယ်အစားနှင့် SHA-256၊ ပြန်လည်ဆက်လက် ဒေါင်းလုဒ်လုပ်နိုင်ခြင်း၊ atomic install (download → verify → rename)၊ cancellation၊ လက်ဖြင့်/အော့ဖ်လိုင်း install ပါဝင်သည်။ ပုံမှန်အထုပ်။ `en-fa` ဖြစ်သည်။ `.tzf.gz` runtime အထုပ်များသာ ဖြစ်ပြီး float32 checkpoint များ ဘယ်တော့မှ မဟုတ်ပါ။
-- **လိုင်စင်**။ ထုတ်ကုန်တစ်ခုလုံးအတွက် GPL-3.0-or-later (TinyASR ကုဒ်+မော်ဒယ်များ) ဖြစ်သည်။ NOTICE တွင် TinyASR၊ Silero VAD (MIT) နှင့် YODAS v3 (CC BY 3.0) ဂုဏ်ပြုဖော်ပြချက် ပါဝင်သည်။
+- **လိုင်စင်**။ ထုတ်ကုန်တစ်ခုလုံးအတွက် Apache-2.0 (TinyASR ကုဒ်+မော်ဒယ်များ) ဖြစ်သည်။ NOTICE တွင် TinyASR၊ Silero VAD (MIT) နှင့် YODAS v3 (CC BY 3.0) ဂုဏ်ပြုဖော်ပြချက် ပါဝင်သည်။
 
 ## အခြားရွေးချယ်စရာများကို အဘယ်ကြောင့် မရွေးသနည်း
 

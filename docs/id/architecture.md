@@ -9,7 +9,7 @@
   - iOS: aplikasi penampung Swift merekam (mikrofon), ekstensi keyboard hanya menyisipkan teks yang dibagikan melalui App Group. Tidak ada upaya melewati ketiadaan akses mikrofon yang terdokumentasi pada ekstensi keyboard.
   - Linux Wayland: pintasan global tidak dapat didaftarkan aplikasi; aplikasi mengekspos kendali jarak jauh CLI (`--toggle`, `--cancel`, gaya Handy) sehingga pengguna mengikat pintasan compositor (Hyprland/KDE/GNOME) padanya. X11 menggunakan plugin pintasan global. Penyisipan teks: clipboard + tempel sintetis di tempat diizinkan, fallback hanya clipboard, selalu terdokumentasi per sesi.
 - **Manajer model**: manifes berversi (`models/manifest.json`) dengan revisi Hugging Face terpin, ukuran dan SHA-256 per paket, unduhan dapat dilanjutkan, instalasi atomik (unduh → verifikasi → ganti nama), pembatalan, instalasi manual/offline. Paket bawaan: `en-fa`. Hanya paket runtime `.tzf.gz`, tidak pernah checkpoint float32.
-- **Lisensi**: GPL-3.0-or-later untuk seluruh produk (kode+model TinyASR). NOTICE memuat atribusi TinyASR, Silero VAD (MIT), dan YODAS v3 (CC BY 3.0).
+- **Lisensi**: Apache-2.0 untuk seluruh produk (kode+model TinyASR). NOTICE memuat atribusi TinyASR, Silero VAD (MIT), dan YODAS v3 (CC BY 3.0).
 
 ## Mengapa bukan alternatifnya
 

@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Без уліковага запісу · Без воблака · Без API-ключа · Без падпіскі · Без тэлеметрыі**
 
@@ -99,7 +99,7 @@ flowchart LR
     Models["📦 Пакет мадэлі 36.6–46.3 МБ<br/>зафіксаваны + SHA-256"] -.-> ASR
 ```
 
-- **Рухавік:** TinyASR (уключаны ў рэпазіторый, GPL-3.0-or-later).
+- **Рухавік:** TinyASR (уключаны ў рэпазіторый, Apache-2.0).
   Дакладна адна мова на адно распазнаванне; рэжым «auto» спачатку
   запускае вызначэнне мовы.
 - **Мадэлі:** адзін раз загружаюцца з Hugging Face
@@ -160,8 +160,8 @@ cd apps/desktop && npm ci && npm run tauri dev
 
 ## 📄 Ліцэнзія
 
-GPL-3.0-or-later (гл. [LICENSE](../../LICENSE)). Код і мадэлі TinyASR
-распаўсюджваюцца па GPL-3.0-or-later; Silero VAD — па MIT; навучальныя
+Apache-2.0 (гл. [LICENSE](../../LICENSE)). Код і мадэлі TinyASR
+распаўсюджваюцца па Apache-2.0; Silero VAD — па MIT; навучальныя
 даныя TinyASR (YODAS v3) — па CC BY 3.0. Поўнае ўказанне аўтарства — у
 [NOTICE](../../NOTICE).
 
@@ -207,5 +207,5 @@ _Гэта папярэдні/машынны пераклад; паляпшэнн
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

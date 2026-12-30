@@ -13,7 +13,7 @@ telemetry: your voice never leaves your device.
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 **No account · No cloud · No API key · No subscription · No telemetry**
 
@@ -224,7 +224,8 @@ flowchart LR
     Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
-- **Engine:** TinyASR (vendored, GPL-3.0-or-later). Exactly one
+- **Engine:** TinyASR (vendored; upstream relicensed to Apache-2.0
+  on 2026-12-29 — see the licence note below). Exactly one
   language per recognition; "auto" runs language identification first.
 - **Models:** downloaded once from Hugging Face
   (`TelegramMessenger/TinyASR`), pinned to a commit in
@@ -293,9 +294,13 @@ the one-time model download you start. See [privacy](docs/en/privacy.md).
 
 ## 📄 Licence
 
-GPL-3.0-or-later (see [LICENSE](LICENSE)). TinyASR code and models
-are GPL-3.0-or-later; Silero VAD is MIT; TinyASR training data
-(YODAS v3) is CC BY 3.0. Full attribution in [NOTICE](NOTICE).
+Apache-2.0 for AvaType's own code from 0.5.1 (see
+[LICENSE](LICENSE)); releases <=0.5.0 were GPL-3.0-or-later and
+remain so for copies already distributed. Upstream TinyASR code
+and model weights were relicensed to Apache-2.0 on 2026-12-29;
+Silero VAD is MIT; TinyASR training data (YODAS v3) is CC BY 3.0.
+Full attribution in [NOTICE](NOTICE), details in
+[docs/en/licensing.md](docs/en/licensing.md).
 
 ## 🤝 Contributing
 

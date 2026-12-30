@@ -9,7 +9,7 @@
   - iOS: Swift containing app පටිගත කරයි (microphone), keyboard extension App Group හරහා හවුල් text පමණක් ඇතුළත් කරයි. Keyboard extensions හි microphone access නොමැති බව ලේඛනගත කර ඇති දේ මඟ හැරීමට කිසිදු උත්සාහයක් නැත.
   - Linux Wayland: apps වලට global shortcuts register කළ නොහැක; app එක CLI remote control (`--toggle`, `--cancel`, Handy-style) නිරාවරණය කරන බැවින් පරිශීලකයන් compositor shortcut එකක් (Hyprland/KDE/GNOME) එයට බඳියි. X11 global-shortcut plugin භාවිතා කරයි. Text insertion: ඉඩ ඇති තැන clipboard + synthetic paste, clipboard-only fallback, සැමවිටම session එක අනුව ලේඛනගතයි.
 - **Model manager**: versioned manifest (`models/manifest.json`) pinned Hugging Face revision, per-pack size සහ SHA-256, resumable download, atomic install (download → verify → rename), cancellation, manual/offline install සහිතව. Default pack: `en-fa`. `.tzf.gz` runtime packs පමණි, කිසිවිටෙක float32 checkpoints නොවේ.
-- **Licence**: සම්පූර්ණ නිෂ්පාදනය සඳහා GPL-3.0-or-later (TinyASR code+models). NOTICE TinyASR, Silero VAD (MIT) සහ YODAS v3 (CC BY 3.0) attribution දරයි.
+- **Licence**: සම්පූර්ණ නිෂ්පාදනය සඳහා Apache-2.0 (TinyASR code+models). NOTICE TinyASR, Silero VAD (MIT) සහ YODAS v3 (CC BY 3.0) attribution දරයි.
 
 ## විකල්ප නොවන්නේ ඇයි
 

@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **کوئی اکاؤنٹ نہیں · کوئی کلاؤڈ نہیں · کوئی API کلید نہیں · کوئی رکنیت نہیں · کوئی ٹیلی میٹری نہیں**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 ماڈل پیک 36.6–46.3 MB<br/>پن شدہ + SHA-256"] -.-> ASR
 ```
 
-- **انجن:** TinyASR (شامل شدہ، GPL-3.0-or-later)۔ ہر شناخت کے لیے بالکل ایک زبان؛ "auto" پہلے زبان شناخت چلاتا ہے۔
+- **انجن:** TinyASR (شامل شدہ، Apache-2.0)۔ ہر شناخت کے لیے بالکل ایک زبان؛ "auto" پہلے زبان شناخت چلاتا ہے۔
 - **ماڈلز:** Hugging Face (`TelegramMessenger/TinyASR`) سے ایک بار ڈاؤن لوڈ، [`models/manifest.json`](../../models/manifest.json) میں کمٹ پر پن، دوبارہ شروع قابل، چیک سم تصدیق شدہ، ایٹمی طور پر نصب۔ مقامی فائلوں سے دستی/آف لائن تنصیب معاونت یافتہ۔
 - **ڈیسک ٹاپ:** جہاں پلیٹ فارم اجازت دے عالمی شارٹ کٹ (Alt+Space)، ٹرے، کلپ بورڈ متبادل کے ساتھ داخل کرنا۔ **Wayland** پر عالمی شارٹ کٹ کمپوزٹر کے کنٹرول میں ہیں — اس کے بجائے کمپوزٹر شارٹ کٹ کو `avatype --toggle` سے باندھیں۔
 - **Android:** مقامی ایپ کے ساتھ حقیقی آواز کی بورڈ جو آپ سسٹم ترتیبات میں منتخب کرتے ہیں؛ املا شدہ متن کسی بھی فیلڈ میں داخل ہوتا ہے۔
@@ -118,7 +118,7 @@ Android کو NDK اور `cargo-ndk` درکار؛ iOS کو Xcode اور XcodeGen�
 
 ## 📄 لائسنس
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) دیکھیں)۔ TinyASR کوڈ اور ماڈلز GPL-3.0-or-later؛ Silero VAD MIT؛ TinyASR تربیتی ڈیٹا (YODAS v3) CC BY 3.0۔ مکمل انتساب [NOTICE](../../NOTICE) میں۔
+Apache-2.0 ([LICENSE](../../LICENSE) دیکھیں)۔ TinyASR کوڈ اور ماڈلز Apache-2.0؛ Silero VAD MIT؛ TinyASR تربیتی ڈیٹا (YODAS v3) CC BY 3.0۔ مکمل انتساب [NOTICE](../../NOTICE) میں۔
 
 ## 🤝 شراکت
 
@@ -159,5 +159,5 @@ _یہ ابتدائی/مشینی ترجمہ ہے؛ اس کی بہتری خوش آ
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

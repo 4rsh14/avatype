@@ -9,7 +9,7 @@
   - iOS: Die enthaltende Swift-App nimmt auf (Mikrofon), die Tastaturerweiterung fügt nur Text ein, der über eine App Group geteilt wird. Kein Versuch, den dokumentierten fehlenden Mikrofonzugriff in Tastaturerweiterungen zu umgehen.
   - Linux Wayland: Globale Kürzel können von Apps nicht registriert werden; die App bietet CLI-Fernsteuerung (`--toggle`, `--cancel`, Handy-Stil), sodass Nutzer ein Compositor-Kürzel (Hyprland/KDE/GNOME) daran binden. X11 nutzt das Global-Shortcut-Plugin. Texteingabe: Zwischenablage + synthetisches Einfügen, wo erlaubt, Nur-Zwischenablage-Fallback, stets pro Sitzung dokumentiert.
 - **Modellverwaltung**: versioniertes Manifest (`models/manifest.json`) mit fixierter Hugging-Face-Revision, Größe und SHA-256 pro Paket, fortsetzbarem Download, atomarer Installation (Download → Verifizieren → Umbenennen), Abbruch, manueller/Offline-Installation. Standardpaket: `en-fa`. Nur `.tzf.gz`-Laufzeitpakete, niemals Float32-Checkpoints.
-- **Lizenz**: GPL-3.0-or-later für das gesamte Produkt (TinyASR-Code+Modelle). NOTICE enthält die Namensnennung für TinyASR, Silero VAD (MIT) und YODAS v3 (CC BY 3.0).
+- **Lizenz**: Apache-2.0 für das gesamte Produkt (TinyASR-Code+Modelle). NOTICE enthält die Namensnennung für TinyASR, Silero VAD (MIT) und YODAS v3 (CC BY 3.0).
 
 ## Warum nicht die Alternativen
 

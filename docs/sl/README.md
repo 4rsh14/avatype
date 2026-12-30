@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Brez računa · Brez oblaka · Brez ključa API · Brez naročnine · Brez telemetrije**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Paket modela 36.6–46.3 MB<br/>pripet + SHA-256"] -.-> ASR
 ```
 
-- **Mehanizem:** TinyASR (vendored, GPL-3.0-or-later). Natanko en jezik na prepoznavanje; »auto« najprej zažene prepoznavanje jezika.
+- **Mehanizem:** TinyASR (vendored, Apache-2.0). Natanko en jezik na prepoznavanje; »auto« najprej zažene prepoznavanje jezika.
 - **Modeli:** enkrat preneseni s Hugging Face (`TelegramMessenger/TinyASR`), pripeti na commit v [`models/manifest.json`](../../models/manifest.json), z možnostjo nadaljevanja, preverjeni s kontrolno vsoto, nameščeni atomarno. Podprta je ročna/namestitev brez povezave iz lokalnih datotek.
 - **Namizje:** globalna bližnjica (Alt+Space), kjer platforma to dovoljuje, sistemska vrstica, vstavljanje z rezervno možnostjo odložišča. V **Waylandu** globalne bližnjice nadzoruje skladalnik — namesto tega vežite bližnjico skladalnika na `avatype --toggle`.
 - **Android:** izvorna aplikacija in prava glasovna tipkovnica, ki jo izberete v sistemskih nastavitvah; narekovano besedilo se vnese v katero koli polje.
@@ -118,7 +118,7 @@ Brez računa, brez oblaka, brez ključev API, brez telemetrije ali analitike, br
 
 ## 📄 Licenca
 
-GPL-3.0-or-later (glejte [LICENSE](../../LICENSE)). Koda in modeli TinyASR so GPL-3.0-or-later; Silero VAD je MIT; podatki za učenje TinyASR (YODAS v3) so CC BY 3.0. Celotna navedba v [NOTICE](../../NOTICE).
+Apache-2.0 (glejte [LICENSE](../../LICENSE)). Koda in modeli TinyASR so Apache-2.0; Silero VAD je MIT; podatki za učenje TinyASR (YODAS v3) so CC BY 3.0. Celotna navedba v [NOTICE](../../NOTICE).
 
 ## 🤝 Sodelovanje
 
@@ -160,5 +160,5 @@ _Ta prevod je začetni/strojni prevod in izboljšave so dobrodošle._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

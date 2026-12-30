@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Без аккаунта · Без облака · Без ключа API · Без подписки · Без телеметрии**
 
@@ -102,7 +102,7 @@ flowchart LR
     Models["📦 Пакет модели 36.6–46.3 МБ<br/>закреплён + SHA-256"] -.-> ASR
 ```
 
-- **Движок:** TinyASR (вендоренный, GPL-3.0-or-later). Ровно один
+- **Движок:** TinyASR (вендоренный, Apache-2.0). Ровно один
   язык на одно распознавание; режим «auto» сначала запускает
   определение языка.
 - **Модели:** один раз скачиваются с Hugging Face
@@ -163,8 +163,8 @@ cd apps/desktop && npm ci && npm run tauri dev
 
 ## 📄 Лицензия
 
-GPL-3.0-or-later (см. [LICENSE](../../LICENSE)). Код и модели
-TinyASR распространяются по GPL-3.0-or-later; Silero VAD — по MIT;
+Apache-2.0 (см. [LICENSE](../../LICENSE)). Код и модели
+TinyASR распространяются по Apache-2.0; Silero VAD — по MIT;
 обучающие данные TinyASR (YODAS v3) — по CC BY 3.0. Полное указание
 авторства — в [NOTICE](../../NOTICE).
 
@@ -212,5 +212,5 @@ _Этот перевод — начальный/машинный, и его ул
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

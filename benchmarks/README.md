@@ -70,7 +70,7 @@ downloaded or bundled here:
 
 - **FLEURS** (Google, CC-BY-4.0): read speech in 100+ languages,
   including Persian; test split is the usual ASR benchmark choice.
-  Attribution required; keep the dataset out of this GPL repo and
+  Attribution required; keep the dataset out of this repo and
   generate the manifest locally from your own copy.
 - **Common Voice** (Mozilla, CC0): crowdsourced, very uneven
   per-language quality/quantity; use a validated split and report
@@ -78,7 +78,7 @@ downloaded or bundled here:
   still do not commit audio to this repo.
 
 Licensing note: dataset audio/transcripts keep their own licences
-regardless of this project's GPL-3.0-or-later. Publish only the
+regardless of this project's Apache-2.0 licence. Publish only the
 manifest-generation recipe, aggregate numbers with full conditions
 (dataset + split + pack + version + hardware), and per-utterance
 hypotheses if the dataset licence allows it. Synthetic TTS samples

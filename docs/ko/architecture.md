@@ -9,7 +9,7 @@
   - iOS: Swift 포함 앱이 녹음(마이크)하고 키보드 확장은 App Group으로 공유된 텍스트만 삽입합니다. 키보드 확장에 마이크 접근이 없다는 문서화된 제한을 우회하려 하지 않습니다.
   - Linux Wayland: 전역 단축키는 앱이 등록할 수 없습니다; 앱은 CLI 원격 제어(`--toggle`, `--cancel`, Handy 스타일)를 노출해 사용자가 컴포지터 단축키(Hyprland/KDE/GNOME)를 바인딩합니다. X11은 전역 단축키 플러그인을 사용합니다. 텍스트 삽입: 허용되는 곳에서는 클립보드 + 합성 붙여넣기, 클립보드 전용 폴백, 세션별로 항상 문서화.
 - **모델 관리자**: 버전 매니페스트(`models/manifest.json`), 고정된 Hugging Face 리비전, 팩별 크기 및 SHA-256, 재개 가능 다운로드, 원자적 설치(다운로드 → 검증 → 이름 변경), 취소, 수동/오프라인 설치. 기본 팩: `en-fa`. `.tzf.gz` 런타임 팩만, float32 체크포인트는 절대 아님.
-- **라이선스**: 전체 제품 GPL-3.0-or-later(TinyASR 코드+모델). NOTICE에 TinyASR, Silero VAD(MIT), YODAS v3(CC BY 3.0) 출처 표시가 있습니다.
+- **라이선스**: 전체 제품 Apache-2.0(TinyASR 코드+모델). NOTICE에 TinyASR, Silero VAD(MIT), YODAS v3(CC BY 3.0) 출처 표시가 있습니다.
 
 ## 대안을 선택하지 않은 이유
 

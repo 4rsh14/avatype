@@ -26,7 +26,7 @@ Nada está publicado en Google Play ni en la App Store.
 
 ## Cómo funciona
 
-- **Motor:** TinyASR (vendored, GPL-3.0-or-later), sesiones en streaming con texto parcial en vivo, detección de fin de turno, puntuación, mayúsculas y marcas de tiempo por palabra. Exactamente un idioma por reconocimiento; «auto» ejecuta primero la identificación de idioma tinylid.
+- **Motor:** TinyASR (vendored, Apache-2.0), sesiones en streaming con texto parcial en vivo, detección de fin de turno, puntuación, mayúsculas y marcas de tiempo por palabra. Exactamente un idioma por reconocimiento; «auto» ejecuta primero la identificación de idioma tinylid.
 - **Modelos:** descargados una vez desde Hugging Face (`TelegramMessenger/TinyASR`), fijados en `models/manifest.json`, verificados con SHA-256, reanudables, instalados atómicamente. Se admite la instalación manual/sin conexión desde archivos `.gz` locales.
 - **Escritorio:** atajo global (Alt+Space) donde la plataforma lo permite, bandeja, inserción de texto con respaldo de portapapeles. En **Wayland** los atajos globales y la entrada sintética los controla el compositor, así que vincula en su lugar un atajo del compositor a `avatype --toggle`.
 - **Android:** aplicación nativa más un teclado de voz real (IME) que puedes seleccionar en los ajustes del sistema; el texto dictado se confirma en cualquier campo.
@@ -66,7 +66,7 @@ Android necesita el NDK y `cargo-ndk`; iOS necesita Xcode y XcodeGen. Consulta [
 
 ## Licencia
 
-GPL-3.0-or-later (consulta [LICENSE](../../LICENSE)). El código y los modelos de TinyASR son GPL-3.0-or-later; Silero VAD es MIT; los datos de entrenamiento de TinyASR (YODAS v3) son CC BY 3.0. Atribución completa en [NOTICE](../../NOTICE).
+Apache-2.0 (consulta [LICENSE](../../LICENSE)). El código y los modelos de TinyASR son Apache-2.0; Silero VAD es MIT; los datos de entrenamiento de TinyASR (YODAS v3) son CC BY 3.0. Atribución completa en [NOTICE](../../NOTICE).
 
 ## Contribuir
 
@@ -107,5 +107,5 @@ _Esta traducción es una traducción inicial/automática; las mejoras son bienve
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

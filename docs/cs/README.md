@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **Žádný účet · Žádný cloud · Žádný API klíč · Žádné předplatné · Žádná telemetrie**
 
@@ -97,7 +97,7 @@ flowchart LR
     Models["📦 Balíček modelu 36.6–46.3 MB<br/>připnutý + SHA-256"] -.-> ASR
 ```
 
-- **Engine:** TinyASR (vendored, GPL-3.0-or-later). Přesně jeden jazyk
+- **Engine:** TinyASR (vendored, Apache-2.0). Přesně jeden jazyk
   na jedno rozpoznávání; režim „auto“ nejprve spustí identifikaci jazyka.
 - **Modely:** jednou stažené z Hugging Face
   (`TelegramMessenger/TinyASR`), připnuté ke commitu v souboru
@@ -156,8 +156,8 @@ spustíte vy. Viz [soukromí](privacy.md).
 
 ## 📄 Licence
 
-GPL-3.0-or-later (viz [LICENSE](../../LICENSE)). Kód a modely TinyASR
-jsou GPL-3.0-or-later; Silero VAD je MIT; trénovací data TinyASR
+Apache-2.0 (viz [LICENSE](../../LICENSE)). Kód a modely TinyASR
+jsou Apache-2.0; Silero VAD je MIT; trénovací data TinyASR
 (YODAS v3) jsou CC BY 3.0. Úplné uvedení autorství v souboru
 [NOTICE](../../NOTICE).
 
@@ -203,5 +203,5 @@ _Tento překlad je předběžný/strojový a jeho vylepšení je vítáno._
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

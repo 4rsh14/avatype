@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **ანგარიშის გარეშე · ღრუბლის გარეშე · API გასაღების გარეშე · გამოწერის გარეშე · ტელემეტრიის გარეშე**
 
@@ -103,7 +103,7 @@ flowchart LR
     Models["📦 მოდელის პაკეტი 36.6–46.3 MB<br/>დაფიქსირებული + SHA-256"] -.-> ASR
 ```
 
-- **ძრავა:** TinyASR (ჩაშენებული, GPL-3.0-or-later). ზუსტად ერთი ენა
+- **ძრავა:** TinyASR (ჩაშენებული, Apache-2.0). ზუსტად ერთი ენა
   თითო ამოცნობისთვის; „auto“ ჯერ ენის იდენტიფიკაციას უშვებს.
 - **მოდელები:** ერთხელ ჩამოიტვირთება Hugging Face-დან
   (`TelegramMessenger/TinyASR`), დაფიქსირებულია კომიტზე
@@ -164,8 +164,8 @@ Android-ს სჭირდება NDK და `cargo-ndk`; iOS-ს სჭი�
 
 ## 📄 ლიცენზია
 
-GPL-3.0-or-later (იხილეთ [LICENSE](../../LICENSE)). TinyASR-ის კოდი და
-მოდელები GPL-3.0-or-later-ია; Silero VAD არის MIT; TinyASR-ის
+Apache-2.0 (იხილეთ [LICENSE](../../LICENSE)). TinyASR-ის კოდი და
+მოდელები Apache-2.0-ია; Silero VAD არის MIT; TinyASR-ის
 სასწავლო მონაცემები (YODAS v3) არის CC BY 3.0. სრული მითითება
 [NOTICE](../../NOTICE)-შია.
 
@@ -211,5 +211,5 @@ _ეს საწყისი/მანქანური თარგმან�
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

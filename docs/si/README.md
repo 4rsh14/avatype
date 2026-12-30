@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **ගිණුමක් නැත · වලාකුළක් නැත · API යතුරක් නැත · දායකත්වයක් නැත · ටෙලිමෙට්‍රි නැත**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 මාදිලි පැකේජය 36.6–46.3 MB<br/>ඇලවූ + SHA-256"] -.-> ASR
 ```
 
-- **එන්ජිම:** TinyASR (වෙන්ඩර් කර ඇත, GPL-3.0-or-later). හඳුනාගැනීමකට හරියටම එක් භාෂාවක්; "auto" පළමුව භාෂා හඳුනාගැනීම ක්‍රියාත්මක කරයි.
+- **එන්ජිම:** TinyASR (වෙන්ඩර් කර ඇත, Apache-2.0). හඳුනාගැනීමකට හරියටම එක් භාෂාවක්; "auto" පළමුව භාෂා හඳුනාගැනීම ක්‍රියාත්මක කරයි.
 - **මාදිලි:** Hugging Face (`TelegramMessenger/TinyASR`) වෙතින් වරක් බාගත වේ, [`models/manifest.json`](../../models/manifest.json) හි කමිට් එකකට ඇලවී ඇත, නැවත ආරම්භ කළ හැකි, චෙක්සම්-තහවුරු, පරමාණුකව ස්ථාපනය වේ. දේශීය ගොනු වලින් අතින්/ඔෆ්ලයින් ස්ථාපනයට සහාය දක්වයි.
 - **ඩෙස්ක්ටොප්:** වේදිකාව ඉඩ දෙන තැන ගෝලීය උණුසුම් යතුර (Alt+Space), තැටිය, ක්ලිප්බෝඩ් පසුබැසීම සහිත ඇතුළත් කිරීම. **Wayland** හි ගෝලීය කෙටිමං සංයුක්තකය මගින් පාලනය වේ — ඒ වෙනුවට සංයුක්තක කෙටිමඟක් `avatype --toggle` ට බඳින්න.
 - **Android:** පද්ධති සැකසුම්වල ඔබ තෝරන සැබෑ හඬ යතුරුපුවරුවක් සහිත ස්වදේශීය යෙදුම; කියූ පෙළ ඕනෑම ක්ෂේත්‍රයකට කමිට් වේ.
@@ -118,7 +118,7 @@ Android සඳහා NDK සහ `cargo-ndk` අවශ්‍ය වේ; iOS ස�
 
 ## 📄 බලපත්‍රය
 
-GPL-3.0-or-later ([LICENSE](../../LICENSE) බලන්න). TinyASR කේතය සහ මාදිලි GPL-3.0-or-later; Silero VAD MIT; TinyASR පුහුණු දත්ත (YODAS v3) CC BY 3.0. සම්පූර්ණ ගෞරවය [NOTICE](../../NOTICE) හි.
+Apache-2.0 ([LICENSE](../../LICENSE) බලන්න). TinyASR කේතය සහ මාදිලි Apache-2.0; Silero VAD MIT; TinyASR පුහුණු දත්ත (YODAS v3) CC BY 3.0. සම්පූර්ණ ගෞරවය [NOTICE](../../NOTICE) හි.
 
 ## 🤝 දායක වීම
 
@@ -159,5 +159,5 @@ _මෙම පරිවර්තනය මූලික/යන්ත්‍ර ප
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

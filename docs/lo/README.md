@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **ບໍ່ມີບັນຊີ · ບໍ່ມີຄລາວ · ບໍ່ມີ API key · ບໍ່ມີການສະໝັກສະມາຊິກ · ບໍ່ມີການຕິດຕາມຂໍ້ມູນ (telemetry)**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
-- **ເຄື່ອງຈັກ:** TinyASR (vendored, GPL-3.0-or-later). ໜຶ່ງພາສາຕໍ່ການຮັບຮູ້ໜຶ່ງຄັ້ງເທົ່ານັ້ນ; "auto" ຈະແລ່ນການລະບຸພາສາກ່ອນ.
+- **ເຄື່ອງຈັກ:** TinyASR (vendored, Apache-2.0). ໜຶ່ງພາສາຕໍ່ການຮັບຮູ້ໜຶ່ງຄັ້ງເທົ່ານັ້ນ; "auto" ຈະແລ່ນການລະບຸພາສາກ່ອນ.
 - **ໂມເດລ:** ດາວໂຫລດຄັ້ງດຽວຈາກ Hugging Face (`TelegramMessenger/TinyASR`), ຕຶງໄວ້ກັບຄອມມິດໃນ [`models/manifest.json`](../../models/manifest.json), ສືບຕໍ່ໄດ້, ກວດສອບດ້ວຍ checksum, ຕິດຕັ້ງແບບອະຕອມມິກ (atomic). ການຕິດຕັ້ງດ້ວຍຕົນເອງ/ອອບລາຍຈາກໄຟລ໌ໃນທ້ອງຖິ່ນໄດ້ຮັບການຮອງຮັບ.
 - **ເດສທັອບ:** ປຸ່ມລັດທົ່ວໄປ (Alt+Space) ໃນບ່ອນທີ່ແພລດຟອມອະນຸຍາດ, ຖາດລະບົບ (tray), ການແຊກຂໍ້ຄວາມພ້ອມທາງສຳຮອງ clipboard. ໃນ **Wayland** ປຸ່ມລັດທົ່ວໄປຖືກຄວບຄຸມໂດຍ compositor — ໃຫ້ຜູກປຸ່ມລັດຂອງ compositor ກັບ `avatype --toggle` ແທນ.
 - **Android:** ແອັບພື້ນເມືອງພ້ອມແປ້ນພິມສຽງທີ່ແທ້ຈິງທີ່ທ່ານເລືອກໃນການຕັ້ງຄ່າລະບົບ; ຂໍ້ຄວາມທີ່ເວົ້າຈະຖືກສົ່ງເຂົ້າໄປໃນທຸກຊ່ອງ.
@@ -118,7 +118,7 @@ Android ຕ້ອງການ NDK ແລະ `cargo-ndk`; iOS ຕ້ອງກາ�
 
 ## 📄 ໃບອະນຸຍາດ
 
-GPL-3.0-or-later (ເບິ່ງ [LICENSE](../../LICENSE)). ໂຄ້ດ ແລະ ໂມເດລ TinyASR ແມ່ນ GPL-3.0-or-later; Silero VAD ແມ່ນ MIT; ຂໍ້ມູນການຝຶກ TinyASR (YODAS v3) ແມ່ນ CC BY 3.0. ການໃຫ້ເຄຣດິດເຕັມຮູບແບບໃນ [NOTICE](../../NOTICE).
+Apache-2.0 (ເບິ່ງ [LICENSE](../../LICENSE)). ໂຄ້ດ ແລະ ໂມເດລ TinyASR ແມ່ນ Apache-2.0; Silero VAD ແມ່ນ MIT; ຂໍ້ມູນການຝຶກ TinyASR (YODAS v3) ແມ່ນ CC BY 3.0. ການໃຫ້ເຄຣດິດເຕັມຮູບແບບໃນ [NOTICE](../../NOTICE).
 
 ## 🤝 ການປະກອບສ່ວນ
 
@@ -159,5 +159,5 @@ _ການແປນີ້ແມ່ນແປເບື້ອງຕົ້ນ/ໂດ
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

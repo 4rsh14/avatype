@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **هەژمار نییە · هەور نییە · کلیلی API نییە · بەشداری نییە · تێلێمێتری نییە**
 
@@ -78,7 +78,7 @@ flowchart LR
     Models["📦 Model pack 36.6–46.3 MB<br/>pinned + SHA-256"] -.-> ASR
 ```
 
-- **مۆتۆڕ:** TinyASR (لەناو پڕۆژەکەدا هێنراوە، GPL-3.0-or-later). بۆ هەر ناسینەوەیەک تەنیا یەک زمان؛ «auto» سەرەتا دەستنیشانکردنی زمان بەڕێوەدەبات.
+- **مۆتۆڕ:** TinyASR (لەناو پڕۆژەکەدا هێنراوە، Apache-2.0). بۆ هەر ناسینەوەیەک تەنیا یەک زمان؛ «auto» سەرەتا دەستنیشانکردنی زمان بەڕێوەدەبات.
 - **مۆدێلەکان:** یەک جار لە Hugging Face (`TelegramMessenger/TinyASR`) دادەبەزن، بە کۆمیتێک لە [`models/manifest.json`](../../models/manifest.json)دا جێگیرکراون، دەتوانرێت بەردەوام بکرێن، چێکسەمیان پشتڕاست دەکرێتەوە و بە شێوەی ئەتۆمی دادەمەزرێن. دامەزراندنی دەستی/ئۆفلاین لە فایلە ناوخۆییەکان پشتگیری دەکرێت.
 - **دێسکتۆپ:** کورتەڕێی گشتی (Alt+Space) لەو شوێنەی پلاتفۆرمەکە ڕێگەی پێدەدات، ترەی، دانان بە جێگرەوەی کلیپبۆرد. لەسەر **Wayland** کورتەڕێ گشتییەکان لەلایەن کۆمپۆزیتەرەوە کۆنترۆڵ دەکرێن — لەبری ئەوە کورتەڕێیەکی کۆمپۆزیتەر بە `avatype --toggle` ببەستە.
 - **Android:** ئەپی ڕەسەن لەگەڵ کیبۆردێکی دەنگیی ڕاستەقینە کە لە ڕێکخستنەکانی سیستەمدا هەڵیدەبژێریت؛ دەقی نووسراو لە هەر خانەیەکدا دادەنرێت.
@@ -118,7 +118,7 @@ Android پێویستی بە NDK و `cargo-ndk` هەیە؛ iOS پێویستی ب�
 
 ## 📄 مۆڵەت
 
-GPL-3.0-or-later (سەیری [LICENSE](../../LICENSE) بکە). کۆد و مۆدێلەکانی TinyASR بە GPL-3.0-or-laterن؛ Silero VAD بە MITە؛ داتای ڕاهێنانی TinyASR (YODAS v3) بە CC BY 3.0یە. ئاماژەپێدانی تەواو لە [NOTICE](../../NOTICE)دایە.
+Apache-2.0 (سەیری [LICENSE](../../LICENSE) بکە). کۆد و مۆدێلەکانی TinyASR بە Apache-2.0ن؛ Silero VAD بە MITە؛ داتای ڕاهێنانی TinyASR (YODAS v3) بە CC BY 3.0یە. ئاماژەپێدانی تەواو لە [NOTICE](../../NOTICE)دایە.
 
 ## 🤝 بەشداریکردن
 
@@ -159,5 +159,5 @@ _ئەم وەرگێڕانە سەرەتایی/ئامێرییە و باشترکرد
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

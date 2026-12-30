@@ -8,7 +8,7 @@
 [![Desktop build](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/desktop-build.yml)
 [![Mobile build](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/mobile-build.yml)
 [![Security](https://github.com/4rsh14/avatype/actions/workflows/security.yml/badge.svg)](https://github.com/4rsh14/avatype/actions/workflows/security.yml)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 **无需账号 · 无需云端 · 无需 API 密钥 · 无需订阅 · 无遥测**
 
@@ -95,7 +95,7 @@ flowchart LR
     Models["📦 模型包约 36 MB<br/>已固定 + SHA-256"] -.-> ASR
 ```
 
-- **引擎：** TinyASR（内置 vendored，GPL-3.0-or-later）。每次
+- **引擎：** TinyASR（内置 vendored，Apache-2.0）。每次
   识别恰好一种语言；“auto”（自动）会先运行语言识别。
 - **模型：** 从 Hugging Face
   （`TelegramMessenger/TinyASR`）一次性下载，在
@@ -151,8 +151,8 @@ Android 需要 NDK 和 `cargo-ndk`；iOS 需要 Xcode 和 XcodeGen。
 
 ## 📄 许可证
 
-GPL-3.0-or-later（见 [LICENSE](../../LICENSE)）。TinyASR 的代码和模型
-是 GPL-3.0-or-later；Silero VAD 是 MIT；TinyASR 的训练数据
+Apache-2.0（见 [LICENSE](../../LICENSE)）。TinyASR 的代码和模型
+是 Apache-2.0；Silero VAD 是 MIT；TinyASR 的训练数据
 （YODAS v3）是 CC BY 3.0。完整归属见 [NOTICE](../../NOTICE)。
 
 ## 🤝 参与贡献
@@ -197,5 +197,5 @@ _本文为初步/机器翻译，欢迎改进。_
 > is unsigned; nothing is published to Google Play or the App
 > Store; physical-device, emulator and real-client testing
 > of 0.5.0 is still pending (Galaxy A52s + Linux).
-> GPL-3.0-or-later. Maintained docs: [English](../../README.md) ·
+> Apache-2.0. Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).
