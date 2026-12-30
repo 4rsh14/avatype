@@ -126,7 +126,9 @@ jobs:
 
   ios:
     name: iOS simulator build (unsigned)
-    runs-on: macos-latest
+    # Intel pool: arm64 simulator slice cross-compiles; the
+    # Apple-silicon pool repeatedly queue-cancelled (Dec 2026).
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

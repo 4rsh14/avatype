@@ -336,7 +336,9 @@ jobs:
   macos:
     name: macOS DMGs + iOS (simulator; signed IPA only with secrets)
     needs: verify
-    runs-on: macos-latest
+    # Intel pool, arm64 cross-compiled: Apple-silicon runners
+    # repeatedly queue-cancelled before starting (Dec 2026).
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -547,7 +549,7 @@ jobs:
           - os: windows-latest
             label: windows-x86_64
             target: ""
-          - os: macos-latest
+          - os: macos-15-intel
             label: macos-arm64
             target: aarch64-apple-darwin
           # Intel pool for x86_64 (Apple-silicon capacity, Dec 2026).
