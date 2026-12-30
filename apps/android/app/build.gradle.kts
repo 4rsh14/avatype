@@ -10,12 +10,12 @@ android {
     defaultConfig {
         applicationId = "app.avatype"
         minSdk = 26
-        // Android 17. Edge-to-edge insets are applied in
-        // MainActivity, ShareActivity and the IME input view;
-        // see "targetSdk 37" in apps/android/README.md.
+        // Android 17 (absorbed from PR #23). Edge-to-edge insets
+        // are applied in MainActivity, ShareActivity and the IME
+        // input view; see "targetSdk 37" in apps/android/README.md.
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.5.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }

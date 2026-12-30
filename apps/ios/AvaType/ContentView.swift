@@ -149,10 +149,13 @@ struct ContentView: View {
             Button(t("mic_cancel"), role: .cancel) { pendingDownload = nil }
         } message: {
             if let language = pendingDownload {
+                // Only reached when no covering pack is installed,
+                // so the resolved pack is the smallest covering one.
+                let pack = resolvedPack(language)
                 Text(tf("download_confirm_body", [
-                    language.pack,
-                    ModelPacks.sizeLabel(language.pack) ?? "?",
-                    ModelPacks.packLanguages(language.pack)
+                    pack,
+                    ModelPacks.sizeLabel(pack) ?? "?",
+                    ModelPacks.packLanguages(pack)
                         .map { ModelPacks.isolate($0.native, rtl: $0.rtl) }
                         .joined(separator: ", "),
                 ]))
@@ -247,6 +250,17 @@ struct ContentView: View {
         allLanguages.first { $0.code == lang }
     }
 
+    /// Pack that would serve `language` right now: the stored
+    /// pack when it covers the language and is installed, else
+    /// the smallest installed covering pack, else the smallest
+    /// covering pack (the download choice). Labels, sizes and
+    /// coverage always describe this pack, never a pinned one.
+    private func resolvedPack(_ language: DictationLanguage) -> String {
+        ModelPacks.resolvePack(
+            language, installed: installedPacks,
+            currentPack: AvaTypeBridge.selectedPack) ?? language.pack
+    }
+
     private var micGranted: Bool {
         AVAudioApplication.shared.recordPermission == .granted
     }
@@ -276,7 +290,7 @@ struct ContentView: View {
                     stateRow(
                         t("card_model"),
                         selectedLanguage.map {
-                            "\($0.pack) · " + t(modelReady
+                            "\(resolvedPack($0)) · " + t(modelReady
                                 ? "value_installed"
                                 : "value_not_downloaded")
                         } ?? t("value_not_selected"))
@@ -293,8 +307,8 @@ struct ContentView: View {
                               let language = selectedLanguage {
                         pillButton(
                             t("action_download") + " · "
-                                + (ModelPacks.sizeLabel(language.pack)
-                                    ?? language.pack),
+                                + (ModelPacks.sizeLabel(resolvedPack(language))
+                                    ?? resolvedPack(language)),
                             filled: false
                         ) { pendingDownload = language }
                     }
@@ -442,8 +456,8 @@ struct ContentView: View {
         let query = search.trimmingCharacters(in: .whitespaces)
             .lowercased()
         return allLanguages.sorted {
-            let aRecommended = $0.pack == ModelPacks.recommendedPack
-            let bRecommended = $1.pack == ModelPacks.recommendedPack
+            let aRecommended = $0.packs.contains(ModelPacks.recommendedPack)
+            let bRecommended = $1.packs.contains(ModelPacks.recommendedPack)
             if aRecommended != bRecommended { return aRecommended }
             if ($0.code == "fa") != ($1.code == "fa") {
                 return $0.code == "fa"
@@ -454,7 +468,7 @@ struct ContentView: View {
                 || language.english.lowercased().contains(query)
                 || language.native.lowercased().contains(query)
                 || language.code.contains(query)
-                || language.pack.contains(query)
+                || language.packs.contains { $0.contains(query) }
         }
     }
 
@@ -500,13 +514,17 @@ struct ContentView: View {
     }
 
     private func modelRow(_ language: DictationLanguage) -> some View {
-        let installed = installedPacks.contains(language.pack)
+        // Available when ANY covering pack is installed; the
+        // download action appears only when none is.
+        let installed = ModelPacks.isLanguageAvailable(
+            language, installed: installedPacks)
+        let pack = resolvedPack(language)
         let selected = language.code == lang
         return card {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ModelPacks.title(language)).font(.headline)
-                    if language.pack == ModelPacks.recommendedPack {
+                    if pack == ModelPacks.recommendedPack {
                         Text(t("pack_recommended"))
                             .font(.caption)
                             .foregroundStyle(palette.accent)
@@ -515,14 +533,16 @@ struct ContentView: View {
                         t(installed
                             ? "value_installed"
                             : "value_not_downloaded")
-                            + (ModelPacks.sizeLabel(language.pack)
+                            + (ModelPacks.sizeLabel(pack)
                                 .map { " · \($0)" } ?? ""))
                         .font(.subheadline)
                         .foregroundStyle(palette.muted)
-                    Text(ModelPacks.coverageLabel(language, uiLanguage: uiLanguage))
+                    Text(ModelPacks.coverageLabel(
+                        language, pack: pack, uiLanguage: uiLanguage))
                         .font(.caption)
                         .foregroundStyle(palette.muted)
-                    Text(ModelPacks.description(language, uiLanguage: uiLanguage))
+                    Text(ModelPacks.description(
+                        language, pack: pack, uiLanguage: uiLanguage))
                         .font(.caption)
                         .foregroundStyle(palette.muted)
                 }
@@ -553,7 +573,12 @@ struct ContentView: View {
     }
 
     private func refreshInstalledPacks() {
-        let packs = Array(Set(allLanguages.map { $0.pack }))
+        // Scan every known pack (all 38), not only each
+        // language's smallest covering pack: a pack like "fa"
+        // or "en-km" must be found so overlapping languages
+        // (fa, en, bn) report available from any covering pack,
+        // and availability recomputes if a pack is deleted.
+        let packs = ModelPacks.allPackIds
         Task.detached {
             let found = packs.filter { AvaTypeBridge.isPackInstalled($0) }
             await MainActor.run { installedPacks = Set(found) }
@@ -582,11 +607,12 @@ struct ContentView: View {
     }
 
     private func checkModelReady() {
+        // isModelInstalled resolves through any installed
+        // covering pack, so this stays true if the stored pack
+        // was deleted but another covering pack remains.
         modelReady = (try? AvaTypeBridge.isModelInstalled()) ?? false
-        if modelReady, let language = allLanguages.first(where: {
-            $0.code == lang
-        }) {
-            installedPacks.insert(language.pack)
+        if modelReady, let pack = AvaTypeBridge.selectedPack {
+            installedPacks.insert(pack)
         }
     }
 
@@ -899,25 +925,26 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(t("ob_model_title")).font(.title2.bold())
             if let language {
+                let pack = resolvedPack(language)
                 Text(tf("ob_model_body", [
-                    language.pack,
-                    ModelPacks.sizeLabel(language.pack) ?? "?",
-                    ModelPacks.packLanguages(language.pack)
+                    pack,
+                    ModelPacks.sizeLabel(pack) ?? "?",
+                    ModelPacks.packLanguages(pack)
                         .map { ModelPacks.isolate($0.native, rtl: $0.rtl) }
                         .joined(separator: ", "),
                 ]))
                 if ensuringModel {
                     Text(status)
-                } else if installedPacks.contains(language.pack)
-                            || modelReady {
+                } else if ModelPacks.isLanguageAvailable(
+                            language, installed: installedPacks)
+                            || (modelReady && lang == language.code) {
                     Text(t("ob_model_ready"))
                 } else {
                     // The button is the explicit confirm: pack,
                     // size and coverage are on screen above it.
                     pillButton(
                         tf("ob_model_download", [
-                            ModelPacks.sizeLabel(language.pack)
-                                ?? language.pack,
+                            ModelPacks.sizeLabel(pack) ?? pack,
                         ]),
                         filled: true
                     ) {

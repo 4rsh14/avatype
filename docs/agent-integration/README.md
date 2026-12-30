@@ -1,36 +1,43 @@
-# AvaType for AI agents — MCP setup tutorial (0.4.0)
+# AvaType for AI agents — MCP setup tutorial (0.5.0)
 
 [فارسی](README.fa.md)
 
 This tutorial is written so that **an AI agent can follow it end to
 end by itself** to set up AvaType's MCP server for its user, and so
 that a human can do the same steps manually. It covers the current
-published release, **0.4.0**.
+**0.5.0** line, the current published release (**v0.5.0**,
+2026-12-30). Download the per-OS agent archive from GitHub
+Releases, or build from source exactly as below.
 
-> **Honest status up front.** The 0.4.0 installers and GitHub
-> Release do **not** contain `avatype-mcp` or the `avatype` CLI.
-> In 0.4.0 the MCP server is **experimental and builds from source
-> only** (one `cargo build` command, below). A standalone,
-> downloadable `avatype-agent` binary with release artifacts is
-> planned for **0.5.0, which is in development and not released
-> yet** — there are no 0.5.0 download links or install commands,
-> and this page will be expanded when it ships. This interim
-> tutorial is in English and Persian only; the full 73-language
-> documentation update is part of 0.5.0.
+> **Honest status up front.** The v0.5.0 GitHub Release carries
+> downloadable per-OS `AvaType-Agent-<version>-<os>-<arch>`
+> archives (SHA-256 covered by `SHA256SUMS.txt`); building from
+> source below remains a supported alternative. In 0.5.0 the MCP server
+> becomes the standalone **`avatype-agent`** binary (MCP stdio +
+> CLI, no GUI/daemon/listener); the old **`avatype-mcp`** name
+> keeps working as a deprecated alias with the same tools, so
+> existing client configs do not break. Full reference suite:
+> [../en/agent-integration/README.md](../en/agent-integration/README.md)
+> (per-OS guides, examples) and [../en/agent.md](../en/agent.md).
+> This tutorial is in English and Persian; the other 71 languages
+> carry the updated READMEs and an honest agent-integration stub.
 
 ## What is what
 
 | Piece | What it is |
 |---|---|
-| AvaType desktop/Android/iOS app | The voice-typing product end users install (0.4.0 release). Not needed for MCP. |
-| `avatype-mcp` | A separate, optional STDIO MCP server binary. An MCP client launches it as a child process; it exits when the client exits. No daemon, no port, no network listener, off by default. |
-| `avatype` CLI | Optional companion binary from the same source build: model download, `doctor` diagnostics, WAV/media transcription from a terminal. |
+| AvaType desktop/Android/iOS app | The voice-typing product end users install (0.5.0 release). Not needed for MCP. |
+| `avatype-agent` | The standalone, optional agent binary: MCP over STDIO (`avatype-agent mcp`) plus a CLI (`transcribe`, `models`, `format`, `registry`, `doctor`, …) with `--json` output. An MCP client launches it as a child process; it exits when the client exits. No daemon, no port, no network listener, off by default. |
+| `avatype-mcp` | Deprecated alias binary (pre-0.5.0 name): bare `avatype-mcp` serves the same MCP tools, so existing configs keep working. |
+| `avatype` CLI | Optional companion binary: model download, `doctor` diagnostics, WAV/media transcription from a terminal. |
 | Model packs | TinyASR speech models (38 packs, 73 languages), downloaded once from AvaType's pinned manifest with SHA-256 verification, then used fully offline. |
-| MCP client | The AI assistant/editor the user already uses (Claude Desktop, Cursor, VS Code, Claude Code, …). It launches `avatype-mcp` and calls its tools. |
+| MCP client | The AI assistant/editor the user already uses (Claude Desktop, Cursor, VS Code, Claude Code, …). It launches `avatype-agent mcp` and calls its tools. |
 
-`avatype-mcp` exposes **24 tools, 6 resources and 5 prompts**:
+`avatype-agent` exposes **27 tools, 6 resources and 5 prompts**:
 model management, media inspection, offline transcription,
-subtitle creation/editing/export/muxing, and job control. Full
+subtitle creation/editing/export/muxing, job control, plus 0.5.0
+`format_text` / `detect_intent` (intent-aware local formatting)
+and `language_availability` (multilingual pack registry). Full
 reference: [../en/mcp-tool-reference.md](../en/mcp-tool-reference.md);
 design and safety rules: [../en/mcp-integration.md](../en/mcp-integration.md).
 
@@ -70,31 +77,32 @@ environment variables.
 ```sh
 git clone https://github.com/4rsh14/avatype.git
 cd avatype
-cargo build --release -p avatype-mcp -p avatype-cli
+cargo build --release -p avatype-agent -p avatype-cli
 ```
 
-This produces two binaries (`.exe` suffix on Windows):
+This produces three binaries (`.exe` suffix on Windows):
+`avatype-agent` (primary), `avatype-mcp` (deprecated alias) and
+`avatype` (CLI), under `target/release/`.
 
-- Linux/macOS: `target/release/avatype-mcp` and `target/release/avatype`
-- Windows: `target\release\avatype-mcp.exe` and `target\release\avatype.exe`
-
-Record the **absolute path** of `avatype-mcp`; client configuration
+Record the **absolute path** of `avatype-agent`; client configuration
 below needs it. For example, on Linux/macOS from inside the clone:
-`$PWD/target/release/avatype-mcp`.
+`$PWD/target/release/avatype-agent`.
 
 ## Step 2 — Verify the binary
 
 ```sh
-./target/release/avatype-mcp --version
-# avatype-mcp 0.4.0
+./target/release/avatype-agent --version
+# avatype-agent 0.5.0
 
-./target/release/avatype-mcp --help
+./target/release/avatype-agent --help
+./target/release/avatype-agent doctor
 ```
 
-`--help` documents the only two options: `--root <dir>` (repeatable;
-filesystem scope, see Security) and `--data-dir <dir>`. Running the
-binary with no arguments starts the STDIO server and waits for an
-MCP client on stdin — it prints one `ready on stdio` line to
+`--help` documents the CLI commands and global flags
+(`--json`, `--config`, `--data-dir`, `--model-dir`, `--root`).
+Running `avatype-agent mcp` (or bare `avatype-mcp`) starts the
+STDIO server and waits for an MCP client on stdin — it prints one
+`ready on stdio` line to
 **stderr** and nothing to stdout. That is correct behaviour, not a
 hang; Ctrl-C or closing stdin ends it. Never wrap it in anything
 that prints to stdout: stdout is the MCP protocol stream and extra
@@ -110,11 +118,11 @@ printf '%s\n' \
  '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
  '{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"avatype://capabilities"}}' \
- | ./target/release/avatype-mcp --root "$PWD"
+ | ./target/release/avatype-agent mcp --root "$PWD"
 ```
 
 Expect three JSON-RPC responses on stdout: an `initialize` result
-naming server `avatype-mcp`, a `tools/list` result with 24 tools,
+naming server `avatype-agent`, a `tools/list` result with 27 tools,
 and a capabilities document (formats, FFmpeg presence, provider
 state). Diagnostics appear only on stderr.
 
@@ -153,19 +161,21 @@ offline.
 ## Step 4 — Configure the MCP client
 
 Every client needs the same two things: the absolute path to
-`avatype-mcp`, and one or more `--root` directories the tools may
-access (for example the folder holding the user's media). If no
-`--root` is given, the scope defaults to the server's current
-working directory, or to the `AVATYPE_MCP_ROOTS` path list
-(`:`-separated on Linux/macOS, `;` on Windows).
+`avatype-agent` with the `mcp` subcommand, and one or more
+`--root` directories the tools may access (for example the folder
+holding the user's media). If no `--root` is given, the scope
+defaults to the server's current working directory, or to the
+`AVATYPE_AGENT_ROOTS` (legacy `AVATYPE_MCP_ROOTS`) path list
+(`:`-separated on Linux/macOS, `;` on Windows). Existing configs
+pointing at bare `avatype-mcp` keep working unchanged.
 
 The examples below are the **standard configuration shapes** for
 each client; they have **not been tested against every real
 client** — if a client rejects one, check that client's current
 MCP documentation for the exact file location and key names.
-Replace `/absolute/path/to/avatype-mcp` and `/path/to/media`
+Replace `/absolute/path/to/avatype-agent` and `/path/to/media`
 with real paths. On Windows use the `.exe` path and escape
-backslashes in JSON (`"C:\\Users\\you\\avatype\\target\\release\\avatype-mcp.exe"`),
+backslashes in JSON (`"C:\\Users\\you\\avatype\\target\\release\\avatype-agent.exe"`),
 or use forward slashes.
 
 **Generic `mcpServers` shape** (many clients):
@@ -174,8 +184,8 @@ or use forward slashes.
 {
   "mcpServers": {
     "avatype": {
-      "command": "/absolute/path/to/avatype-mcp",
-      "args": ["--root", "/path/to/media"]
+      "command": "/absolute/path/to/avatype-agent",
+      "args": ["mcp", "--root", "/path/to/media"]
     }
   }
 }
@@ -200,8 +210,8 @@ user-profile `mcp.json`):
   "servers": {
     "avatype": {
       "type": "stdio",
-      "command": "/absolute/path/to/avatype-mcp",
-      "args": ["--root", "/path/to/media"]
+      "command": "/absolute/path/to/avatype-agent",
+      "args": ["mcp", "--root", "/path/to/media"]
     }
   }
 }
@@ -210,7 +220,7 @@ user-profile `mcp.json`):
 **Claude Code** — either the CLI:
 
 ```sh
-claude mcp add avatype -- /absolute/path/to/avatype-mcp --root /path/to/media
+claude mcp add avatype -- /absolute/path/to/avatype-agent mcp --root /path/to/media
 ```
 
 or a `.mcp.json` file in the project root with the generic
@@ -230,20 +240,21 @@ A user can hand their agent this prompt and let it do the setup:
 ```text
 Set up AvaType's MCP server for me by following
 https://github.com/4rsh14/avatype/blob/main/docs/agent-integration/README.md
-(the 0.4.0 tutorial; the MCP binary builds from source until 0.5.0).
+(the agent tutorial; the agent binary builds from source until
+0.5.0 publishes downloadable archives).
 
 Rules:
 - Check git/cargo first; ask me before installing any system
   package (Rust toolchain, FFmpeg) or using admin/sudo.
 - Clone the repo, build with:
-  cargo build --release -p avatype-mcp -p avatype-cli
-- Verify with `avatype-mcp --version` and the initialize/tools-list
+  cargo build --release -p avatype-agent -p avatype-cli
+- Verify with `avatype-agent --version` and the initialize/tools-list
   smoke test from the tutorial; show me the result.
 - Install the en-fa model pack (36.6 MB, SHA-256 verified) with
   `avatype download-model en-fa`, then run `avatype doctor`.
-- Configure my MCP client with the absolute binary path and
-  --root set to the folder I give you. Do not widen the root
-  beyond what I approve.
+- Configure my MCP client with the absolute avatype-agent path,
+  the `mcp` subcommand, and --root set to the folder I give you.
+  Do not widen the root beyond what I approve.
 - Test the connection: list the tools and read
   avatype://capabilities. Report exactly what worked and any
   error verbatim; do not claim success from compilation alone.
@@ -272,7 +283,15 @@ language. Under the hood these map to the tools shown:
   modified in place.
 - **"Download the Arabic model."** → `download_model`
   (`{"pack_id": "ar"}` — check `list_models` for exact pack IDs),
-  poll, `verify_model`.
+  poll, `verify_model`. One pack serves many languages:
+  `language_availability` shows which installed pack covers a
+  language (e.g. `en-fa` covers English + Persian), so no
+  duplicate download is needed.
+- **"Format this dictation as an email / bullets / verbatim."** →
+  `format_text` (`{"text": "…", "intent": "email"}`) — local and
+  deterministic, never invents facts; `verbatim` is byte-identical
+  and `summary` is extractive only. CLI equivalent:
+  `avatype-agent format --intent bullets --stdin`.
 
 Long operations always return job IDs immediately; the agent
 polls `get_job_status` (or `list_jobs`) instead of blocking.
@@ -287,7 +306,8 @@ versions of these workflows that clients can offer directly.
   The client launches the server; when the client exits, it exits.
   Nothing runs in the background between sessions.
 - **Filesystem scope.** Tools only access paths inside the
-  `--root` directories (or `AVATYPE_MCP_ROOTS`); `..` traversal
+  `--root` directories (or `AVATYPE_AGENT_ROOTS` /
+  legacy `AVATYPE_MCP_ROOTS`); `..` traversal
   and outside paths are rejected. Give the narrowest root that
   covers the user's media.
 - **Confirmation for side effects.** Deleting a model, writing an
@@ -315,9 +335,11 @@ versions of these workflows that clients can offer directly.
   file/key shape differs for that client (VS Code uses `servers`,
   most others `mcpServers`). Run the binary with `--version` in a
   terminal first; then check the client's MCP log for the stderr
-  line `avatype-mcp 0.4.0 ready on stdio`.
-- **`unknown argument … (try --help)`** — only `--root <dir>` and
-  `--data-dir <dir>` exist; there is no `--port`/`--host`.
+  line `avatype-agent 0.5.0 ready on stdio`.
+- **`unknown argument … (try --help)`** — unknown flags are
+  rejected, never ignored; there is no `--port`/`--host` (no
+  listener exists). Tool arguments are strictly validated too:
+  unknown keys, wrong types and out-of-range values are refused.
 - **Protocol/JSON parse errors in the client** — something printed
   to the server's stdout (a wrapper script echoing, a shell profile
   banner). Point the client directly at the binary, no wrappers.
@@ -343,25 +365,34 @@ versions of these workflows that clients can offer directly.
 
 ## Update and uninstall
 
-- **Update (0.4.x):** `git pull` in the clone, rebuild with the
-  same `cargo build --release -p avatype-mcp -p avatype-cli`, and
+- **Update:** `git pull` in the clone, rebuild with
+  `cargo build --release -p avatype-agent -p avatype-cli`, and
   restart the client. Model packs update through the same
-  manifest-verified download path. When 0.5.0 ships the standalone
-  `avatype-agent` binary, this page will document migrating the
-  client config to it.
+  manifest-verified download path. Migrating a client config from
+  `avatype-mcp` to `avatype-agent mcp` is a one-line change
+  (command + `mcp` arg); the alias keeps working in 0.5.0. When
+  0.5.0 publishes, replace the source build with the per-OS
+  `AvaType-Agent-<version>-<os>-<arch>` release archive (verify
+  SHA-256 against `SHA256SUMS.txt`) or the repo installer
+  (`scripts/install.sh --agent`).
 - **Uninstall:** remove the `avatype` entry from the client's MCP
   configuration, delete the clone/`target` build, and optionally
   delete the data directory listed in Step 3 (models, transcripts,
   subtitles, exports, job metadata). Nothing else is installed:
   no service, no autostart, no registry entries.
 
-## Honest limits (0.4.0)
+## Honest limits (0.5.0)
 
 - Experimental; exercised via the STDIO smoke test and unit/
   integration tests, **not yet verified against every real MCP
   client** — client config examples above are standard shapes.
-- Source build only until 0.5.0's standalone agent binary; no
-  signed/notarized MCP artifact exists yet.
+- Agent archives are published with 0.5.0 but no
+  signed/notarized agent artifact exists (Windows unsigned,
+  macOS ad-hoc signed, not notarized); verify SHA-256.
+- Formatting is deterministic heuristics (extractive summary,
+  marker-based intent detection), not an LLM; mixed fa/en
+  code-switching is preserved in post-processing, but the acoustic
+  model runs one pack/language per session.
 - Media tools depend on the user's FFmpeg build (codecs vary);
   WAV transcription is the FFmpeg-free path.
 - Job progress is polled; there are no unsolicited push

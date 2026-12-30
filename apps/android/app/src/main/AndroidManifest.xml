@@ -3,13 +3,16 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- No new permissions in 0.4.0. No foreground service and no
-         overlay: dictation (live streaming with batch fallback) is
-         capped at 120 s and only happens while the activity or IME
-         is visible; the recording bar is an in-window view. Leaving
+    <!-- No new permissions in 0.5.0 either. No foreground service
+         and no overlay: dictation (live streaming with segmented
+         batch fallback, long-form with a user max duration and a
+         storage guard) only happens while the activity or IME is
+         visible; the recording bar is an in-window view. Leaving
          either discards the partial recording, so no
          FOREGROUND_SERVICE / FOREGROUND_SERVICE_MICROPHONE /
-         SYSTEM_ALERT_WINDOW permission is declared or needed. -->
+         SYSTEM_ALERT_WINDOW permission is declared or needed. The
+         full typing keyboard needs no extra permission: clipboard
+         history uses the IME's own clipboard access, locally. -->
 
     <application
         android:name=".AvaApplication"

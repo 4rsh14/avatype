@@ -36,7 +36,16 @@ import {
 import { DICTATION_LANGUAGES } from "./languages";
 import { McpSettings, MediaStudio } from "./MediaStudio";
 import MiniStudio from "./MiniStudio";
-import { LANG_BY_CODE, formatPackSize, orderedPackLanguages, packDescription, packTitle } from "./packs";
+import {
+  LANG_BY_CODE,
+  formatPackSize,
+  orderedPackLanguages,
+  packDescription,
+  packTitle,
+  recommendedPack,
+  resolvePackForLanguage,
+  resolveSelectionPack,
+} from "./packs";
 import { applyTheme, loadPrefs, savePrefs, type Prefs, type ThemePref, type UpdateCheckPref } from "./prefs";
 import type {
   DictationPhase,
@@ -172,7 +181,12 @@ function MainApp() {
   const packId = settings?.model_pack ?? "";
   const lang = settings?.dictation_language ?? "auto";
   const anyInstalled = packs.some((p) => p.installed);
-  const activePack = packs.find((p) => p.id === packId) ?? null;
+  const selectedPack = packs.find((p) => p.id === packId) ?? null;
+  // Effective pack: when the selected pack is not installed but the
+  // dictation language is covered by another installed pack (e.g.
+  // en-es-it-pt installed, English selected via en-fa), that pack
+  // serves dictation — no download is offered for the language.
+  const activePack = resolveSelectionPack(packs, packId, lang) ?? selectedPack;
   const showOnboarding =
     (demo?.view === "onboarding" && !obDone) ||
     (!demo && packsLoaded && settings !== null && !prefs.onboarded &&
@@ -353,13 +367,26 @@ function MainApp() {
   }, [phase]);
 
   const changeSelection = async (nextPack: string, nextLang: string) => {
+    // Language-first resolution: an explicit language already
+    // covered by an installed pack reuses that pack instead of
+    // selecting (and offering to download) a non-installed one.
+    let resolvedPack = nextPack;
+    if (nextLang !== "auto") {
+      const covering = resolvePackForLanguage(packs, nextLang, nextPack);
+      if (covering?.installed) resolvedPack = covering.id;
+    }
     if (demo) {
-      setSettings((s) => (s ? { ...s, model_pack: nextPack, dictation_language: nextLang } : s));
+      setSettings((s) =>
+        s ? { ...s, model_pack: resolvedPack, dictation_language: nextLang } : s,
+      );
       return;
     }
     setError(null);
     try {
-      const s = await invoke<SettingsDto>("set_selection", { packId: nextPack, lang: nextLang });
+      const s = await invoke<SettingsDto>("set_selection", {
+        packId: resolvedPack,
+        lang: nextLang,
+      });
       setSettings(s);
       savedSnapshot.current = JSON.stringify(s);
       refresh();
@@ -368,6 +395,21 @@ function MainApp() {
       loadSettings();
     }
   };
+
+  // Deletion/stale-selection sync: if the persisted pack is gone
+  // but an installed pack covers the dictation language, persist
+  // the resolved selection once (backend normalize does the same
+  // at startup; this covers packs removed while running).
+  const syncedSelectionFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (demo || !packsLoaded || !settings || dictating) return;
+    if (!activePack?.installed || activePack.id === packId) return;
+    const key = `${packId}->${activePack.id}:${lang}`;
+    if (syncedSelectionFor.current === key) return;
+    syncedSelectionFor.current = key;
+    changeSelection(activePack.id, lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo, packsLoaded, settings, dictating, activePack, packId, lang]);
 
   const toggle = async () => {
     setError(null);
@@ -429,6 +471,13 @@ function MainApp() {
       return;
     }
     if (downloadPct !== null) return;
+    // Never re-download an installed pack; its languages are
+    // already available (explicit model-list downloads only ever
+    // target non-installed packs).
+    if (packs.find((p) => p.id === id)?.installed) {
+      refresh();
+      return;
+    }
     setError(null);
     setDownloadFailed(false);
     peakPct.current = 0;
@@ -684,7 +733,9 @@ function MainApp() {
             downloadPct={downloadPct}
             downloadingPackId={downloadingPackId}
             onUiLang={(pref) => setPrefs({ uiLang: pref })}
-            onDownload={(pack) => setPendingDownload(pack)}
+            onDownload={(pack) => {
+              if (!pack.installed) setPendingDownload(pack);
+            }}
             onFinish={(pack, spokenLang) => {
               setObDone(true);
               setPrefs({ onboarded: true });
@@ -710,7 +761,7 @@ function MainApp() {
               </span>
             </div>
 
-            {status && !status.model_installed && (
+            {status && !status.model_installed && !activePack?.installed && (
               <div className="banner warn-banner">
                 <span>{t.noModelInstalled}</span>
                 <button type="button" className="btn small" onClick={() => setView("models")}>
@@ -736,7 +787,10 @@ function MainApp() {
                     type="button"
                     className={phase === "recording" ? "btn record big recording" : "btn record big"}
                     onClick={toggle}
-                    disabled={phase === "transcribing" || (!demo && !status?.model_installed)}
+                    disabled={
+                      phase === "transcribing" ||
+                      (!demo && !status?.model_installed && !activePack?.installed)
+                    }
                     aria-keyshortcuts={settings?.hotkey}
                   >
                     <span className="record-dot" aria-hidden="true" />
@@ -779,7 +833,7 @@ function MainApp() {
                     <select
                       value={lang}
                       disabled={dictating}
-                      onChange={(e) => changeSelection(packId, e.target.value)}
+                      onChange={(e) => changeSelection(activePack?.id ?? packId, e.target.value)}
                     >
                       <option value="auto">{t.auto}</option>
                       {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
@@ -817,7 +871,7 @@ function MainApp() {
             </div>
           </section>
         ) : view === "media" ? (
-          <MediaStudio uiLang={uiLang} packs={packs} currentPackId={packId} demo={Boolean(demo)} />
+          <MediaStudio uiLang={uiLang} packs={packs} currentPackId={activePack?.id ?? packId} demo={Boolean(demo)} />
         ) : view === "history" ? (
           <section aria-labelledby="history-title">
             <div className="view-head">
@@ -897,7 +951,7 @@ function MainApp() {
             {downloadFailed && <p className="hint">{t.retryDownload}</p>}
             <ul className="pack-list">
               {visiblePacks.map((p) => {
-                const selected = p.id === packId;
+                const selected = p.id === (activePack?.id ?? packId);
                 const downloadingThis = downloadingPackId === p.id && downloadPct !== null;
                 return (
                   <li key={p.id} className={selected ? "panel pack-row selected" : "panel pack-row"}>
@@ -935,7 +989,12 @@ function MainApp() {
                           type="button"
                           className="btn"
                           disabled={dictating}
-                          onClick={() => changeSelection(p.id, "auto")}
+                          onClick={() =>
+                            changeSelection(
+                              p.id,
+                              lang !== "auto" && p.languages.includes(lang) ? lang : "auto",
+                            )
+                          }
                         >
                           {t.packSelect}
                         </button>
@@ -1081,7 +1140,7 @@ function MainApp() {
                 <select
                   value={lang}
                   disabled={dictating}
-                  onChange={(e) => changeSelection(packId, e.target.value)}
+                  onChange={(e) => changeSelection(activePack?.id ?? packId, e.target.value)}
                 >
                   <option value="auto">{t.auto}</option>
                   {DICTATION_LANGUAGES.filter((l) => packLanguages.includes(l.code)).map((l) => (
@@ -1321,13 +1380,11 @@ function Onboarding({
   const [spoken, setSpoken] = useState<string[]>(["fa", "en"]);
   const total = 6;
 
-  // Recommended pack: one covering every chosen spoken language if
-  // it exists, else the default pack (fa+en).
-  const recommended =
-    packs.find((p) => spoken.every((code) => p.languages.includes(code))) ??
-    packs.find((p) => p.default) ??
-    packs[0] ??
-    null;
+  // Recommended pack: prefer an INSTALLED pack covering the chosen
+  // spoken languages (any covering pack counts — e.g. en-es-it-pt
+  // installed and English chosen needs no download), else the
+  // smallest pack covering them all, else the default pack.
+  const recommended = recommendedPack(packs, spoken);
   const spokenLang = spoken.length === 1 ? spoken[0] : "auto";
   const downloadingThis =
     recommended !== null && downloadingPackId === recommended.id && downloadPct !== null;

@@ -144,7 +144,9 @@ class ShareActivity : AppCompatActivity() {
     private fun edgeToEdgeScroll(root: View): ScrollView =
         ScrollView(this).apply {
             setBackgroundColor(AvaTheme.background)
-            clipToPadding = false
+            // clipToPadding stays true: the inset padding is on this
+            // non-scrolling viewport, so scrolled content is clipped
+            // below the status bar instead of passing under its icons.
             addView(root)
             applySystemBarInsets()
         }

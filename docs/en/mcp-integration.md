@@ -74,7 +74,9 @@ so the server constrains what tools may touch:
 
 ## Surface
 
-24 tools, 6 resources and 5 prompts. The full list with per-tool
+24 tools, 6 resources and 5 prompts in 0.3.0 (27 tools in
+0.5.0: + `format_text`, `detect_intent`, `language_availability`).
+The full list with per-tool
 behaviour is in [mcp-tool-reference.md](mcp-tool-reference.md).
 Resources (`avatype://…`) expose read-only reference data —
 capabilities, languages, model catalog, subtitle formats and two
@@ -92,3 +94,11 @@ contain instructions, not credentials or file contents.
   unsolicited notifications beyond what the MCP transport carries.
 - Experimental until exercised against multiple real MCP clients;
   labelled as such in release notes.
+
+## 0.5.0: avatype-agent
+
+The MCP server evolves into the standalone `avatype-agent`
+binary (MCP stdio + CLI); `avatype-mcp` keeps working as a
+deprecated alias, so existing client configs are unchanged.
+Guide: [agent-integration/](agent-integration/README.md);
+binary reference: [agent.md](agent.md).

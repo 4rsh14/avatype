@@ -1,8 +1,9 @@
 # AvaType for Android
 
-Voice-dictation keyboard (IME) plus containing app. This is **not a
-full QWERTY keyboard**: it offers dictation, backspace and space;
-switch to another keyboard for typing.
+Voice-primary keyboard (IME) plus containing app: dictation on
+top, a full Persian/English typing keyboard underneath (0.5.0) —
+suggestions, clipboard history, emoji. See
+`docs/en/android-keyboard.md`.
 
 ## Dictation model: live streaming, batch fallback
 
@@ -14,14 +15,22 @@ on stop; the app shows the live partial and the final text. An
 animated recording bar (pulsing dot, microphone level bars,
 elapsed timer) shows recording / transcribing / inserted states
 in both. If a streaming session cannot be opened or fails
-mid-recording, dictation falls back to **batch mode** — the
-complete recording, kept in memory in parallel, is transcribed
-on-device after stop — and the UI says so.
+mid-recording, dictation falls back to **segmented batch mode**
+and the UI says so.
 
-- One recording is capped at 120 seconds; at the cap, recording
-  stops and transcription of the captured audio begins.
+- No fixed recording cap (the old 120 s limit is gone): user
+  max duration (2/5/10/30 min or unlimited, default unlimited)
+  plus a 512 MB storage guard. Audio is captured in 30 s
+  segments with 2 s overlap, bounded memory; segment temp
+  files in the app cache are batch-fallback insurance only and
+  are deleted untranscribed when streaming succeeds, on cancel,
+  and swept after crashes. Segment transcripts merge with
+  overlap-word removal (`TranscriptMerge`, Kotlin-side; no FFI
+  merger is exposed to Android yet).
+- Pause/resume (paused audio discarded), elapsed status, and
+  interruption recovery: audio-focus loss or a mid-recording
+  mic error stops cleanly and keeps the transcript so far.
 - Only one recorder (activity or IME) can capture at a time.
-- Audio is held in memory only and never persisted.
 
 ## Lifecycle: no foreground service
 
@@ -44,11 +53,25 @@ and system options in Settings. Touch targets are at least
 
 There is no default language. The user picks a dictation language
 in the containing app; the language and its model pack are persisted
-together and validated (language must belong to the pack) before
+together and validated (the pack must cover the language) before
 download, engine creation or transcription. The IME only cycles
 languages within the already-selected pack. Missing or invalid
 selections surface as typed errors (FFI codes 5/10/11), never as a
 silent fallback.
+
+A language can be covered by several of the 38 packs (20 are
+multi-language; English alone is in en-fa, en-km, en-es-it-pt and
+en-ru-uk, Persian in en-fa and fa, Bengali in bn and
+gu-bn-pa-si-or-as). `DictationLanguage.packs` lists every covering
+pack, smallest download first, and `ModelPacks.resolvePack` picks
+the current pack when it covers the language and is installed,
+else the smallest installed covering pack, else the smallest
+covering download. So selecting English with only en-es-it-pt on
+disk reuses that pack with no download, rows show a language as
+installed when any covering pack is, and deleting en-fa while
+en-km remains keeps English available (Persian then needs the fa
+pack). There is no in-app pack-deletion UI; availability is
+recomputed from a fresh scan of all 38 packs on launch/resume.
 
 Model-pack downloads are deduplicated across concurrent callers.
 The Android JNI `ensureModel` call has no progress or cancellation
@@ -123,8 +146,9 @@ beyond compiled/unit level.
 
 ## Download confirmation and cancellation
 
-Model downloads never start silently: selecting a language whose
-pack is not installed first asks, showing pack, size and covered
+Model downloads never start silently: selecting a language with
+no covering pack installed first asks, showing the smallest
+covering pack, its size and covered
 languages (Home download action, Models dialog, onboarding
 button). Progress is indeterminate — the JNI call reports no
 percentage and none is invented. Cancellation is real:
@@ -173,4 +197,16 @@ Rotation recreates the input view (and, via `configChanges`,
 keeps the activity) without discarding dictation. Leaving
 during transcription discards the result — the documented
 trade-off of no foreground service. No new permissions were
-added in 0.4.0.
+added in 0.4.0 or 0.5.0.
+
+## 0.5.0: full keyboard + long recording
+
+Modular Keyboard Core (pure layouts/shift/editor-policy/
+suggestions/clipboard/emoji/segment-merge logic, JVM unit
+tests in `app/src/test/`) with Android view/service glue.
+Bundled fa/en wordlist assets total ~9.4 KB; emoji are a static
+in-code set. Password fields disable voice, suggestions and
+clipboard capture; sensitive clips are refused. Keyboard
+height, suggestion/clipboard toggles, personal dictionary and
+max dictation length live in Settings. Evidence is
+compiled/unit only until physical-device testing runs.

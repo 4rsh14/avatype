@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -36,10 +38,12 @@ import kotlin.concurrent.thread
  * (returning users are never forced through it).
  *
  * Dictation is live when the core offers a streaming session for
- * the selected language, with batch transcription of the complete
- * recording as the honest fallback (the status line says which).
- * The AvaType keyboard is a voice-dictation keyboard, not a full
- * QWERTY keyboard.
+ * the selected language, with segmented batch transcription as
+ * the honest fallback (the status line says which). Recording
+ * is long-form (0.5.0): no fixed cap, user max duration plus a
+ * storage guard, pause/resume, interruption recovery. The
+ * AvaType keyboard is voice-primary with a full fa/en typing
+ * keyboard underneath (see AvaTypeImeService).
  *
  * Design tokens: dark by default (#101117 / #191A24 / #A78BFA,
  * recording mint #5EEAD4 sparingly), light and system themes in
@@ -48,8 +52,8 @@ import kotlin.concurrent.thread
  * language > English), RTL for fa/ar. Every touch target is at
  * least 44dp. No new permissions and no foreground service:
  * recording only happens while this activity (or the IME) is
- * visible, capped at [Recorder.MAX_SECONDS] seconds, and leaving
- * discards the partial recording. Rotation does not discard it
+ * visible, and leaving discards the partial recording.
+ * Rotation does not discard it
  * (configChanges), because the activity stays visible.
  *
  * Model downloads never start silently: selecting a language
@@ -76,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     // Home views, rebuilt on each render; null on other tabs.
     private var status: TextView? = null
     private var micButton: Button? = null
+    private var pauseButton: Button? = null
     private var cancelButton: Button? = null
     private var cancelDownloadButton: Button? = null
     private var recordingBar: RecordingBar? = null
@@ -93,7 +98,13 @@ class MainActivity : AppCompatActivity() {
     /** Dedupe guard for [ensureModelAsync]; UI thread only. */
     private var ensuringModel = false
 
-    /** Guards against double-finish (tap + timeout racing). */
+    private var longDictation: LongDictation? = null
+    private var segmentProgress: Pair<Int, Int>? = null
+    private var focusGuard: AudioFocusGuard? = null
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var elapsedTicker: Runnable? = null
+
+    /** Guards against double-finish (tap + limit racing). */
     @Volatile
     private var finishingRecording = false
 
@@ -116,6 +127,9 @@ class MainActivity : AppCompatActivity() {
     private class LanguageRow(
         val container: LinearLayout,
         val subtitle: TextView,
+        val coverage: TextView,
+        val description: TextView,
+        val recommendedBadge: TextView,
         val pill: Button,
     )
 
@@ -152,13 +166,14 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(20), dp(16), dp(24))
         }
-        root.addView(ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(AvaTheme.background)
             addView(content)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
             )
-        })
+        }
+        root.addView(scroll)
         bottomNav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(AvaTheme.surface)
@@ -192,10 +207,12 @@ class MainActivity : AppCompatActivity() {
             bottomNav.addView(button)
         }
         root.addView(bottomNav)
-        // targetSdk 37 edge-to-edge: keep the scroll content below
-        // the status bar/cutout and the bottom nav above the
-        // navigation bar (gesture and 3-button alike).
-        content.applySystemBarInsets(bottom = false)
+        // targetSdk 37 edge-to-edge: insets go on the non-scrolling
+        // ScrollView viewport (clipToPadding clips scrolled content
+        // below the status bar) and on the bottom nav above the
+        // navigation bar (gesture and 3-button alike). Putting the
+        // top inset on the scrolling child would let it scroll away.
+        scroll.applySystemBarInsets(bottom = false)
         bottomNav.applySystemBarInsets(top = false)
         setContentView(root)
     }
@@ -346,17 +363,19 @@ class MainActivity : AppCompatActivity() {
             language?.let { ModelPacks.title(it) }
                 ?: getString(R.string.value_not_selected),
         ))
+        val homePack = language?.let { resolvedPack(it) }
         stateCard.addView(stateRow(
             "model", getString(R.string.card_model),
             when {
-                language == null -> getString(R.string.value_not_selected)
-                downloadingPack == language.pack ->
+                language == null || homePack == null ->
+                    getString(R.string.value_not_selected)
+                downloadingPack in language.packs ->
                     getString(R.string.value_downloading)
-                modelReady -> "${language.pack} · " +
+                modelReady -> "$homePack · " +
                     getString(R.string.value_installed)
-                else -> "${language.pack} · " +
+                else -> "$homePack · " +
                     getString(R.string.value_not_downloaded) +
-                    (ModelPacks.sizeLabel(language.pack)
+                    (ModelPacks.sizeLabel(homePack)
                         ?.let { " · $it" } ?: "")
             },
         ))
@@ -382,7 +401,8 @@ class MainActivity : AppCompatActivity() {
             !modelReady && downloadingPack == null ->
                 stateCard.addView(pillButton(
                     getString(R.string.action_download) + " · " +
-                        (ModelPacks.sizeLabel(language.pack) ?: language.pack),
+                        (homePack?.let { ModelPacks.sizeLabel(it) }
+                            ?: language.pack),
                     filled = false,
                 ) { confirmDownload(language) })
             !micGranted() -> stateCard.addView(pillButton(
@@ -404,6 +424,14 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { toggleRecording() }
         }
         content.addView(micButton)
+        pauseButton = pillButton(
+            getString(
+                if (recorder.isPaused) R.string.ime_resume
+                else R.string.ime_pause,
+            ),
+            filled = false,
+        ) { togglePause() }.apply { visibility = View.GONE }
+        content.addView(pauseButton)
         cancelButton = pillButton(
             getString(R.string.mic_cancel), filled = false,
         ) { cancelRecording() }.apply { visibility = View.GONE }
@@ -449,6 +477,7 @@ class MainActivity : AppCompatActivity() {
         updateMicButton()
         if (recorder.isRecording) {
             recordingBar?.showRecording()
+            pauseButton?.visibility = View.VISIBLE
             cancelButton?.visibility = View.VISIBLE
         }
     }
@@ -478,8 +507,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun homeStatusText(): String = when {
-        recorder.isRecording ->
-            getString(R.string.status_listening, Recorder.MAX_SECONDS)
+        recorder.isRecording -> {
+            val base = getString(
+                if (recorder.isPaused) R.string.status_paused_elapsed
+                else R.string.status_listening_elapsed,
+                RecordingGuard.formatDuration(recorder.elapsedSeconds),
+            )
+            val progress = segmentProgress
+            if (progress != null && progress.second > 0) {
+                base + " · " + getString(
+                    R.string.ime_segment_progress,
+                    progress.first, progress.second,
+                )
+            } else {
+                base
+            }
+        }
         finishingRecording -> getString(R.string.status_transcribing)
         lang == null -> getString(R.string.status_choose_language)
         downloadingPack != null -> getString(R.string.status_downloading_model)
@@ -510,6 +553,12 @@ class MainActivity : AppCompatActivity() {
                 AvaTheme.stylePillButton(button, filled = true)
             }
         }
+        pauseButton?.visibility =
+            if (recorder.isRecording) View.VISIBLE else View.GONE
+        pauseButton?.text = getString(
+            if (recorder.isPaused) R.string.ime_resume
+            else R.string.ime_pause,
+        )
         cancelButton?.visibility =
             if (recorder.isRecording) View.VISIBLE else View.GONE
         cancelDownloadButton?.visibility =
@@ -667,7 +716,9 @@ class MainActivity : AppCompatActivity() {
         // the rest alphabetically by English name. Presentation only.
         val ordered = Languages.all.sortedWith(
             compareBy<DictationLanguage>(
-                { if (it.pack == ModelPacks.RECOMMENDED_PACK) 0 else 1 },
+                {
+                    if (ModelPacks.RECOMMENDED_PACK in it.packs) 0 else 1
+                },
                 { if (it.code == "fa") 0 else 1 },
                 { it.english },
             ),
@@ -676,7 +727,7 @@ class MainActivity : AppCompatActivity() {
                 language.english.lowercase().contains(query) ||
                 language.native.lowercase().contains(query) ||
                 language.code.contains(query) ||
-                language.pack.contains(query)
+                language.packs.any { it.contains(query) }
         }
         if (ordered.isEmpty()) {
             list.addView(muted(getString(R.string.models_no_results), 15f)
@@ -689,9 +740,41 @@ class MainActivity : AppCompatActivity() {
         refreshLanguageRows()
     }
 
+    /**
+     * The pack this language would use right now: current pack if
+     * it covers the language and is installed, else smallest
+     * installed covering pack, else smallest covering download.
+     */
+    private fun resolvedPack(language: DictationLanguage): String =
+        ModelPacks.resolvePack(
+            language, installedPacks,
+            currentPack = EngineHolder.pack(this),
+        )
+
     /** One row: name, state/size, coverage, description, pill. */
     private fun languageRow(language: DictationLanguage): View {
         val subtitle = muted("", 13f)
+        val coverage = muted("", 12f).apply {
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        }
+        val description = muted("", 12f).apply {
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            setPadding(0, dp(2), 0, 0)
+        }
+        // Shown only while the resolved pack is the recommended
+        // one; refreshLanguageRows toggles it as packs install.
+        val recommendedBadge = TextView(this).apply {
+            text = getString(R.string.pack_recommended)
+            textSize = 11f
+            setTextColor(AvaTheme.accent)
+            background = AvaTheme.pill(this@MainActivity, filled = false)
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(4); bottomMargin = dp(4) }
+            visibility = View.GONE
+        }
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -700,27 +783,10 @@ class MainActivity : AppCompatActivity() {
             addView(body(ModelPacks.title(language), 16f).apply {
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             })
-            if (language.pack == ModelPacks.RECOMMENDED_PACK) {
-                addView(TextView(this@MainActivity).apply {
-                    text = getString(R.string.pack_recommended)
-                    textSize = 11f
-                    setTextColor(AvaTheme.accent)
-                    background = AvaTheme.pill(this@MainActivity, filled = false)
-                    setPadding(dp(8), dp(2), dp(8), dp(2))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = dp(4); bottomMargin = dp(4) }
-                })
-            }
+            addView(recommendedBadge)
             addView(subtitle)
-            addView(muted(ModelPacks.coverageLabel(this@MainActivity, language), 12f)
-                .apply { textDirection = View.TEXT_DIRECTION_FIRST_STRONG })
-            addView(muted(ModelPacks.description(this@MainActivity, language), 12f)
-                .apply {
-                    textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-                    setPadding(0, dp(2), 0, 0)
-                })
+            addView(coverage)
+            addView(description)
         }
         val pill = Button(this).apply {
             textSize = 14f
@@ -745,7 +811,9 @@ class MainActivity : AppCompatActivity() {
             addView(texts)
             addView(pill)
         }
-        rowViews[language.code] = LanguageRow(row, subtitle, pill)
+        rowViews[language.code] = LanguageRow(
+            row, subtitle, coverage, description, recommendedBadge, pill,
+        )
         return row
     }
 
@@ -754,17 +822,31 @@ class MainActivity : AppCompatActivity() {
         for ((code, row) in rowViews) {
             val language = Languages.byCode(code) ?: continue
             val selected = code == lang
-            val installed = language.pack in installedPacks
-            val downloading = language.pack == downloadingPack
-            val size = ModelPacks.sizeLabel(language.pack)
+            val resolved = resolvedPack(language)
+            val installed = ModelPacks.isLanguageAvailable(
+                language, installedPacks,
+            )
+            val downloading = downloadingPack in language.packs
+            val size = ModelPacks.sizeLabel(resolved)
             row.subtitle.text = buildString {
                 append(getString(when {
                     downloading -> R.string.value_downloading
                     installed -> R.string.value_installed
                     else -> R.string.value_not_downloaded
                 }))
+                append(" · ").append(resolved)
                 if (size != null) append(" · ").append(size)
             }
+            row.coverage.text =
+                ModelPacks.coverageLabel(this, language, resolved)
+            row.description.text =
+                ModelPacks.description(this, language, resolved)
+            row.recommendedBadge.visibility =
+                if (resolved == ModelPacks.RECOMMENDED_PACK) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
             row.pill.text = getString(when {
                 downloading -> R.string.value_downloading
                 selected && installed -> R.string.action_selected
@@ -796,15 +878,40 @@ class MainActivity : AppCompatActivity() {
     /**
      * Scan which packs are already on disk (off the UI thread; the
      * native check is a filesystem probe) so rows can show
-     * Downloaded vs size. Rows show size until the scan lands.
+     * Downloaded vs size. All 38 manifest packs are probed — the
+     * old scan over each language's smallest pack missed packs no
+     * language pins to (fa). The set is replaced, not unioned, so
+     * a deleted pack stops counting: delete en-fa while en-km
+     * remains and English stays available while Persian does not
+     * (unless fa is installed). If the persisted pack vanished
+     * but another covering pack remains, the selection is
+     * re-resolved onto it instead of demanding a re-download.
+     * Rows show size until the scan lands.
      */
     private fun refreshInstalledPacks() {
-        val packs = Languages.all.map { it.pack }.distinct()
         thread {
-            val found = packs.filter { EngineHolder.isPackInstalled(this, it) }
+            val found = EngineHolder.installedPacks(this)
             runOnUiThread {
+                installedPacks.clear()
                 installedPacks.addAll(found)
+                val selection = EngineHolder.selectionOrNull(this)
+                val repaired = selection != null &&
+                    selection.pack !in found &&
+                    ModelPacks.isLanguageAvailable(
+                        selection.language, found,
+                    )
+                if (repaired) {
+                    // setSelection probes covering packs and picks
+                    // the smallest installed one.
+                    runCatching {
+                        EngineHolder.setSelection(
+                            this, selection.language,
+                        )
+                    }
+                    checkModelReady()
+                }
                 refreshLanguageRows()
+                if (repaired && onboardingStep < 0) render()
             }
         }
     }
@@ -814,7 +921,7 @@ class MainActivity : AppCompatActivity() {
             setStatus(getString(R.string.status_finish_first))
             return
         }
-        if (selected.pack in installedPacks) {
+        if (ModelPacks.isLanguageAvailable(selected, installedPacks)) {
             applySelection(selected)
             return
         }
@@ -837,14 +944,17 @@ class MainActivity : AppCompatActivity() {
 
     /** Ask, then download. Cancelling changes nothing at all. */
     private fun confirmDownload(language: DictationLanguage) {
-        val coverage = ModelPacks.packLanguages(language.pack)
+        // Only reached when no covering pack is installed, so the
+        // resolved pack is the smallest covering download.
+        val pack = resolvedPack(language)
+        val coverage = ModelPacks.packLanguages(pack)
             .joinToString(", ") { ModelPacks.isolate(it.native, it.rtl) }
         AlertDialog.Builder(this)
             .setTitle(R.string.download_confirm_title)
             .setMessage(getString(
                 R.string.download_confirm_body,
-                language.pack,
-                ModelPacks.sizeLabel(language.pack) ?: "?",
+                pack,
+                ModelPacks.sizeLabel(pack) ?: "?",
                 coverage,
             ))
             .setPositiveButton(R.string.action_download) { _, _ ->
@@ -922,7 +1032,70 @@ class MainActivity : AppCompatActivity() {
         dictation.addView(pillButton(
             getString(R.string.action_enable_keyboard), filled = false,
         ) { openKeyboardSettings() })
+        dictation.addView(body(
+            getString(R.string.settings_max_duration), 15f,
+        ).apply { setPadding(0, dp(14), 0, 0) })
+        val maxDuration = KeyboardStore.maxDurationSeconds(this)
+        for (seconds in RecordingGuard.DURATION_CHOICES_SECONDS) {
+            dictation.addView(optionRow(
+                durationLabel(seconds), maxDuration == seconds,
+            ) {
+                KeyboardStore.setMaxDurationSeconds(this, seconds)
+                render()
+            })
+        }
+        dictation.addView(muted(
+            getString(R.string.settings_max_duration_note), 12f,
+        ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(dictation)
+
+        val keyboard = card()
+        keyboard.addView(body(getString(R.string.card_keyboard), 16f))
+        keyboard.addView(muted(
+            getString(R.string.settings_keyboard_full_note), 13f,
+        ).apply { setPadding(0, dp(6), 0, 0) })
+        keyboard.addView(body(
+            getString(R.string.settings_keyboard_height), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        val height = KeyboardStore.height(this)
+        keyboard.addView(optionRow(
+            getString(R.string.kb_height_compact),
+            height == KeyboardHeight.COMPACT,
+        ) { KeyboardStore.setHeight(this, KeyboardHeight.COMPACT); render() })
+        keyboard.addView(optionRow(
+            getString(R.string.kb_height_normal),
+            height == KeyboardHeight.NORMAL,
+        ) { KeyboardStore.setHeight(this, KeyboardHeight.NORMAL); render() })
+        keyboard.addView(optionRow(
+            getString(R.string.kb_height_tall),
+            height == KeyboardHeight.TALL,
+        ) { KeyboardStore.setHeight(this, KeyboardHeight.TALL); render() })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_suggestions,
+            KeyboardStore.suggestionsEnabled(this),
+        ) { KeyboardStore.setSuggestionsEnabled(this, it) })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_clipboard_history,
+            KeyboardStore.clipboardHistoryEnabled(this),
+        ) { KeyboardStore.setClipboardHistoryEnabled(this, it) })
+        keyboard.addView(muted(
+            getString(R.string.settings_clipboard_note), 12f,
+        ))
+        keyboard.addView(pillButton(
+            getString(R.string.kb_clipboard_clear), filled = false,
+        ) { KeyboardStore.clearClipboardHistory(this) })
+        keyboard.addView(stateRow(
+            "settings-personal",
+            getString(R.string.settings_personal_dict),
+            KeyboardStore.personalWords(this).size.toString(),
+        ))
+        keyboard.addView(pillButton(
+            getString(R.string.settings_personal_clear), filled = false,
+        ) {
+            KeyboardStore.clearPersonalWords(this)
+            render()
+        })
+        content.addView(keyboard)
 
         val privacy = card()
         privacy.addView(body(getString(R.string.settings_history_privacy), 16f))
@@ -965,9 +1138,31 @@ class MainActivity : AppCompatActivity() {
         about.addView(muted(getString(R.string.about_version, version), 14f)
             .apply { setPadding(0, dp(6), 0, 0) })
         about.addView(muted(
-            getString(R.string.about_limits, Recorder.MAX_SECONDS), 13f,
+            getString(R.string.about_limits), 13f,
         ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(about)
+    }
+
+    /** A settings switch row (≥48dp), like the history toggle. */
+    private fun settingsSwitch(
+        labelRes: Int,
+        checked: Boolean,
+        onChange: (Boolean) -> Unit,
+    ): Switch = Switch(this).apply {
+        text = getString(labelRes)
+        textSize = 15f
+        setTextColor(AvaTheme.text)
+        isChecked = checked
+        minHeight = dp(48)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
+        ).apply { topMargin = dp(6) }
+        setOnCheckedChangeListener { _, value -> onChange(value) }
+    }
+
+    private fun durationLabel(seconds: Int): String = when (seconds) {
+        0 -> getString(R.string.duration_unlimited)
+        else -> getString(R.string.duration_minutes, seconds / 60)
     }
 
     private fun nativeUiName(code: String): String = when (code) {
@@ -1002,6 +1197,8 @@ class MainActivity : AppCompatActivity() {
         if (recorder.isRecording || finishingRecording) return
         AppPrefs.setThemeMode(this, mode)
         AvaTheme.apply(this)
+        // Status/navigation icon contrast follows the new palette.
+        enableEdgeToEdge()
         render()
     }
 
@@ -1180,20 +1377,22 @@ class MainActivity : AppCompatActivity() {
                 .apply { setPadding(0, dp(10), 0, 0) })
             return
         }
-        val coverage = ModelPacks.packLanguages(language.pack)
+        val pack = resolvedPack(language)
+        val coverage = ModelPacks.packLanguages(pack)
             .joinToString(", ") { ModelPacks.isolate(it.native, it.rtl) }
         content.addView(body(getString(
             R.string.ob_model_body,
-            language.pack,
-            ModelPacks.sizeLabel(language.pack) ?: "?",
+            pack,
+            ModelPacks.sizeLabel(pack) ?: "?",
             coverage,
         )).apply { setPadding(0, dp(10), 0, 0) })
         when {
-            downloadingPack == language.pack -> content.addView(
+            downloadingPack in language.packs -> content.addView(
                 body(getString(R.string.status_downloading_model))
                     .apply { setPadding(0, dp(12), 0, 0) },
             )
-            language.pack in installedPacks || modelReady -> content.addView(
+            ModelPacks.isLanguageAvailable(language, installedPacks) ||
+                modelReady -> content.addView(
                 body(getString(R.string.ob_model_ready))
                     .apply { setPadding(0, dp(12), 0, 0) },
             )
@@ -1203,7 +1402,7 @@ class MainActivity : AppCompatActivity() {
                 content.addView(pillButton(
                     getString(
                         R.string.ob_model_download,
-                        ModelPacks.sizeLabel(language.pack) ?: language.pack,
+                        ModelPacks.sizeLabel(pack) ?: pack,
                     ),
                     filled = true,
                 ) {
@@ -1237,8 +1436,10 @@ class MainActivity : AppCompatActivity() {
             false
         }
         if (modelReady) {
-            lang?.let { Languages.byCode(it)?.pack }
-                ?.let { installedPacks.add(it) }
+            // The persisted pack (possibly an alternative covering
+            // pack, and isModelInstalled may have just repaired
+            // it), never assumed to be the smallest covering one.
+            EngineHolder.pack(this)?.let { installedPacks.add(it) }
         }
     }
 
@@ -1259,7 +1460,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         ensuringModel = true
-        val pack = Languages.byCode(chosen)?.pack
+        val pack = EngineHolder.selectionOrNull(this)?.pack
+            ?: Languages.byCode(chosen)?.let { resolvedPack(it) }
         downloadingPack = pack
         refreshLanguageRows()
         updateMicButton()
@@ -1334,9 +1536,12 @@ class MainActivity : AppCompatActivity() {
             checkModelReady()
         }
         // Mic/keyboard state may have changed in system settings
-        // while we were away; reflect it honestly.
+        // while we were away; reflect it honestly. Packs may also
+        // have been installed/deleted outside the app: re-scan so
+        // row availability follows the disk.
         if (!recorder.isRecording && !finishingRecording) {
             render()
+            refreshInstalledPacks()
         }
     }
 
@@ -1397,37 +1602,77 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val generation = ++dictationGeneration
+        segmentProgress = null
+        val session = LongDictation(this, chosen) { done, total ->
+            runOnUiThread {
+                if (generation == dictationGeneration &&
+                    recorder.isRecording
+                ) {
+                    segmentProgress = done to total
+                    setStatus(homeStatusText())
+                }
+            }
+        }
+        longDictation = session
+        val guard = AudioFocusGuard(this) {
+            runOnUiThread {
+                if (generation == dictationGeneration &&
+                    recorder.isRecording
+                ) {
+                    setStatus(getString(R.string.ime_interrupted))
+                    finishRecording()
+                }
+            }
+        }
+        focusGuard = guard
+        guard.request()
         // Open the live session first so no chunk is missed; if it
-        // cannot open, onFallback says so and batch takes over.
+        // cannot open, onFallback says so and segmented batch
+        // transcription takes over (see LongDictation).
         live.start(
             lang = chosen,
             onPartial = { partial ->
                 runOnUiThread {
-                    if (generation == dictationGeneration && recorder.isRecording) {
+                    if (generation == dictationGeneration &&
+                        recorder.isRecording
+                    ) {
                         recentText?.text = partial
                         recentText?.setTextColor(AvaTheme.text)
                     }
                 }
             },
             onFallback = {
+                session.enableFallback()
                 runOnUiThread {
-                    if (generation == dictationGeneration && recorder.isRecording) {
-                        setStatus(getString(R.string.status_live_unavailable))
+                    if (generation == dictationGeneration &&
+                        recorder.isRecording
+                    ) {
+                        setStatus(getString(
+                            R.string.status_live_unavailable,
+                        ))
                     }
                 }
             },
         )
         val started = recorder.start(
-            onTimeout = {
+            maxDurationSeconds = KeyboardStore.maxDurationSeconds(this),
+            onLimit = { reason ->
                 runOnUiThread {
+                    if (generation != dictationGeneration) return@runOnUiThread
                     setStatus(getString(
-                        R.string.status_timeout, Recorder.MAX_SECONDS,
+                        if (reason ==
+                            RecordingLimitReason.STORAGE_GUARD
+                        ) {
+                            R.string.ime_storage_limit
+                        } else {
+                            R.string.status_timeout
+                        },
                     ))
-                    if (generation == dictationGeneration &&
-                        recorder.isRecording
-                    ) {
-                        finishRecording()
-                    }
+                    // The recorder already stopped itself at the
+                    // limit (isRecording is false); finalize
+                    // unconditionally so the captured tail is
+                    // transcribed/committed, not dropped.
+                    finishRecording()
                 }
             },
             onError = { message ->
@@ -1435,33 +1680,87 @@ class MainActivity : AppCompatActivity() {
                     if (generation != dictationGeneration) {
                         return@runOnUiThread
                     }
-                    dictationGeneration++
-                    live.cancel()
-                    recordingBar?.hideBar()
-                    setStatus(getString(R.string.status_mic_error, message))
-                    updateMicButton()
+                    if (recorder.elapsedSeconds >= 2 ||
+                        session.segmentCount > 0
+                    ) {
+                        session.enableFallback()
+                        setStatus(getString(R.string.ime_interrupted))
+                        finishRecording()
+                    } else {
+                        dictationGeneration++
+                        live.cancel()
+                        session.cancel()
+                        longDictation = null
+                        focusGuard?.abandon()
+                        focusGuard = null
+                        recordingBar?.hideBar()
+                        setStatus(getString(
+                            R.string.status_mic_error, message,
+                        ))
+                        updateMicButton()
+                    }
                 }
             },
             onChunk = { chunk -> live.feed(chunk) },
+            onSegment = { samples, index ->
+                session.onSegment(samples, index)
+            },
             onLevel = { level ->
                 recordingBar?.post { recordingBar?.setLevel(level) }
             },
         )
         if (started) {
             recordingBar?.showRecording()
-            setStatus(getString(
-                R.string.status_listening, Recorder.MAX_SECONDS,
-            ))
+            setStatus(homeStatusText())
             updateMicButton()
+            startElapsedTicker(generation)
         } else {
             live.cancel()
+            session.cancel()
+            longDictation = null
+            guard.abandon()
+            focusGuard = null
         }
+    }
+
+    private fun togglePause() {
+        if (!recorder.isRecording) return
+        if (recorder.isPaused) recorder.resume() else recorder.pause()
+        setStatus(homeStatusText())
+        updateMicButton()
+    }
+
+    private fun startElapsedTicker(generation: Int) {
+        stopElapsedTicker()
+        val ticker = object : Runnable {
+            override fun run() {
+                if (generation != dictationGeneration ||
+                    !recorder.isRecording
+                ) {
+                    return
+                }
+                setStatus(homeStatusText())
+                uiHandler.postDelayed(this, ELAPSED_TICK_MS)
+            }
+        }
+        elapsedTicker = ticker
+        uiHandler.postDelayed(ticker, ELAPSED_TICK_MS)
+    }
+
+    private fun stopElapsedTicker() {
+        elapsedTicker?.let { uiHandler.removeCallbacks(it) }
+        elapsedTicker = null
     }
 
     /** Discard the partial recording; nothing is transcribed/kept. */
     private fun cancelRecording(showStatus: Boolean = true) {
         dictationGeneration++
+        stopElapsedTicker()
+        focusGuard?.abandon()
+        focusGuard = null
         live.cancel()
+        longDictation?.cancel()
+        longDictation = null
         recorder.cancel()
         finishingRecording = false
         recordingBar?.hideBar()
@@ -1476,87 +1775,104 @@ class MainActivity : AppCompatActivity() {
         finishingRecording = true
         val chosen = lang ?: run { finishingRecording = false; return }
         val generation = dictationGeneration
+        stopElapsedTicker()
+        focusGuard?.abandon()
+        focusGuard = null
         updateMicButton()
         setStatus(getString(R.string.status_transcribing))
         recordingBar?.showTranscribing()
+        val session = longDictation
         thread {
             // Stop first: joining the recorder worker guarantees
             // every chunk is queued to the live session before
             // finish runs behind them on the stream thread.
             val audio = recorder.stop()
             live.finish { finalText ->
-                // Stream thread: batch fallback also runs here, off UI.
-                var error: AvaTypeException? = null
-                var usedFallback = false
-                val outcome = if (finalText != null) {
-                    finalText
+                if (finalText != null) {
+                    session?.cancel()
+                    postDictationResult(
+                        generation, chosen, finalText, null,
+                        usedFallback = false,
+                    )
+                } else if (session != null) {
+                    session.enableFallback()
+                    session.finish(audio) { merged, error ->
+                        postDictationResult(
+                            generation, chosen, merged ?: "", error,
+                            usedFallback = true,
+                        )
+                    }
                 } else {
-                    usedFallback = true
-                    try {
-                        EngineHolder.transcribe(this, audio, chosen)
-                    } catch (e: AvaTypeException) {
-                        error = e
-                        ""
-                    }
-                }
-                runOnUiThread {
-                    // Stale only when the generation moved on
-                    // (pause/cancel). finishingRecording is true by
-                    // construction here and must not discard the
-                    // result — that was a real 0.3.0 bug.
-                    if (generation != dictationGeneration) {
-                        return@runOnUiThread
-                    }
-                    finishingRecording = false
-                    when {
-                        error != null -> {
-                            setStatus(getString(
-                                R.string.status_error, error.toString(),
-                            ))
-                            recordingBar?.hideBar()
-                        }
-                        outcome.isNotEmpty() -> {
-                            lastTranscript = outcome
-                            HistoryStore.add(
-                                this,
-                                HistoryEntry(
-                                    text = outcome,
-                                    language = chosen,
-                                    timestampMillis = System.currentTimeMillis(),
-                                    source = HistorySource.DICTATION,
-                                ),
-                            )
-                            setStatus(getString(
-                                if (usedFallback) {
-                                    R.string.status_live_unavailable_done
-                                } else {
-                                    R.string.status_ready_offline
-                                },
-                            ))
-                            recordingBar?.showInserted()
-                            recordingBar?.postDelayed(
-                                {
-                                    if (generation == dictationGeneration) {
-                                        recordingBar?.hideBar()
-                                    }
-                                },
-                                INSERTED_VISIBLE_MS,
-                            )
-                        }
-                        else -> {
-                            setStatus(getString(R.string.status_nothing_heard))
-                            recordingBar?.hideBar()
-                        }
-                    }
-                    updateMicButton()
-                    if (tab == Tab.HOME && onboardingStep < 0) render()
+                    postDictationResult(
+                        generation, chosen, "", null,
+                        usedFallback = true,
+                    )
                 }
             }
         }
     }
 
+    private fun postDictationResult(
+        generation: Int,
+        chosen: String,
+        outcome: String,
+        error: AvaTypeException?,
+        usedFallback: Boolean,
+    ) {
+        runOnUiThread {
+            // Stale only when the generation moved on
+            // (pause/cancel). finishingRecording is true by
+            // construction here and must not discard the result.
+            if (generation != dictationGeneration) {
+                return@runOnUiThread
+            }
+            finishingRecording = false
+            longDictation = null
+            when {
+                error != null -> {
+                    setStatus(getString(
+                        R.string.status_error, error.toString(),
+                    ))
+                    recordingBar?.hideBar()
+                }
+                outcome.isNotEmpty() -> {
+                    lastTranscript = outcome
+                    HistoryStore.add(
+                        this,
+                        HistoryEntry(
+                            text = outcome,
+                            language = chosen,
+                            timestampMillis =
+                                System.currentTimeMillis(),
+                            source = HistorySource.DICTATION,
+                        ),
+                    )
+                    setStatus(getString(
+                        if (usedFallback) {
+                            R.string.status_live_unavailable_done
+                        } else {
+                            R.string.status_ready_offline
+                        },
+                    ))
+                    recordingBar?.showInserted()
+                    recordingBar?.postDelayed(
+                        { recordingBar?.hideBar() },
+                        INSERTED_VISIBLE_MS,
+                    )
+                }
+                else -> {
+                    setStatus(getString(R.string.status_nothing_heard))
+                    recordingBar?.hideBar()
+                }
+            }
+            updateMicButton()
+            if (tab == Tab.HOME && onboardingStep < 0) render()
+        }
+    }
+
     companion object {
         private const val INSERTED_VISIBLE_MS = 1200L
+        private const val ELAPSED_TICK_MS = 500L
         private const val REQUEST_RECORD_AUDIO = 1
     }
 }

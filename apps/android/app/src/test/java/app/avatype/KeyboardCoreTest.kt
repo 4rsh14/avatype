@@ -1,0 +1,180 @@
+package app.avatype
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** JVM tests for layouts, shift, editor policy, word context. */
+class KeyboardCoreTest {
+    private fun outputs(id: KeyboardLayoutId): List<String> =
+        KeyboardLayouts.rows(id).flatten()
+            .filter { it.type == KeyType.TEXT }
+            .map { it.output }
+
+    @Test
+    fun englishLayoutIsQwertyWithEssentials() {
+        val rows = KeyboardLayouts.rows(KeyboardLayoutId.ENGLISH)
+        assertEquals("qwertyuiop", rows[0].joinToString("") { it.label })
+        assertEquals("asdfghjkl", rows[1].joinToString("") { it.label })
+        val types = rows.flatten().map { it.type }
+        assertTrue(KeyType.SHIFT in types)
+        assertTrue(KeyType.BACKSPACE in types)
+        assertTrue(KeyType.SPACE in types)
+        assertTrue(KeyType.ENTER in types)
+        assertTrue(KeyType.LANGUAGE in types)
+        assertTrue(KeyType.SYMBOLS in types)
+        // Shifted letters are uppercase.
+        assertEquals("Q", rows[0][0].outputFor(shiftActive = true))
+        assertFalse(KeyboardLayouts.isRtl(KeyboardLayoutId.ENGLISH))
+    }
+
+    @Test
+    fun persianLayoutIsStandardWithZwnjAndShiftedForms() {
+        val rows = KeyboardLayouts.rows(KeyboardLayoutId.PERSIAN)
+        assertEquals("ضصثقفغعهخحجچ", rows[0].joinToString("") { it.label })
+        assertEquals("شسیبلاتنمکگ", rows[1].joinToString("") { it.label })
+        assertTrue(KeyboardLayouts.isRtl(KeyboardLayoutId.PERSIAN))
+        val all = rows.flatten()
+        // ZWNJ key commits U+200C.
+        val zwnj = all.first { it.type == KeyType.ZWNJ }
+        assertEquals("‌", zwnj.output)
+        // Shifted forms: آ ژ ؤ.
+        val byLabel = all.associateBy { it.label }
+        assertEquals("آ", byLabel.getValue("ا").outputFor(true))
+        assertEquals("ژ", byLabel.getValue("ز").outputFor(true))
+        assertEquals("ؤ", byLabel.getValue("و").outputFor(true))
+        // Persian punctuation on the bottom row.
+        assertTrue("،" in outputs(KeyboardLayoutId.PERSIAN))
+        assertTrue("؟" in outputs(KeyboardLayoutId.PERSIAN))
+    }
+
+    @Test
+    fun symbolsCoverBothLanguages() {
+        val out = outputs(KeyboardLayoutId.SYMBOLS)
+        for (expected in listOf(
+            "1", "0", "@", "#", "%", "٪", "!", "?", "؟", "؛",
+            "«", "»", "،", ".", ",",
+        )) {
+            assertTrue("$expected missing", expected in out)
+        }
+        // Shift on digits gives Persian digits.
+        val digits = KeyboardLayouts.rows(KeyboardLayoutId.SYMBOLS)[0]
+        assertEquals("۱", digits[0].outputFor(true))
+        assertEquals("۰", digits[9].outputFor(true))
+    }
+
+    @Test
+    fun shiftOneShotCapsAndOff() {
+        val shift = ShiftController()
+        assertEquals(ShiftState.ON, shift.tap(0))
+        shift.consumeAfterText()
+        assertEquals(ShiftState.OFF, shift.state)
+        // Double-tap = caps lock, survives text, tap = off.
+        shift.tap(1000)
+        assertEquals(ShiftState.CAPS, shift.tap(1200))
+        shift.consumeAfterText()
+        assertEquals(ShiftState.CAPS, shift.state)
+        assertTrue(shift.active)
+        assertEquals(ShiftState.OFF, shift.tap(5000))
+        // Slow second tap is just off, not caps.
+        shift.tap(6000)
+        assertEquals(ShiftState.OFF, shift.tap(7000))
+    }
+
+    // InputType / EditorInfo raw values (see EditorPolicies).
+    private val text = 1
+    private val textPassword = 1 or 0x80
+    private val textVisiblePassword = 1 or 0x90
+    private val textWebPassword = 1 or 0xe0
+    private val numberPassword = 2 or 0x10
+    private val textNoSuggestions = 1 or 0x00080000
+    private val textMultiline = 1 or 0x00020000
+    private val textEmail = 1 or 0x20
+    private val number = 2
+    private val phone = 3
+
+    @Test
+    fun passwordFieldsDisableVoiceSuggestionsClipboard() {
+        for (inputType in listOf(
+            textPassword, textVisiblePassword, textWebPassword,
+            numberPassword,
+        )) {
+            val policy = EditorPolicies.from(inputType, 0, true)
+            assertTrue(policy.isPassword)
+            assertFalse(policy.voiceAllowed)
+            assertFalse(policy.suggestionsAllowed)
+            assertFalse(policy.clipboardCaptureAllowed)
+        }
+    }
+
+    @Test
+    fun noSuggestionsAndNonWordFieldsGetNoStrip() {
+        assertFalse(
+            EditorPolicies.from(textNoSuggestions, 0, true)
+                .suggestionsAllowed,
+        )
+        assertFalse(
+            EditorPolicies.from(textEmail, 0, true).suggestionsAllowed,
+        )
+        assertFalse(
+            EditorPolicies.from(number, 0, true).suggestionsAllowed,
+        )
+        // User toggle off wins everywhere.
+        assertFalse(
+            EditorPolicies.from(text, 0, false).suggestionsAllowed,
+        )
+        // Plain text: everything allowed.
+        val plain = EditorPolicies.from(text, 0, true)
+        assertTrue(plain.suggestionsAllowed)
+        assertTrue(plain.voiceAllowed)
+        assertTrue(plain.clipboardCaptureAllowed)
+        assertNull(plain.initialLayout)
+    }
+
+    @Test
+    fun numberAndPhoneOpenSymbols() {
+        assertEquals(
+            KeyboardLayoutId.SYMBOLS,
+            EditorPolicies.from(number, 0, true).initialLayout,
+        )
+        assertEquals(
+            KeyboardLayoutId.SYMBOLS,
+            EditorPolicies.from(phone, 0, true).initialLayout,
+        )
+    }
+
+    @Test
+    fun enterBehaviourFollowsEditor() {
+        // Multiline always commits newline.
+        assertTrue(
+            EditorPolicies.from(textMultiline, 6, true)
+                .enterCommitsNewline,
+        )
+        // Single-line with IME_ACTION_DONE (6) performs action.
+        val done = EditorPolicies.from(text, 6, true)
+        assertFalse(done.enterCommitsNewline)
+        assertEquals(6, done.imeAction)
+        // No action / IME_ACTION_NONE (1) commits newline.
+        assertTrue(EditorPolicies.from(text, 0, true).enterCommitsNewline)
+        assertTrue(EditorPolicies.from(text, 1, true).enterCommitsNewline)
+        // IME_FLAG_NO_ENTER_ACTION forces newline.
+        assertTrue(
+            EditorPolicies.from(text, 6 or 0x40000000, true)
+                .enterCommitsNewline,
+        )
+    }
+
+    @Test
+    fun currentWordExtraction() {
+        assertEquals("hello", WordContext.currentWord("say hello"))
+        assertEquals("", WordContext.currentWord("say hello "))
+        assertEquals("", WordContext.currentWord(""))
+        assertEquals("don't", WordContext.currentWord("I don't"))
+        assertEquals("می‌خواهم", WordContext.currentWord("من می‌خواهم"))
+        assertEquals("سلام", WordContext.currentWord("گفت: سلام"))
+        assertTrue(WordContext.isPersianScript("سلام"))
+        assertFalse(WordContext.isPersianScript("hello"))
+    }
+}

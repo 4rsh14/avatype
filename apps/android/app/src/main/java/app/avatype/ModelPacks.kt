@@ -17,13 +17,18 @@ import java.util.Locale
  *
  * Descriptions are derived from pack composition in [Languages]
  * (which languages the app can dictate with each pack), so they
- * cannot drift from the 73-language registry. [Languages] itself is
- * intentionally untouched: scripts/check-languages.py parses its
- * exact DictationLanguage(...) structure for cross-platform parity.
+ * cannot drift from the 73-language registry.
+ *
+ * Multi-pack rule (all 20 multi-language packs, not just en-fa):
+ * a language is available when ANY pack covering it is installed,
+ * and selection reuses an installed covering pack instead of
+ * downloading the smallest one. [resolvePack] is the single place
+ * that decision is made; rows, onboarding and EngineHolder all go
+ * through it so they cannot disagree.
  */
 object ModelPacks {
     /** Pack id -> total download size in bytes (pinned manifest). */
-    private val packBytes: Map<String, Long> = mapOf(
+    val packBytes: Map<String, Long> = mapOf(
         "am" to 43259806L,
         "ar" to 37817863L,
         "be" to 43301608L,
@@ -67,9 +72,84 @@ object ModelPacks {
     /** The first-class pack: Persian + English, recommended default. */
     const val RECOMMENDED_PACK = "en-fa"
 
+    /** Every pack id in the pinned manifest (38), manifest order. */
+    val allPackIds: Set<String> get() = packBytes.keys
+
+    /**
+     * Canonical pack -> language codes for all 38 packs, derived
+     * from each language's covering-pack list so overlaps are
+     * exact (en-es-it-pt includes "en", fa includes "fa",
+     * gu-bn-pa-si-or-as includes "bn", …) and cannot drift from
+     * the registry.
+     */
+    val PACK_LANGUAGES: Map<String, List<String>> =
+        packBytes.keys.associateWith { pack ->
+            Languages.all.filter { pack in it.packs }.map { it.code }
+        }
+
     /** Languages the app can dictate with [pack], in registry order. */
     fun packLanguages(pack: String): List<DictationLanguage> =
-        Languages.all.filter { it.pack == pack }
+        Languages.all.filter { pack in it.packs }
+
+    /** All packs covering [language], smallest download first. */
+    fun coveringPacks(language: DictationLanguage): List<String> =
+        language.packs
+
+    /** All packs covering [code], smallest first; empty if unknown. */
+    fun coveringPacks(code: String): List<String> =
+        Languages.byCode(code)?.packs ?: emptyList()
+
+    /**
+     * True when [code] can be dictated right now: at least one
+     * covering pack is in [installed]. Recomputed from the set on
+     * every call, so removing a pack syncs automatically (delete
+     * en-fa while en-km remains: "en" stays available, "fa" does
+     * not unless the fa pack is also installed).
+     */
+    fun isLanguageAvailable(code: String, installed: Set<String>): Boolean =
+        coveringPacks(code).any { it in installed }
+
+    /** [isLanguageAvailable] for a registry entry. */
+    fun isLanguageAvailable(
+        language: DictationLanguage,
+        installed: Set<String>,
+    ): Boolean = language.packs.any { it in installed }
+
+    /**
+     * Which pack to use for [code] given what is [installed]:
+     *
+     * 1. [currentPack] when it covers the language and is
+     *    installed (no pack switch, no download);
+     * 2. else the smallest installed covering pack (zero
+     *    download — e.g. English with only en-es-it-pt on disk
+     *    resolves to en-es-it-pt, never to a fresh en-fa);
+     * 3. else the smallest covering pack, i.e. the cheapest
+     *    download to offer.
+     *
+     * Null only for an unknown language code.
+     */
+    fun resolvePack(
+        code: String,
+        installed: Set<String>,
+        currentPack: String? = null,
+    ): String? {
+        val covering = coveringPacks(code)
+        if (covering.isEmpty()) return null
+        if (currentPack != null && currentPack in covering &&
+            currentPack in installed
+        ) {
+            return currentPack
+        }
+        return covering.firstOrNull { it in installed } ?: covering.first()
+    }
+
+    /** [resolvePack] for a registry entry; never null. */
+    fun resolvePack(
+        language: DictationLanguage,
+        installed: Set<String>,
+        currentPack: String? = null,
+    ): String = resolvePack(language.code, installed, currentPack)
+        ?: language.pack
 
     /** "36.6 MB" style label, or null if the pack size is unknown. */
     fun sizeLabel(pack: String): String? =
@@ -87,11 +167,20 @@ object ModelPacks {
             " — " + isolate(language.english, rtl = false)
     }
 
-    /** Coverage line, e.g. "Model en-fa: فارسی + English". */
-    fun coverageLabel(context: Context, language: DictationLanguage): String {
-        val names = packLanguages(language.pack)
+    /**
+     * Coverage line for the resolved [pack], e.g.
+     * "Model en-es-it-pt: English + Español + …". Pass the pack
+     * from [resolvePack] so an installed alternative pack is what
+     * the row describes, not the smallest covering pack.
+     */
+    fun coverageLabel(
+        context: Context,
+        language: DictationLanguage,
+        pack: String = language.pack,
+    ): String {
+        val names = packLanguages(pack)
             .joinToString(" + ") { isolate(it.native, it.rtl) }
-        return context.getString(R.string.pack_coverage, language.pack, names)
+        return context.getString(R.string.pack_coverage, pack, names)
     }
 
     /**
@@ -100,10 +189,14 @@ object ModelPacks {
      * composition so it cannot drift from the registry; the honest
      * "quality varies by language" note lives once above the list.
      */
-    fun description(context: Context, language: DictationLanguage): String {
-        val packLangs = packLanguages(language.pack)
+    fun description(
+        context: Context,
+        language: DictationLanguage,
+        pack: String = language.pack,
+    ): String {
+        val packLangs = packLanguages(pack)
         return when {
-            language.pack == RECOMMENDED_PACK ->
+            pack == RECOMMENDED_PACK ->
                 context.getString(R.string.pack_desc_recommended)
             packLangs.size == 1 ->
                 context.getString(

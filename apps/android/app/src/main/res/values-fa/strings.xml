@@ -2,7 +2,7 @@
 <!-- AvaType interface strings. Stable keys; fa/en/ar must
      stay in parity (scripts/check-strings.py). -->
 <resources>
-    <string name="about_limits">هر دیکته حداکثر %1$d ثانیه است. ضبط فقط وقتی برنامه یا کیبورد دیده می‌شود انجام می‌شود؛ با خروج، ضبط ناتمام دور انداخته می‌شود و هیچ سرویس پس‌زمینه‌ای اجرا نمی‌شود.</string>
+    <string name="about_limits">دیکته به اندازه‌ای که در تنظیمات تعیین می‌کنید ادامه دارد (پیش‌فرض نامحدود، با سقف ذخیره‌سازی). ضبط فقط وقتی برنامه یا کیبورد دیده می‌شود انجام می‌شود؛ با خروج، ضبط ناتمام دور انداخته می‌شود و هیچ سرویس پس‌زمینه‌ای اجرا نمی‌شود.</string>
     <string name="about_version">آواتایپ %1$s</string>
     <string name="action_cancel_download">لغو دانلود</string>
     <string name="action_choose_model">انتخاب زبان و مدل</string>
@@ -31,7 +31,6 @@
     <string name="ime_cancelled">دیکته لغو شد</string>
     <string name="ime_field_changed">فیلد تغییر کرد؛ متن درج نشد</string>
     <string name="ime_inserted">درج شد</string>
-    <string name="ime_listening">در حال شنیدن… (حداکثر %1$d ثانیه)</string>
     <string name="ime_live_unavailable">رونویسی زنده در دسترس نیست؛ بعد از توقف رونویسی می‌شود</string>
     <string name="ime_live_unavailable_done">بعد از توقف رونویسی و درج شد</string>
     <string name="ime_mic_permission">مجوز میکروفون داده نشده؛ برنامهٔ آواتایپ را باز کنید و اجازه بدهید</string>
@@ -44,7 +43,7 @@
     <string name="ime_space">فاصله</string>
     <string name="ime_speak">بگو</string>
     <string name="ime_stop">توقف</string>
-    <string name="ime_timeout">به سقف %1$d ثانیه رسید؛ در حال رونویسی…</string>
+    <string name="ime_timeout">به سقف طول دیکته رسید؛ در حال رونویسی…</string>
     <string name="ime_transcribing">در حال رونویسی…</string>
     <string name="inserted_label">درج شد</string>
     <string name="keep_history">نگهداری تاریخچه</string>
@@ -62,7 +61,7 @@
     <string name="models_title">زبان‌ها و مدل‌ها</string>
     <string name="ob_finish_body">روی «شروع گفتن» بزنید و صحبت کنید. هر چه را رد کردید بعداً در مدل‌ها و تنظیمات کامل می‌شود.</string>
     <string name="ob_finish_title">همه‌چیز آماده است</string>
-    <string name="ob_keyboard_body">کیبورد آواتایپ را فعال کنید تا داخل برنامه‌های دیگر دیکته کنید. این کیبورد دیکته است، نه کیبورد کامل؛ برای تایپ کیبورد را عوض کنید.</string>
+    <string name="ob_keyboard_body">کیبورد آواتایپ را فعال کنید تا داخل برنامه‌های دیگر دیکته کنید. اول صدا، با کیبورد کامل تایپ فارسی/انگلیسی زیر آن.</string>
     <string name="ob_keyboard_enabled">کیبورد آواتایپ قبلاً فعال شده است.</string>
     <string name="ob_keyboard_open">باز کردن تنظیمات کیبورد</string>
     <string name="ob_keyboard_title">کیبورد صوتی</string>
@@ -102,7 +101,7 @@
     <string name="settings_dictation">دیکته</string>
     <string name="settings_history_privacy">تاریخچه و حریم خصوصی</string>
     <string name="settings_interface_language">زبان برنامه</string>
-    <string name="settings_keyboard_note">کیبورد آواتایپ کیبورد دیکتهٔ صوتی است، نه کیبورد کامل. برای تایپ، کیبورد را عوض کنید.</string>
+    <string name="settings_keyboard_note">اول صدا، با کیبورد کامل تایپ فارسی/انگلیسی زیر آن.</string>
     <string name="settings_title">تنظیمات</string>
     <string name="share_discard">دور انداختن</string>
     <string name="share_empty">متن اشتراکی خالی بود و چیزی برای ذخیره نیست.</string>
@@ -120,7 +119,6 @@
     <string name="status_downloading_model">در حال دانلود مدل انتخاب‌شده… (درصدی در دسترس نیست)</string>
     <string name="status_error">خطا: %1$s</string>
     <string name="status_finish_first">اول ضبط را تمام کنید</string>
-    <string name="status_listening">در حال شنیدن… (حداکثر %1$d ثانیه)</string>
     <string name="status_live_unavailable">رونویسی زنده در دسترس نیست؛ بعد از توقف رونویسی می‌شود</string>
     <string name="status_live_unavailable_done">رونویسی زنده در دسترس نبود؛ بعد از توقف رونویسی شد</string>
     <string name="status_mic_denied">مجوز میکروفون داده نشد؛ برای دیکته در تنظیمات برنامه آن را فعال کنید.</string>
@@ -130,7 +128,7 @@
     <string name="status_nothing_heard">چیزی شنیده نشد</string>
     <string name="status_ready_offline">آماده است — کاملاً آفلاین کار می‌کند</string>
     <string name="status_recording_cancelled">ضبط لغو شد — چیزی نگه داشته نشد</string>
-    <string name="status_timeout">به سقف %1$d ثانیه رسید؛ در حال رونویسی…</string>
+    <string name="status_timeout">به سقف طول دیکته رسید؛ در حال رونویسی…</string>
     <string name="status_transcribing">در حال رونویسی…</string>
     <string name="tab_history">تاریخچه</string>
     <string name="tab_home">خانه</string>
@@ -149,6 +147,48 @@
     <string name="value_installed">دانلود شده</string>
     <string name="value_not_downloaded">دانلود نشده</string>
     <string name="value_not_selected">انتخاب نشده</string>
+    <string name="duration_minutes">%1$d دقیقه</string>
+    <string name="duration_unlimited">نامحدود</string>
+    <string name="ime_interrupted">قطع شد — بخش ضبط‌شده رونویسی می‌شود…</string>
+    <string name="ime_listening_elapsed">در حال شنیدن… %1$s</string>
+    <string name="ime_password_voice_off">فیلد رمز عبور — صدا و پیشنهادها خاموش‌اند؛ تایپ کنید</string>
+    <string name="ime_pause">مکث</string>
+    <string name="ime_paused_elapsed">مکث — %1$s ضبط شده</string>
+    <string name="ime_resume">ادامه</string>
+    <string name="ime_segment_progress">رونویسی بخش %1$d از %2$d…</string>
+    <string name="ime_storage_limit">به سقف ذخیره‌سازی رسید؛ در حال رونویسی…</string>
+    <string name="kb_add_personal">افزودن %1$s به فرهنگ شخصی</string>
+    <string name="kb_clipboard">تاریخچهٔ کلیپ‌بورد</string>
+    <string name="kb_clipboard_clear">پاک کردن همه</string>
+    <string name="kb_clipboard_empty">هنوز چیزی کپی نشده. متن کپی‌شده اینجا می‌آید، فقط روی همین گوشی.</string>
+    <string name="kb_clipboard_hint">برای چسباندن بزنید، برای حذف نگه دارید. از فیلد رمز عبور هرگز گرفته نمی‌شود.</string>
+    <string name="kb_clipboard_off">تاریخچهٔ کلیپ‌بورد در تنظیمات آواتایپ خاموش است.</string>
+    <string name="kb_cursor_left">حرکت مکان‌نما به چپ</string>
+    <string name="kb_cursor_right">حرکت مکان‌نما به راست</string>
+    <string name="kb_emoji">ایموجی</string>
+    <string name="kb_emoji_category">دستهٔ ایموجی: %1$s</string>
+    <string name="kb_enter">اینتر</string>
+    <string name="kb_height_compact">فشرده</string>
+    <string name="kb_height_normal">معمولی</string>
+    <string name="kb_height_tall">بلند</string>
+    <string name="kb_letters">حروف</string>
+    <string name="kb_open_settings">باز کردن تنظیمات آواتایپ</string>
+    <string name="kb_personal_added">%1$s به فرهنگ شما اضافه شد</string>
+    <string name="kb_shift">شیفت</string>
+    <string name="kb_suggestions_hint">پیشنهادها هنگام تایپ اینجا می‌آیند</string>
+    <string name="kb_switch_language">تغییر زبان کیبورد</string>
+    <string name="kb_symbols">اعداد و نمادها</string>
+    <string name="settings_clipboard_history">تاریخچهٔ کلیپ‌بورد</string>
+    <string name="settings_clipboard_note">فقط محلی، محدود و قابل پاک‌کردن. از فیلد رمز عبور یا کلیپ حساس هرگز گرفته نمی‌شود. خاموش‌کردن، آن را پاک می‌کند.</string>
+    <string name="settings_keyboard_full_note">اول صدا، با کیبورد کامل تایپ فارسی/انگلیسی زیر آن: پیشنهادها، تاریخچهٔ کلیپ‌بورد و ایموجی، همه روی گوشی.</string>
+    <string name="settings_keyboard_height">ارتفاع کیبورد</string>
+    <string name="settings_max_duration">حداکثر طول دیکته</string>
+    <string name="settings_max_duration_note">دیکتهٔ طولانی بخش‌بخش رونویسی می‌شود. حالت نامحدود هم با سقف ذخیره‌سازی متوقف می‌شود تا گوشی پر نشود.</string>
+    <string name="settings_personal_clear">پاک کردن فرهنگ شخصی</string>
+    <string name="settings_personal_dict">واژه‌های فرهنگ شخصی</string>
+    <string name="settings_suggestions">پیشنهاد واژه</string>
+    <string name="status_listening_elapsed">در حال شنیدن… %1$s</string>
+    <string name="status_paused_elapsed">مکث — %1$s ضبط شده</string>
     <plurals name="history_count">
         <item quantity="one">%1$d متن ذخیره‌شده</item>
         <item quantity="other">%1$d متن ذخیره‌شده</item>

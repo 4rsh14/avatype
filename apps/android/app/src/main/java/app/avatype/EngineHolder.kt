@@ -11,7 +11,11 @@ data class Selection(val language: String, val pack: String)
  * Shared engine + model directory for the activity and the IME.
  *
  * The selected language AND its model pack are persisted together and
- * validated on every read. There is deliberately no silent default
+ * validated on every read. A language may be covered by several
+ * packs (see [DictationLanguage.packs]); the persisted pack is any
+ * covering pack, preferring one already installed so selecting a
+ * language never downloads a second pack that adds nothing.
+ * There is deliberately no silent default
  * language or pack: a missing/invalid selection surfaces as a typed
  * [AvaTypeException] so the UI can ask the user to choose, instead of
  * quietly dictating in the wrong language.
@@ -62,14 +66,18 @@ object EngineHolder {
 
     /**
      * The persisted selection, validated: the language must exist, the
-     * pack must be known, and the language must belong to the pack.
+     * pack must be a known manifest pack, and the pack must cover
+     * the language (any covering pack is valid, not only the
+     * smallest — e.g. English persisted with en-es-it-pt, Persian
+     * with fa, Bengali with gu-bn-pa-si-or-as).
      * Legacy installs that persisted only a language are migrated by
-     * deriving (and persisting) that language's pack; an unknown
-     * legacy language is an error, never a silent fallback.
+     * resolving (and persisting) a pack for it, reusing an
+     * installed covering pack when there is one; an unknown legacy
+     * language is an error, never a silent fallback.
      *
      * @throws AvaTypeException code 10 when nothing is selected,
      * 5 for an unsupported language, 11 for an unknown pack, and
-     * 5 when the language does not belong to the persisted pack.
+     * 5 when the persisted pack does not cover the language.
      */
     fun selection(context: Context): Selection {
         val lang = language(context)
@@ -85,19 +93,18 @@ object EngineHolder {
         val storedPack = pack(context)
         if (storedPack == null) {
             // Migration: language persisted by an older version.
-            setSelection(context, lang)
-            return Selection(lang, entry.pack)
+            return setSelection(context, lang)
         }
-        if (Languages.all.none { it.pack == storedPack }) {
+        if (storedPack !in ModelPacks.allPackIds) {
             throw AvaTypeException(
                 AvaTypeException.UNKNOWN_PACK,
                 "unknown model pack: $storedPack",
             )
         }
-        if (entry.pack != storedPack) {
+        if (storedPack !in entry.packs) {
             throw AvaTypeException(
                 AvaTypeException.UNSUPPORTED_LANGUAGE,
-                "language $lang does not belong to pack $storedPack",
+                "language $lang is not covered by pack $storedPack",
             )
         }
         return Selection(lang, storedPack)
@@ -107,8 +114,24 @@ object EngineHolder {
     fun selectionOrNull(context: Context): Selection? =
         runCatching { selection(context) }.getOrNull()
 
+    private fun persist(context: Context, code: String, pack: String): Selection {
+        prefs(context).edit()
+            .putString(KEY_LANGUAGE, code)
+            .putString(KEY_PACK, pack)
+            .apply()
+        return Selection(code, pack)
+    }
+
     /**
-     * Persist [code] together with its model pack.
+     * Persist [code] together with the pack resolved by
+     * [ModelPacks.resolvePack]: the current pack when it covers
+     * [code] and is installed, else the smallest installed
+     * covering pack (zero download), else the smallest covering
+     * pack as the download to offer. Only the covering packs are
+     * probed on disk. A native probe failure reads as "not
+     * installed" (see [isPackInstalled]), so the worst case is
+     * offering the smallest download, never a wrong language.
+     *
      * @throws AvaTypeException code 5 for an unsupported language.
      */
     fun setSelection(context: Context, code: String): Selection {
@@ -117,40 +140,69 @@ object EngineHolder {
                 AvaTypeException.UNSUPPORTED_LANGUAGE,
                 "unsupported language: $code",
             )
-        prefs(context).edit()
-            .putString(KEY_LANGUAGE, entry.code)
-            .putString(KEY_PACK, entry.pack)
-            .apply()
-        return Selection(entry.code, entry.pack)
+        val installed = entry.packs
+            .filter { isPackInstalled(context, it) }
+            .toSet()
+        val resolved = ModelPacks.resolvePack(
+            entry, installed, currentPack = pack(context),
+        )
+        return persist(context, entry.code, resolved)
     }
 
     /**
      * Switch language within the already-selected pack (IME cycling).
-     * @throws AvaTypeException when [code] is not in the current pack.
+     * The pack itself never changes here, even when a smaller
+     * covering pack for [code] is also installed.
+     * @throws AvaTypeException when [code] is not covered by the
+     * current pack.
      */
     fun setLanguageInCurrentPack(context: Context, code: String): Selection {
         val current = selection(context)
         val entry = Languages.byCode(code)
-        if (entry == null || entry.pack != current.pack) {
+        if (entry == null || current.pack !in entry.packs) {
             throw AvaTypeException(
                 AvaTypeException.UNSUPPORTED_LANGUAGE,
                 "language $code is not in pack ${current.pack}",
             )
         }
-        return setSelection(context, code)
+        return persist(context, entry.code, current.pack)
     }
 
-    /** Languages the selected pack can dictate (empty if unselected). */
+    /**
+     * Languages the selected pack can dictate, including overlap
+     * languages whose smallest pack is a different one (e.g.
+     * English under en-es-it-pt). Empty if unselected.
+     */
     fun packLanguages(context: Context): List<DictationLanguage> {
         val pack = selectionOrNull(context)?.pack ?: return emptyList()
-        return Languages.all.filter { it.pack == pack }
+        return ModelPacks.packLanguages(pack)
     }
 
-    /** @throws AvaTypeException when no valid selection is persisted. */
+    /**
+     * Whether the selected language can dictate now. When the
+     * persisted pack is gone (deleted) but another covering pack
+     * is installed, the selection is re-persisted onto that pack
+     * and this returns true — availability follows the installed
+     * set, it does not demand re-downloading the deleted pack.
+     *
+     * @throws AvaTypeException when no valid selection is persisted.
+     */
     fun isModelInstalled(context: Context): Boolean {
-        val pack = selection(context).pack
-        return Native.modelInstalled(modelDir(context), pack) == 1
+        val selection = selection(context)
+        if (Native.modelInstalled(modelDir(context), selection.pack) == 1) {
+            return true
+        }
+        val entry = Languages.byCode(selection.language) ?: return false
+        val installedAlternative = entry.packs.firstOrNull {
+            it != selection.pack && isPackInstalled(context, it)
+        } ?: return false
+        persist(context, selection.language, installedAlternative)
+        return true
     }
+
+    /** Every manifest pack currently on disk (38 probes). */
+    fun installedPacks(context: Context): Set<String> =
+        ModelPacks.allPackIds.filter { isPackInstalled(context, it) }.toSet()
 
     /**
      * Whether an arbitrary [pack] is installed, for the language
@@ -190,6 +242,9 @@ object EngineHolder {
      * when cancelled before the native call started.
      */
     fun ensureModel(context: Context) {
+        // An installed alternative covering pack means there is
+        // nothing to download (this also re-persists onto it).
+        if (isModelInstalled(context)) return
         val pack = selection(context).pack
         synchronized(downloadLock) {
             if (Native.modelInstalled(modelDir(context), pack) == 1) return
@@ -257,7 +312,7 @@ object EngineHolder {
     fun openStream(context: Context, lang: String): StreamingSession? {
         val selection = selection(context)
         val entry = Languages.byCode(lang)
-        if (entry == null || entry.pack != selection.pack) {
+        if (entry == null || selection.pack !in entry.packs) {
             throw AvaTypeException(
                 AvaTypeException.UNSUPPORTED_LANGUAGE,
                 "language $lang is not in pack ${selection.pack}",
@@ -293,7 +348,7 @@ object EngineHolder {
         val selection = selection(context)
         if (lang != "auto") {
             val entry = Languages.byCode(lang)
-            if (entry == null || entry.pack != selection.pack) {
+            if (entry == null || selection.pack !in entry.packs) {
                 throw AvaTypeException(
                     AvaTypeException.UNSUPPORTED_LANGUAGE,
                     "language $lang is not in pack ${selection.pack}",

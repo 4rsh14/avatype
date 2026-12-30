@@ -1,0 +1,918 @@
+//! Command-line surface of `avatype-agent` (and, for the legacy
+//! bare invocation, of the `avatype-mcp` alias).
+//!
+//! Output contract (documented in docs/en/agent.md):
+//! - Human mode: results on stdout, progress/diagnostics on stderr.
+//! - `--json`: exactly one JSON object on stdout,
+//!   `{"schema":"avatype-agent/v1","command":<name>,"data":...}`;
+//!   errors as `{"schema":"avatype-agent/v1","error":{"code":...,
+//!   "message":...}}` on stderr. `code` values are the stable
+//!   `MediaError::kind()` strings plus `usage`.
+//! - Exit codes: 0 success, 2 usage/invalid argument, 1 other
+//!   runtime failure. MCP serving returns 0 on clean disconnect
+//!   and on SIGINT/SIGTERM.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use avatype_core::format::{format_text, FormatProfile, Intent};
+use avatype_media::error::MediaError;
+use avatype_media::jobs::JobStatus;
+use avatype_media::service::{job_to_json, wait_for_job, PipelineRequest};
+use avatype_media::AvaTypeService;
+use serde_json::{json, Value};
+
+use crate::config::{self, Overrides, Resolved};
+use crate::{mcp, Mode, VERSION};
+
+#[derive(Debug)]
+struct AgentError {
+    code: String,
+    message: String,
+    exit: i32,
+}
+
+impl From<MediaError> for AgentError {
+    fn from(e: MediaError) -> Self {
+        let exit = if e.kind() == "invalid_argument" { 2 } else { 1 };
+        AgentError {
+            code: e.kind().to_string(),
+            message: e.to_string(),
+            exit,
+        }
+    }
+}
+
+fn usage_err(message: impl Into<String>) -> AgentError {
+    AgentError {
+        code: "usage".into(),
+        message: message.into(),
+        exit: 2,
+    }
+}
+
+type AgentResult<T> = Result<T, AgentError>;
+
+const AGENT_HELP: &str = "\
+avatype-agent — AvaType standalone agent (CLI + MCP over STDIO, no GUI/daemon/listener)
+
+USAGE:
+  avatype-agent [--json] [--config <path>] [--data-dir <dir>] [--model-dir <dir>]
+                [--root <dir>]... <command> [args]
+
+COMMANDS:
+  mcp | serve              Serve MCP over stdin/stdout (roots default to cwd)
+  transcribe <file>        Transcribe audio/video offline (waits for the job)
+      [--lang fa|en|auto] [--pack <id>] [--track <n>]
+      [--profile general|movie|education|short_form] [--subtitles] [--no-wait]
+  inspect <file>           Media format/duration/streams (needs system FFmpeg)
+  languages                List supported languages and model packs
+  format [--intent <i>] [--stdin | <text...>]
+                           Intent-aware local formatting (no LLM);
+                           intents: casual|formal|email|technical_report|
+                           notes|bullets|numbered_list|summary|verbatim|prose
+                           (default: detect; verbatim is byte-identical)
+  registry [--language <code>]
+                           Multilingual pack registry / language availability
+  models list              List model packs with install status
+  models status <pack>     Per-file integrity status of one pack
+  models download <pack>   Download a pack (pinned manifest, SHA-256 verified)
+  models delete <pack> --confirm
+                           Remove an installed pack (shared assets kept)
+  status | doctor          Version, config paths, FFmpeg preflight, models
+  config show              Effective configuration and where it came from
+  config path              Default config file path
+  jobs list                Recent jobs
+  jobs status <job-id>     One job's status/result
+  jobs cancel <job-id>     Cancel a running job
+  jobs retry <job-id>      Retry a failed/cancelled/interrupted job
+  version                  Print version
+
+GLOBAL FLAGS (may appear before or after the command):
+  --json                   Machine-readable output (schema avatype-agent/v1)
+  --config <path>          Config file (JSON; see docs/en/agent.md)
+  --data-dir <dir>         Data directory (transcripts/subtitles/jobs)
+  --model-dir <dir>        Model directory
+  --root <dir>             Restrict filesystem access to this root (repeatable;
+                           MCP default: current directory, CLI default: none)
+  -h, --help               This help
+  -V, --version            Print version
+
+Precedence: flags > environment > config file > defaults.
+Exit codes: 0 ok, 2 usage/invalid argument, 1 runtime failure.
+FFmpeg/FFprobe are optional system dependencies, never bundled.
+";
+
+const ALIAS_HELP: &str = "\
+avatype-mcp — AvaType MCP server (STDIO) [DEPRECATED since 0.5.0]
+
+Usage: avatype-mcp [--root <dir>]... [--data-dir <dir>] [--model-dir <dir>]
+                   [--config <path>]
+
+An MCP client launches this process and speaks MCP over stdin/stdout.
+Filesystem access is restricted to --root dirs (default: current
+directory; or AVATYPE_AGENT_ROOTS / legacy AVATYPE_MCP_ROOTS path
+list). Diagnostics go to stderr; stdout is protocol-only.
+
+Migration: point the client at `avatype-agent mcp` instead (same
+tools/resources/prompts). This alias keeps working in 0.5.0.
+";
+
+struct Parsed {
+    json: bool,
+    overrides: Overrides,
+    command: Vec<String>,
+}
+
+/// Extract global flags wherever they appear; everything else is the
+/// command + its arguments, in order.
+fn parse_global(args: &[String]) -> AgentResult<Parsed> {
+    let mut parsed = Parsed {
+        json: false,
+        overrides: Overrides::default(),
+        command: Vec::new(),
+    };
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        let mut take_value = |flag: &str| -> AgentResult<String> {
+            iter.next()
+                .cloned()
+                .ok_or_else(|| usage_err(format!("{flag} needs a value")))
+        };
+        match arg.as_str() {
+            "--json" => parsed.json = true,
+            "--config" => {
+                parsed.overrides.config_path = Some(PathBuf::from(take_value("--config")?))
+            }
+            "--data-dir" => {
+                parsed.overrides.data_dir = Some(PathBuf::from(take_value("--data-dir")?))
+            }
+            "--model-dir" => {
+                parsed.overrides.model_dir = Some(PathBuf::from(take_value("--model-dir")?))
+            }
+            "--root" => parsed
+                .overrides
+                .roots
+                .push(PathBuf::from(take_value("--root")?)),
+            _ => parsed.command.push(arg.clone()),
+        }
+    }
+    Ok(parsed)
+}
+
+fn flag_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.windows(2)
+        .find(|w| w[0] == name)
+        .map(|w| w[1].as_str())
+}
+
+fn has_flag(args: &[String], name: &str) -> bool {
+    args.iter().any(|a| a == name)
+}
+
+/// Reject unknown `--flags` in a subcommand instead of ignoring a
+/// typo (e.g. `--confrim` must not look like a successful delete).
+/// First positional argument, skipping flags and the values of
+/// flags that take one (`transcribe --lang fa file.wav` must not
+/// mistake `fa` for the file).
+fn positional<'a>(args: &'a [String], value_flags: &[&str]) -> Option<&'a str> {
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        if value_flags.contains(&arg.as_str()) {
+            iter.next();
+        } else if !arg.starts_with("--") {
+            return Some(arg.as_str());
+        }
+    }
+    None
+}
+
+fn reject_unknown_flags(args: &[String], allowed: &[&str]) -> AgentResult<()> {
+    for arg in args {
+        if arg.starts_with("--") && !allowed.contains(&arg.as_str()) {
+            return Err(usage_err(format!("unknown flag {arg} (try --help)")));
+        }
+    }
+    Ok(())
+}
+
+struct Output {
+    json: bool,
+    command: &'static str,
+}
+
+impl Output {
+    fn emit(&self, data: Value, human: String) {
+        if self.json {
+            println!(
+                "{}",
+                json!({"schema": "avatype-agent/v1", "command": self.command, "data": data})
+            );
+        } else {
+            print!("{human}");
+            if !human.ends_with('\n') {
+                println!();
+            }
+        }
+    }
+}
+
+fn service(resolved: &Resolved) -> AgentResult<Arc<AvaTypeService>> {
+    // Rebuild ServiceConfig (avatype-media type has no Clone).
+    let cfg = avatype_media::ServiceConfig {
+        data_dir: resolved.service.data_dir.clone(),
+        model_dir: resolved.service.model_dir.clone(),
+        allowed_roots: resolved.service.allowed_roots.clone(),
+    };
+    Ok(AvaTypeService::new(cfg)?)
+}
+
+fn resolve(mode: Mode, parsed: &Parsed, for_mcp: bool) -> AgentResult<Resolved> {
+    Ok(config::resolve(mode, &parsed.overrides, for_mcp)?)
+}
+
+/// Entry point for both binaries. `args` excludes argv[0].
+pub fn run(mode: Mode, args: &[String]) -> i32 {
+    let json_requested = args.iter().any(|a| a == "--json");
+    match run_inner(mode, args) {
+        Ok(code) => code,
+        Err(e) => {
+            if json_requested {
+                eprintln!(
+                    "{}",
+                    json!({"schema": "avatype-agent/v1",
+                           "error": {"code": e.code, "message": e.message}})
+                );
+            } else {
+                eprintln!("{}: error[{}]: {}", mode.binary_name(), e.code, e.message);
+            }
+            e.exit
+        }
+    }
+}
+
+fn run_inner(mode: Mode, args: &[String]) -> AgentResult<i32> {
+    // Legacy alias contract first: bare avatype-mcp (or only legacy
+    // flags) serves MCP. --help/--version keep their old meaning.
+    if mode == Mode::McpAlias {
+        if has_flag(args, "--help") || has_flag(args, "-h") {
+            print!("{ALIAS_HELP}");
+            return Ok(0);
+        }
+        if has_flag(args, "--version") || has_flag(args, "-V") {
+            println!("avatype-mcp {VERSION} (deprecated alias of avatype-agent)");
+            return Ok(0);
+        }
+    }
+
+    let parsed = parse_global(args)?;
+    let cmd: Vec<&str> = parsed.command.iter().map(|s| s.as_str()).collect();
+
+    if mode == Mode::McpAlias && (cmd.is_empty() || cmd == ["mcp"] || cmd == ["serve"]) {
+        let resolved = resolve(mode, &parsed, true)?;
+        let svc = service(&resolved)?;
+        return Ok(mcp::serve(svc, mode));
+    }
+    if mode == Mode::McpAlias {
+        return Err(usage_err(
+            "avatype-mcp only serves MCP; use avatype-agent for CLI commands (try avatype-mcp --help)",
+        ));
+    }
+
+    match cmd.first().copied() {
+        None | Some("help") | Some("--help") | Some("-h") => {
+            print!("{AGENT_HELP}");
+            Ok(0)
+        }
+        Some("version") | Some("--version") | Some("-V") => {
+            let out = Output {
+                json: parsed.json,
+                command: "version",
+            };
+            out.emit(
+                json!({"name": "avatype-agent", "version": VERSION}),
+                format!("avatype-agent {VERSION}\n"),
+            );
+            Ok(0)
+        }
+        Some("mcp") | Some("serve") => {
+            reject_unknown_flags(&parsed.command[1..], &[])?;
+            let resolved = resolve(mode, &parsed, true)?;
+            let svc = service(&resolved)?;
+            Ok(mcp::serve(svc, mode))
+        }
+        Some("transcribe") => cmd_transcribe(mode, &parsed),
+        Some("inspect") => cmd_inspect(mode, &parsed),
+        Some("languages") => cmd_languages(mode, &parsed),
+        Some("format") => cmd_format(&parsed),
+        Some("registry") => cmd_registry(mode, &parsed),
+        Some("models") => cmd_models(mode, &parsed),
+        Some("status") | Some("doctor") => cmd_status(mode, &parsed),
+        Some("config") => cmd_config(mode, &parsed),
+        Some("jobs") => cmd_jobs(mode, &parsed),
+        Some(other) => Err(usage_err(format!(
+            "unknown command {other:?} (try avatype-agent --help)"
+        ))),
+    }
+}
+
+fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    reject_unknown_flags(
+        args,
+        &[
+            "--lang",
+            "--pack",
+            "--track",
+            "--profile",
+            "--subtitles",
+            "--no-wait",
+        ],
+    )?;
+    for flag in ["--lang", "--pack", "--track", "--profile"] {
+        if has_flag(args, flag) && flag_value(args, flag).is_none() {
+            return Err(usage_err(format!("{flag} needs a value")));
+        }
+    }
+    let path = positional(args, &["--lang", "--pack", "--track", "--profile"])
+        .ok_or_else(|| {
+            usage_err("usage: avatype-agent transcribe <file> [--lang fa|en|auto] [--pack <id>]")
+        })?
+        .to_string();
+    let track = match flag_value(args, "--track") {
+        Some(v) => Some(v.parse::<u32>().map_err(|_| {
+            usage_err(format!("--track must be a non-negative integer, got {v:?}"))
+        })?),
+        None => None,
+    };
+    let request = PipelineRequest {
+        path,
+        audio_track: track,
+        language: flag_value(args, "--lang").unwrap_or("auto").to_string(),
+        pack_id: flag_value(args, "--pack").map(str::to_string),
+        profile: flag_value(args, "--profile")
+            .unwrap_or("general")
+            .to_string(),
+        create_subtitles: has_flag(args, "--subtitles"),
+        ..Default::default()
+    };
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    let job = svc.submit_pipeline(request)?;
+    let out = Output {
+        json: parsed.json,
+        command: "transcribe",
+    };
+    if has_flag(args, "--no-wait") {
+        out.emit(job_to_json(&job), format!("job {} started\n", job.id));
+        return Ok(0);
+    }
+    if !parsed.json {
+        eprintln!("job {} started", job.id);
+    }
+    let done = wait_for_job(&svc, &job.id, Duration::from_secs(6 * 3600))?;
+    if done.status != JobStatus::Succeeded {
+        return Err(AgentError {
+            code: "job_failed".into(),
+            message: format!(
+                "job {} ended {:?}: {}",
+                done.id,
+                done.status,
+                done.error.clone().unwrap_or_default()
+            ),
+            exit: 1,
+        });
+    }
+    let transcript_id = done
+        .result
+        .as_ref()
+        .and_then(|r| r.get("transcript_id"))
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let transcript = match &transcript_id {
+        Some(id) => Some(svc.get_transcript(id)?),
+        None => None,
+    };
+    let human = transcript
+        .as_ref()
+        .map(|t| format!("{}\n", t.text))
+        .unwrap_or_default();
+    out.emit(
+        json!({
+            "job": job_to_json(&done),
+            "transcript": transcript.as_ref().map(|t| serde_json::to_value(t).unwrap_or_default()),
+        }),
+        human,
+    );
+    Ok(0)
+}
+
+fn cmd_inspect(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    reject_unknown_flags(args, &[])?;
+    let path = args
+        .first()
+        .ok_or_else(|| usage_err("usage: avatype-agent inspect <file>"))?;
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    let info = svc.inspect_media(path)?;
+    let data = serde_json::to_value(&info).map_err(MediaError::from)?;
+    let human = format!(
+        "{}\n",
+        serde_json::to_string_pretty(&data).unwrap_or_default()
+    );
+    Output {
+        json: parsed.json,
+        command: "inspect",
+    }
+    .emit(data, human);
+    Ok(0)
+}
+
+fn cmd_format(parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    reject_unknown_flags(args, &["--intent", "--stdin"])?;
+    if has_flag(args, "--intent") && flag_value(args, "--intent").is_none() {
+        return Err(usage_err("--intent needs a value"));
+    }
+    let mut profile = FormatProfile::default();
+    if let Some(intent) = flag_value(args, "--intent") {
+        profile.intent = Some(Intent::parse(intent).ok_or_else(|| {
+            usage_err(format!(
+                "unknown intent {intent:?}; expected one of {}",
+                Intent::ALL
+                    .iter()
+                    .map(|i| i.as_str())
+                    .collect::<Vec<_>>()
+                    .join("|")
+            ))
+        })?);
+    }
+    let text = if has_flag(args, "--stdin") {
+        use std::io::Read;
+        let mut buf = String::new();
+        std::io::stdin()
+            .read_to_string(&mut buf)
+            .map_err(|e| usage_err(format!("reading stdin: {e}")))?;
+        buf
+    } else {
+        let words: Vec<&str> = {
+            let mut out = Vec::new();
+            let mut iter = args.iter();
+            while let Some(arg) = iter.next() {
+                if arg == "--intent" {
+                    iter.next();
+                } else if !arg.starts_with("--") {
+                    out.push(arg.as_str());
+                }
+            }
+            out
+        };
+        if words.is_empty() {
+            return Err(usage_err(
+                "usage: avatype-agent format [--intent <intent>] [--stdin | <text...>]",
+            ));
+        }
+        words.join(" ")
+    };
+    if text.len() > 100_000 {
+        return Err(usage_err("format input exceeds 100000 chars"));
+    }
+    let result = format_text(&text, &profile);
+    Output {
+        json: parsed.json,
+        command: "format",
+    }
+    .emit(
+        json!({
+            "text": result.text,
+            "intent": result.intent.as_str(),
+            "detected": result.detected,
+            "note": result.note,
+        }),
+        result.text.clone(),
+    );
+    Ok(0)
+}
+
+fn cmd_registry(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    reject_unknown_flags(args, &["--language"])?;
+    if has_flag(args, "--language") && flag_value(args, "--language").is_none() {
+        return Err(usage_err("--language needs a value"));
+    }
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    let mm = svc.model_manager()?;
+    let (data, human) = match flag_value(args, "--language") {
+        Some(code) => {
+            let avail = mm.language_availability(code);
+            let human = format!(
+                "{}: {} (installed packs: {}; covering packs: {})\n",
+                avail.code,
+                if avail.available {
+                    "available"
+                } else {
+                    "not installed"
+                },
+                if avail.installed_packs.is_empty() {
+                    "-".to_string()
+                } else {
+                    avail.installed_packs.join(", ")
+                },
+                avail.covering_packs.join(", ")
+            );
+            (serde_json::to_value(&avail).unwrap_or_default(), human)
+        }
+        None => {
+            let packs = mm.registry_snapshot();
+            let mut human = String::new();
+            for pack in &packs {
+                human.push_str(&format!(
+                    "{:16} {:28} {}\n",
+                    pack.pack_id,
+                    pack.languages.join("+"),
+                    if pack.installed { "installed" } else { "-" }
+                ));
+            }
+            human.push_str(&format!("{} packs (one record per pack)\n", packs.len()));
+            (
+                json!({
+                    "packs": serde_json::to_value(&packs).unwrap_or_default(),
+                    "languages": serde_json::to_value(mm.all_language_availability())
+                        .unwrap_or_default(),
+                }),
+                human,
+            )
+        }
+    };
+    Output {
+        json: parsed.json,
+        command: "registry",
+    }
+    .emit(data, human);
+    Ok(0)
+}
+
+fn cmd_languages(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    reject_unknown_flags(&parsed.command[1..], &[])?;
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    let data = svc.list_languages()?;
+    let mut human = String::new();
+    if let Some(langs) = data["languages"].as_array() {
+        for l in langs {
+            let packs: Vec<&str> = l["packs"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|p| p.as_str()).collect())
+                .unwrap_or_default();
+            human.push_str(&format!(
+                "{:4} {:24} {:24} packs: {}\n",
+                l["code"].as_str().unwrap_or(""),
+                l["english_name"].as_str().unwrap_or(""),
+                l["native_name"].as_str().unwrap_or(""),
+                packs.join(", ")
+            ));
+        }
+    }
+    human.push_str(&format!("{} languages\n", data["count"]));
+    Output {
+        json: parsed.json,
+        command: "languages",
+    }
+    .emit(data, human);
+    Ok(0)
+}
+
+fn cmd_models(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    let sub = args.first().map(|s| s.as_str()).unwrap_or("list");
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    match sub {
+        "list" => {
+            reject_unknown_flags(&args[1..], &[])?;
+            let data = svc.list_models()?;
+            let mut human = String::new();
+            if let Some(packs) = data["packs"].as_array() {
+                for p in packs {
+                    let langs: Vec<&str> = p["languages"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(|x| x.as_str()).collect())
+                        .unwrap_or_default();
+                    human.push_str(&format!(
+                        "{:12} {:24} {:>7.1} MB  {}\n",
+                        p["id"].as_str().unwrap_or(""),
+                        langs.join("+"),
+                        p["download_bytes"].as_u64().unwrap_or(0) as f64 / 1e6,
+                        if p["installed"].as_bool() == Some(true) {
+                            "installed"
+                        } else {
+                            "-"
+                        }
+                    ));
+                }
+            }
+            Output {
+                json: parsed.json,
+                command: "models list",
+            }
+            .emit(data, human);
+            Ok(0)
+        }
+        "status" => {
+            let pack = args
+                .get(1)
+                .ok_or_else(|| usage_err("usage: avatype-agent models status <pack>"))?;
+            let data = svc.model_status(pack)?;
+            let human = format!(
+                "{}\n",
+                serde_json::to_string_pretty(&data).unwrap_or_default()
+            );
+            Output {
+                json: parsed.json,
+                command: "models status",
+            }
+            .emit(data, human);
+            Ok(0)
+        }
+        "download" => {
+            let pack = args
+                .get(1)
+                .ok_or_else(|| usage_err("usage: avatype-agent models download <pack>"))?;
+            let job = svc.submit_download_model(pack)?;
+            if !parsed.json {
+                eprintln!("job {} started (pinned manifest, SHA-256 verified)", job.id);
+            }
+            let done = wait_for_job(&svc, &job.id, Duration::from_secs(6 * 3600))?;
+            if done.status != JobStatus::Succeeded {
+                return Err(AgentError {
+                    code: "job_failed".into(),
+                    message: format!(
+                        "download job {} ended {:?}: {}",
+                        done.id,
+                        done.status,
+                        done.error.clone().unwrap_or_default()
+                    ),
+                    exit: 1,
+                });
+            }
+            Output {
+                json: parsed.json,
+                command: "models download",
+            }
+            .emit(
+                job_to_json(&done),
+                format!("model {pack} ready (offline from here on)\n"),
+            );
+            Ok(0)
+        }
+        "delete" | "remove" => {
+            reject_unknown_flags(&args[1..], &["--confirm"])?;
+            let pack = args
+                .iter()
+                .skip(1)
+                .find(|a| !a.starts_with("--"))
+                .ok_or_else(|| usage_err("usage: avatype-agent models delete <pack> --confirm"))?;
+            if !has_flag(args, "--confirm") {
+                return Err(usage_err(format!(
+                    "refusing to delete model pack {pack} without --confirm (destructive)"
+                )));
+            }
+            let data = svc.remove_model(pack)?;
+            Output {
+                json: parsed.json,
+                command: "models delete",
+            }
+            .emit(
+                data,
+                format!("removed model pack {pack} (shared assets kept)\n"),
+            );
+            Ok(0)
+        }
+        other => Err(usage_err(format!(
+            "unknown models subcommand {other:?} (list|status|download|delete)"
+        ))),
+    }
+}
+
+fn status_data(mode: Mode, parsed: &Parsed) -> AgentResult<(Resolved, Value)> {
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    let caps = svc.capabilities();
+    let models = svc.list_models()?;
+    let installed = models["packs"]
+        .as_array()
+        .map(|packs| {
+            packs
+                .iter()
+                .filter(|p| p["installed"].as_bool() == Some(true))
+                .count()
+        })
+        .unwrap_or(0);
+    let data = json!({
+        "name": "avatype-agent",
+        "version": VERSION,
+        "config_file": resolved.config_file.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "data_dir": resolved.service.data_dir.to_string_lossy(),
+        "model_dir": resolved.service.model_dir.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "allowed_roots": resolved.service.allowed_roots.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
+        "languages": caps["languages"],
+        "model_packs": caps["model_packs"],
+        "model_packs_installed": installed,
+        "ffmpeg": caps["ffmpeg"],
+        "mcp": {"transport": "stdio", "daemon": false, "listener": false,
+                "command": "avatype-agent mcp", "deprecated_alias": "avatype-mcp"},
+        "offline_asr": true,
+        "telemetry": false,
+    });
+    Ok((resolved, data))
+}
+
+fn cmd_status(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    reject_unknown_flags(&parsed.command[1..], &[])?;
+    let (_resolved, data) = status_data(mode, parsed)?;
+    let ffmpeg = &data["ffmpeg"];
+    let human = format!(
+        "avatype-agent {VERSION}\n\
+         data dir: {}\n\
+         model dir: {}\n\
+         config file: {}\n\
+         languages: {}  model packs: {} ({} installed)\n\
+         ffmpeg: {} (optional system dependency, never bundled)\n\
+         mcp: stdio only, no daemon/listener — run `avatype-agent mcp`\n",
+        data["data_dir"].as_str().unwrap_or(""),
+        data["model_dir"].as_str().unwrap_or("(default)"),
+        data["config_file"].as_str().unwrap_or("(none)"),
+        data["languages"],
+        data["model_packs"],
+        data["model_packs_installed"],
+        if ffmpeg["present"].as_bool() == Some(true) {
+            format!(
+                "{} {}",
+                ffmpeg["ffmpeg_path"].as_str().unwrap_or(""),
+                ffmpeg["version"].as_str().unwrap_or("")
+            )
+        } else {
+            "NOT FOUND — WAV transcription works without it; install system FFmpeg for media"
+                .to_string()
+        },
+    );
+    Output {
+        json: parsed.json,
+        command: "status",
+    }
+    .emit(data, human);
+    Ok(0)
+}
+
+fn cmd_config(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let sub = parsed.command.get(1).map(|s| s.as_str()).unwrap_or("show");
+    match sub {
+        "path" => {
+            let path = config::default_config_path();
+            Output {
+                json: parsed.json,
+                command: "config path",
+            }
+            .emit(
+                json!({"default_config_path": path.to_string_lossy(), "exists": path.is_file()}),
+                format!("{}\n", path.display()),
+            );
+            Ok(0)
+        }
+        "show" => {
+            let resolved = resolve(mode, parsed, false)?;
+            let data = json!({
+                "config_file": resolved.config_file.as_ref().map(|p| p.to_string_lossy().to_string()),
+                "default_config_path": config::default_config_path().to_string_lossy(),
+                "data_dir": {"value": resolved.service.data_dir.to_string_lossy(), "source": resolved.data_dir_source},
+                "model_dir": {"value": resolved.service.model_dir.as_ref().map(|p| p.to_string_lossy().to_string()), "source": resolved.model_dir_source},
+                "roots": {"value": resolved.service.allowed_roots.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(), "source": resolved.roots_source},
+                "precedence": "flags > environment > config file > defaults",
+            });
+            let human = format!(
+                "config file: {}\n\
+                 data_dir: {} ({})\n\
+                 model_dir: {} ({})\n\
+                 roots: {:?} ({})\n\
+                 precedence: flags > environment > config file > defaults\n",
+                data["config_file"].as_str().unwrap_or("(none)"),
+                resolved.service.data_dir.display(),
+                resolved.data_dir_source,
+                resolved
+                    .service
+                    .model_dir
+                    .as_ref()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| "(default)".into()),
+                resolved.model_dir_source,
+                resolved.service.allowed_roots,
+                resolved.roots_source,
+            );
+            Output {
+                json: parsed.json,
+                command: "config show",
+            }
+            .emit(data, human);
+            Ok(0)
+        }
+        other => Err(usage_err(format!(
+            "unknown config subcommand {other:?} (show|path)"
+        ))),
+    }
+}
+
+fn cmd_jobs(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    let sub = args.first().map(|s| s.as_str()).unwrap_or("list");
+    let resolved = resolve(mode, parsed, false)?;
+    let svc = service(&resolved)?;
+    match sub {
+        "list" => {
+            let jobs: Vec<Value> = svc.list_jobs().iter().map(job_to_json).collect();
+            let mut human = String::new();
+            for job in &jobs {
+                human.push_str(&format!(
+                    "{} {} {} {}\n",
+                    job["id"].as_str().unwrap_or(""),
+                    job["kind"].as_str().unwrap_or(""),
+                    job["status"].as_str().unwrap_or(""),
+                    job["stage"].as_str().unwrap_or(""),
+                ));
+            }
+            if jobs.is_empty() {
+                human.push_str("no jobs\n");
+            }
+            Output {
+                json: parsed.json,
+                command: "jobs list",
+            }
+            .emit(json!({"jobs": jobs}), human);
+            Ok(0)
+        }
+        "status" | "cancel" | "retry" => {
+            let id = args
+                .get(1)
+                .ok_or_else(|| usage_err(format!("usage: avatype-agent jobs {sub} <job-id>")))?;
+            let job = match sub {
+                "status" => svc.job_status(id)?,
+                "cancel" => svc.cancel_job(id)?,
+                _ => svc.retry_job(id)?,
+            };
+            let data = job_to_json(&job);
+            let human = format!(
+                "{}\n",
+                serde_json::to_string_pretty(&data).unwrap_or_default()
+            );
+            Output {
+                json: parsed.json,
+                command: match sub {
+                    "status" => "jobs status",
+                    "cancel" => "jobs cancel",
+                    _ => "jobs retry",
+                },
+            }
+            .emit(data, human);
+            Ok(0)
+        }
+        other => Err(usage_err(format!(
+            "unknown jobs subcommand {other:?} (list|status|cancel|retry)"
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strings(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn global_flags_extracted_anywhere() {
+        let parsed =
+            parse_global(&strings(&["--json", "models", "list", "--root", "/media"])).unwrap();
+        assert!(parsed.json);
+        assert_eq!(parsed.command, strings(&["models", "list"]));
+        assert_eq!(parsed.overrides.roots, vec![PathBuf::from("/media")]);
+        assert!(parse_global(&strings(&["--root"])).is_err());
+    }
+
+    #[test]
+    fn positional_skips_flag_values() {
+        let args = strings(&["--lang", "fa", "--subtitles", "file.wav"]);
+        assert_eq!(positional(&args, &["--lang"]), Some("file.wav"));
+        let args = strings(&["file.wav", "--lang", "fa"]);
+        assert_eq!(positional(&args, &["--lang"]), Some("file.wav"));
+        assert_eq!(positional(&strings(&["--lang", "fa"]), &["--lang"]), None);
+    }
+
+    #[test]
+    fn unknown_flags_rejected() {
+        assert!(reject_unknown_flags(&strings(&["--confrim"]), &["--confirm"]).is_err());
+        assert!(reject_unknown_flags(&strings(&["--confirm"]), &["--confirm"]).is_ok());
+    }
+}

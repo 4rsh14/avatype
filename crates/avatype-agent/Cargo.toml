@@ -1,0 +1,29 @@
+[package]
+name = "avatype-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AvaType standalone agent: CLI + MCP server over STDIO (no GUI, no daemon, no network listener)"
+
+# Primary binary (0.5.0): `avatype-agent` with CLI subcommands and
+# `avatype-agent mcp` for the STDIO MCP server.
+[[bin]]
+name = "avatype-agent"
+path = "src/bin/avatype-agent.rs"
+
+# Deprecated alias (pre-0.5.0 name): bare `avatype-mcp` still starts
+# the STDIO MCP server exactly as before, so existing MCP client
+# configs keep working. Same library code path, no duplicated logic.
+[[bin]]
+name = "avatype-mcp"
+path = "src/bin/avatype-mcp.rs"
+
+[dependencies]
+avatype-core = { path = "../avatype-core" }
+avatype-media = { path = "../avatype-media" }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "io-std", "time", "signal"] }
+# Official Rust MCP SDK. Default features off: no chrono/skill-digest/
+# macros — we implement ServerHandler directly. Tokio/rmcp weight lives
+# only in this optional binary, never in core/CLI/mobile.
+rmcp = { version = "3", default-features = false, features = ["base64", "server", "transport-io"] }

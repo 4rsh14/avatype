@@ -50,8 +50,55 @@ enum ModelPacks {
         "zh": 43778111,
     ]
 
+    /// Every known pack id (all 38), for installed-pack scans.
+    /// Deriving this from the languages' smallest covering packs
+    /// would miss packs that are never smallest (e.g. "fa").
+    static var allPackIds: [String] { packBytes.keys.sorted() }
+
+    /// All languages a pack recognizes, including languages for
+    /// which it is not the smallest covering pack (en-km lists
+    /// English as well as Khmer; fa lists Persian).
     static func packLanguages(_ pack: String) -> [DictationLanguage] {
-        allLanguages.filter { $0.pack == pack }
+        allLanguages.filter { $0.packs.contains(pack) }
+    }
+
+    // MARK: - Multi-pack resolution (pure; no I/O)
+    //
+    // A language may be covered by several packs (see
+    // DictationLanguage.packs). Availability and pack choice must
+    // always consider every covering pack, never just the
+    // smallest, so an already-installed pack is reused with zero
+    // download and deleting one pack leaves the language
+    // available while another covering pack remains.
+
+    /// All packs covering `language`, smallest first.
+    static func coveringPacks(_ language: DictationLanguage) -> [String] {
+        language.packs
+    }
+
+    /// True when any covering pack is installed.
+    static func isLanguageAvailable(
+        _ language: DictationLanguage, installed: Set<String>
+    ) -> Bool {
+        language.packs.contains { installed.contains($0) }
+    }
+
+    /// The pack to use for `language`: the current pack when it
+    /// covers the language and is installed, else the smallest
+    /// installed covering pack, else the smallest covering pack
+    /// (the one to download). Nil only for a language with no
+    /// covering pack, which the registry never contains.
+    static func resolvePack(
+        _ language: DictationLanguage,
+        installed: Set<String>,
+        currentPack: String? = nil
+    ) -> String? {
+        if let currentPack, language.packs.contains(currentPack),
+           installed.contains(currentPack) {
+            return currentPack
+        }
+        return language.packs.first { installed.contains($0) }
+            ?? language.packs.first
     }
 
     /// "36.6 MB" style label, or nil if the pack size is unknown.
@@ -70,21 +117,31 @@ enum ModelPacks {
             + " — " + isolate(language.english, rtl: false)
     }
 
+    /// Coverage of the resolved pack (defaults to the smallest
+    /// covering pack); a non-covering pack falls back to that.
     static func coverageLabel(
-        _ language: DictationLanguage, uiLanguage: String
+        _ language: DictationLanguage,
+        pack: String? = nil,
+        uiLanguage: String
     ) -> String {
-        let names = packLanguages(language.pack)
+        let pack = resolvedPack(language, pack)
+        let names = packLanguages(pack)
             .map { isolate($0.native, rtl: $0.rtl) }
             .joined(separator: " + ")
         return Strings.format(
-            "pack_coverage", uiLanguage, [language.pack, names])
+            "pack_coverage", uiLanguage, [pack, names])
     }
 
+    /// Description of the resolved pack (defaults to the
+    /// smallest covering pack).
     static func description(
-        _ language: DictationLanguage, uiLanguage: String
+        _ language: DictationLanguage,
+        pack: String? = nil,
+        uiLanguage: String
     ) -> String {
-        let packLangs = packLanguages(language.pack)
-        if language.pack == recommendedPack {
+        let pack = resolvedPack(language, pack)
+        let packLangs = packLanguages(pack)
+        if pack == recommendedPack {
             return Strings.t("pack_desc_recommended", uiLanguage)
         }
         if packLangs.count == 1 {
@@ -97,6 +154,13 @@ enum ModelPacks {
             .joined(separator: ", ")
         // No plurals table on iOS; the count is stated plainly.
         return "\(packLangs.count) · \(others)"
+    }
+
+    private static func resolvedPack(
+        _ language: DictationLanguage, _ pack: String?
+    ) -> String {
+        if let pack, language.packs.contains(pack) { return pack }
+        return language.pack
     }
 
     static func isolate(_ text: String, rtl: Bool) -> String {

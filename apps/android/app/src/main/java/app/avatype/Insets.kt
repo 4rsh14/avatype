@@ -5,6 +5,7 @@ import android.view.View
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Edge-to-edge helpers for targetSdk 37 (Android 17).
@@ -21,6 +22,15 @@ import androidx.core.view.WindowInsetsCompat
 /** Draw behind the system bars; pair with an insets listener. */
 fun Activity.enableEdgeToEdge() {
     WindowCompat.setDecorFitsSystemWindows(window, false)
+    // The bars are transparent over the app background, so icon
+    // appearance must follow the chosen palette: dark icons on the
+    // light theme, light icons on the dark theme (the manifest
+    // default only covers dark).
+    val lightBars = !AppPrefs.isDark(this)
+    WindowInsetsControllerCompat(window, window.decorView).apply {
+        isAppearanceLightStatusBars = lightBars
+        isAppearanceLightNavigationBars = lightBars
+    }
 }
 
 /**

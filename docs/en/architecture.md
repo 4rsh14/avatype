@@ -94,3 +94,15 @@ checks make no network request without a configured metadata
 URL, and nothing downloads or installs from a check. See
 [updates.md](updates.md) and
 [engineering-report-0.4.0.md](engineering-report-0.4.0.md).
+
+## 0.5.0 architecture notes (in development)
+
+Multilingual packs are single registry records serving many
+languages; code-switching and intent formatting live in
+`avatype-core` as local deterministic pipelines; long recording
+uses chunked transcription with boundary de-duplication;
+`avatype-agent` (evolving `avatype-mcp`, alias kept) is a thin
+headless shell over the same core — no duplicated logic, no GUI
+or media weight in the voice core, FFmpeg still an optional
+system dependency. See [agent-integration/](agent-integration/README.md)
+and [release-notes-0.5.0.md](release-notes-0.5.0.md).

@@ -167,14 +167,15 @@ pub fn jobs(args: &[String]) -> BoxResult {
 pub fn mcp_info() -> BoxResult {
     let exe = std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("avatype-mcp")))
+        .and_then(|p| p.parent().map(|d| d.join("avatype-agent")))
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|| "avatype-mcp".into());
+        .unwrap_or_else(|| "avatype-agent".into());
     println!(
-        "AvaType MCP server is an optional separate STDIO binary (off by default,\n\
+        "AvaType's agent is an optional separate STDIO binary (off by default,\n\
          no daemon/listener; your MCP client launches it). AvaType never edits\n\
          other apps' configs — add this to your client's MCP config yourself:\n\n\
-         {{\n  \"mcpServers\": {{\n    \"avatype\": {{\n      \"command\": \"{exe}\",\n      \"args\": [\"--root\", \"/path/to/your/media\"]\n    }}\n  }}\n}}\n\n\
+         {{\n  \"mcpServers\": {{\n    \"avatype\": {{\n      \"command\": \"{exe}\",\n      \"args\": [\"mcp\", \"--root\", \"/path/to/your/media\"]\n    }}\n  }}\n}}\n\n\
+         (Pre-0.5.0 configs using the deprecated avatype-mcp binary keep working.)\n\
          Remove that entry to disable it. Filesystem access is limited to --root dirs."
     );
     Ok(())

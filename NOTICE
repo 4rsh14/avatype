@@ -15,7 +15,7 @@ Third-party components:
   see Cargo.lock, THIRD_PARTY_LICENSES.md and each crate's licence
   files. The optional MCP server uses the official Rust MCP SDK
   (rmcp, Apache-2.0) and tokio (MIT); both live only in the separate
-  avatype-mcp binary.
+  avatype-agent binary (and its deprecated avatype-mcp alias).
 - FFmpeg/FFprobe are NOT bundled, linked or distributed by AvaType.
   Media features call the user's own system FFmpeg (>= 4.4) as an
   external process; its licence obligations sit with the user's

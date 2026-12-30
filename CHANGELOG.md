@@ -5,6 +5,38 @@ Format follows Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+Multilingual model registry, code-switching, intent-aware
+formatting, full Android keyboard, long/streaming recording,
+standalone `avatype-agent`, redesigned download page and full
+0.5.0 documentation. Published 2026-12-30 (GitHub Releases +
+project page); no physical-device, emulator or real-client
+testing yet.
+
+### Fixed (multi-pack shells)
+- All shells (desktop, Android, iOS) now derive language
+  availability from installed packs for **every** multi-language
+  pack, not only `en-fa`: a language is available if any installed
+  pack covers it, selecting it reuses an installed covering pack
+  (current preferred, else smallest installed), and download is
+  offered only when nothing installed covers it. Overlaps
+  (en via en-fa/en-km/en-es-it-pt/en-ru-uk, fa via en-fa/fa, bn
+  via bn/gu-bn-pa-si-or-as) and deletion sync included; shell
+  covering lists are parity-checked against the manifest
+  (38 packs / 73 languages / 20 multi-language).
+
+### Added (integration)
+- Agent exposes the 0.5.0 core: MCP tools `format_text`,
+  `detect_intent`, `language_availability` (27 tools total;
+  verbatim byte-identical, registry read-only) and CLI
+  `avatype-agent format [--intent <i>] [--stdin | <text...>]` +
+  `avatype-agent registry [--language <code>]`, with protocol/CLI
+  tests. Desktop MCP status now prefers `avatype-agent mcp` and
+  falls back to the `avatype-mcp` alias.
+- Android 17/sdk37 absorbed from PR #23 (head 2257d1a): the full
+  keyboard and long recording land on compileSdk/targetSdk 37.
+
 ### Changed
 - Android upgraded to compileSdk/targetSdk 37 (Android 17),
   minSdk unchanged at 26: edge-to-edge insets in MainActivity,
@@ -13,6 +45,128 @@ Format follows Keep a Changelog; versions follow SemVer.
   core-ktx 1.18.0 → 1.20.0 (appcompat 1.8.0, AGP 9.5.3, Gradle
   9.9.4 and JUnit 4.13.2 were already the latest stable).
   Emulator/physical verification on Android 17 is still pending.
+
+### Added (core, Phase A+B)
+- Phase A audit + implementation map (`docs/en/audit-0.5.0-baseline.md`,
+  `docs/fa/audit-0.5.0-baseline.md`): baseline 41 core tests; root
+  cause of per-language duplication identified above the download
+  engine (no core registry/availability API, language-first shells
+  pinning one pack per language, pack removal duplicated outside
+  core).
+- Multilingual model registry in `avatype-core`: one record per
+  pack serving many languages, language availability derived from
+  installed packs, `ensure_language` reusing an installed covering
+  pack before downloading, core `remove_pack` with language-sync
+  report and shared-asset retention, persisted
+  `.avatype-registry.json` (schema v2) with legacy per-language
+  migration and rebuild-from-disk; >2-language packs supported.
+- Code-switching preservation post-processing: mixed fa/en and
+  ar/en text stays mixed in one sentence, no forced single
+  language, no translation/transliteration, Latin technical terms
+  keep canonical casing in Persian text, Arabic orthography is not
+  Persianized. TinyASR's one-language-per-session limit documented
+  honestly; synthetic post-processing benchmark
+  (`benchmarks/run_codeswitch_benchmark.py`, no acoustic claim).
+- Intent-aware formatting pipeline (local, deterministic, no LLM):
+  casual/formal/email/technical-report/notes/bullets/numbered/
+  summary/verbatim/prose, intent detection, fa/en normalization
+  (ی/ک, ZWNJ affixes, ، ؟ ؛), custom vocabulary/dictionary,
+  configurable serde profiles, byte-identical verbatim,
+  extractive-only summary labelled as such.
+- Long-recording core logic: bounded-memory audio chunker and
+  transcript chunk merger (ordering, duplicate suppression, fa/en
+  boundary de-duplication, gap reporting), pause/resume/
+  interruption session state machine with snapshot/restore,
+  session-scoped temp chunk files with orphan listing. Shell
+  recorder wiring (incl. Android 120 s cap removal) is a later
+  phase; physical-device stability untested.
+### Added
+- Android full keyboard (voice stays primary): English QWERTY +
+  standard Persian layouts with ZWNJ key and shifted forms,
+  fa/en switch key + long-press space, shift/caps, symbols
+  layer with fa punctuation (؟ ، ؛ « » ٪) and Persian digits,
+  backspace long-press repeat, spacebar-drag cursor, suggestion
+  strip over bundled fa/en wordlists (~9.4 KB assets) with
+  personal dictionary, local clipboard history (capped,
+  clearable, never from password fields or sensitive clips),
+  categorized emoji picker with recents, keyboard height
+  setting, dark-by-default design tokens. Password fields
+  disable voice/suggestions/clipboard; no-suggestions fields
+  get no strip. Docs: `docs/en/android-keyboard.md` +
+  `docs/fa/android-keyboard.md`. Compiled + unit-tested;
+  physical-device verification still pending.
+- Android long recording: the fixed 120 s cap is removed.
+  User max duration (2/5/10/30 min or unlimited, default
+  unlimited) plus a 512 MB storage guard; 30 s segments with
+  2 s overlap and bounded memory; live streaming primary with
+  chunk-wise segment batch fallback merged without duplicated
+  or missing boundary words; pause/resume; elapsed status;
+  audio-focus-loss and mic-error interruption recovery keeping
+  the transcript so far; segment temp files cleaned up. No new
+  permissions, no foreground service.
+### Added
+- Standalone `avatype-agent` binary (crate renamed from
+  `avatype-mcp` to `avatype-agent`, one shared library behind two
+  thin binaries): CLI subcommands (`mcp`/`serve`, `transcribe`,
+  `inspect`, `languages`, `models list|status|download|delete`,
+  `status`/`doctor`, `config show|path`, `jobs
+  list|status|cancel|retry`, `version`), `--json` machine-readable
+  output (schema `avatype-agent/v1`) with structured errors and
+  stable exit codes (0/2/1), JSON config file + environment
+  overrides (`AVATYPE_AGENT_CONFIG`, `AVATYPE_AGENT_ROOTS`,
+  `AVATYPE_MODEL_DIR`) with documented precedence
+  (flags > env > config file > defaults), and graceful shutdown
+  on stdin EOF, SIGINT and SIGTERM. No GUI, no daemon, no network
+  listener: MCP over STDIO and the terminal are the only
+  transports. A local HTTP API was evaluated and deliberately not
+  built (MCP+CLI suffice; rationale in docs/en/agent.md and
+  docs/fa/agent.md).
+- Docs: docs/en/agent.md + docs/fa/agent.md (install from the
+  release artifact `avatype-agent_<version>_<os>_<arch>.*`, CLI
+  reference, generic MCP client config, security model,
+  migration). Client compatibility is labelled honestly: tested
+  with AvaType's own STDIO harness, not yet tested against
+  specific third-party MCP clients.
+
+### Changed
+- `avatype-mcp` is now a deprecated alias binary: bare invocation
+  still serves the same MCP surface (27 tools in 0.5.0 after the
+  integration additions above) / 6 resources / 5 prompts over
+  STDIO with the same defaults, so existing MCP client configs
+  keep working; migrate to `avatype-agent mcp`. The MCP server
+  name follows the binary invoked. `avatype mcp-info` now prints
+  the `avatype-agent mcp` config.
+
+### Fixed
+- MCP tool arguments are now strictly validated: unknown
+  arguments, wrong types, and negative/fractional/overflowing
+  integers (e.g. an `audio_track` above u32 range silently
+  truncating) are rejected with `invalid_argument` instead of
+  being coerced or ignored; required prompt arguments must be
+  present instead of silently substituting an empty string.
+### Added (distribution & docs)
+- All 74 READMEs updated for 0.5.0 (root English, Persian full,
+  71 preliminary/machine-translated READMEs get the current English
+  status note via `scripts/update-readmes-050.py`, CI-checked);
+  stale unpublished/draft claims finalized at publish (v0.5.0 is
+  the current release).
+- Install guide (EN/FA) with three desktop paths: copyable
+  AI-agent prompt, verified one-line installer, direct downloads.
+- Verified installers `scripts/install.sh` / `scripts/install.ps1`
+  (arch detection, SHA-256 verification against release
+  `SHA256SUMS.txt`, `--dry-run`, `--agent` activates with 0.5.0
+  agent archives) + fixture tests in CI.
+- Agent-integration guide (EN/FA full set incl. per-OS pages and
+  examples; honest stubs in the other 71 languages).
+- Redesigned download page in `site/` (platform selector,
+  3 desktop methods, Android/iOS honesty, fa RTL), activated for
+  the real v0.5.0 artifacts at publish.
+- Release workflow: distinct `AvaType-Agent-<version>-<os>-<arch>`
+  archives (Linux/Windows/macOS arm64+x86_64) in the expected
+  artifact set, covered by `SHA256SUMS.txt`; size budget tracks
+  `avatype-agent` separately.
+- 0.5.0 release notes (EN/FA, published); platform matrix
+  updated for 0.5.0 scope.
 
 ## [0.4.0] - Unreleased
 

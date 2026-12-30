@@ -189,15 +189,25 @@ enum AvaTypeBridge {
     }
 
     /// The persisted selection, validated: the language must exist,
-    /// the pack must be known, and the language must belong to the
-    /// pack. Legacy installs that persisted only a language are
-    /// migrated by deriving (and persisting) that language's pack;
-    /// an unknown legacy language is an error, never a fallback.
+    /// the pack must be known, and the pack must cover the
+    /// language (any of its covering packs, not only the
+    /// smallest). Legacy installs that persisted only a language
+    /// are migrated by deriving (and persisting) that language's
+    /// pack; an unknown legacy language is an error, never a
+    /// fallback.
+    ///
+    /// If the stored pack is no longer installed but another
+    /// covering pack is (e.g. en-fa was deleted while en-km
+    /// remains, for English), the selection resolves to the
+    /// smallest installed covering pack and persists it, so
+    /// availability, download and transcription all agree. When
+    /// no covering pack is installed the stored pack is kept as
+    /// the download target.
     static func selection() throws -> AvaTypeSelection {
         // Distinguish "App Group broken" from "nothing chosen yet":
         // the former is a provisioning error, not a prompt to pick
         // a language that then cannot be persisted.
-        _ = try requireSharedDefaults()
+        let defaults = try requireSharedDefaults()
         guard let language = selectedLanguage else {
             throw AvaTypeError.languageDetectionFailed(
                 "no dictation language selected yet")
@@ -207,14 +217,20 @@ enum AvaTypeBridge {
         }
         guard let pack = selectedPack else {
             try setLanguage(language)
-            return AvaTypeSelection(language: language, pack: entry.pack)
+            return AvaTypeSelection(
+                language: language, pack: selectedPack ?? entry.pack)
         }
-        guard allLanguages.contains(where: { $0.pack == pack }) else {
+        guard ModelPacks.allPackIds.contains(pack) else {
             throw AvaTypeError.unknownPack("unknown model pack: \(pack)")
         }
-        guard entry.pack == pack else {
+        guard entry.packs.contains(pack) else {
             throw AvaTypeError.unsupportedLanguage(
                 "language \(language) does not belong to pack \(pack)")
+        }
+        if !isPackInstalled(pack),
+           let installed = entry.packs.first(where: { isPackInstalled($0) }) {
+            defaults.set(installed, forKey: "pack")
+            return AvaTypeSelection(language: language, pack: installed)
         }
         return AvaTypeSelection(language: language, pack: pack)
     }
@@ -224,14 +240,23 @@ enum AvaTypeBridge {
         try? selection()
     }
 
-    /// Persist a language together with its model pack.
+    /// Persist a language together with its resolved model pack:
+    /// the current pack when it covers the language and is
+    /// installed, else the smallest installed covering pack
+    /// (zero download), else the smallest covering pack to
+    /// download. Installed state is queried per covering pack
+    /// through the core (`avatype_model_installed_pack`).
     static func setLanguage(_ code: String) throws {
         guard let entry = allLanguages.first(where: { $0.code == code }) else {
             throw AvaTypeError.unsupportedLanguage("unsupported language: \(code)")
         }
         let defaults = try requireSharedDefaults()
+        let installed = Set(entry.packs.filter { isPackInstalled($0) })
+        let pack = ModelPacks.resolvePack(
+            entry, installed: installed, currentPack: selectedPack)
+            ?? entry.pack
         defaults.set(entry.code, forKey: "language")
-        defaults.set(entry.pack, forKey: "pack")
+        defaults.set(pack, forKey: "pack")
     }
 
     // MARK: - Last error
@@ -358,7 +383,7 @@ enum AvaTypeBridge {
         let selection = try selection()
         if lang != "auto" {
             let entry = allLanguages.first(where: { $0.code == lang })
-            guard entry?.pack == selection.pack else {
+            guard entry?.packs.contains(selection.pack) == true else {
                 throw AvaTypeError.unsupportedLanguage(
                     "language \(lang) is not in pack \(selection.pack)")
             }
