@@ -49,7 +49,7 @@ fn help_version_and_unknown_command() {
 
     let version = run(agent, &["--version"], &data);
     assert!(version.status.success());
-    assert!(stdout(&version).starts_with("avatype-agent 0.5.0"));
+    assert!(stdout(&version).starts_with(&format!("avatype-agent {}", env!("CARGO_PKG_VERSION"))));
 
     let alias_version = run(env!("CARGO_BIN_EXE_avatype-mcp"), &["--version"], &data);
     assert!(alias_version.status.success());
