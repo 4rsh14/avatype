@@ -14,9 +14,9 @@ android {
         // are applied in MainActivity, ShareActivity and the IME
         // input view; see "targetSdk 37" in apps/android/README.md.
         targetSdk = 37
-        // 8 for 0.5.1: signed-over-signed upgrade over 0.5.0 (7).
-        versionCode = 8
-        versionName = "0.5.1"
+        // 9 for 0.5.2: signed-over-signed upgrade over 0.5.1 (8).
+        versionCode = 9
+        versionName = "0.5.2"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }

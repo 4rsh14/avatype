@@ -162,7 +162,9 @@ transport via the official Rust SDK (`rmcp`).
 
 The MCP surface keeps the 0.3.0 tools and adds three 0.5.0 core
 tools (`format_text`, `detect_intent`, `language_availability`):
-27 tools, 6 resources, 5 prompts — see
+31 tools, 6 resources, 5 prompts (0.5.2 adds the four
+theme tools `validate_theme`, `list_theme_presets`,
+`apply_theme`, `export_theme` — see [theming.md](theming.md)) — see
 [mcp-tool-reference.md](mcp-tool-reference.md)
 and [mcp-integration.md](mcp-integration.md). Long operations
 return job IDs; poll `get_job_status`.
@@ -211,7 +213,7 @@ validated and versioned — and opt-in.
 
 - Existing client configs keep working: bare `avatype-mcp`
   (optionally `--root`/`--data-dir`, now also `--model-dir`/
-  `--config`) still serves the same 27 tools / 6 resources /
+  `--config`) still serves the same 31 tools / 6 resources /
   5 prompts over STDIO, with the same defaults (roots = cwd,
   `AVATYPE_MCP_ROOTS` honoured).
 - Recommended: change the client config to

@@ -75,7 +75,11 @@ so the server constrains what tools may touch:
 ## Surface
 
 24 tools, 6 resources and 5 prompts in 0.3.0 (27 tools in
-0.5.0: + `format_text`, `detect_intent`, `language_availability`).
+0.5.0: + `format_text`, `detect_intent`, `language_availability`;
+31 tools in 0.5.2: + `validate_theme`, `list_theme_presets`,
+`apply_theme`, `export_theme` — theme files are data only,
+validated for contrast and recording-state distinguishability;
+see [theming.md](theming.md)).
 The full list with per-tool
 behaviour is in [mcp-tool-reference.md](mcp-tool-reference.md).
 Resources (`avatype://…`) expose read-only reference data —

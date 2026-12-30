@@ -1,4 +1,4 @@
-# AvaType design system (0.5.1)
+# AvaType design system (0.5.2)
 
 Calm, premium, minimal. One motif — the **voiceprint**: vertical
 waveform bars rising to an A-like peak, resolving into a transcript
@@ -9,6 +9,18 @@ glyph, no gradient decoration, no decoration without information.
 Machine-readable tokens: `brand/tokens.json` and `brand/tokens.css`
 (CSS custom properties, `--av-*`). This document explains them;
 if they disagree, the token files win and this file is the bug.
+
+## 0.5.2 pure-black theme system
+
+Default is now **pure black** (`bg #000000`, surfaces `#0A0A0A` /
+`#141414`, border `#262626`, white text); violet `#A78BFA` is a
+small accent only and purple gradients are gone as a default on
+every surface. Presets `pure-black` / `soft-dark` / `light`, modes
+adding `system`, Android `dynamic` (Material You) and `custom`
+theme files, curated + custom accents, and the agent theme
+guideline are documented in [theming.md](theming.md). Tokens carry
+all three presets, the accent set and the theme-file contract;
+Material 3 roles are re-mapped per preset with neutral surfaces.
 
 ## 0.5.1 premium pass
 

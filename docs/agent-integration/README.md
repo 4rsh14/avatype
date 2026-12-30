@@ -33,11 +33,14 @@ Releases, or build from source exactly as below.
 | Model packs | TinyASR speech models (38 packs, 73 languages), downloaded once from AvaType's pinned manifest with SHA-256 verification, then used fully offline. |
 | MCP client | The AI assistant/editor the user already uses (Claude Desktop, Cursor, VS Code, Claude Code, …). It launches `avatype-agent mcp` and calls its tools. |
 
-`avatype-agent` exposes **27 tools, 6 resources and 5 prompts**:
+`avatype-agent` exposes **31 tools, 6 resources and 5 prompts** (0.5.2):
 model management, media inspection, offline transcription,
 subtitle creation/editing/export/muxing, job control, plus 0.5.0
 `format_text` / `detect_intent` (intent-aware local formatting)
-and `language_availability` (multilingual pack registry). Full
+and `language_availability` (multilingual pack registry), plus
+0.5.2 theme tools (`validate_theme`, `list_theme_presets`,
+`apply_theme`, `export_theme`) for agent-designed themes —
+guideline: [../en/theming.md](../en/theming.md). Full
 reference: [../en/mcp-tool-reference.md](../en/mcp-tool-reference.md);
 design and safety rules: [../en/mcp-integration.md](../en/mcp-integration.md).
 
@@ -122,7 +125,7 @@ printf '%s\n' \
 ```
 
 Expect three JSON-RPC responses on stdout: an `initialize` result
-naming server `avatype-agent`, a `tools/list` result with 27 tools,
+naming server `avatype-agent`, a `tools/list` result with 31 tools,
 and a capabilities document (formats, FFmpeg presence, provider
 state). Diagnostics appear only on stderr.
 

@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-agent"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "avatype-core",
  "avatype-media",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-cli"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "avatype-core",
  "avatype-media",
@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "flate2",
  "native-tls",
@@ -59,7 +59,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-ffi"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "avatype-core",
  "jni",
@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-media"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "avatype-core",
  "serde",
@@ -77,7 +77,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-update"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "avatype-core",
  "native-tls",
