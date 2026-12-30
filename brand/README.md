@@ -1,7 +1,8 @@
-# AvaType brand assets (0.4.0)
+# AvaType brand assets (0.5.1)
 
 The mark is a **voiceprint**: five vertical waveform bars rising to
-an A-like peak (heights 120/208/304/208/120 on a 512 grid), resolving
+an A-like peak (heights 132/220/316/220/132, bar width 58, on a
+512 grid), resolving
 into a transcript line with a cursor dot — speech becoming text.
 Original geometry, drawn from constants in `build_assets.py`; no
 icon-library microphone, no stock glyph.
@@ -20,7 +21,7 @@ icon-library microphone, no stock glyph.
 | `wordmark-light.svg` | Symbol + AvaType + آواتایپ, for light backgrounds |
 | `png/` | Raster renders (16–1024) of primary/symbol/light |
 | `tokens.json`, `tokens.css` | Design tokens; see `docs/en/design-system.md` |
-| `build_assets.py` | Regenerates all of the above + platform icons |
+| `build_assets.py` | Regenerates all of the above + platform icons + site favicon/OG |
 
 Wordmark text uses the brand font stacks (Inter / Vazirmatn with
 system fallbacks) as live `<text>`; convert to outlines before print
@@ -34,7 +35,8 @@ or where the fonts are unavailable.
   stay readable; verified at 16/24/48), 24px for symbol-only,
   96px wide for the wordmark lockup.
 - Do not recolour outside the token palette, stretch, rotate, add
-  gradients/shadows/outlines, or place the light variant on dark
+  gradients/shadows/outlines (the one exception: the primary tile's
+  built-in subtle `#171724 → #08080D` lift), or place the light variant on dark
   (or vice versa). Mint is reserved for recording/live states.
 - The mark does not mirror in RTL layouts.
 

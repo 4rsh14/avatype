@@ -95,11 +95,11 @@ object AvaTheme {
     )
 
     val DARK = Palette(
-        background = 0xFF0B0C10.toInt(),
-        surface = 0xFF171922.toInt(),
-        border = 0xFF2C2E3D.toInt(),
-        text = 0xFFF4F2FA.toInt(),
-        muted = 0xFFB0ABC2.toInt(),
+        background = 0xFF08080D.toInt(),
+        surface = 0xFF101018.toInt(),
+        border = 0xFF262635.toInt(),
+        text = 0xFFF6F5FB.toInt(),
+        muted = 0xFFABA8BC.toInt(),
         accent = 0xFFA78BFA.toInt(),
         onAccent = 0xFF1B1430.toInt(),
         recording = 0xFF5EEAD4.toInt(),

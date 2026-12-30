@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AvaType dark tokens; keep in sync with AvaTheme.DARK in
-     Theme.kt. Light and Android 12+ dynamic-color palettes live
-     in Theme.kt (the in-app theme preference, dark by default,
-     decides dark vs light). -->
+<!-- AvaType 0.5.1 dark tokens (brand/tokens.json); keep in sync
+     with AvaTheme.DARK in Theme.kt. Light and Android 12+
+     dynamic-color palettes live in Theme.kt (the in-app theme
+     preference, dark by default, decides the palette). -->
 <resources>
-    <color name="avatype_background">#0B0C10</color>
-    <color name="avatype_surface">#171922</color>
-    <color name="avatype_border">#2C2E3D</color>
-    <color name="avatype_text">#F4F2FA</color>
-    <color name="avatype_muted">#B0ABC2</color>
+    <color name="avatype_background">#08080D</color>
+    <color name="avatype_surface">#101018</color>
+    <color name="avatype_border">#262635</color>
+    <color name="avatype_text">#F6F5FB</color>
+    <color name="avatype_muted">#ABA8BC</color>
     <color name="avatype_accent">#A78BFA</color>
     <color name="avatype_recording">#5EEAD4</color>
 </resources>

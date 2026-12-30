@@ -1,4 +1,4 @@
-# AvaType design system (0.4.0)
+# AvaType design system (0.5.1)
 
 Calm, premium, minimal. One motif — the **voiceprint**: vertical
 waveform bars rising to an A-like peak, resolving into a transcript
@@ -9,6 +9,39 @@ glyph, no gradient decoration, no decoration without information.
 Machine-readable tokens: `brand/tokens.json` and `brand/tokens.css`
 (CSS custom properties, `--av-*`). This document explains them;
 if they disagree, the token files win and this file is the bug.
+
+## 0.5.1 premium pass
+
+Near-black dark theme (`bg #08080D`), one bolder voiceprint geometry
+(58-wide bars, heights 132/220/316/220/132 on the 512 grid, thicker
+transcript line/dot so the mark survives 16px; subtle `#171724` top
+lift on the primary tile only), and the same palette expressed as
+**Material 3 colour roles** in `brand/tokens.json` (`color.m3`) and
+`--av-m3-*` in `brand/tokens.css`: primary `#C4B5FD` / onPrimary
+`#2A1A52` / primaryContainer `#3B2A6B`, tertiary = recording mint
+`#5EEAD4`, surface containers `#0C0C13 → #12121B → #1B1B28 → #252535`,
+outline `#4A4A5E`, outlineVariant `#262635` (light roles alongside).
+Type gains a 56px hero size (project page), radius gains `xl` 28
+(hero tiles/sheets); spacing/elevation/motion unchanged.
+
+Applied to: project page (`site/index.html` — white primary CTA on
+near-black is a page-only treatment; in-app primary stays accent),
+desktop Voice/Mini Studio CSS, iOS `AvaPalette`/`AvaTokens`, Android
+`res/values/colors.xml`. The Android IME palette (`Theme.kt`, owned
+by the keyboard redesign) must move to these exact dark values —
+bg `#08080D`, surface `#101018`, border `#262635`, text `#F6F5FB`,
+muted `#ABA8BC` — so app screens and IME match.
+
+### Android dynamic colour (Material You)
+
+On Android 12+ the IME/app may substitute system dynamic colours
+(`android.R.color.system_accent1_*`, `system_accent2_*`,
+`system_neutral1_*`, `system_neutral2_*`) for the M3 primary /
+secondary / surface-container roles. Rules: recording mint
+(tertiary) and error never come from dynamic colour; text/background
+pairs must still pass AA; when dynamic colour is unavailable or the
+user picks the AvaType theme, the fixed roles above are the fallback.
+No Material library dependency is required for this mapping.
 
 ## Themes
 
@@ -22,13 +55,13 @@ user chooses "system"; first run is dark.
 
 | Token | Dark | Light | Role |
 |---|---|---|---|
-| `bg` | `#101117` | `#F8F7FB` | app background |
-| `surface` | `#191A24` | `#FFFFFF` | cards, panels |
-| `surfaceRaised` | `#21222F` | `#FFFFFF` | menus, dialogs, hover |
-| `border` | `#2E2F3D` | `#DDD9EA` | hairlines (never the only signal) |
-| `text` | `#F4F2FA` | `#1B1A24` | primary text |
-| `textMuted` | `#B6B3C6` | `#55536B` | secondary text |
-| `textFaint` | `#8B87A3` | `#6E6A85` | captions, placeholders |
+| `bg` | `#08080D` | `#F8F7FB` | app background |
+| `surface` | `#101018` | `#FFFFFF` | cards, panels |
+| `surfaceRaised` | `#171724` | `#FFFFFF` | menus, dialogs, hover |
+| `border` | `#262635` | `#DDD9EA` | hairlines (never the only signal) |
+| `text` | `#F6F5FB` | `#1B1A24` | primary text |
+| `textMuted` | `#ABA8BC` | `#55536B` | secondary text |
+| `textFaint` | `#8E8AA3` | `#6E6A85` | captions, placeholders |
 | `accent` | `#A78BFA` | `#7657C8` | brand violet, primary actions |
 | `accentStrong` | `#C4B5FD` | `#5E3FA8` | emphasis, focus (dark), links |
 | `onAccent` | `#1B1035` | `#FFFFFF` | text on accent fills |
@@ -48,14 +81,15 @@ contrast (≥ 3:1) by a wide margin.
 
 | Pair | Ratio |
 |---|---|
-| dark `text` on `bg` / `surface` | 16.98 / 15.58 |
-| dark `textMuted` on `bg` / `surface` | 9.20 / 8.44 |
-| dark `textFaint` on `bg` | 5.47 |
-| dark `accent` on `bg` / `surface` | 6.92 / 6.35 |
-| dark `accentStrong` on `bg` | 10.21 |
+| dark `text` on `bg` | 18.43 |
+| dark `textMuted` on `bg` / surfaceContainer | 8.62 / 8.03 |
+| dark `textFaint` on `bg` | 6.01 |
+| dark `accent` on `bg` | 7.34 |
+| dark `accentStrong` on `bg` | 10.82 |
+| white CTA text `#08080D` on `#FFFFFF` (site) | 19.98 |
 | dark `onAccent` on `accent` | 6.58 |
-| dark `recording` on `bg` / `surface` | 12.74 / 11.69 |
-| dark `danger` / `warning` on `bg` | 9.93 / 13.07 |
+| dark `recording` on `bg` | 13.51 |
+| dark `danger` / `warning` on `bg` | 10.53 / 13.86 |
 | light `text` on `bg` / `surface` | 16.14 / 17.22 |
 | light `textMuted` on `bg` / `surface` | 6.94 / 7.41 |
 | light `textFaint` on `bg` | 4.85 |
@@ -75,7 +109,7 @@ check or weight change as well as colour.
 - English: **Inter**, fallback system-ui. Line-height 1.55.
 - Mono (paths, hotkeys, model ids): ui-monospace stack.
 - Scale (px): 12 caption, 13 small, 15 body, 17 large, 20 title,
-  28 display. Weights 400/500/600/700 only.
+  32 display, 56 hero (project page only). Weights 400/500/600/700 only.
 - Body lines ≤ ~80 characters. Numbers in timers/sizes use tabular
   figures where the font supports them.
 - Fonts are bundled subsets or system fonts only — no webfont CDN
@@ -86,7 +120,8 @@ check or weight change as well as colour.
 
 - Spacing scale (px): 4, 8, 12, 16, 24, 32, 48. Layout rhythm is
   16/24; 4/8 are for icon-to-label gaps only.
-- Radius: 10 small controls, **16 cards, 20 sheets/dialogs**, pill
+- Radius: 12 small controls, **16 cards, 20 sheets/dialogs, 28 hero
+  tiles**, pill
   for chips and the recording bar. The logo tile radius (112/512 ≈
   22%) matches the 20px sheet radius at icon scale.
 - Elevation: dark uses a 1px inset top highlight + deep soft shadow;
