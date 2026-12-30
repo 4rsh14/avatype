@@ -1,12 +1,5 @@
 <!DOCTYPE html>
-<!--
-  AvaType download page — STAGED in-repo for 0.5.0.
-  Preview only: not yet deployed to gh-pages. All download links
-  point at the real published v0.4.0 release and are labelled as
-  such. 0.5.0 is in development/unpublished and deliberately has
-  NO download links, sizes, or checksums here. At 0.5.0 publish:
-  bump CURRENT below, add agent archive links, deploy to gh-pages.
--->
+<!-- AvaType download page — v0.5.0, deployed to gh-pages. All links point at the real published v0.5.0 GitHub Release; checksums in its SHA256SUMS.txt. -->
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
@@ -82,17 +75,12 @@
     <p class="tag" data-en="Speak. It types — fully offline, in 73 languages."
        data-fa="حرف بزنید، تایپ می‌شود — کاملاً آفلاین، به ۷۳ زبان."></p>
     <div>
-      <span class="badge"><strong>v0.4.0</strong> <span data-en="current published release" data-fa="نسخهٔ منتشرشدهٔ فعلی"></span></span>
+      <span class="badge"><strong>v0.5.0</strong> <span data-en="current published release" data-fa="نسخهٔ منتشرشدهٔ فعلی"></span></span>
       <span class="badge">GPL-3.0-or-later</span>
       <span class="badge" data-en="No account · No cloud · No telemetry" data-fa="بدون حساب · بدون ابر · بدون تله‌متری"></span>
     </div>
   </header>
 
-  <div class="preview" role="note">
-    <strong data-en="Staged preview for 0.5.0." data-fa="پیش‌نمایش استیج‌شده برای 0.5.0."></strong>
-    <span data-en="0.5.0 (full Android keyboard, avatype-agent, code-switching, intent formatting, long recording) is in development and not published — there are no 0.5.0 downloads yet. Everything downloadable below is the real v0.4.0 release, labelled as such."
-          data-fa="نسخهٔ 0.5.0 (کیبورد کامل اندروید، avatype-agent، جابه‌جایی کد، قالب‌بندی قصدی، ضبط طولانی) در حال توسعه و منتشرنشده است — هنوز هیچ دانلود 0.5.0 وجود ندارد. هرچه پایین‌تر قابل دانلود است نسخهٔ واقعی v0.4.0 با همان برچسب است."></span>
-  </div>
 
   <nav class="tabs" role="tablist" aria-label="Platform">
     <button role="tab" data-panel="linux" aria-selected="true">Linux</button>
@@ -106,8 +94,8 @@
   <section class="panel active" id="panel-linux" role="tabpanel">
     <div class="card">
       <h3><span class="method" data-en="Method 1" data-fa="روش ۱"></span> — <span data-en="Ask your AI agent" data-fa="از ایجنت هوش مصنوعی بخواهید"></span></h3>
-      <p class="muted" data-en="Copy this prompt into an agent with terminal access. It detects OS/arch, downloads the correct v0.4.0 artifact, verifies SHA-256, installs, and reports. Review before pasting."
-         data-fa="این پرامپت را در ایجنتی با دسترسی ترمینال بچسبانید. سیستم‌عامل/معماری را تشخیص می‌دهد، فایل درست v0.4.0 را دانلود و SHA-256 را راستی‌آزمایی می‌کند، نصب می‌کند و گزارش می‌دهد. قبل از چسباندن مرورش کنید."></p>
+      <p class="muted" data-en="Copy this prompt into an agent with terminal access. It detects OS/arch, downloads the correct v0.5.0 artifact, verifies SHA-256, installs, and reports. Review before pasting."
+         data-fa="این پرامپت را در ایجنتی با دسترسی ترمینال بچسبانید. سیستم‌عامل/معماری را تشخیص می‌دهد، فایل درست v0.5.0 را دانلود و SHA-256 را راستی‌آزمایی می‌کند، نصب می‌کند و گزارش می‌دهد. قبل از چسباندن مرورش کنید."></p>
       <pre id="agentPrompt"></pre>
       <button class="copy" type="button" data-copy="agentPrompt" data-en="Copy prompt" data-fa="کپی پرامپت"></button>
     </div>
@@ -115,19 +103,20 @@
       <h3><span class="method" data-en="Method 2" data-fa="روش ۲"></span> — <span data-en="Verified one-line installer" data-fa="نصب‌کنندهٔ تک‌خطی راستی‌آزمایی‌شده"></span></h3>
       <p class="muted" data-en="Download, inspect, then run — blind pipe-to-shell is not the only path. The installer verifies SHA-256 against the release checksums before installing."
          data-fa="دانلود کنید، بررسی کنید، بعد اجرا کنید — لوله‌کردن کورکورانه تنها مسیر نیست. نصب‌کننده قبل از نصب SHA-256 را با چک‌سام‌های انتشار راستی‌آزمایی می‌کند."></p>
-      <pre id="linuxInstall">curl -fsSLO https://raw.githubusercontent.com/4rsh14/avatype/dev/scripts/install.sh
+      <pre id="linuxInstall">curl -fsSLO https://raw.githubusercontent.com/4rsh14/avatype/main/scripts/install.sh
 less install.sh
 sh install.sh --dry-run
 sh install.sh</pre>
       <button class="copy" type="button" data-copy="linuxInstall" data-en="Copy commands" data-fa="کپی دستورها"></button>
     </div>
     <div class="card">
-      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.4.0)" data-fa="دانلود مستقیم (v0.4.0)"></span></h3>
+      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.5.0)" data-fa="دانلود مستقیم (v0.5.0)"></span></h3>
       <div class="dl">
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-linux-x86_64.AppImage">AppImage<small>Linux x86_64 · v0.4.0 · unsigned</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-linux-x86_64.deb">DEB<small>Linux x86_64 · v0.4.0 · unsigned</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-linux-x86_64.rpm">RPM<small>Linux x86_64 · v0.4.0 · unsigned</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.4.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.4.0"></small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-linux-x86_64.AppImage">AppImage<small>Linux x86_64 · v0.5.0 · 86.2 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-linux-x86_64.deb">DEB<small>Linux x86_64 · v0.5.0 · 6.9 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-linux-x86_64.rpm">RPM<small>Linux x86_64 · v0.5.0 · 6.9 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-linux-x86_64.tar.gz">avatype-agent<small>Linux x86_64 · v0.5.0 · 5.9 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.5.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.5.0"></small></a>
       </div>
       <p class="muted" data-en="Wayland: bind a compositor shortcut to avatype --toggle; text insertion uses wl-copy/wtype/ydotool when present, else clipboard fallback with a notice."
          data-fa="در Wayland میانبر کامپوزیتور را به avatype --toggle ببندید؛ درج متن با wl-copy/wtype/ydotool انجام می‌شود و در نبودشان به کلیپ‌بورد برمی‌گردد و اطلاع می‌دهد."></p>
@@ -142,18 +131,19 @@ sh install.sh</pre>
     </div>
     <div class="card">
       <h3><span class="method" data-en="Method 2" data-fa="روش ۲"></span> — <span data-en="Verified installer (PowerShell)" data-fa="نصب‌کنندهٔ راستی‌آزمایی‌شده (PowerShell)"></span></h3>
-      <pre id="winInstall">Invoke-WebRequest https://raw.githubusercontent.com/4rsh14/avatype/dev/scripts/install.ps1 -OutFile install.ps1
+      <pre id="winInstall">Invoke-WebRequest https://raw.githubusercontent.com/4rsh14/avatype/main/scripts/install.ps1 -OutFile install.ps1
 notepad install.ps1
 .\install.ps1 -DryRun
 .\install.ps1</pre>
       <button class="copy" type="button" data-copy="winInstall" data-en="Copy commands" data-fa="کپی دستورها"></button>
     </div>
     <div class="card">
-      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.4.0)" data-fa="دانلود مستقیم (v0.4.0)"></span></h3>
+      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.5.0)" data-fa="دانلود مستقیم (v0.5.0)"></span></h3>
       <div class="dl">
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-windows-x86_64-setup.exe">Setup EXE<small>Windows x64 · v0.4.0 · unsigned</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-windows-x86_64.msi">MSI<small>Windows x64 · v0.4.0 · unsigned</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.4.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.4.0"></small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-windows-x86_64-setup.exe">Setup EXE<small>Windows x64 · v0.5.0 · 3.6 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-windows-x86_64.msi">MSI<small>Windows x64 · v0.5.0 · 5.1 MB · unsigned</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-windows-x86_64.zip">avatype-agent<small>Windows x64 · v0.5.0 · 5.9 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.5.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.5.0"></small></a>
       </div>
       <p class="warn" data-en="Unsigned build: expect a SmartScreen warning (More info → Run anyway). Verify SHA-256 first."
          data-fa="بیلد بدون امضاست: هشدار SmartScreen را انتظار داشته باشید (More info ← Run anyway). اول SHA-256 را راستی‌آزمایی کنید."></p>
@@ -168,18 +158,20 @@ notepad install.ps1
     </div>
     <div class="card">
       <h3><span class="method" data-en="Method 2" data-fa="روش ۲"></span> — <span data-en="Verified one-line installer" data-fa="نصب‌کنندهٔ تک‌خطی راستی‌آزمایی‌شده"></span></h3>
-      <pre id="macInstall">curl -fsSLO https://raw.githubusercontent.com/4rsh14/avatype/dev/scripts/install.sh
+      <pre id="macInstall">curl -fsSLO https://raw.githubusercontent.com/4rsh14/avatype/main/scripts/install.sh
 less install.sh
 sh install.sh --dry-run
 sh install.sh</pre>
       <button class="copy" type="button" data-copy="macInstall" data-en="Copy commands" data-fa="کپی دستورها"></button>
     </div>
     <div class="card">
-      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.4.0)" data-fa="دانلود مستقیم (v0.4.0)"></span></h3>
+      <h3><span class="method" data-en="Method 3" data-fa="روش ۳"></span> — <span data-en="Direct download (v0.5.0)" data-fa="دانلود مستقیم (v0.5.0)"></span></h3>
       <div class="dl">
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-macos-arm64.dmg">DMG<small>macOS Apple Silicon · v0.4.0 · ad-hoc signed</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-macos-x86_64.dmg">DMG<small>macOS Intel · v0.4.0 · ad-hoc signed</small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.4.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.4.0"></small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-macos-arm64.dmg">DMG<small>macOS Apple Silicon · v0.5.0 · 5.0 MB · ad-hoc signed</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-macos-x86_64.dmg">DMG<small>macOS Intel · v0.5.0 · 5.4 MB · ad-hoc signed</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-macos-arm64.tar.gz">avatype-agent<small>macOS Apple Silicon · v0.5.0 · 5.2 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-Agent-0.5.0-macos-x86_64.tar.gz">avatype-agent<small>macOS Intel · v0.5.0 · 5.7 MB · MCP + CLI</small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt<small data-en="checksums for every v0.5.0 file" data-fa="چک‌سام همهٔ فایل‌های v0.5.0"></small></a>
       </div>
       <p class="warn" data-en="Ad-hoc signed, not notarized: first launch right-click → Open."
          data-fa="امضای ad-hoc و بدون notarize: اجرای اول راست‌کلیک ← Open."></p>
@@ -188,13 +180,13 @@ sh install.sh</pre>
 
   <section class="panel" id="panel-android" role="tabpanel">
     <div class="card">
-      <h3 data-en="Android APK (v0.4.0)" data-fa="APK اندروید (v0.4.0)"></h3>
-      <p data-en="Install the signed (self-signed) release APK from the project page. The GitHub Release carries a clearly labelled debug-signed APK for testing only — different signature, so uninstall one before installing the other. Never install an unsigned APK."
-         data-fa="APK انتشارِ امضاشده (خودامضا) را از صفحهٔ پروژه نصب کنید. انتشار GitHub APK دیباگِ برچسب‌دار برای تست دارد — امضایش فرق می‌کند، پس قبل از نصب دیگری اولی را حذف کنید. هرگز APK بدون امضا نصب نکنید."></p>
+      <h3 data-en="Android APK (v0.5.0)" data-fa="APK اندروید (v0.5.0)"></h3>
+      <p data-en="The signed (self-signed) v0.5.0 release APK is being prepared and will replace the v0.4.0 signed APK linked here; until then the v0.5.0 debug APK below is the installable 0.5.0 build (testing). The GitHub Release carries a clearly labelled debug-signed APK for testing only — different signature, so uninstall one before installing the other. Never install an unsigned APK."
+         data-fa="APK انتشارِ امضاشدهٔ (خودامضا) v0.5.0 در حال آماده‌سازی است و جای APK امضاشدهٔ v0.4.0 لینک‌شده در اینجا را می‌گیرد؛ تا آن زمان APK دیباگ v0.5.0 در پایین بیلد قابل نصب 0.5.0 برای تست است. انتشار GitHub APK دیباگِ برچسب‌دار برای تست دارد — امضایش فرق می‌کند، پس قبل از نصب دیگری اولی را حذف کنید. هرگز APK بدون امضا نصب نکنید."></p>
       <div class="dl">
-        <a href="https://4rsh14.github.io/avatype/" data-en="Signed APK — project page" data-fa="APK امضاشده — صفحهٔ پروژه"></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-android-debug-installable-for-testing.apk">Debug APK<small data-en="testing only · v0.4.0" data-fa="فقط برای تست · v0.4.0"></small></a>
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
+        <a href="AvaType-0.4.0-android.apk" data-en="Signed APK v0.4.0 (previous) — signed v0.5.0 APK is being prepared" data-fa="APK امضاشدهٔ v0.4.0 (قبلی) — APK امضاشدهٔ v0.5.0 در حال آماده‌سازی است"></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-android-debug-installable-for-testing.apk">Debug APK<small data-en="testing only · v0.5.0 · 13.0 MB" data-fa="فقط برای تست · v0.5.0 · 13.0 MB"></small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
       </div>
       <p class="muted" data-en="Signing certificate SHA-256: 77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50"
          data-fa="اثرانگشت گواهی امضا SHA-256: 77:5D:47:26:73:7B:BE:1A:DB:89:E4:70:73:9A:3F:EF:CE:AE:6D:05:15:4F:76:AB:64:6F:8A:3B:2D:1E:DB:50"></p>
@@ -205,8 +197,8 @@ sh install.sh</pre>
         <li data-en="Default keyboard (optional): same path → Default keyboard → AvaType, or use the keyboard-switch button in any text field." data-fa="کیبورد پیش‌فرض (اختیاری): همان مسیر ← کیبورد پیش‌فرض ← AvaType، یا دکمهٔ تعویض کیبورد در هر فیلد متنی."></li>
         <li data-en="Update: install the newer signed APK over the old one (same certificate keeps data). Not on Google Play." data-fa="به‌روزرسانی: APK امضاشدهٔ جدید را روی قبلی نصب کنید (همان گواهی، داده‌ها می‌مانند). روی Google Play نیست."></li>
       </ol>
-      <p class="muted" data-en="Permissions: microphone for dictation. Recognition needs no network; the model download is the only network use. 0.5.0 adds the full QWERTY/Persian keyboard — in development, unpublished."
-         data-fa="مجوزها: میکروفون برای دیکته. تشخیص به شبکه نیاز ندارد؛ تنها استفاده از شبکه دانلود مدل است. کیبورد کامل QWERTY/فارسی در 0.5.0 می‌آید — در حال توسعه، منتشرنشده."></p>
+      <p class="muted" data-en="Permissions: microphone for dictation. Recognition needs no network; the model download is the only network use. 0.5.0 adds the full QWERTY/Persian keyboard."
+         data-fa="مجوزها: میکروفون برای دیکته. تشخیص به شبکه نیاز ندارد؛ تنها استفاده از شبکه دانلود مدل است. کیبورد کامل QWERTY/فارسی در 0.5.0 آمده است."></p>
     </div>
   </section>
 
@@ -216,7 +208,7 @@ sh install.sh</pre>
       <p data-en="There is no App Store or TestFlight build and no signed IPA (that needs an Apple Developer account). Releases contain a labelled unsigned simulator build only, which cannot be installed on an iPhone. Developers can build from source and sideload with AltStore/SideStore and a free Apple ID."
          data-fa="نسخهٔ App Store/TestFlight و IPA امضاشده وجود ندارد (حساب Apple Developer می‌خواهد). انتشارها فقط بیلد برچسب‌دار و بدون امضای شبیه‌ساز دارند که روی آیفون نصب نمی‌شود. توسعه‌دهندگان می‌توانند از سورس بسازند و با AltStore/SideStore و Apple ID رایگان سایدلود کنند."></p>
       <div class="dl">
-        <a href="https://github.com/4rsh14/avatype/releases/download/v0.4.0/AvaType-0.4.0-ios-simulator.zip">iOS Simulator build<small data-en="simulator only · unsigned · v0.4.0" data-fa="فقط شبیه‌ساز · بدون امضا · v0.4.0"></small></a>
+        <a href="https://github.com/4rsh14/avatype/releases/download/v0.5.0/AvaType-0.5.0-ios-simulator.zip">iOS Simulator build<small data-en="simulator only · unsigned · v0.5.0 · 0.6 MB" data-fa="فقط شبیه‌ساز · بدون امضا · v0.5.0 · 0.6 MB"></small></a>
       </div>
       <p class="muted" data-en="iOS keyboard extensions cannot access the microphone (Apple restriction, never bypassed): record in the app, insert from the keyboard."
          data-fa="اکستنشن کیبورد iOS به میکروفون دسترسی ندارد (محدودیت اپل، هرگز دور زده نمی‌شود): در برنامه ضبط کنید، از کیبورد درج کنید."></p>
@@ -234,17 +226,17 @@ sh install.sh</pre>
       </tr>
       <tr>
         <td data-en="Status" data-fa="وضعیت"></td>
-        <td><strong>v0.4.0</strong> <span data-en="published" data-fa="منتشرشده"></span></td>
-        <td><span class="warn">0.5.0</span> <span data-en="in development, unpublished — build from source today" data-fa="در حال توسعه، منتشرنشده — امروز از سورس بسازید"></span></td>
+        <td><strong>v0.5.0</strong> <span data-en="published" data-fa="منتشرشده"></span></td>
+        <td><strong>v0.5.0</strong> <span data-en="published — archives below per platform" data-fa="منتشرشده — آرشیوها در هر پلتفرم"></span></td>
       </tr>
     </table>
-    <p class="muted" data-en="Stable = latest published release (v0.4.0). Prerelease/development builds are labelled and never presented as stable. Release notes:"
-       data-fa="پایدار یعنی آخرین انتشار منتشرشده (v0.4.0). بیلدهای پیش‌انتشار/توسعه برچسب دارند و هرگز پایدار جا زده نمی‌شوند. یادداشت انتشار:"></p>
+    <p class="muted" data-en="Stable = latest published release (v0.5.0). Prerelease/development builds are labelled and never presented as stable. Release notes:"
+       data-fa="پایدار یعنی آخرین انتشار منتشرشده (v0.5.0). بیلدهای پیش‌انتشار/توسعه برچسب دارند و هرگز پایدار جا زده نمی‌شوند. یادداشت انتشار:"></p>
     <p>
       <a href="https://github.com/4rsh14/avatype/releases">GitHub Releases</a> ·
-      <a href="https://github.com/4rsh14/avatype/blob/dev/docs/en/install.md" data-en="Install guide" data-fa="راهنمای نصب"></a> ·
-      <a href="https://github.com/4rsh14/avatype/blob/dev/docs/en/agent-integration/README.md" data-en="Agent integration" data-fa="یکپارچه‌سازی ایجنت"></a> ·
-      <a href="https://github.com/4rsh14/avatype/blob/dev/docs/en/troubleshooting.md" data-en="Troubleshooting / help" data-fa="رفع اشکال / راهنما"></a>
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/install.md" data-en="Install guide" data-fa="راهنمای نصب"></a> ·
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/agent-integration/README.md" data-en="Agent integration" data-fa="یکپارچه‌سازی ایجنت"></a> ·
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/troubleshooting.md" data-en="Troubleshooting / help" data-fa="رفع اشکال / راهنما"></a>
     </p>
     <p class="muted" data-en="Requirements: 64-bit Linux/Windows/macOS or Android; ~100 MB for the app plus 36.6–46.3 MB per speech model pack (one-time, SHA-256 verified); microphone. No account or API key."
        data-fa="نیازمندی‌ها: لینوکس/ویندوز/مک ۶۴بیتی یا اندروید؛ حدود ۱۰۰ مگابایت برای برنامه + 36.6 تا 46.3 مگابایت برای هر بستهٔ مدل (یک‌بار، با راستی‌آزمایی SHA-256)؛ میکروفون. بدون حساب و کلید API."></p>
