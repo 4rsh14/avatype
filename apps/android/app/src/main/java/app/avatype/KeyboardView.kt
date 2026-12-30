@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.widget.AppCompatButton
 
 /** Callbacks from [KeyboardView] into the IME service. */
 interface KeyboardActions {
@@ -374,7 +375,7 @@ class KeyboardView(
      * corner (the long-press shifted form on Persian/symbol
      * keys, where it is not guessable from the main label).
      */
-    private class KeyButton(context: Context) : Button(context) {
+    private class KeyButton(context: Context) : AppCompatButton(context) {
         var hintText: String? = null
         var hintColor: Int = 0
         private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
