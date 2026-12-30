@@ -53,7 +53,6 @@ class Recorder {
      * receives each captured chunk as float samples and [onLevel]
      * its RMS level, both on the worker thread.
      */
-    @SuppressLint("MissingPermission")
     fun start(
         onTimeout: () -> Unit = {},
         onError: (String) -> Unit = {},
@@ -93,6 +92,10 @@ class Recorder {
         runCatching { onError(message) }
     }
 
+    // Callers (MainActivity, AvaTypeImeService) check/request
+    // RECORD_AUDIO before start(); capture also fails closed via
+    // the state checks below if permission was revoked meanwhile.
+    @SuppressLint("MissingPermission")
     private fun capture(
         onTimeout: () -> Unit,
         onError: (String) -> Unit,

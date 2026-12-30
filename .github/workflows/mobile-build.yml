@@ -28,7 +28,7 @@ jobs:
           java-version: 17
       - uses: android-actions/setup-android@v4
       - name: Install NDK
-        run: sdkmanager "ndk;26.3.11579264"
+        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;30.0.16248370"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
@@ -37,7 +37,7 @@ jobs:
         run: cargo install cargo-ndk --locked
       - name: Build Rust FFI for Android
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.3.11579264
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
         run: |
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
             -o apps/android/app/src/main/jniLibs \
@@ -50,9 +50,47 @@ jobs:
           test -x ./gradlew || { echo "::error::apps/android/gradlew missing or not executable; commit the Gradle wrapper"; exit 1; }
           test -f gradle/wrapper/gradle-wrapper.jar || { echo "::error::gradle-wrapper.jar missing; commit the Gradle wrapper"; exit 1; }
           ./gradlew --version
+      - name: Unit tests and lint
+        working-directory: apps/android
+        run: ./gradlew testDebugUnitTest lintDebug
+      - name: Show lint report on failure
+        if: failure()
+        shell: bash
+        run: |
+          cat apps/android/app/build/reports/lint-results-debug.txt 2>/dev/null \
+            || echo "no lint text report"
+          ls apps/android/app/build/reports/ 2>/dev/null || true
       - name: Build APK and AAB
         working-directory: apps/android
         run: ./gradlew assembleDebug assembleRelease bundleRelease
+      # targetSdk 37: 64-bit native libs must be 16 KB page-size
+      # aligned (ELF LOAD segments and zip entries).
+      - name: Verify 16 KB page-size alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(compgen -G "apps/android/app/build/outputs/apk/release/*.apk")
+          ZA=$("$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" 2>&1) || { echo "::error::zipalign: $(echo "$ZA" | grep -v '(OK' | tail -5 | tr '\n' ' ')"; exit 1; }
+          echo "$ZA" | grep -E '\.so|Verification' 
+          READELF=$(command -v readelf || find "$ANDROID_HOME/ndk/30.0.16248370" -name 'llvm-readelf*' -type f | head -1)
+          echo "readelf: $READELF"
+          READELF="$READELF" python3 - <<'PY'
+          import glob, os, subprocess, sys
+          bad = []
+          for so in sorted(glob.glob(
+              "apps/android/app/src/main/jniLibs/arm64-v8a/*.so")
+              + glob.glob("apps/android/app/src/main/jniLibs/x86_64/*.so")):
+              out = subprocess.run([os.environ["READELF"], "-lW", so],
+                                   capture_output=True, text=True, check=True).stdout
+              aligns = [int(line.split()[-1], 16) for line in out.splitlines()
+                        if line.split()[:1] == ["LOAD"]]
+              print(so, [hex(a) for a in aligns])
+              if not aligns or min(aligns) < 16384:
+                  bad.append(so)
+          if bad:
+              print(f"::error::16KB alignment failed: {bad}")
+          sys.exit(1 if bad else 0)
+          PY
       # CI artifacts are unsigned (release) / debug-signed (debug) and
       # are named as such; they are not production builds.
       - name: Collect artifacts with honest names
@@ -78,6 +116,7 @@ jobs:
           collect "apps/android/app/build/outputs/bundle/release/*.aab" \
             "AvaType-${VERSION}-android-release-unsigned.aab"
           ls -la dist-artifacts
+          for f in dist-artifacts/*; do echo "::notice::artifact-size $f $(stat -c%s "$f")"; done
       - uses: actions/upload-artifact@v7
         with:
           name: avatype-android-unsigned

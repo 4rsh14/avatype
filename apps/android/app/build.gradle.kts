@@ -4,16 +4,16 @@ plugins {
 
 android {
     namespace = "app.avatype"
-    compileSdk = 36
+    compileSdk = 37
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "app.avatype"
         minSdk = 26
-        // Deliberately 34 for now; see "targetSdk" in
-        // apps/android/README.md. Raising to 35 enforces
-        // edge-to-edge on Android 15 and needs insets handling
-        // plus device/emulator visual verification first.
-        targetSdk = 34
+        // Android 17. Edge-to-edge insets are applied in
+        // MainActivity, ShareActivity and the IME input view;
+        // see "targetSdk 37" in apps/android/README.md.
+        targetSdk = 37
         versionCode = 6
         versionName = "0.4.0"
         ndk {
@@ -38,9 +38,7 @@ android {
 }
 
 dependencies {
-    // core-ktx 1.19+ requires compileSdk 37, whose platform is not
-    // released yet; 1.18.0 is the last release for compileSdk 36.
-    implementation("androidx.core:core-ktx:1.18.0")
+implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     // JVM unit tests for the pure locale/history logic only.
     testImplementation("junit:junit:4.13.2")
