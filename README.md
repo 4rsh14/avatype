@@ -151,7 +151,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.0, the current published release. Test evidence is
+Version 0.5.1, in development (v0.5.0 is the current published release). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |

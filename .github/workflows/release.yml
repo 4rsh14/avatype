@@ -802,46 +802,28 @@ jobs:
           that everything works offline. Recognition quality is not
           claimed to be equal for all 73 languages.
 
-          What is new in 0.5.0:
-          - Multilingual model registry: all 20 multi-language packs
-            register/download once and serve every language they cover
-            in the core and every shell (desktop/Android/iOS). en-fa is
-            only an example -- overlapping packs coexist, so a language
-            covered by any installed pack needs no duplicate download,
-            and update/delete syncs every dependent language. Manual
-            pack download/install is still allowed.
-          - Code-switching preservation: mixed Persian/English stays
-            mixed in one sentence, Latin technical terms are kept, no
-            forced single language and no silent translation. Honest
-            limit: TinyASR still recognizes one language per session
-            acoustically; the code-switching benchmark is synthetic
-            post-processing evidence, labelled as such, not an
-            acoustic accuracy claim.
-          - Intent-aware local formatting: 10 intents (casual, formal,
-            email, technical report, notes, bullets, numbered, summary,
-            verbatim, prose), deterministic and on-device, no external
-            LLM, never invents facts; verbatim is byte-identical.
-          - Full Android keyboard (compileSdk/targetSdk 37, Android 17;
-            minSdk 26): English QWERTY + Persian layout with ZWNJ,
-            fast fa/en switch, clipboard history, emoji picker,
-            suggestions/spelling, height/themes, RTL/LTR punctuation,
-            voice dictation still primary. Password fields get no
-            voice, suggestions or clipboard capture.
-          - Long recording: the fixed 120-second cap is removed --
-            chunked recording/transcription with bounded memory,
-            pause/resume and interruption recovery where the platform
-            supports it.
-          - `avatype-agent` archives: standalone no-GUI binary per
-            OS/arch (MCP over stdio + CLI, 27 tools, JSON output,
-            structured errors; no daemon, no network listener).
-            `avatype-mcp` keeps working as a deprecated alias.
-          - Download page + verified installers (project page):
-            platform selector, copyable AI-agent install prompt,
-            verified one-line installer, and direct downloads.
-          - Documentation: all 74 READMEs updated for 0.5.0 (English
-            and Persian maintained; the other 71 are preliminary/
-            machine-translated and carry a current English status
-            note), plus the EN/FA agent-integration guide.
+          What is new in 0.5.1:
+          - Apache-2.0: upstream TinyASR relicensed its code and
+            model weights from GPL-3.0-or-later to Apache-2.0 on
+            2026-12-29, and AvaType's own code follows from 0.5.1
+            (releases up to 0.5.0 remain GPL-3.0-or-later for
+            copies already distributed). Vendored TinyASR updated
+            to post-relicense c2e03f2 (licence-only diff).
+          - Android updates install in place: debug builds are a
+            separate AvaType Debug testing app (app.avatype.debug)
+            that installs alongside the signed release and never
+            blocks signed updates (versionCode 8). A pre-0.5.1
+            debug install must be uninstalled once first.
+          - Gboard-grade Android keyboard: Material You dynamic
+            color (Android 12+, dark fallback), real key surfaces
+            with pressed states and key preview popup, one smart
+            suggestion/toolbar strip, vector icons, dedicated
+            Persian ZWNJ key; all existing features preserved.
+          - Premium design system: Material-3-aligned tokens
+            across Android/desktop/iOS, standardized voiceprint
+            logo/icon set, premium mobile-first project page.
+          - Documentation: release notes for 0.5.1 in English and
+            Persian; all 74 READMEs carry the current status note.
 
           Which file for whom:
           - Desktop app: the installer/bundle for your OS --
@@ -880,11 +862,11 @@ jobs:
           - {windows_line}
           - Nothing is published to Google Play or the App Store.
             Full changes: see CHANGELOG.md and
-            docs/en/release-notes-0.5.0.md (Persian:
-            docs/fa/release-notes-0.5.0.md) in the repository.
+            docs/en/release-notes-0.5.1.md (Persian:
+            docs/fa/release-notes-0.5.1.md) in the repository.
 
           Honest limits: no physical-device, emulator or real-client
-          (third-party MCP client) testing of 0.5.0 yet -- maintainer
+          (third-party MCP client) testing of 0.5.1 yet -- maintainer
           testing on a Galaxy A52s and Linux is still pending, so
           evidence is compiled/unit/integration/CI only and
           real-microphone accuracy is not yet measured. Planned, not
