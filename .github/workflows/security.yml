@@ -47,10 +47,9 @@ jobs:
       # permissive (e.g. r-efi MIT OR Apache-2.0 OR LGPL-2.1).
       # MPL-2.0 is file-level copyleft: allowed, but its source/
       # notice obligations are tracked in THIRD_PARTY_LICENSES.md.
-      # NOTE: this gate correctly FAILS while crates/tinyasr is
-      # still the pre-relicense GPL snapshot @39021c5; it goes
-      # green only once the vendored tree is updated to a
-      # post-relicense upstream commit (ded454f or later).
+      # crates/tinyasr is the post-relicense upstream snapshot
+      # @c2e03f2 (Apache-2.0), so this gate passes on it; it
+      # failed on the old pre-relicense GPL snapshot by design.
       - name: Licence check (Apache-2.0 distribution compatibility)
         run: |
           cargo install cargo-license --locked

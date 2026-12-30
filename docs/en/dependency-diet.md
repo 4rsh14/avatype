@@ -7,7 +7,7 @@ separated or externalized; small Rust crates stay inside.
 
 | Component | Class | Why |
 |---|---|---|
-| TinyASR (vendored, zero deps) | keep-inside | The engine itself; Apache-2.0 upstream since 2026-12-29, vendored snapshot update pending, see licensing docs |
+| TinyASR (vendored, zero deps) | keep-inside | The engine itself; Apache-2.0 (vendored snapshot @c2e03f2, post-relicense), see licensing docs |
 | serde / serde_json / sha2 / flate2 | keep-inside | Tiny, security-critical (integrity), portability; externalizing to system libs would hurt updates for negligible size |
 | ureq (+rustls on mobile, system native-tls on desktop) | keep-inside / system TLS | Model download + optional translation HTTP only |
 | FFmpeg / FFprobe | **system/external** | Heavy native tool; user installs it, AvaType detects/probes/calls it, never bundles or auto-installs |

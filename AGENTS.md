@@ -7,10 +7,9 @@ Rules:
 - No cloud, account, telemetry or API key in core functionality.
 - Apache-2.0 for AvaType's own code from 0.5.1 (releases <=0.5.0
   were GPL-3.0-or-later and stay so for copies already distributed);
-  keep NOTICE attribution current. Do not distribute a build as
-  Apache-2.0 while crates/tinyasr is still the pre-relicense
-  GPL snapshot @39021c5 — update the vendored TinyASR to a
-  post-relicense upstream commit first (see crates/tinyasr/VENDORED.md).
+  keep NOTICE attribution current. The vendored TinyASR is the
+  post-relicense upstream commit c2e03f2 under Apache-2.0 (see
+  crates/tinyasr/VENDORED.md); keep it on a post-relicense commit.
 - Never claim a platform works without test evidence labelled
   compiled/unit/integration/emulator/physical.
 - Model downloads only from the pinned manifest with SHA-256; never

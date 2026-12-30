@@ -39,21 +39,22 @@ Dependency audit for Apache-2.0 distribution (full detail in
   (dual-licensed crates pass on a permissive OR-alternative;
   MPL-2.0 is noted, not failed).
 
-**Two pending items block distributing 0.5.1 as Apache-2.0:**
+**Vendored TinyASR updated (2026-12-30):** the vendored snapshot
+moved from pre-relicense `39021c5` to post-relicense upstream
+`c2e03f2` (2026-12-29, HEAD at fetch time; relicense commit
+`ded454f`). The verified diff `39021c5` → `c2e03f2` touches only
+`Cargo.toml` (licence field), `LICENSE` (GPL-3.0 → Apache-2.0)
+and `README.md` (licence line, Zipformer mention, RAM figure);
+`src/` and `include/` are byte-identical, so there are no code
+or API changes. The CI licence gate now passes on the vendored
+crate. See `crates/tinyasr/VENDORED.md`.
 
-1. The vendored TinyASR snapshot is still pre-relicense
-   `39021c5` (GPL). The upstream fetch for this work failed a
-   security execution-risk check, so the new upstream content was
-   not checked out, copied or diffed; public reporting describes
-   `ded454f` as licence-only, unverified here. The vendored tree
-   must be updated to a post-relicense commit, diffed, and tested
-   first (`crates/tinyasr/VENDORED.md` has the checklist). The CI
-   licence gate fails on the GPL snapshot by design until then.
-2. The pinned Hugging Face model revision (`7a22af6…`, pinned
-   2026-12-28) predates the relicense. Weights are Apache-2.0
-   upstream, but repinning needs post-relicense file hashes
-   verified against `models/manifest.json` — not done, and the
-   pin must not move silently.
+**One caveat remains (not a distribution blocker):** the pinned
+Hugging Face model revision (`7a22af6…`, pinned 2026-12-28)
+predates the relicense. Weights are Apache-2.0 upstream, but
+repinning needs post-relicense file hashes verified against
+`models/manifest.json` — not done, and the pin must not move
+silently.
 
 Store distribution: the old §8 GPL/store conflict no longer
 applies to 0.5.1+ under Apache-2.0; it still describes ≤0.5.0.

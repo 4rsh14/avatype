@@ -8,11 +8,11 @@ keeps, and where its source lives. Components keep their own
 licences; see `LICENSE_COMPATIBILITY_REPORT.md` for the analysis,
 including the 0.5.1 copyleft audit summarised below.
 
-**Pending:** the vendored TinyASR snapshot in this tree is still
-the pre-relicense GPL commit `39021c5`. Upstream relicensed to
-Apache-2.0 on 2026-12-29 (`ded454f`), but the vendored tree must
-actually be updated to a post-relicense commit before a build is
-distributed as Apache-2.0. See `crates/tinyasr/VENDORED.md`.
+The vendored TinyASR snapshot in this tree is upstream commit
+`c2e03f2` (2026-12-29), after upstream relicensed to Apache-2.0
+on 2026-12-29 (`ded454f`). Diffing the previous vendored commit
+`39021c5` against `c2e03f2` shows licence/README changes only —
+no code or API changes. See `crates/tinyasr/VENDORED.md`.
 
 This is a summary, not a substitute for the licence texts. The
 machine-readable inventory is generated from the committed
@@ -46,7 +46,7 @@ any copyleft-only Rust dependency, so this cannot silently regress.
   Unlicense, 0BSD, Unicode-3.0, CDLA-Permissive-2.0 — plus
   `r-efi` (MIT OR Apache-2.0 OR LGPL-2.1-or-later; AvaType takes
   it under MIT/Apache-2.0) and the vendored TinyASR snapshot
-  (GPL, pending update above). AvaType's own crates are Apache-2.0.
+  (Apache-2.0 @ `c2e03f2`). AvaType's own crates are Apache-2.0.
 - **Rust, desktop** (`apps/desktop/src-tauri/Cargo.lock`, 521
   locked): same permissive picture, plus five **MPL-2.0** crates —
   `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors`,
@@ -87,16 +87,16 @@ any copyleft-only Rust dependency, so this cannot silently regress.
   verification); Silero VAD MIT; YODAS v3 CC BY 3.0 attribution
   stays.
 
-Conclusion: once the vendored TinyASR snapshot is updated, no
-locked dependency blocks Apache-2.0 distribution of AvaType's own
-code; MPL-2.0 components keep their file-level obligations as
-noted.
+Conclusion: with the vendored TinyASR snapshot updated to the
+post-relicense `c2e03f2`, no locked dependency blocks Apache-2.0
+distribution of AvaType's own code; MPL-2.0 components keep their
+file-level obligations as noted.
 
 ## Components
 
 | Component | Licence | How AvaType uses it | Source / attribution |
 |---|---|---|---|
-| TinyASR engine | Apache-2.0 upstream since 2026-12-29; **vendored snapshot still GPL-3.0-or-later @ `39021c5`, update pending** | Vendored unmodified (except `Cargo.toml` packaging fields), statically linked into core/CLI/FFI/desktop/Android/iOS builds | `crates/tinyasr/` in this repo; upstream https://github.com/dkaraush/tinyasr (API version 10); see `crates/tinyasr/VENDORED.md` and its `LICENSE` |
+| TinyASR engine | Apache-2.0 (vendored snapshot @ `c2e03f2`, 2026-12-29; upstream relicensed 2026-12-29 in `ded454f`) | Vendored unmodified (except `Cargo.toml` packaging fields), statically linked into core/CLI/FFI/desktop/Android/iOS builds | `crates/tinyasr/` in this repo; upstream https://github.com/dkaraush/tinyasr (API version 10); see `crates/tinyasr/VENDORED.md` and its `LICENSE` |
 | TinyASR INT4 model weights (38 packs, 73 language codes) | Apache-2.0 upstream since 2026-12-29; pinned HF revision (2026-12-28) predates the relicense, repin pending hash verification | **Not bundled.** Downloaded at runtime from the pinned manifest (`models/manifest.json`, SHA-256 verified) | Published by TelegramMessenger on Hugging Face (`TelegramMessenger/TinyASR`, revision pinned in the manifest) |
 | `tinylid.bin`, `tinypar.tpar` (shared auxiliary model files) | Apache-2.0 per upstream statement covering the models in `models/` (same pinned-revision caveat) | Downloaded at runtime with each pack, same pinned source as above | Same Hugging Face repo/revision as the model packs |
 | Silero VAD model | MIT | Downloaded at runtime with each pack (`silero_vad.onnx`) | https://github.com/snakers4/silero-vad (Silero Team) |

@@ -11,16 +11,13 @@ Third-party components:
   TinyASR code, quantized model weights and float32 checkpoints
   from GPL-3.0-or-later to Apache-2.0 on 2026-12-29 (upstream
   commit ded454f, "License update from GPL-v3 to Apache 2.0").
-  PENDING: the vendored snapshot in this tree is still the
-  pre-relicense commit 39021c5 under GPL-3.0-or-later (see
-  crates/tinyasr/VENDORED.md and crates/tinyasr/LICENSE). It must
-  be updated to a post-relicense upstream commit before any
-  0.5.1 build is distributed as Apache-2.0; until then a combined
-  distribution still carries the GPL snapshot and its obligations.
+  The vendored snapshot in this tree is upstream commit c2e03f2
+  (2026-12-29, post-relicense) under Apache-2.0 (see
+  crates/tinyasr/VENDORED.md and crates/tinyasr/LICENSE).
 - TinyASR INT4 models (38 packs / 73 language codes, downloaded at
   runtime, not bundled), published by TelegramMessenger on
   Hugging Face: Apache-2.0 upstream since 2026-12-29, covering
-  the quantized models and float32 checkpoints. PENDING: the
+  the quantized models and float32 checkpoints. Note: the
   pinned Hugging Face revision in models/manifest.json
   (7a22af6ecb5b28aab96afb92be6b528b079a4d7d, pinned 2026-12-28)
   predates the relicense; repinning to a post-relicense revision

@@ -14,10 +14,12 @@ Format follows Keep a Changelog; versions follow SemVer.
   audit found no copyleft blocking Apache-2.0 distribution
   (MPL-2.0 file-level components documented; FFmpeg stays
   external; Silero VAD MIT and YODAS v3 CC BY 3.0 unchanged).
-  Pending before a 0.5.1 Apache-2.0 distribution: update the
-  vendored TinyASR snapshot from pre-relicense `39021c5` to a
-  post-relicense commit, and verify hashes before repinning the
-  model manifest revision (pinned 2026-12-28, pre-relicense).
+  The vendored TinyASR snapshot was updated from pre-relicense
+  `39021c5` to post-relicense `c2e03f2` (2026-12-29); the diff is
+  licence/README only, with no code or API changes. The model
+  manifest revision (pinned 2026-12-28, pre-relicense) still
+  needs hash verification before any repin; the weights are
+  Apache-2.0 upstream.
 
 ## [0.5.0] - 2026-12-30
 

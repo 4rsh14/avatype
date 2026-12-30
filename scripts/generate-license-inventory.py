@@ -60,14 +60,13 @@ LOCAL_CRATE_LICENSES = {
     "avatype-agent": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
     "avatype-update": ("Apache-2.0", "workspace Cargo.toml / LICENSE"),
     "avatype-desktop": ("Apache-2.0", "apps/desktop/src-tauri/Cargo.toml / LICENSE"),
-    # PENDING: vendored snapshot is still the pre-relicense GPL
-    # commit 39021c5. Upstream relicensed to Apache-2.0 on
-    # 2026-12-29 (ded454f); flip this entry only when the vendored
-    # tree is actually updated to a post-relicense commit.
-    "tinyasr": ("GPL-3.0-or-later",
-                "vendored pre-relicense snapshot @39021c5, "
-                "crates/tinyasr/VENDORED.md and NOTICE; upstream "
-                "Apache-2.0 since 2026-12-29, vendored update pending"),
+    # Vendored snapshot is the post-relicense upstream commit
+    # c2e03f2 (2026-12-29); upstream relicensed to Apache-2.0 on
+    # 2026-12-29 (ded454f).
+    "tinyasr": ("Apache-2.0",
+                "vendored post-relicense snapshot @c2e03f2, "
+                "crates/tinyasr/VENDORED.md, crates/tinyasr/LICENSE "
+                "and NOTICE"),
 }
 
 UNKNOWN_CARGO = "see crate metadata (not recorded in Cargo.lock)"
@@ -301,11 +300,10 @@ def build_inventory(root):
         "distributionNote": (
             "AvaType's own code is Apache-2.0 from 0.5.1 (releases "
             "<=0.5.0 were GPL-3.0-or-later). Components below keep "
-            "their own licences. PENDING: the vendored TinyASR "
-            "snapshot is still the pre-relicense GPL commit 39021c5 "
-            "and must be updated to a post-relicense upstream commit "
-            "before a build is distributed as Apache-2.0. See "
-            "LICENSE_COMPATIBILITY_REPORT.md and THIRD_PARTY_LICENSES.md."),
+            "their own licences. The vendored TinyASR snapshot is "
+            "the post-relicense upstream commit c2e03f2 (Apache-2.0). "
+            "See LICENSE_COMPATIBILITY_REPORT.md and "
+            "THIRD_PARTY_LICENSES.md."),
         "inputs": list(CARGO_LOCKS) + [NPM_LOCK, MODEL_MANIFEST],
         "warnings": warnings,
         "componentCount": len(components),

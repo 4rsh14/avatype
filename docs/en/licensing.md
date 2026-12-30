@@ -29,18 +29,15 @@ behind this page is
   app-store licence exception was removed in the same change).
   That removed the copyleft obligation that forced AvaType's hand,
   so AvaType's own code moves to Apache-2.0 as well.
-- **Pending, stated plainly:** the vendored TinyASR snapshot in
-  this tree is still the pre-relicense commit `39021c5` under
-  GPL-3.0-or-later (see `crates/tinyasr/VENDORED.md`). It must be
-  updated to a post-relicense upstream commit before any 0.5.1
-  build is distributed as Apache-2.0. Until that update lands, a
-  combined build still carries the GPL snapshot and its
-  obligations — do not describe such a build as Apache-2.0.
-  Likewise, the pinned Hugging Face model revision in
+- The vendored TinyASR snapshot in this tree is upstream commit
+  `c2e03f2` (2026-12-29), taken after the relicense, under
+  Apache-2.0 (see `crates/tinyasr/VENDORED.md`). One caveat
+  remains: the pinned Hugging Face model revision in
   `models/manifest.json` (pinned 2026-12-28) predates the
   relicense; repinning to a post-relicense revision still needs
-  its file hashes verified against the manifest. The weights
-  themselves are Apache-2.0 upstream since 2026-12-29.
+  its file hashes verified against the manifest, so the pin has
+  not moved. The weights themselves are Apache-2.0 upstream
+  since 2026-12-29.
 
 ## What Apache-2.0 means for you
 
@@ -67,7 +64,7 @@ copyleft-only Rust dependencies.
 | Piece | Licence | Notes |
 |---|---|---|
 | AvaType's own code | Apache-2.0 (0.5.1+; ≤0.5.0 GPL-3.0-or-later) | Copyright (C) 2026 Arshia Sadat and contributors |
-| TinyASR engine (`crates/tinyasr`, vendored) | Apache-2.0 upstream since 2026-12-29; **vendored snapshot in this tree still GPL-3.0-or-later @ `39021c5`, update pending** | Upstream: dkaraush/tinyasr; vendored unmodified except packaging fields |
+| TinyASR engine (`crates/tinyasr`, vendored) | Apache-2.0 (vendored snapshot @ `c2e03f2`, 2026-12-29) | Upstream: dkaraush/tinyasr; vendored unmodified except packaging fields |
 | TinyASR model weights (38 packs, 73 language codes) | Apache-2.0 upstream since 2026-12-29 (pinned HF revision predates it; repin pending hash verification) | Not bundled; downloaded at runtime from a pinned, checksum-verified manifest (TelegramMessenger on Hugging Face) |
 | Silero VAD model | MIT | Downloaded at runtime with each model pack |
 | YODAS v3 training data | CC BY 3.0 | The TinyASR models were trained primarily on YODAS v3 (ESPnet); attribution in `NOTICE` |

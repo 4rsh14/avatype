@@ -196,9 +196,9 @@ def build_sbom(version):
                 {"name": "avatype:license-note",
                  "value": "AvaType own code Apache-2.0 from 0.5.1 "
                           "(<=0.5.0 GPL-3.0-or-later). Vendored "
-                          "TinyASR snapshot update to a "
-                          "post-relicense upstream commit is "
-                          "pending; see NOTICE."},
+                          "TinyASR snapshot is post-relicense "
+                          "upstream c2e03f2 (Apache-2.0); "
+                          "see NOTICE."},
             ],
         },
         "components": components,
