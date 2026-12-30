@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  AvaType project page — premium landing (0.5.1 design pass).
+  AvaType project page — pure-black premium landing.
   Links point at the published v0.5.1 release; on the next
   release update versions, URLs, sizes and Android hashes.
   Hand-written HTML/CSS/JS, no framework, no CDN, no webfont.
@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AvaType · آواتایپ — Speak. It types.</title>
 <meta name="description" content="AvaType: free, open-source, offline-first voice typing in 73 languages. Download for Linux, Windows, macOS, Android.">
-<meta name="theme-color" content="#08080d">
+<meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:title" content="AvaType · آواتایپ — Speak. It types.">
@@ -20,10 +20,10 @@
 <meta property="og:image" content="og.png">
 <style>
   :root{
-    --bg:#08080d; --surface:#0c0c13; --card:#101018; --card2:#171724;
-    --border:#262635; --border2:#33334a; --text:#f6f5fb; --muted:#aba8bc;
-    --faint:#8e8aa3; --accent:#a78bfa; --accent2:#c4b5fd; --mint:#5eead4;
-    --warn:#fcd34d; --radius:24px;
+    --bg:#000000; --surface:#0a0a0a; --card:#0a0a0a; --card2:#141414;
+    --border:#262626; --border2:#333333; --text:#ffffff; --muted:#b8b8b8;
+    --faint:#8a8a8a; --accent:#a78bfa; --accent2:#c4b5fd; --mint:#2dd4bf;
+    --warn:#fbbf24; --radius:24px;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -43,9 +43,9 @@
   .ghost-btn:hover{border-color:var(--border2);background:var(--card2)}
   .hero{text-align:center;padding:56px 0 40px}
   .hero-tile{width:132px;height:132px;margin:0 auto 36px;border-radius:32px;
-    background:linear-gradient(180deg,#1b1b28,#0c0c13);
+    background:var(--surface);
     border:1px solid var(--border2);
-    box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 64px rgba(0,0,0,.6),0 0 90px rgba(167,139,250,.14);
+    box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 24px 64px rgba(0,0,0,.65);
     display:grid;place-items:center}
   .hero-tile svg{width:96px;height:96px}
   h1{font-size:clamp(2.9rem,11vw,4.6rem);line-height:1.08;margin:0 0 20px;
@@ -68,10 +68,10 @@
   .panel.active{display:block;animation:rise .32s cubic-bezier(.2,0,0,1)}
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
-    background:#fff;color:#08080d;text-decoration:none;font-weight:750;font-size:1.08rem;
+    background:#fff;color:#000;text-decoration:none;font-weight:750;font-size:1.08rem;
     border-radius:18px;padding:17px 20px;min-height:60px;margin:0 0 8px;
     box-shadow:0 14px 36px rgba(255,255,255,.10)}
-  .cta:hover{background:#e9e7f5}
+  .cta:hover{background:#e5e5e5}
   .cta svg{width:21px;height:21px;fill:currentColor}
   .cta-note{text-align:center;color:var(--faint);font-size:.9rem;margin:0 0 22px}
   .install-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
@@ -89,12 +89,12 @@
   details[open ] .row-chev{transform:rotate(180deg)}
   .row-body{padding:2px 20px 22px;color:var(--muted)}
   .row-body p{margin:0 0 14px}
-  pre{background:#050508;border:1px solid var(--border);border-radius:14px;
+  pre{background:#000;border:1px solid var(--border);border-radius:14px;
     padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left;
-    font-size:.83rem;line-height:1.65;color:#d8d5e8;margin:0 0 14px}
-  .copy{background:#fff;color:#08080d;border:0;border-radius:12px;padding:11px 22px;
+    font-size:.83rem;line-height:1.65;color:#e5e5e5;margin:0 0 14px}
+  .copy{background:#fff;color:#000;border:0;border-radius:12px;padding:11px 22px;
     font:inherit;font-weight:700;cursor:pointer;min-height:46px}
-  .copy:hover{background:#e9e7f5}
+  .copy:hover{background:#e5e5e5}
   .dl{display:grid;gap:10px}
   @media(min-width:640px){.dl{grid-template-columns:1fr 1fr}}
   .dl a{display:block;background:var(--surface);border:1px solid var(--border);border-radius:14px;
@@ -117,13 +117,13 @@
   figure.shot img{width:100%;height:auto;display:block;border-radius:var(--radius);
     border:1px solid var(--border);box-shadow:0 24px 64px rgba(0,0,0,.55)}
   figure.shot figcaption{color:var(--faint);text-align:center;margin-top:14px;font-size:.92rem}
-  .agent{margin:56px 0 0;background:linear-gradient(180deg,#14101f,#0c0c13);
-    border:1px solid #322a52;border-radius:var(--radius);padding:32px 28px}
+  .agent{margin:56px 0 0;background:var(--card);
+    border:1px solid var(--border);border-radius:var(--radius);padding:32px 28px}
   .agent h2{margin:0 0 10px;font-size:1.7rem;letter-spacing:-.01em}
   .agent p{color:var(--muted);margin:0 0 18px;max-width:58ch}
   .agent .cols{display:grid;gap:14px;margin:0 0 20px}
   @media(min-width:640px){.agent .cols{grid-template-columns:1fr 1fr}}
-  .agent .col{background:rgba(8,8,13,.55);border:1px solid var(--border);border-radius:16px;padding:18px}
+  .agent .col{background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:18px}
   .agent .col h3{margin:0 0 6px;font-size:1.02rem}
   .agent .col p{margin:0;font-size:.95rem}
   .agent .links{display:flex;flex-wrap:wrap;gap:10px 22px;font-weight:600}
@@ -145,7 +145,7 @@
 <div class="wrap">
   <div class="topbar">
     <a class="brand" href="#" aria-label="AvaType">
-      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#12121b"/><rect x="87" y="162" width="58" height="132" rx="29" fill="#a78bfa"/><rect x="157" y="118" width="58" height="220" rx="29" fill="#a78bfa"/><rect x="227" y="70" width="58" height="316" rx="29" fill="#c4b5fd"/><rect x="297" y="118" width="58" height="220" rx="29" fill="#a78bfa"/><rect x="367" y="162" width="58" height="132" rx="29" fill="#a78bfa"/><rect x="88" y="412" width="216" height="34" rx="17" fill="#8e8aa3"/><circle cx="350" cy="429" r="20" fill="#c4b5fd"/></svg>
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0a0a0a"/><rect x="87" y="162" width="58" height="132" rx="29" fill="#a78bfa"/><rect x="157" y="118" width="58" height="220" rx="29" fill="#a78bfa"/><rect x="227" y="70" width="58" height="316" rx="29" fill="#c4b5fd"/><rect x="297" y="118" width="58" height="220" rx="29" fill="#a78bfa"/><rect x="367" y="162" width="58" height="132" rx="29" fill="#a78bfa"/><rect x="88" y="412" width="216" height="34" rx="17" fill="#8a8a8a"/><circle cx="350" cy="429" r="20" fill="#c4b5fd"/></svg>
       AvaType
     </a>
     <span class="spacer"></span>
@@ -154,7 +154,7 @@
 
   <header class="hero">
     <div class="hero-tile" aria-hidden="true">
-      <svg viewBox="0 0 512 512"><rect x="87" y="162" width="58" height="132" rx="29" fill="#a78bfa"/><rect x="157" y="118" width="58" height="220" rx="29" fill="#a78bfa"/><rect x="227" y="70" width="58" height="316" rx="29" fill="#5eead4"/><rect x="297" y="118" width="58" height="220" rx="29" fill="#a78bfa"/><rect x="367" y="162" width="58" height="132" rx="29" fill="#a78bfa"/><rect x="88" y="412" width="216" height="34" rx="17" fill="#8e8aa3"/><circle cx="350" cy="429" r="20" fill="#5eead4"/></svg>
+      <svg viewBox="0 0 512 512"><rect x="87" y="162" width="58" height="132" rx="29" fill="#ffffff"/><rect x="157" y="118" width="58" height="220" rx="29" fill="#ffffff"/><rect x="227" y="70" width="58" height="316" rx="29" fill="#2dd4bf"/><rect x="297" y="118" width="58" height="220" rx="29" fill="#ffffff"/><rect x="367" y="162" width="58" height="132" rx="29" fill="#ffffff"/><rect x="88" y="412" width="216" height="34" rx="17" fill="#8a8a8a"/><circle cx="350" cy="429" r="20" fill="#2dd4bf"/></svg>
     </div>
     <h1 data-en="Speak. It types." data-fa="حرف بزن. تایپ می‌شود."></h1>
     <p class="sub" data-en="Local voice dictation in 73 languages. Your voice never leaves your device."
