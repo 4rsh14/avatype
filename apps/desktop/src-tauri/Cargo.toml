@@ -2,7 +2,7 @@
 name = "avatype-desktop"
 version = "0.5.0"
 edition = "2021"
-license = "GPL-3.0-or-later"
+license = "Apache-2.0"
 description = "AvaType desktop app (Tauri 2)"
 
 [lib]

@@ -192,7 +192,7 @@ impl AvaTypeService {
                     "default": p.default,
                     "installed": mm.is_installed(p),
                     "download_bytes": p.download_bytes(false),
-                    "license": "GPL-3.0-or-later",
+                    "license": "Apache-2.0",
                 })
             })
             .collect();

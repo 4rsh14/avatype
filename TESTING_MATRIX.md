@@ -47,7 +47,7 @@ Test counts are from the 0.4.0 integration run
 | Logo icons present (committed artwork kept) | `ci.yml`, `desktop-build.yml`, `release.yml` | `scripts/generate-icon.py` fallback-redraws only if missing/`--force` |
 | Size budgets | `scripts/check-sizes.py` | CLI 8 MiB, MCP 12 MiB, frontend 512 KiB, desktop bin 32 MiB; 0.4.0 local: CLI 4,519,888 B, MCP 6,360,896 B, dist 356,550 B, desktop bin CI-only |
 | RustSec audit (root + desktop lockfiles) | `security.yml` | fail-closed |
-| Licence compatibility (GPL-3.0-or-later), fail-closed | `security.yml` | `cargo-license`, both lockfiles |
+| Licence compatibility (Apache-2.0 distribution), fail-closed | `security.yml` | `cargo-license`, both lockfiles |
 | Secret-pattern scan (tracked files) | `security.yml` | complements GitHub secret scanning |
 | CycloneDX SBOM from lockfiles | `security.yml` artifact; release asset + `SHA256SUMS.txt` | `scripts/generate-sbom.py`; Android/iOS/system deps excluded, stated in the SBOM |
 | Release artifact set validation | `release.yml` publish | expected files per signing mode, unsigned Android rejected, name collisions rejected, SHA-256 checksums; publish needs all platform jobs |

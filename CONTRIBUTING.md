@@ -7,8 +7,12 @@ Thanks for helping make offline Persian/English voice typing better.
 - **Offline-first, privacy-first.** No cloud, account, telemetry or API
   key may become required for core dictation. Audio never leaves the
   device and recordings are not persisted by default.
-- **Licence:** GPL-3.0-or-later. Check dependency and asset licences
-  before adding them; update `NOTICE` when you add a component.
+- **Licence:** Apache-2.0 for AvaType's own code from 0.5.1
+  (releases <=0.5.0 were GPL-3.0-or-later). Check dependency and
+  asset licences before adding them — no GPL/LGPL/AGPL (or other
+  copyleft that would block Apache-2.0 distribution) without a
+  licence review recorded in `LICENSE_COMPATIBILITY_REPORT.md`;
+  update `NOTICE` when you add a component.
 - **Honest platform claims.** Label test evidence as compiled / unit /
   integration / emulator / physical. Never claim a platform works
   without evidence. Wayland and iOS-keyboard limitations are

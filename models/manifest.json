@@ -5,14 +5,16 @@
     "repo": "TelegramMessenger/TinyASR",
     "revision": "7a22af6ecb5b28aab96afb92be6b528b079a4d7d",
     "pinned_at": "2026-12-28",
-    "note": "Checksums are authoritative; revision is a pinned HF commit."
+    "note": "Checksums are authoritative; revision is a pinned HF commit.",
+    "license_note": "Pinned revision predates upstream TinyASR relicense to Apache-2.0 (2026-12-29); weights are Apache-2.0 upstream. Repin only after verifying post-relicense file hashes against this manifest."
   },
   "engine": {
     "name": "tinyasr",
     "repo": "https://github.com/dkaraush/tinyasr",
     "commit": "39021c5372df3d311c9968583c60331e03ab097b",
     "api_version": 10,
-    "license": "GPL-3.0-or-later"
+    "license": "GPL-3.0-or-later",
+    "license_note": "Vendored snapshot @39021c5 is pre-relicense GPL-3.0-or-later; upstream relicensed to Apache-2.0 on 2026-12-29 (ded454f). Update vendored tree before distributing 0.5.1 as Apache-2.0."
   },
   "packs": [
     {

@@ -1,18 +1,37 @@
 AvaType
 Copyright (C) 2026 Arshia Sadat and contributors
-Licensed under GPL-3.0-or-later (see LICENSE).
+Licensed under the Apache License, Version 2.0 (see LICENSE),
+from release 0.5.1. Releases up to and including 0.5.0 were
+distributed under GPL-3.0-or-later; copies already distributed
+remain under those terms.
 
 Third-party components:
-- TinyASR (crates/tinyasr, vendored unmodified from
-  https://github.com/dkaraush/tinyasr @ 39021c5) — GPL-3.0-or-later.
-  Its INT4 models (38 packs / 73 language codes, downloaded at
-  runtime, not bundled) are also
-  GPL-3.0-or-later, published by TelegramMessenger on Hugging Face.
+- TinyASR (crates/tinyasr, vendored from
+  https://github.com/dkaraush/tinyasr). Upstream relicensed the
+  TinyASR code, quantized model weights and float32 checkpoints
+  from GPL-3.0-or-later to Apache-2.0 on 2026-12-29 (upstream
+  commit ded454f, "License update from GPL-v3 to Apache 2.0").
+  PENDING: the vendored snapshot in this tree is still the
+  pre-relicense commit 39021c5 under GPL-3.0-or-later (see
+  crates/tinyasr/VENDORED.md and crates/tinyasr/LICENSE). It must
+  be updated to a post-relicense upstream commit before any
+  0.5.1 build is distributed as Apache-2.0; until then a combined
+  distribution still carries the GPL snapshot and its obligations.
+- TinyASR INT4 models (38 packs / 73 language codes, downloaded at
+  runtime, not bundled), published by TelegramMessenger on
+  Hugging Face: Apache-2.0 upstream since 2026-12-29, covering
+  the quantized models and float32 checkpoints. PENDING: the
+  pinned Hugging Face revision in models/manifest.json
+  (7a22af6ecb5b28aab96afb92be6b528b079a4d7d, pinned 2026-12-28)
+  predates the relicense; repinning to a post-relicense revision
+  still needs its file hashes verified against the manifest
+  before the pin moves. Do not silently repin.
 - Silero VAD model (downloaded at runtime) — MIT,
   https://github.com/snakers4/silero-vad
 - TinyASR models were trained primarily on YODAS v3 (ESPnet) — CC BY 3.0.
-- Rust dependencies retain their own licences (MIT/Apache-2.0 etc.);
-  see Cargo.lock, THIRD_PARTY_LICENSES.md and each crate's licence
+- Rust dependencies retain their own licences (MIT/Apache-2.0 etc.,
+  plus file-level MPL-2.0 crates in the desktop tree); see
+  Cargo.lock, THIRD_PARTY_LICENSES.md and each crate's licence
   files. The optional MCP server uses the official Rust MCP SDK
   (rmcp, Apache-2.0) and tokio (MIT); both live only in the separate
   avatype-agent binary (and its deprecated avatype-mcp alias).
@@ -21,8 +40,14 @@ Third-party components:
   external process; its licence obligations sit with the user's
   distribution/build. See LICENSE_COMPATIBILITY_REPORT.md.
 - Desktop frontend dependencies (React, Tauri JS API, Vite toolchain)
-  retain their own licences (MIT/Apache-2.0 etc.); see
-  apps/desktop/package-lock.json.
+  retain their own licences (MIT/Apache-2.0 etc.); the MPL-2.0
+  packages in package-lock.json (lightningcss, via Vite) are
+  build-time-only dev dependencies and are not bundled into the
+  shipped frontend. See apps/desktop/package-lock.json.
+- Android dependencies (AndroidX core-ktx/appcompat) are
+  Apache-2.0; JUnit 4 (EPL-1.0) is test-only and does not ship.
+  iOS uses Apple system frameworks only, no third-party Swift
+  dependencies.
 - The app icon is a generated placeholder (scripts/generate-icon.py),
   not third-party artwork. No screenshots or bundled fonts ship in
   this release; Vazirmatn is referenced as a system-font preference

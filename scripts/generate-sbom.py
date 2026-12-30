@@ -189,10 +189,16 @@ def build_sbom(version):
                 "bom-ref": f"avatype@{version}",
                 "name": "AvaType",
                 "version": version,
-                "licenses": [{"license": {"id": "GPL-3.0-or-later"}}],
+                "licenses": [{"license": {"id": "Apache-2.0"}}],
             },
             "properties": [
                 {"name": "avatype:sbom-coverage", "value": COVERAGE_NOTE},
+                {"name": "avatype:license-note",
+                 "value": "AvaType own code Apache-2.0 from 0.5.1 "
+                          "(<=0.5.0 GPL-3.0-or-later). Vendored "
+                          "TinyASR snapshot update to a "
+                          "post-relicense upstream commit is "
+                          "pending; see NOTICE."},
             ],
         },
         "components": components,

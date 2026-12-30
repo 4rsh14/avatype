@@ -783,7 +783,7 @@ jobs:
               "clipboard-only and tells you so.")
           notes = f"""AvaType {v} -- offline voice typing for 73 languages.
 
-          Free, open source (GPL-3.0-or-later), no account, no cloud, no
+          Free, open source (Apache-2.0), no account, no cloud, no
           telemetry. Pick a language and download its model pack once
           (38 packs, 36.6-46.3 MB per pack, SHA-256 verified); after
           that everything works offline. Recognition quality is not
