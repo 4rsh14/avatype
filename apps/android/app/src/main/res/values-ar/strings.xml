@@ -175,7 +175,8 @@
     <string name="kb_open_settings">فتح إعدادات أفاتايب</string>
     <string name="kb_personal_added">أُضيف %1$s إلى قاموسك</string>
     <string name="kb_shift">شيفت</string>
-    <string name="kb_suggestions_hint">تظهر الاقتراحات هنا أثناء الكتابة</string>
+    <string name="kb_back_to_keyboard">العودة إلى لوحة المفاتيح</string>
+    <string name="kb_caps_lock">قفل الأحرف الكبيرة مفعّل</string>
     <string name="kb_switch_language">تبديل لغة اللوحة</string>
     <string name="kb_symbols">أرقام ورموز</string>
     <string name="settings_clipboard_history">سجل الحافظة</string>

@@ -12,6 +12,22 @@ import android.widget.Button
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
 /**
+ * A vector-drawable icon tinted with a theme colour, sized
+ * for use as a button compound drawable. Icons are drawn
+ * black in res/drawable/ic_kb_*.xml and never shown untinted.
+ */
+fun Context.tintedIcon(
+    resId: Int,
+    color: Int,
+    sizeDp: Int = 24,
+): android.graphics.drawable.Drawable? =
+    getDrawable(resId)?.mutate()?.apply {
+        setTint(color)
+        val size = dp(sizeDp)
+        setBounds(0, 0, size, size)
+    }
+
+/**
  * AvaType design tokens (0.5.1 keyboard pass).
  *
  * Dark is the default theme: near-black background `#0B0C10`,

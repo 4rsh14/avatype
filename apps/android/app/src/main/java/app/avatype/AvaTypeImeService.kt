@@ -118,8 +118,8 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         val root = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(10), dp(10), dp(10), dp(8))
-            setBackgroundColor(AvaTheme.background)
+            setPadding(dp(6), dp(10), dp(6), dp(8))
+            setBackgroundColor(AvaTheme.keyBackground)
             layoutDirection = if (resolution.isRtl) {
                 View.LAYOUT_DIRECTION_RTL
             } else {
@@ -157,6 +157,11 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             minWidth = dp(72)
             layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
             AvaTheme.stylePillButton(this, filled = false)
+            setCompoundDrawables(
+                ui.tintedIcon(R.drawable.ic_kb_globe, AvaTheme.muted, 20),
+                null, null, null,
+            )
+            compoundDrawablePadding = dp(6)
             setOnClickListener { cycleDictationLanguage() }
         }
         voiceRow.addView(langButton)
@@ -167,6 +172,11 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             layoutParams = LinearLayout.LayoutParams(0, dp(56), 2.4f)
                 .apply { marginStart = dp(8) }
             AvaTheme.stylePillButton(this, filled = true)
+            setCompoundDrawables(
+                ui.tintedIcon(R.drawable.ic_kb_mic, AvaTheme.onAccent, 24),
+                null, null, null,
+            )
+            compoundDrawablePadding = dp(8)
             setOnClickListener { toggleRecording() }
         }
         voiceRow.addView(micButton)

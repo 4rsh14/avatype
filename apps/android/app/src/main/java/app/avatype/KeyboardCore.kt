@@ -41,7 +41,14 @@ data class KeyDef(
 
 enum class KeyboardLayoutId { ENGLISH, PERSIAN, SYMBOLS }
 
-/** Static layout definitions: English QWERTY, Persian, symbols. */
+/**
+ * Static layout definitions: English QWERTY, Persian, symbols.
+ * Bottom rows follow modern-keyboard proportions: a wide
+ * spacebar (about a third to 43% of the row), 1.4–1.5-weight
+ * 123/enter keys, and a dedicated 1.8-weight ZWNJ key next to
+ * the Persian spacebar so نیم‌فاصله stays one tap away
+ * without squeezing the spacebar.
+ */
 object KeyboardLayouts {
     fun isRtl(id: KeyboardLayoutId): Boolean =
         id == KeyboardLayoutId.PERSIAN
@@ -68,12 +75,12 @@ object KeyboardLayouts {
             letters("zxcvbnm") +
             KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.5f),
         listOf(
-            KeyDef("123", type = KeyType.SYMBOLS, weight = 1.4f),
-            KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.1f),
+            KeyDef("123", type = KeyType.SYMBOLS, weight = 1.5f),
+            KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.0f),
             KeyDef(","),
-            KeyDef("", output = " ", type = KeyType.SPACE, weight = 4.2f),
+            KeyDef("", output = " ", type = KeyType.SPACE, weight = 4.6f),
             KeyDef("."),
-            KeyDef("⏎", type = KeyType.ENTER, weight = 1.6f),
+            KeyDef("⏎", type = KeyType.ENTER, weight = 1.5f),
         ),
     )
 
@@ -111,15 +118,15 @@ object KeyboardLayouts {
                 KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.5f),
             listOf(
                 KeyDef("۱۲۳", type = KeyType.SYMBOLS, weight = 1.4f),
-                KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.1f),
+                KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.0f),
                 KeyDef(
                     "نیم‌فاصله", output = "‌", type = KeyType.ZWNJ,
-                    weight = 1.7f,
+                    weight = 1.8f,
                 ),
                 KeyDef("", output = " ", type = KeyType.SPACE, weight = 3.4f),
-                KeyDef("،"),
-                KeyDef("؟"),
-                KeyDef("⏎", type = KeyType.ENTER, weight = 1.5f),
+                KeyDef("،", weight = 0.9f),
+                KeyDef("؟", weight = 0.9f),
+                KeyDef("⏎", type = KeyType.ENTER, weight = 1.4f),
             ),
         )
     }
@@ -143,12 +150,13 @@ object KeyboardLayouts {
             plain(listOf("*", "\"", "'", ":", ";", "؛", "!", "?", "؟", "/")),
             listOf(
                 KeyDef("ABC", type = KeyType.LETTERS, weight = 1.5f),
-                KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.1f),
-                KeyDef("«"), KeyDef("»"), KeyDef("،"),
-                KeyDef("", output = " ", type = KeyType.SPACE, weight = 2.6f),
-                KeyDef("."), KeyDef(","),
-                KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.4f),
-                KeyDef("⏎", type = KeyType.ENTER, weight = 1.4f),
+                KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.0f),
+                KeyDef("«", weight = 0.9f), KeyDef("»", weight = 0.9f),
+                KeyDef("،", weight = 0.9f),
+                KeyDef("", output = " ", type = KeyType.SPACE, weight = 2.8f),
+                KeyDef(".", weight = 0.9f), KeyDef(",", weight = 0.9f),
+                KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.3f),
+                KeyDef("⏎", type = KeyType.ENTER, weight = 1.3f),
             ),
         )
     }

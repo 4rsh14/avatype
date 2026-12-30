@@ -175,7 +175,8 @@
     <string name="kb_open_settings">Open AvaType settings</string>
     <string name="kb_personal_added">Added %1$s to your dictionary</string>
     <string name="kb_shift">Shift</string>
-    <string name="kb_suggestions_hint">Suggestions appear here while you type</string>
+    <string name="kb_back_to_keyboard">Back to keyboard</string>
+    <string name="kb_caps_lock">Caps lock on</string>
     <string name="kb_switch_language">Switch keyboard language</string>
     <string name="kb_symbols">Numbers and symbols</string>
     <string name="settings_clipboard_history">Clipboard history</string>

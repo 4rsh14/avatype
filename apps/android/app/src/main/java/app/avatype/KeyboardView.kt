@@ -1,6 +1,9 @@
 package app.avatype
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -12,6 +15,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 
@@ -35,17 +39,22 @@ interface KeyboardActions {
 }
 
 /**
- * The typing keyboard view: suggestion strip, toolbar
- * (clipboard / emoji / cursor / settings), key rows rendered
- * from the pure [KeyboardLayouts] definitions, and clipboard /
- * emoji panels that replace the key rows. All text insertion
- * goes through [KeyboardActions] — this view never touches an
+ * The typing keyboard view (0.5.1 redesign): one smart top
+ * strip that shows suggestions while typing and toolbar
+ * actions otherwise, key rows rendered from the pure
+ * [KeyboardLayouts] definitions with real key surfaces
+ * (distinct letter/function fills, elevation, ripple +
+ * pressed state, key-preview popup), and clipboard / emoji
+ * panels that replace the key rows. All text insertion goes
+ * through [KeyboardActions] — this view never touches an
  * InputConnection itself, so the service keeps sole ownership
  * of editor identity and privacy policy.
  *
- * Voice stays primary: the service renders its big Speak button
- * above this view and collapses the keyboard while recording.
- * Dark theme by default via [AvaTheme] tokens, like the app.
+ * Voice stays primary: the service renders its big Speak
+ * button above this view and collapses the keyboard while
+ * recording. Colours come from [AvaTheme] tokens: Material You
+ * dynamic colour on Android 12+, AvaType dark (default) /
+ * light palettes below that.
  */
 class KeyboardView(
     context: Context,
@@ -67,9 +76,18 @@ class KeyboardView(
     private var panel = Panel.KEYS
     private var emojiCategoryId: String? = null
 
-    private val suggestionStrip: LinearLayout
+    // Smart-strip state: suggestions win while typing; the
+    // toolbar shows otherwise (and always when the field
+    // forbids suggestions, e.g. password fields).
+    private var suggestionsAllowed = true
+    private var stripSuggestions: List<String> = emptyList()
+    private var stripTypedWord: String? = null
+    private var stripCanAddPersonal = false
+
+    private val strip: LinearLayout
     private val bodyContainer: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
+    private var previewPopup: PopupWindow? = null
 
     val currentLayout: KeyboardLayoutId get() = layoutId
 
@@ -77,16 +95,16 @@ class KeyboardView(
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(AvaTheme.background)
-        suggestionStrip = LinearLayout(context).apply {
+        setBackgroundColor(AvaTheme.keyBackground)
+        strip = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44),
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(STRIP_HEIGHT_DP),
             )
+            setPadding(dp(6), dp(2), dp(6), dp(2))
         }
-        addView(suggestionStrip)
-        addView(toolbar())
+        addView(strip)
         bodyContainer = LinearLayout(context).apply {
             orientation = VERTICAL
             layoutParams = LayoutParams(
@@ -96,7 +114,7 @@ class KeyboardView(
         }
         addView(bodyContainer)
         renderBody()
-        setSuggestions(emptyList(), null, canAddPersonal = false)
+        renderStrip()
     }
 
     // -- Public state ---------------------------------------------------
@@ -109,52 +127,37 @@ class KeyboardView(
         layoutId = newLayout
         shift.reset()
         panel = Panel.KEYS
+        dismissPreview()
         renderBody()
     }
 
     /**
      * Render the suggestion strip. [typedWord] with
-     * [canAddPersonal] shows a "+ word" chip that adds it to the
-     * personal dictionary. Empty everything = quiet strip.
+     * [canAddPersonal] shows a "+ word" chip that adds it to
+     * the personal dictionary. Empty everything = the strip
+     * falls back to toolbar actions.
      */
     fun setSuggestions(
         suggestions: List<String>,
         typedWord: String?,
         canAddPersonal: Boolean,
     ) {
-        suggestionStrip.removeAllViews()
-        if (suggestions.isEmpty() && !canAddPersonal) {
-            suggestionStrip.addView(TextView(context).apply {
-                text = context.getString(R.string.kb_suggestions_hint)
-                textSize = 12f
-                setTextColor(AvaTheme.muted)
-                gravity = Gravity.CENTER
-                layoutParams = LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-            })
-            return
-        }
-        if (canAddPersonal && !typedWord.isNullOrBlank()) {
-            suggestionStrip.addView(chip("+ $typedWord") {
-                actions.onAddPersonalWord(typedWord)
-            }.apply {
-                contentDescription = context.getString(
-                    R.string.kb_add_personal, typedWord,
-                )
-            })
-        }
-        for (word in suggestions) {
-            suggestionStrip.addView(chip(word) {
-                actions.onSuggestionPicked(word)
-            })
-        }
+        stripSuggestions = suggestions
+        stripTypedWord = typedWord
+        stripCanAddPersonal = canAddPersonal
+        renderStrip()
     }
 
-    /** Hide the strip entirely (password / no-suggestions fields). */
+    /**
+     * Whether suggestions may show at all (password /
+     * no-suggestions fields pass false). The strip itself
+     * stays: it falls back to toolbar actions, so clipboard /
+     * emoji / cursor / settings remain reachable while typing
+     * in a password field.
+     */
     fun setStripVisible(visible: Boolean) {
-        suggestionStrip.visibility = if (visible) View.VISIBLE else View.GONE
+        suggestionsAllowed = visible
+        renderStrip()
     }
 
     /** Re-render the open panel (clipboard/emoji data changed). */
@@ -167,15 +170,89 @@ class KeyboardView(
         renderBody()
     }
 
-    // -- Toolbar ----------------------------------------------------------
+    // -- Smart top strip --------------------------------------------------
 
-    private fun toolbar(): LinearLayout = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        layoutParams = LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(44),
-        )
-        addView(toolButton("📋", R.string.kb_clipboard) {
+    private fun renderStrip() {
+        strip.removeAllViews()
+        val showSuggestions = suggestionsAllowed &&
+            panel == Panel.KEYS &&
+            (stripSuggestions.isNotEmpty() ||
+                (stripCanAddPersonal && !stripTypedWord.isNullOrBlank()))
+        if (showSuggestions) {
+            renderSuggestionChips()
+        } else {
+            renderToolbar()
+        }
+    }
+
+    private fun renderSuggestionChips() {
+        var first = true
+        fun divider() {
+            if (first) return
+            strip.addView(View(context).apply {
+                setBackgroundColor(AvaTheme.border)
+                layoutParams = LayoutParams(dp(1), dp(24))
+            })
+        }
+        val typedWord = stripTypedWord
+        if (stripCanAddPersonal && !typedWord.isNullOrBlank()) {
+            divider(); first = false
+            strip.addView(chip("+ $typedWord") {
+                actions.onAddPersonalWord(typedWord)
+            }.apply {
+                contentDescription = context.getString(
+                    R.string.kb_add_personal, typedWord,
+                )
+            })
+        }
+        for (word in stripSuggestions) {
+            divider(); first = false
+            strip.addView(chip(word) {
+                actions.onSuggestionPicked(word)
+            })
+        }
+    }
+
+    private fun chip(label: String, onClick: () -> Unit): Button =
+        Button(context).apply {
+            text = label
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            isAllCaps = false
+            stateListAnimator = null
+            elevation = 0f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            background = AvaTheme.keySurfaceDrawable(
+                context,
+                fill = TRANSPARENT,
+                pressedFill = AvaTheme.keyPressed,
+                radiusDp = 12,
+            )
+            setTextColor(AvaTheme.text)
+            minHeight = dp(44)
+            minimumHeight = dp(44)
+            layoutParams = LayoutParams(0, dp(44), 1f)
+            setOnClickListener { onClick() }
+        }
+
+    private fun renderToolbar() {
+        if (panel != Panel.KEYS) {
+            strip.addView(stripIconButton(
+                R.drawable.ic_kb_keyboard,
+                R.string.kb_back_to_keyboard,
+                selected = false,
+            ) {
+                panel = Panel.KEYS
+                renderBody()
+            })
+        }
+        strip.addView(stripIconButton(
+            R.drawable.ic_kb_clipboard,
+            R.string.kb_clipboard,
+            selected = panel == Panel.CLIPBOARD,
+        ) {
             panel = if (panel == Panel.CLIPBOARD) {
                 Panel.KEYS
             } else {
@@ -183,77 +260,88 @@ class KeyboardView(
             }
             renderBody()
         })
-        addView(toolButton("😀", R.string.kb_emoji) {
+        strip.addView(stripIconButton(
+            R.drawable.ic_kb_emoji,
+            R.string.kb_emoji,
+            selected = panel == Panel.EMOJI,
+        ) {
             panel = if (panel == Panel.EMOJI) Panel.KEYS else Panel.EMOJI
             renderBody()
         })
-        addView(toolButton("◀", R.string.kb_cursor_left) {
-            actions.onCursorMove(left = true)
-        })
-        addView(toolButton("▶", R.string.kb_cursor_right) {
-            actions.onCursorMove(left = false)
-        })
-        addView(View(context).apply {
+        strip.addView(stripIconButton(
+            R.drawable.ic_kb_cursor_left,
+            R.string.kb_cursor_left,
+            selected = false,
+        ) { actions.onCursorMove(left = true) })
+        strip.addView(stripIconButton(
+            R.drawable.ic_kb_cursor_right,
+            R.string.kb_cursor_right,
+            selected = false,
+        ) { actions.onCursorMove(left = false) })
+        strip.addView(View(context).apply {
             layoutParams = LayoutParams(0, 1, 1f)
         })
-        addView(toolButton("⚙", R.string.kb_open_settings) {
-            actions.onOpenApp()
-        })
+        strip.addView(stripIconButton(
+            R.drawable.ic_kb_settings,
+            R.string.kb_open_settings,
+            selected = false,
+        ) { actions.onOpenApp() })
     }
 
-    private fun toolButton(
-        label: String,
+    private fun stripIconButton(
+        iconRes: Int,
         descriptionRes: Int,
+        selected: Boolean,
         onClick: () -> Unit,
     ): Button = Button(context).apply {
-        text = label
-        textSize = 17f
         isAllCaps = false
         stateListAnimator = null
         elevation = 0f
-        setBackgroundColor(AvaTheme.background)
-        setTextColor(AvaTheme.text)
-        contentDescription = context.getString(descriptionRes)
         minWidth = dp(48)
         minimumWidth = dp(48)
         minHeight = dp(44)
         minimumHeight = dp(44)
-        layoutParams = LayoutParams(dp(52), dp(44))
+        setPadding(0, 0, 0, 0)
+        background = AvaTheme.keySurfaceDrawable(
+            context,
+            fill = if (selected) {
+                AvaTheme.accentContainer
+            } else {
+                TRANSPARENT
+            },
+            pressedFill = AvaTheme.keyPressed,
+            radiusDp = 22,
+        )
+        val tint = if (selected) {
+            AvaTheme.onAccentContainer
+        } else {
+            AvaTheme.muted
+        }
+        setCompoundDrawables(
+            context.tintedIcon(iconRes, tint, sizeDp = 23), null, null, null,
+        )
+        contentDescription = context.getString(descriptionRes)
+        layoutParams = LayoutParams(dp(50), dp(44)).apply {
+            marginStart = dp(1)
+            marginEnd = dp(1)
+        }
         setOnClickListener { onClick() }
     }
-
-    private fun chip(label: String, onClick: () -> Unit): Button =
-        Button(context).apply {
-            text = label
-            textSize = 15f
-            isAllCaps = false
-            stateListAnimator = null
-            elevation = 0f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            background = AvaTheme.card(context, radiusDp = 12)
-            setTextColor(AvaTheme.text)
-            minHeight = dp(40)
-            minimumHeight = dp(40)
-            layoutParams = LayoutParams(0, dp(40), 1f).apply {
-                marginStart = dp(3)
-                marginEnd = dp(3)
-            }
-            setOnClickListener { onClick() }
-        }
 
     // -- Body: keys / clipboard / emoji -----------------------------------
 
     private fun renderBody() {
+        dismissPreview()
         bodyContainer.removeAllViews()
         when (panel) {
             Panel.KEYS -> renderKeys()
             Panel.CLIPBOARD -> renderClipboard()
             Panel.EMOJI -> renderEmoji()
         }
+        renderStrip()
     }
 
-    private fun keyRowHeight(): Int = (dp(54) * heightScale).toInt()
+    private fun keyRowHeight(): Int = (dp(KEY_ROW_HEIGHT_DP) * heightScale).toInt()
 
     private fun renderKeys() {
         val rtl = KeyboardLayouts.isRtl(layoutId)
@@ -264,7 +352,7 @@ class KeyboardView(
             } else {
                 View.LAYOUT_DIRECTION_LTR
             }
-            setPadding(dp(3), dp(2), dp(3), dp(6))
+            setPadding(dp(4), dp(2), dp(4), dp(8))
         }
         for (row in KeyboardLayouts.rows(layoutId)) {
             val rowView = LinearLayout(context).apply {
@@ -281,64 +369,155 @@ class KeyboardView(
         bodyContainer.addView(container)
     }
 
+    /**
+     * A key with an optional small hint in the top-start
+     * corner (the long-press shifted form on Persian/symbol
+     * keys, where it is not guessable from the main label).
+     */
+    private class KeyButton(context: Context) : Button(context) {
+        var hintText: String? = null
+        var hintColor: Int = 0
+        private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val hint = hintText ?: return
+            hintPaint.color = hintColor
+            hintPaint.textSize = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP, 9f,
+                resources.displayMetrics,
+            )
+            val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val x = if (rtl) {
+                width - context.dp(9).toFloat()
+            } else {
+                context.dp(9).toFloat()
+            }
+            canvas.drawText(hint, x, context.dp(13).toFloat(), hintPaint)
+        }
+    }
+
     private fun keyButton(key: KeyDef): Button {
-        val special = key.type != KeyType.TEXT && key.type != KeyType.ZWNJ
-        val button = Button(context).apply {
+        val letterLayout = if (layoutId == KeyboardLayoutId.SYMBOLS) {
+            lastLetterLayout
+        } else {
+            layoutId
+        }
+        val isLetterKey = key.type == KeyType.TEXT ||
+            key.type == KeyType.ZWNJ || key.type == KeyType.SPACE
+        val shiftActive = key.type == KeyType.SHIFT && shift.active
+        val accentKey = shiftActive || key.type == KeyType.ENTER
+        val button = KeyButton(context).apply {
             text = when (key.type) {
                 KeyType.SPACE -> if (
-                    (if (layoutId == KeyboardLayoutId.SYMBOLS) {
-                        lastLetterLayout
-                    } else {
-                        layoutId
-                    }) == KeyboardLayoutId.PERSIAN
+                    letterLayout == KeyboardLayoutId.PERSIAN
                 ) {
                     "فارسی"
                 } else {
                     "English"
                 }
+                // Icon keys carry no text label.
+                KeyType.SHIFT, KeyType.BACKSPACE,
+                KeyType.ENTER, KeyType.LANGUAGE -> ""
                 else -> key.labelFor(shift.active)
             }
-            textSize = when {
-                key.type == KeyType.ZWNJ -> 11f
-                key.type == KeyType.SPACE -> 12f
-                key.label.length > 2 -> 13f
-                else -> 18f
+            textSize = when (key.type) {
+                KeyType.ZWNJ -> 11f
+                KeyType.SPACE -> 13f
+                KeyType.SYMBOLS, KeyType.LETTERS -> 15f
+                else -> if (layoutId == KeyboardLayoutId.SYMBOLS) {
+                    18f
+                } else {
+                    20f
+                }
             }
+            typeface = Typeface.create(
+                if (isLetterKey && key.type != KeyType.SPACE) {
+                    "sans-serif"
+                } else {
+                    "sans-serif-medium"
+                },
+                Typeface.NORMAL,
+            )
+            if (key.type == KeyType.SPACE) letterSpacing = 0.04f
             isAllCaps = false
             stateListAnimator = null
-            elevation = 0f
+            includeFontPadding = false
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
             setPadding(0, 0, 0, 0)
-            val shiftActive = key.type == KeyType.SHIFT && shift.active
-            background = AvaTheme.card(
+            elevation = if (isLetterKey) dp(1).toFloat() else 0f
+            background = AvaTheme.keySurfaceDrawable(
                 context,
-                radiusDp = 10,
                 fill = when {
-                    shiftActive -> AvaTheme.accent
-                    special -> AvaTheme.background
-                    else -> AvaTheme.surface
+                    accentKey -> AvaTheme.accentContainer
+                    isLetterKey -> AvaTheme.keySurface
+                    else -> AvaTheme.functionKeySurface
                 },
-                stroke = if (special && !shiftActive) {
-                    AvaTheme.background
-                } else {
-                    AvaTheme.border
+                pressedFill = when {
+                    accentKey -> AvaTheme.keyPressed
+                    isLetterKey -> AvaTheme.keyPressed
+                    else -> AvaTheme.functionKeyPressed
                 },
+                radiusDp = KEY_RADIUS_DP,
             )
             setTextColor(
                 when {
-                    shiftActive -> AvaTheme.onAccent
+                    accentKey -> AvaTheme.onAccentContainer
                     key.type == KeyType.SPACE -> AvaTheme.muted
-                    else -> AvaTheme.text
+                    isLetterKey -> AvaTheme.keyText
+                    else -> AvaTheme.functionKeyText
                 },
             )
+            val iconRes = when (key.type) {
+                KeyType.SHIFT -> if (shift.state == ShiftState.CAPS) {
+                    R.drawable.ic_kb_shift_caps
+                } else {
+                    R.drawable.ic_kb_shift
+                }
+                KeyType.BACKSPACE -> R.drawable.ic_kb_backspace
+                KeyType.ENTER -> R.drawable.ic_kb_enter
+                KeyType.LANGUAGE -> R.drawable.ic_kb_globe
+                else -> null
+            }
+            if (iconRes != null) {
+                val tint = if (accentKey) {
+                    AvaTheme.onAccentContainer
+                } else {
+                    AvaTheme.functionKeyText
+                }
+                setCompoundDrawables(
+                    context.tintedIcon(iconRes, tint, sizeDp = 23),
+                    null, null, null,
+                )
+            }
+            // Long-press hint where the shifted form is a
+            // different character worth discovering (Persian
+            // آ/ژ/ؤ…, Persian digits on the symbols layer).
+            val shifted = key.shiftedLabel
+            if (!shift.active && key.type == KeyType.TEXT &&
+                layoutId != KeyboardLayoutId.ENGLISH &&
+                shifted != null && shifted != key.label &&
+                shifted.length <= 2
+            ) {
+                hintText = shifted
+                hintColor = AvaTheme.muted
+            }
             contentDescription = when (key.type) {
                 KeyType.BACKSPACE ->
                     context.getString(R.string.ime_backspace)
                 KeyType.SPACE -> context.getString(R.string.ime_space)
-                KeyType.SHIFT -> context.getString(R.string.kb_shift)
+                KeyType.SHIFT -> context.getString(
+                    if (shift.state == ShiftState.CAPS) {
+                        R.string.kb_caps_lock
+                    } else {
+                        R.string.kb_shift
+                    },
+                )
                 KeyType.ENTER -> context.getString(R.string.kb_enter)
                 KeyType.LANGUAGE ->
                     context.getString(R.string.kb_switch_language)
@@ -346,13 +525,14 @@ class KeyboardView(
                 KeyType.LETTERS -> context.getString(R.string.kb_letters)
                 else -> key.labelFor(shift.active)
             }
-            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight)
-                .apply {
-                    marginStart = dp(2)
-                    marginEnd = dp(2)
-                    topMargin = dp(3)
-                    bottomMargin = dp(3)
-                }
+            layoutParams = LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight,
+            ).apply {
+                marginStart = dp(KEY_GAP_DP / 2)
+                marginEnd = dp(KEY_GAP_DP / 2)
+                topMargin = dp(4)
+                bottomMargin = dp(4)
+            }
         }
         when (key.type) {
             KeyType.BACKSPACE -> attachBackspaceRepeat(button)
@@ -367,13 +547,101 @@ class KeyboardView(
                     shifted != key.output
                 ) {
                     button.setOnLongClickListener {
+                        dismissPreview()
                         actions.onText(shifted)
                         true
                     }
                 }
+                attachPressFeedback(
+                    button,
+                    previewLabel = if (
+                        key.type == KeyType.TEXT ||
+                        key.type == KeyType.ZWNJ
+                    ) {
+                        button.text.toString()
+                    } else {
+                        null
+                    },
+                )
             }
         }
         return button
+    }
+
+    /**
+     * Pressed feedback beyond the ripple: letter keys get a
+     * Gboard-style preview popup above the key; function keys
+     * scale down slightly. The touch listener never consumes,
+     * so click / long-click / accessibility activation keep
+     * working exactly as before.
+     */
+    private fun attachPressFeedback(button: Button, previewLabel: String?) {
+        button.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (previewLabel != null) {
+                        showPreview(view, previewLabel)
+                    } else {
+                        view.animate().scaleX(0.94f).scaleY(0.94f)
+                            .setDuration(60).start()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dismissPreview()
+                    view.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(80).start()
+                }
+            }
+            false
+        }
+    }
+
+    private fun showPreview(anchor: View, label: String) {
+        dismissPreview()
+        if (label.isBlank()) return
+        val popupWidth = maxOf(anchor.width, dp(56))
+        val popupHeight = dp(68)
+        val text = TextView(context).apply {
+            text = label
+            textSize = if (label.length > 2) 16f else 30f
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(AvaTheme.keyText)
+            background = AvaTheme.card(
+                context,
+                radiusDp = 12,
+                fill = AvaTheme.keyPressed,
+                stroke = AvaTheme.border,
+            )
+            layoutParams = LayoutParams(popupWidth, popupHeight)
+        }
+        val popup = PopupWindow(
+            text, popupWidth, popupHeight, /* focusable = */ false,
+        ).apply {
+            elevation = dp(8).toFloat()
+            isClippingEnabled = false
+        }
+        // Centre over the key, clamped to the screen edges.
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        val screenWidth = resources.displayMetrics.widthPixels
+        val desiredX = location[0] + (anchor.width - popupWidth) / 2
+        val clampedX = desiredX.coerceIn(
+            dp(4), maxOf(dp(4), screenWidth - popupWidth - dp(4)),
+        )
+        runCatching {
+            popup.showAsDropDown(
+                anchor,
+                clampedX - location[0],
+                -(anchor.height + popupHeight + dp(6)),
+            )
+            previewPopup = popup
+        }
+    }
+
+    private fun dismissPreview() {
+        previewPopup?.dismiss()
+        previewPopup = null
     }
 
     private fun onKey(key: KeyDef) {
@@ -412,8 +680,8 @@ class KeyboardView(
 
     /**
      * Backspace with long-press repeat: one delete on touch
-     * down, then repeat after 400 ms every 50 ms. Click listener
-     * stays for accessibility (TalkBack) activation.
+     * down, then repeat after 400 ms every 50 ms. Click
+     * listener stays for accessibility (TalkBack) activation.
      */
     private fun attachBackspaceRepeat(button: Button) {
         button.setOnClickListener { actions.onBackspace() }
@@ -422,6 +690,8 @@ class KeyboardView(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.isPressed = true
+                    view.animate().scaleX(0.94f).scaleY(0.94f)
+                        .setDuration(60).start()
                     actions.onBackspace()
                     val runnable = object : Runnable {
                         override fun run() {
@@ -435,6 +705,8 @@ class KeyboardView(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
+                    view.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(80).start()
                     repeat?.let { handler.removeCallbacks(it) }
                     repeat = null
                     true
@@ -445,8 +717,9 @@ class KeyboardView(
     }
 
     /**
-     * Spacebar: tap = space, horizontal drag = cursor movement
-     * (one step per 24 dp), long-press = switch fa/en.
+     * Spacebar: tap = space, horizontal drag = cursor
+     * movement (one step per 24 dp), long-press = switch
+     * fa/en.
      */
     private fun attachSpaceGestures(button: Button) {
         button.setOnClickListener { actions.onText(" ") }
@@ -507,7 +780,7 @@ class KeyboardView(
     private fun renderClipboard() {
         val container = LinearLayout(context).apply {
             orientation = VERTICAL
-            setPadding(dp(10), dp(4), dp(10), dp(8))
+            setPadding(dp(12), dp(4), dp(12), dp(10))
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 keyRowHeight() * 4,
@@ -519,7 +792,8 @@ class KeyboardView(
         }
         header.addView(TextView(context).apply {
             text = context.getString(R.string.kb_clipboard)
-            textSize = 15f
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(AvaTheme.text)
             layoutParams = LayoutParams(0, dp(44), 1f)
             gravity = Gravity.CENTER_VERTICAL
@@ -530,7 +804,12 @@ class KeyboardView(
             isAllCaps = false
             stateListAnimator = null
             elevation = 0f
-            background = AvaTheme.card(context, radiusDp = 12)
+            background = AvaTheme.keySurfaceDrawable(
+                context,
+                fill = TRANSPARENT,
+                pressedFill = AvaTheme.keyPressed,
+                radiusDp = 22,
+            )
             setTextColor(AvaTheme.error)
             minHeight = dp(40)
             minimumHeight = dp(40)
@@ -559,20 +838,25 @@ class KeyboardView(
                     textSize = 14f
                     isAllCaps = false
                     stateListAnimator = null
-                    elevation = 0f
+                    elevation = dp(1).toFloat()
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                     textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-                    background = AvaTheme.card(context, radiusDp = 12)
-                    setTextColor(AvaTheme.text)
-                    setPadding(dp(12), dp(6), dp(12), dp(6))
-                    minHeight = dp(48)
-                    minimumHeight = dp(48)
+                    background = AvaTheme.keySurfaceDrawable(
+                        context,
+                        fill = AvaTheme.keySurface,
+                        pressedFill = AvaTheme.keyPressed,
+                        radiusDp = 14,
+                    )
+                    setTextColor(AvaTheme.keyText)
+                    setPadding(dp(14), dp(8), dp(14), dp(8))
+                    minHeight = dp(52)
+                    minimumHeight = dp(52)
                     layoutParams = LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = dp(6) }
+                    ).apply { topMargin = dp(8) }
                     setOnClickListener {
                         actions.onClipboardPaste(entry.text)
                         showKeys()
@@ -619,7 +903,7 @@ class KeyboardView(
 
         val container = LinearLayout(context).apply {
             orientation = VERTICAL
-            setPadding(dp(6), dp(2), dp(6), dp(6))
+            setPadding(dp(8), dp(2), dp(8), dp(8))
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 keyRowHeight() * 4,
@@ -629,31 +913,32 @@ class KeyboardView(
             orientation = HORIZONTAL
         }
         for (category in categories) {
+            val isSelected = category.id == selected.id
             tabs.addView(Button(context).apply {
                 text = category.icon
                 textSize = 18f
                 isAllCaps = false
                 stateListAnimator = null
                 elevation = 0f
-                background = AvaTheme.card(
+                includeFontPadding = false
+                background = AvaTheme.keySurfaceDrawable(
                     context,
-                    radiusDp = 12,
-                    fill = if (category.id == selected.id) {
-                        AvaTheme.surface
+                    fill = if (isSelected) {
+                        AvaTheme.accentContainer
                     } else {
-                        AvaTheme.background
+                        TRANSPARENT
                     },
-                    stroke = if (category.id == selected.id) {
-                        AvaTheme.accent
-                    } else {
-                        AvaTheme.background
-                    },
+                    pressedFill = AvaTheme.keyPressed,
+                    radiusDp = 22,
                 )
                 minWidth = dp(48)
                 minimumWidth = dp(48)
                 minHeight = dp(44)
                 minimumHeight = dp(44)
-                layoutParams = LayoutParams(dp(52), dp(44))
+                setPadding(0, 0, 0, 0)
+                layoutParams = LayoutParams(dp(52), dp(44)).apply {
+                    marginEnd = dp(2)
+                }
                 contentDescription = context.getString(
                     R.string.kb_emoji_category, category.id,
                 )
@@ -675,30 +960,36 @@ class KeyboardView(
             val row = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 layoutParams = LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(50),
                 )
             }
             for (emoji in chunk) {
                 row.addView(Button(context).apply {
                     text = emoji
-                    textSize = 21f
+                    textSize = 22f
                     isAllCaps = false
                     stateListAnimator = null
                     elevation = 0f
-                    setBackgroundColor(AvaTheme.background)
+                    includeFontPadding = false
+                    background = AvaTheme.keySurfaceDrawable(
+                        context,
+                        fill = TRANSPARENT,
+                        pressedFill = AvaTheme.keyPressed,
+                        radiusDp = 12,
+                    )
                     minWidth = 0
                     minimumWidth = 0
-                    minHeight = dp(48)
-                    minimumHeight = dp(48)
+                    minHeight = dp(50)
+                    minimumHeight = dp(50)
                     setPadding(0, 0, 0, 0)
-                    layoutParams = LayoutParams(0, dp(48), 1f)
+                    layoutParams = LayoutParams(0, dp(50), 1f)
                     setOnClickListener { actions.onEmojiPicked(emoji) }
                 })
             }
             // Pad a short last row so emoji keep their size.
             repeat(EMOJI_COLUMNS - chunk.size) {
                 row.addView(View(context).apply {
-                    layoutParams = LayoutParams(0, dp(48), 1f)
+                    layoutParams = LayoutParams(0, dp(50), 1f)
                 })
             }
             grid.addView(row)
@@ -713,7 +1004,9 @@ class KeyboardView(
     }
 
     override fun onDetachedFromWindow() {
-        // No repeat/long-press runnable may outlive the view.
+        // No repeat/long-press runnable or preview popup may
+        // outlive the view.
+        dismissPreview()
         handler.removeCallbacksAndMessages(null)
         super.onDetachedFromWindow()
     }
@@ -723,5 +1016,14 @@ class KeyboardView(
         private const val BACKSPACE_REPEAT_MS = 50L
         private const val SPACE_LONG_PRESS_MS = 500L
         private const val EMOJI_COLUMNS = 8
+        private const val TRANSPARENT = 0
+
+        // Gboard-comparable rhythm: 48dp smart strip, 56dp
+        // key rows (48dp key + 4dp margins top/bottom), 6dp
+        // horizontal key gap, 8dp key corner radius.
+        private const val STRIP_HEIGHT_DP = 48
+        private const val KEY_ROW_HEIGHT_DP = 56
+        private const val KEY_GAP_DP = 6
+        private const val KEY_RADIUS_DP = 8
     }
 }
