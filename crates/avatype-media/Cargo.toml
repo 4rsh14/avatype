@@ -3,6 +3,7 @@ name = "avatype-media"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "AvaType media engine, subtitle engine, translation abstraction, jobs and shared service layer"
 
 [dependencies]

@@ -170,6 +170,16 @@
     <string name="theme_import_invalid">الملف ليس سمة أفاتايب صالحة، لذا تم الاحتفاظ بسمتك الحالية.\n\n%1$s</string>
     <string name="theme_exported">تم تصدير السمة.</string>
     <string name="theme_file_error">تعذّرت قراءة ذلك الملف أو كتابته.</string>
+    <string name="backup_title">النسخ الاحتياطي والنقل</string>
+    <string name="backup_note">صدّر إعداداتك وقاموسك الشخصي والسمة وقائمة النماذج المثبتة إلى ملف واحد قبل إلغاء التثبيت أو تبديل الهاتف، ثم استورده في التثبيت الجديد. لا يشمل السجل أو الحافظة. ملفات النماذج في مجلد models الخاص بالتطبيق ويجب إعادة تنزيلها؛ النسخة الاحتياطية تحدد الحزم.</string>
+    <string name="backup_export">تصدير ملف النسخة الاحتياطية…</string>
+    <string name="backup_share">مشاركة JSON النسخة الاحتياطية</string>
+    <string name="backup_import">استيراد ملف النسخة الاحتياطية…</string>
+    <string name="backup_exported">تم تصدير النسخة الاحتياطية.</string>
+    <string name="backup_imported">تم تطبيق النسخة الاحتياطية. استُعيدت إعداداتك وقاموسك والسمة.</string>
+    <string name="backup_imported_packs">تم تطبيق النسخة الاحتياطية. أعد تنزيل حزم النماذج هذه للإنهاء: %1$s</string>
+    <string name="backup_import_invalid_title">لم تُستورد النسخة الاحتياطية</string>
+    <string name="backup_import_invalid">هذا الملف ليس نسخة احتياطية صالحة من أفاتايب، فلم يتغير شيء.\n\n%1$s</string>
     <string name="action_apply">تطبيق</string>
     <string name="transcribing_label">جارٍ النسخ…</string>
     <string name="transcript_placeholder">سيظهر النص المنسوخ هنا…</string>

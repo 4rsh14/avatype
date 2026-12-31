@@ -758,9 +758,9 @@ fun themeIsDark(
 
 // -- Minimal strict JSON parser (data only, no dependencies) -----------
 
-private class JsonException(message: String) : Exception(message)
+internal class JsonException(message: String) : Exception(message)
 
-private sealed interface JsonValue {
+internal sealed interface JsonValue {
     data class Obj(val entries: Map<String, JsonValue>) : JsonValue
     data class Arr(val items: List<JsonValue>) : JsonValue
     data class Str(val value: String) : JsonValue
@@ -769,7 +769,7 @@ private sealed interface JsonValue {
     data object Null : JsonValue
 }
 
-private class JsonParser(private val text: String) {
+internal class JsonParser(private val text: String) {
     private var index = 0
 
     fun parseDocument(): JsonValue {

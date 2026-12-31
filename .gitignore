@@ -3,3 +3,5 @@ target/
 node_modules/
 dist/
 gen/
+
+__pycache__/

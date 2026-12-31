@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Update every translated README's status note to AvaType 0.5.2.
+"""Update every translated README's status note to AvaType 0.5.3.
 
 The 71 preliminary/machine-translated READMEs under docs/<lang>/
 carry a translated body that may lag, plus an English status note
 at the end that is kept current per release. This script replaces
-that note (whatever version it currently names) with the 0.5.2
+that note (whatever version it currently names) with the 0.5.3
 note below, in every docs/<lang>/README.md except en/ (index page)
 and fa/ (fully maintained). Idempotent: running it again replaces
-the 0.5.2 note with itself.
+the 0.5.3 note with itself.
 
 The root README.md (English) and docs/fa/README.md (Persian) are
 maintained by hand and are not touched here.
@@ -28,24 +28,29 @@ NOTE_RE = re.compile(
 NOTE = """
 ---
 
-> **AvaType 0.5.2 status note (English; this translation is
+> **AvaType 0.5.3 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.1 is the current published release**
-> (2026-12-30, Apache-2.0) — download it from
+> and Persian docs):** **v0.5.2 is the current published release**
+> (2026-12-31, Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.2 is in
-> development** (not yet published): a pure-black premium theme
-> system (pure-black/soft-dark/light/system modes, Android
-> Material You dynamic colour, curated and custom accents)
-> replacing the purple-gradient default, plus themes as data —
-> a versioned JSON theme format with contrast and
-> recording-state validation, import/export in the apps, a
-> `avatype-agent theme` CLI and MCP theme tools so an AI agent
-> can design and apply a theme for its user. 0.5.1 features:
-> Apache-2.0 licensing after upstream TinyASR relicensed,
-> Android debug builds as a separate testing app
-> (`app.avatype.debug`) so signed updates install in place, and
-> a Gboard-grade keyboard with a premium design system. Earlier:
+> page <https://4rsh14.github.io/avatype/>. **0.5.3 is in
+> development** (not yet published): a faster media pipeline —
+> parallel speech-segment transcription with a smart thread
+> budget, Silero VAD silence skipping, streaming bounded-memory
+> decode — plus honest GPU work: a feasibility study, runtime
+> GPU detection and backend selection in `avatype-agent`
+> (`gpu` CLI, MCP `gpu_status`, 32 tools) with explicit CPU
+> fallback until a GPU kernel is measured on real hardware.
+> 0.5.2 features: pure-black premium theme system
+> (pure-black/soft-dark/light/system modes, Android Material
+> You dynamic colour, curated and custom accents) replacing
+> the purple-gradient default, and themes as data — a versioned
+> JSON theme format with contrast and recording-state
+> validation, import/export in the apps, a `avatype-agent
+> theme` CLI and MCP theme tools. 0.5.1: Apache-2.0 licensing
+> after upstream TinyASR relicensed, Android debug builds as a
+> separate testing app (`app.avatype.debug`) so signed updates
+> install in place, Gboard-grade keyboard. Earlier:
 > multilingual model packs registered once for all their
 > languages (73 language codes across 38 packs), mixed
 > Persian/English code-switching preserved, intent-aware local
@@ -54,6 +59,7 @@ NOTE = """
 > `avatype-agent`, a standalone no-GUI binary exposing AvaType
 > over MCP (stdio) and a CLI for AI agents. Honest limits:
 > recognition quality is not claimed equal for all 73 languages;
+> GPU execution does not exist yet (detection/reporting only);
 > iOS ships as a labelled simulator build only and its keyboard
 > extension cannot access the microphone (Apple restriction) or
 > import custom themes; Android's signed APK is self-signed and
@@ -88,7 +94,7 @@ def main(argv):
                 NOTE_RE.sub("\n" + NOTE, text), encoding="utf-8"
             )
         changed.append(str(readme.relative_to(ROOT)))
-    print(f"readmes with current 0.5.2 note: "
+    print(f"readmes with current 0.5.3 note: "
           f"{len(list(targets())) - len(changed) - len(missing)}"
           f"/{len(list(targets()))}")
     if changed:

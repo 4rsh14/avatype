@@ -3,6 +3,7 @@ name = "avatype-agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "AvaType standalone agent: CLI + MCP server over STDIO (no GUI, no daemon, no network listener)"
 
 # Primary binary (0.5.0): `avatype-agent` with CLI subcommands and
@@ -19,7 +20,7 @@ name = "avatype-mcp"
 path = "src/bin/avatype-mcp.rs"
 
 [dependencies]
-avatype-core = { path = "../avatype-core" }
+avatype-core = { path = "../avatype-core", features = ["gpu-probe"] }
 avatype-media = { path = "../avatype-media" }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt", "macros", "io-std", "time", "signal"] }

@@ -60,6 +60,37 @@ jobs:
           cat apps/android/app/build/reports/lint-results-debug.txt 2>/dev/null \
             || echo "no lint text report"
           ls apps/android/app/build/reports/ 2>/dev/null || true
+          # Surface the actual failure as annotations: job logs
+          # need admin rights, annotations do not.
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in glob.glob(
+              'apps/android/app/build/test-results/'
+              'testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for tag in ('failure', 'error'):
+                      for node in case.findall(tag):
+                          text = ' '.join((node.text or '').split())[:600]
+                          print(
+                              '::error::unit-test: '
+                              f"{case.get('classname')}.{case.get('name')} "
+                              f"{node.get('message')} {text}")
+          PY
+          grep -E 'Error:|error:' \
+            apps/android/app/build/reports/lint-results-debug.txt \
+            2>/dev/null | head -10 | \
+            while IFS= read -r line; do echo "::error::lint: $line"; done
+          find apps/android/app/build -name '*.txt' -path '*test*' \
+            -exec grep -l 'FAILED\|Exception' {} \; 2>/dev/null | head -3 | \
+            while IFS= read -r f; do
+              tail -20 "$f" | while IFS= read -r line; do
+                echo "::error::test-output: $line"
+              done
+            done
       - name: Build APK and AAB
         working-directory: apps/android
         run: ./gradlew assembleDebug assembleRelease bundleRelease

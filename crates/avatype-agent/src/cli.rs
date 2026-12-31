@@ -17,6 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use avatype_core::format::{format_text, FormatProfile, Intent};
+use avatype_core::gpu::{self, BackendPreference, Workload};
 use avatype_core::theme::{self, Theme, ThemeError, ThemeStore};
 use avatype_media::error::MediaError;
 use avatype_media::jobs::JobStatus;
@@ -67,6 +68,7 @@ COMMANDS:
   transcribe <file>        Transcribe audio/video offline (waits for the job)
       [--lang fa|en|auto] [--pack <id>] [--track <n>]
       [--profile general|movie|education|short_form] [--subtitles] [--no-wait]
+      [--workers <n>] [--engine-threads <n>] [--no-vad]
   inspect <file>           Media format/duration/streams (needs system FFmpeg)
   languages                List supported languages and model packs
   format [--intent <i>] [--stdin | <text...>]
@@ -82,6 +84,14 @@ COMMANDS:
   models delete <pack> --confirm
                            Remove an installed pack (shared assets kept)
   status | doctor          Version, config paths, FFmpeg preflight, models
+  gpu [--backend auto|cpu|gpu]
+                           Detected GPUs, Vulkan loader, chosen ASR backend
+                           (detection only in this build: transcription
+                           stays CPU; see docs/en/gpu.md). Preference also
+                           via AVATYPE_BACKEND=auto|cpu|gpu
+  gpu bench [--rows N] [--cols N] [--inner N] [--iters N]
+                           Time the CPU reference quantized-linear kernel
+                           (the GPU kernel spec) + report detection
   config show              Effective configuration and where it came from
   config path              Default config file path
   theme list               Presets (pure-black default, soft-dark, light),
@@ -320,6 +330,7 @@ fn run_inner(mode: Mode, args: &[String]) -> AgentResult<i32> {
         Some("registry") => cmd_registry(mode, &parsed),
         Some("models") => cmd_models(mode, &parsed),
         Some("status") | Some("doctor") => cmd_status(mode, &parsed),
+        Some("gpu") => cmd_gpu(&parsed),
         Some("config") => cmd_config(mode, &parsed),
         Some("theme") => cmd_theme(mode, &parsed),
         Some("jobs") => cmd_jobs(mode, &parsed),
@@ -340,17 +351,39 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             "--profile",
             "--subtitles",
             "--no-wait",
+            "--workers",
+            "--engine-threads",
+            "--no-vad",
         ],
     )?;
-    for flag in ["--lang", "--pack", "--track", "--profile"] {
+    for flag in [
+        "--lang",
+        "--pack",
+        "--track",
+        "--profile",
+        "--workers",
+        "--engine-threads",
+    ] {
         if has_flag(args, flag) && flag_value(args, flag).is_none() {
             return Err(usage_err(format!("{flag} needs a value")));
         }
     }
-    let path = positional(args, &["--lang", "--pack", "--track", "--profile"])
-        .ok_or_else(|| {
-            usage_err("usage: avatype-agent transcribe <file> [--lang fa|en|auto] [--pack <id>]")
-        })?
+    let path = positional(
+        args,
+        &[
+            "--lang",
+            "--pack",
+            "--track",
+            "--profile",
+            "--workers",
+            "--engine-threads",
+        ],
+    )
+    .ok_or_else(|| {
+        usage_err(
+            "usage: avatype-agent transcribe <file> [--lang fa|en|auto] [--pack <id>] [--workers N] [--engine-threads N] [--no-vad]",
+        )
+    })?
         .to_string();
     let track = match flag_value(args, "--track") {
         Some(v) => Some(v.parse::<u32>().map_err(|_| {
@@ -358,9 +391,21 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
         })?),
         None => None,
     };
+    let parse_count = |flag: &str| -> AgentResult<Option<u32>> {
+        match flag_value(args, flag) {
+            Some(v) => v
+                .parse::<u32>()
+                .map(Some)
+                .map_err(|_| usage_err(format!("{flag} must be an integer 1-32, got {v:?}"))),
+            None => Ok(None),
+        }
+    };
     let request = PipelineRequest {
         path,
         audio_track: track,
+        workers: parse_count("--workers")?,
+        engine_threads: parse_count("--engine-threads")?,
+        vad_skip_silence: !has_flag(args, "--no-vad"),
         language: flag_value(args, "--lang").unwrap_or("auto").to_string(),
         pack_id: flag_value(args, "--pack").map(str::to_string),
         profile: flag_value(args, "--profile")
@@ -736,10 +781,211 @@ fn status_data(mode: Mode, parsed: &Parsed) -> AgentResult<(Resolved, Value)> {
         "ffmpeg": caps["ffmpeg"],
         "mcp": {"transport": "stdio", "daemon": false, "listener": false,
                 "command": "avatype-agent mcp", "deprecated_alias": "avatype-mcp"},
+        "gpu": gpu_json(BackendPreference::from_env()),
         "offline_asr": true,
         "telemetry": false,
     });
     Ok((resolved, data))
+}
+
+/// GPU detection + backend choice as JSON, shared by CLI `gpu`,
+/// CLI `status` and MCP `gpu_status`. Detection only: this build
+/// compiles no GPU kernel, so `chosen_backend` is always "cpu" with
+/// an explicit reason (docs/en/gpu.md).
+pub(crate) fn gpu_json(pref: BackendPreference) -> Value {
+    let report = gpu::detect();
+    let media = gpu::choose(
+        pref,
+        &report,
+        Workload::MediaBatch {
+            chunks: gpu::GPU_MIN_MEDIA_CHUNKS,
+        },
+    );
+    let dictation = gpu::choose(pref, &report, Workload::Dictation);
+    json!({
+        "preference": pref.as_str(),
+        "gpu_kernel_available": gpu::GPU_KERNEL_AVAILABLE,
+        "devices": serde_json::to_value(&report.devices).unwrap_or_default(),
+        "vulkan_loader_present": report.vulkan_loader_present,
+        "probes": serde_json::to_value(&report.probes).unwrap_or_default(),
+        "chosen_backend": media.backend.as_str(),
+        "chosen_reason": media.reason,
+        "dictation_backend": dictation.backend.as_str(),
+        "dictation_reason": dictation.reason,
+        "note": "detection only in this build; transcription runs on CPU (docs/en/gpu.md)",
+    })
+}
+
+fn gpu_human_summary(gpu: &Value) -> String {
+    let devices = gpu["devices"].as_array().cloned().unwrap_or_default();
+    if devices.is_empty() {
+        "none detected".to_string()
+    } else {
+        devices
+            .iter()
+            .map(|d| d["name"].as_str().unwrap_or("GPU").to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+fn parse_backend_flag(args: &[String]) -> AgentResult<BackendPreference> {
+    match flag_value(args, "--backend") {
+        Some(v) => BackendPreference::parse(v)
+            .ok_or_else(|| usage_err(format!("--backend must be auto|cpu|gpu, got {v:?}"))),
+        None => Ok(BackendPreference::from_env()),
+    }
+}
+
+fn cmd_gpu(parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    if args.first().map(|a| a.as_str()) == Some("bench") {
+        return cmd_gpu_bench(parsed, &args[1..]);
+    }
+    reject_unknown_flags(args, &["--backend"])?;
+    if let Some(extra) = positional(args, &["--backend"]) {
+        return Err(usage_err(format!(
+            "unknown gpu subcommand {extra:?} (try: avatype-agent gpu | gpu bench)"
+        )));
+    }
+    let pref = parse_backend_flag(args)?;
+    let data = gpu_json(pref);
+    let human = format!(
+        "gpu: {}\n\
+         vulkan loader: {}\n\
+         preference: {}  gpu kernel in this build: {}\n\
+         media backend: {} ({})\n\
+         dictation backend: {} ({})\n\
+         note: {}\n",
+        gpu_human_summary(&data),
+        if data["vulkan_loader_present"].as_bool() == Some(true) {
+            "present"
+        } else {
+            "not found"
+        },
+        data["preference"].as_str().unwrap_or("auto"),
+        if gpu::GPU_KERNEL_AVAILABLE {
+            "yes"
+        } else {
+            "no"
+        },
+        data["chosen_backend"].as_str().unwrap_or("cpu"),
+        data["chosen_reason"].as_str().unwrap_or(""),
+        data["dictation_backend"].as_str().unwrap_or("cpu"),
+        data["dictation_reason"].as_str().unwrap_or(""),
+        data["note"].as_str().unwrap_or(""),
+    );
+    Output {
+        json: parsed.json,
+        command: "gpu",
+    }
+    .emit(data, human);
+    Ok(0)
+}
+
+/// Time the CPU reference implementation of the hottest kernel
+/// (group-quantized int4 linear) at encoder-like shapes. This is a
+/// CPU number for the kernel *spec*; it is not a GPU measurement.
+fn cmd_gpu_bench(parsed: &Parsed, args: &[String]) -> AgentResult<i32> {
+    reject_unknown_flags(
+        args,
+        &["--backend", "--rows", "--cols", "--inner", "--iters"],
+    )?;
+    let num = |name: &str, default: usize| -> AgentResult<usize> {
+        match flag_value(args, name) {
+            Some(v) => v
+                .parse::<usize>()
+                .ok()
+                .filter(|n| *n > 0 && *n <= 1_000_000)
+                .ok_or_else(|| usage_err(format!("{name} must be 1..=1000000, got {v:?}"))),
+            None => Ok(default),
+        }
+    };
+    // Defaults ~ one 55s media chunk's encoder linear shape class.
+    let (rows, cols, inner, iters) = (
+        num("--rows", 1375)?,
+        num("--cols", 512)?,
+        num("--inner", 512)?,
+        num("--iters", 20)?,
+    );
+    if inner % 16 != 0 {
+        return Err(usage_err("--inner must be a multiple of 16 (quant group)"));
+    }
+    // Aggregate bound: per-dimension caps alone allow shapes like
+    // 100000x100000 whose output allocation alone is tens of GB.
+    // Cap every buffer and the total work before allocating.
+    const MAX_ELEMS: usize = 64_000_000;
+    const MAX_MACS: u128 = 50_000_000_000;
+    let elems = |a: usize, b: usize| a.checked_mul(b).filter(|n| *n <= MAX_ELEMS);
+    if elems(rows, inner).is_none()
+        || elems(cols, inner).is_none()
+        || elems(rows, cols).is_none()
+        || (rows as u128) * (cols as u128) * (inner as u128) * (iters as u128) > MAX_MACS
+    {
+        return Err(usage_err(
+            "bench shape too large: rows*inner, cols*inner and rows*cols              must each be <= 64000000 and total work <= 50 GMAC",
+        ));
+    }
+    let pref = parse_backend_flag(args)?;
+    let group = 16usize;
+    let act: Vec<f32> = (0..rows * inner)
+        .map(|i| ((i * 2654435761usize) >> 24) as f32 / 128.0 - 1.0)
+        .collect();
+    let codes: Vec<u8> = (0..cols * inner / 2)
+        .map(|i| ((i * 40503usize) >> 8) as u8)
+        .collect();
+    let scales = vec![0.01f32; cols * (inner / group)];
+    let start = std::time::Instant::now();
+    let mut checksum = 0.0f64;
+    for _ in 0..iters {
+        let out = gpu::quantized_linear_reference(
+            &act,
+            rows,
+            inner,
+            &codes,
+            cols,
+            group,
+            gpu::QuantBits::Int4,
+            &scales,
+            None,
+        )
+        .ok_or_else(|| usage_err("invalid bench shape"))?;
+        checksum += f64::from(out[out.len() / 2]);
+    }
+    let secs = start.elapsed().as_secs_f64();
+    let macs = rows as f64 * cols as f64 * inner as f64 * iters as f64;
+    let mut data = gpu_json(pref);
+    data["bench"] = json!({
+        "kernel": "group-quantized int4 linear (CPU reference of the GPU kernel spec)",
+        "rows": rows, "cols": cols, "inner": inner, "group": group,
+        "iters": iters,
+        "seconds": secs,
+        "ms_per_iter": secs * 1000.0 / iters as f64,
+        "gmacs_per_sec": macs / secs / 1e9,
+        "checksum": checksum,
+        "note": "CPU reference timing only; no GPU was executed",
+    });
+    let human = format!(
+        "gpu: {} (backend: {}, {})\n\
+         cpu reference quantized-linear {}x{}x{} (group {}), {} iters: {:.1} ms/iter, {:.2} GMAC/s\n\
+         note: CPU reference timing only; no GPU was executed\n",
+        gpu_human_summary(&data),
+        data["chosen_backend"].as_str().unwrap_or("cpu"),
+        data["chosen_reason"].as_str().unwrap_or(""),
+        rows,
+        cols,
+        inner,
+        group,
+        iters,
+        secs * 1000.0 / iters as f64,
+        macs / secs / 1e9,
+    );
+    Output {
+        json: parsed.json,
+        command: "gpu bench",
+    }
+    .emit(data, human);
+    Ok(0)
 }
 
 fn cmd_status(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
@@ -753,6 +999,7 @@ fn cmd_status(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
          config file: {}\n\
          languages: {}  model packs: {} ({} installed)\n\
          ffmpeg: {} (optional system dependency, never bundled)\n\
+         gpu: {} (backend: {}; run `avatype-agent gpu`)\n\
          mcp: stdio only, no daemon/listener — run `avatype-agent mcp`\n",
         data["data_dir"].as_str().unwrap_or(""),
         data["model_dir"].as_str().unwrap_or("(default)"),
@@ -770,6 +1017,8 @@ fn cmd_status(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             "NOT FOUND — WAV transcription works without it; install system FFmpeg for media"
                 .to_string()
         },
+        gpu_human_summary(&data["gpu"]),
+        data["gpu"]["chosen_backend"].as_str().unwrap_or("cpu"),
     );
     Output {
         json: parsed.json,

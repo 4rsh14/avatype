@@ -3,6 +3,7 @@ name = "avatype-update"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "AvaType app/model update systems: metadata, preferences, verified download, install handoff"
 
 [features]

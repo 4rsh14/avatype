@@ -33,7 +33,7 @@ Releases, or build from source exactly as below.
 | Model packs | TinyASR speech models (38 packs, 73 languages), downloaded once from AvaType's pinned manifest with SHA-256 verification, then used fully offline. |
 | MCP client | The AI assistant/editor the user already uses (Claude Desktop, Cursor, VS Code, Claude Code, …). It launches `avatype-agent mcp` and calls its tools. |
 
-`avatype-agent` exposes **31 tools, 6 resources and 5 prompts** (0.5.2):
+`avatype-agent` exposes **32 tools, 6 resources and 5 prompts** (0.5.3):
 model management, media inspection, offline transcription,
 subtitle creation/editing/export/muxing, job control, plus 0.5.0
 `format_text` / `detect_intent` (intent-aware local formatting)

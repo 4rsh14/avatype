@@ -3,7 +3,55 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
-## [0.5.2] - Unreleased
+## [0.5.3] - Unreleased
+
+### Changed (media pipeline performance)
+- Media transcription now runs speech segments **in parallel**
+  on separate sessions sharing the model weights, with a smart
+  thread budget (~3/4 of cores, capped, split workers x engine
+  threads; never pins all cores by default). Overrides:
+  `workers` / `engine_threads` request fields, agent/CLI
+  `--workers/--engine-threads`, MCP arguments. Job results
+  report the budget and segment/speech statistics.
+- **VAD silence skipping**: the pack's Silero VAD segments
+  speech (conservative threshold, padding, merge gap) and only
+  speech spans are transcribed, timestamps mapped back exactly;
+  fallback to fixed segments on VAD failure; `--no-vad` /
+  `vad_skip_silence=false` disables it.
+- **Streaming decode, bounded memory**: media is decoded to
+  16 kHz mono in chunks (FFmpeg pipe or streaming WAV reader)
+  instead of holding the whole file as an f32 buffer. On a
+  60-minute synthetic file (4-core VM): peak RSS 554 MB ->
+  90 MB, wall 42.7 s -> 17.6 s (synthetic audio; real-speech
+  numbers need a real file — `scripts/benchmark-media.py`).
+
+### Added (GPU investigation)
+- GPU feasibility study (`docs/en/gpu.md`, `docs/fa/gpu.md`):
+  TinyASR's quantized CPU kernels, where a GPU would and would
+  not pay (batched media only; dictation stays CPU), and why
+  Vulkan/WGSL is the recommended future path over CUDA/Metal/
+  ONNX Runtime/ggml adoption.
+- Optional, feature-gated GPU detection + backend abstraction
+  (`avatype-agent gpu`, `gpu bench`, MCP `gpu_status`, 32 tools
+  total): detects NVIDIA/DRM/Vulkan/Metal/Windows GPUs and
+  reports the chosen backend with a reason code. No GPU kernel
+  ships yet, so selection always resolves to CPU explicitly —
+  no fake GPU usage, no size cost in core/mobile/APK
+  (+42,656 B in the agent binary only).
+  `scripts/bench-gpu.py` benchmarks detection/backend on your
+  machine.
+
+### Added (Android backup & migration)
+- Settings → Backup & migration: export/import settings,
+  personal dictionary, theme and installed-model list as one
+  validated JSON file (share sheet included), so the one-time
+  uninstall a differently-signed pre-0.5.1 debug build forces
+  ("App not installed as package conflicts with an existing
+  package") loses nothing except model re-download. Download
+  page and troubleshooting docs (EN/FA) explain the exact
+  error and the backup-first steps.
+
+## [0.5.2] - 2026-12-31
 
 ### Changed (theme)
 - New default look: **pure black premium** (`#000000` background,

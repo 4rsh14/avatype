@@ -69,7 +69,7 @@ pub fn inspect(args: &[String]) -> BoxResult {
 pub fn transcribe_media(args: &[String]) -> BoxResult {
     let path = args
         .get(2)
-        .ok_or("usage: avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--target-lang code --provider mock|openai_compatible]")?
+        .ok_or("usage: avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--workers N] [--engine-threads N] [--no-vad] [--target-lang code --provider mock|openai_compatible]")?
         .clone();
     let request = PipelineRequest {
         path,
@@ -85,6 +85,9 @@ pub fn transcribe_media(args: &[String]) -> BoxResult {
         translation_api_key_env: flag(args, "--translation-api-key-env"),
         confirm_external_translation: has(args, "--confirm-external-translation"),
         terminology: Default::default(),
+        workers: flag(args, "--workers").and_then(|v| v.parse().ok()),
+        engine_threads: flag(args, "--engine-threads").and_then(|v| v.parse().ok()),
+        vad_skip_silence: !has(args, "--no-vad"),
     };
     let service = service()?;
     let job = service.submit_pipeline(request)?;
