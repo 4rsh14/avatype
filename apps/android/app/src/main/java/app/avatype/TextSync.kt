@@ -365,3 +365,194 @@ class ProvisionalTextSync {
         return action
     }
 }
+
+/**
+ * One decision from the core text synchronizer, as returned by
+ * [Native.textSyncApply] (JSON, UTF-16 offsets for Android).
+ * Mirrors core `SyncDecision`; see crates/avatype-core/src/text_sync.rs.
+ */
+sealed interface NativeTextSyncDecision {
+    /** Apply one range replacement inside the managed region. */
+    data class Update(
+        val utf16Start: Int,
+        val deleteUtf16: Int,
+        val insert: String,
+    ) : NativeTextSyncDecision
+
+    /** Duplicate hypothesis; do nothing. [committed] = fully final. */
+    data class NoChange(val committed: Boolean) : NativeTextSyncDecision
+
+    /**
+     * Minimal update is unsafe; [text] must still be delivered:
+     * reason "editor_lost" = insert as a fresh region,
+     * "committed_diverged" = replace the whole region,
+     * "user_edit" = region frozen, preview/save only.
+     */
+    data class Fallback(val reason: String, val text: String) :
+        NativeTextSyncDecision
+
+    /** Region frozen after a user edit; preview only, do not write. */
+    data class FrozenPreview(val text: String) : NativeTextSyncDecision
+
+    /** Frozen region, dictation done: append [text] as a new insert. */
+    data class AppendNew(val text: String) : NativeTextSyncDecision
+
+    /** Stale hypothesis; ignore it. */
+    data object StaleIgnored : NativeTextSyncDecision
+
+    companion object {
+        /**
+         * Parse the FFI decision JSON. Pure Kotlin (no org.json, so
+         * JVM unit tests cover it); returns null on any malformed
+         * input, which the caller treats as a native failure.
+         */
+        fun parse(json: String): NativeTextSyncDecision? {
+            val root = MiniJson.parse(json) as? Map<*, *> ?: return null
+            return when (root["action"] as? String) {
+                "update" -> {
+                    val u = root["update"] as? Map<*, *> ?: return null
+                    val start = (u["utf16_start"] as? Number)?.toInt()
+                        ?: return null
+                    val delete = (u["delete_utf16"] as? Number)?.toInt()
+                        ?: return null
+                    val insert = u["insert"] as? String ?: return null
+                    if (start < 0 || delete < 0) null
+                    else Update(start, delete, insert)
+                }
+                "no_change" -> NoChange(root["committed"] as? Boolean ?: false)
+                "fallback" -> {
+                    val reason = root["reason"] as? String ?: return null
+                    val text = root["text"] as? String ?: return null
+                    Fallback(reason, text)
+                }
+                "frozen_preview" ->
+                    (root["text"] as? String)?.let { FrozenPreview(it) }
+                "append_new" ->
+                    (root["text"] as? String)?.let { AppendNew(it) }
+                "stale_ignored" -> StaleIgnored
+                else -> null
+            }
+        }
+    }
+}
+
+/**
+ * Minimal JSON reader for the FFI decision contract: objects,
+ * strings (all escapes incl. \uXXXX surrogate pairs), numbers,
+ * booleans and null. Not a general JSON library; malformed input
+ * yields null instead of throwing.
+ */
+internal object MiniJson {
+    fun parse(text: String): Any? {
+        val p = Parser(text)
+        val value = p.value() ?: return null
+        p.ws()
+        return if (p.atEnd()) value else null
+    }
+
+    private class Parser(private val s: String) {
+        private var i = 0
+
+        fun atEnd(): Boolean = i >= s.length
+
+        fun ws() {
+            while (i < s.length && s[i] in " \t\r\n") i++
+        }
+
+        fun value(): Any? {
+            ws()
+            if (i >= s.length) return null
+            return when (s[i]) {
+                '{' -> obj()
+                '"' -> string()
+                't' -> literal("true", true)
+                'f' -> literal("false", false)
+                'n' -> literal("null", Unit)
+                else -> number()
+            }
+        }
+
+        private fun literal(word: String, result: Any): Any? =
+            if (s.startsWith(word, i)) {
+                i += word.length
+                if (result === Unit) null else result
+            } else {
+                null
+            }
+
+        private fun obj(): Map<String, Any?>? {
+            i++ // '{'
+            val out = mutableMapOf<String, Any?>()
+            ws()
+            if (i < s.length && s[i] == '}') {
+                i++
+                return out
+            }
+            while (true) {
+                ws()
+                val key = string() ?: return null
+                ws()
+                if (i >= s.length || s[i] != ':') return null
+                i++
+                // A JSON null value is stored as Kotlin null; a
+                // malformed value also yields null, which the
+                // decision parser then rejects on the fields it
+                // requires, so the ambiguity is safe here.
+                out[key] = value()
+                ws()
+                if (i >= s.length) return null
+                when (s[i]) {
+                    ',' -> i++
+                    '}' -> {
+                        i++
+                        return out
+                    }
+                    else -> return null
+                }
+            }
+        }
+
+        private fun string(): String? {
+            if (i >= s.length || s[i] != '"') return null
+            i++
+            val sb = StringBuilder()
+            while (i < s.length) {
+                val c = s[i++]
+                when (c) {
+                    '"' -> return sb.toString()
+                    '\\' -> {
+                        if (i >= s.length) return null
+                        when (val e = s[i++]) {
+                            '"', '\\', '/' -> sb.append(e)
+                            'b' -> sb.append('\b')
+                            'f' -> sb.append('\u000C')
+                            'n' -> sb.append('\n')
+                            'r' -> sb.append('\r')
+                            't' -> sb.append('\t')
+                            'u' -> {
+                                if (i + 4 > s.length) return null
+                                val hex = s.substring(i, i + 4)
+                                val code = hex.toIntOrNull(16) ?: return null
+                                // Appending UTF-16 units verbatim
+                                // reassembles surrogate pairs.
+                                sb.append(code.toChar())
+                                i += 4
+                            }
+                            else -> return null
+                        }
+                    }
+                    else -> sb.append(c)
+                }
+            }
+            return null
+        }
+
+        private fun number(): Number? {
+            val start = i
+            if (i < s.length && s[i] == '-') i++
+            while (i < s.length && s[i] in "0123456789.eE+-") i++
+            if (i == start) return null
+            return s.substring(start, i).toDoubleOrNull()
+        }
+    }
+}

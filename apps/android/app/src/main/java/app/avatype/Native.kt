@@ -126,6 +126,51 @@ object Native {
     /** Release a session handle from [streamCreate]; call once. */
     external fun streamFree(stream: Long)
 
+    /**
+     * Like [streamCreate] with the two-stage decode config exposed
+     * (0.5.5): [finalBeam] <= 0 = upstream default beam (4, clamped
+     * 1..=16 in the core), [lowCpu] cheapens mid-sentence refreshes.
+     * Streaming partials stay greedy regardless. 0 on failure; free
+     * with [streamFree] exactly once, same as [streamCreate].
+     */
+    external fun streamCreateConfigured(
+        engine: Long,
+        lang: String,
+        finalBeam: Int,
+        lowCpu: Boolean,
+    ): Long
+
+    /**
+     * Core prefix-diff text synchronizer for one dictation region
+     * (0.5.5). Create one per dictation; free exactly once with
+     * [textSyncFree]. Never returns 0 in current builds, but callers
+     * must treat 0 / a missing symbol as "use the pure-Kotlin
+     * ProvisionalTextSync fallback".
+     */
+    external fun textSyncCreate(): Long
+
+    /**
+     * Feed one hypothesis and get the synchronization decision as
+     * JSON (see NativeTextSyncDecision): [kind] 0 = partial,
+     * 1 = commit, 2 = final, 3 = replace; [text] is the full region
+     * hypothesis so far; [editorText] is what the editor region
+     * actually contains now, or null when it cannot be read back
+     * (an empty string means a real, cleared editor). Null on
+     * failure, with the last error set on this thread.
+     */
+    external fun textSyncApply(
+        sync: Long,
+        kind: Int,
+        text: String,
+        editorText: String?,
+    ): String?
+
+    /** Forget the managed region; revisions stay monotonic. 0 = ok. */
+    external fun textSyncReset(sync: Long): Int
+
+    /** Release a handle from [textSyncCreate]; call once. */
+    external fun textSyncFree(sync: Long)
+
     /** FFI error code of the last failed call on this thread (0 = ok). */
     external fun lastErrorCode(): Int
 

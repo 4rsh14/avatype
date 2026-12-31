@@ -354,10 +354,22 @@ object EngineHolder {
         }
         val h = engine(context)
         val stream = try {
-            Native.streamCreate(h, lang)
+            // 0.5.5: configured create with the default final beam
+            // (finalBeam <= 0 = upstream default 4) so the decode
+            // config is explicit at the call site and benchmarkable
+            // per device later; behaviour matches streamCreate.
+            Native.streamCreateConfigured(h, lang, 0, false)
         } catch (_: Throwable) {
-            // UnsatisfiedLinkError: core build without streaming.
-            0L
+            // UnsatisfiedLinkError: core build without the configured
+            // symbol (or without streaming at all). The original
+            // streamCreate keeps working on such builds; if that
+            // symbol is missing too, streaming is unavailable and
+            // the caller falls back to batch.
+            try {
+                Native.streamCreate(h, lang)
+            } catch (_: Throwable) {
+                0L
+            }
         }
         if (stream == 0L) return null
         activeStreams++

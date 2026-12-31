@@ -253,4 +253,75 @@ class TextSyncTest {
         assertEquals("", sync.bestPartial)
         assertEquals(SyncAction.NoOp, sync.onPartial("x", "editor-a"))
     }
+
+    // -- NativeTextSyncDecision JSON (core FFI contract) -----------
+
+    @Test
+    fun nativeDecisionUpdateParsesUtf16Offsets() {
+        val d = NativeTextSyncDecision.parse(
+            """{"action":"update","revision":3,"update":{"char_start":5,""" +
+                """"delete_chars":1,"byte_start":9,"delete_bytes":4,""" +
+                """"utf16_start":5,"delete_utf16":2,"insert":"😃"}}""",
+        )
+        assertEquals(
+            NativeTextSyncDecision.Update(5, 2, "😃"), d,
+        )
+    }
+
+    @Test
+    fun nativeDecisionKindsParse() {
+        assertEquals(
+            NativeTextSyncDecision.NoChange(true),
+            NativeTextSyncDecision.parse(
+                """{"action":"no_change","revision":1,"committed":true}""",
+            ),
+        )
+        assertEquals(
+            NativeTextSyncDecision.Fallback("editor_lost", "سلام"),
+            NativeTextSyncDecision.parse(
+                """{"action":"fallback","revision":2,""" +
+                    """"reason":"editor_lost","text":"سلام"}""",
+            ),
+        )
+        assertEquals(
+            NativeTextSyncDecision.FrozenPreview("می‌روم"),
+            NativeTextSyncDecision.parse(
+                """{"action":"frozen_preview","revision":2,"text":"می‌روم"}""",
+            ),
+        )
+        assertEquals(
+            NativeTextSyncDecision.AppendNew(" خانه"),
+            NativeTextSyncDecision.parse(
+                """{"action":"append_new","revision":3,"text":" خانه"}""",
+            ),
+        )
+        assertEquals(
+            NativeTextSyncDecision.StaleIgnored,
+            NativeTextSyncDecision.parse(
+                """{"action":"stale_ignored","revision":3}""",
+            ),
+        )
+    }
+
+    @Test
+    fun nativeDecisionEscapesAndMalformed() {
+        // Escaped quote/newline and a \u surrogate pair in insert.
+        val d = NativeTextSyncDecision.parse(
+            "{\"action\":\"update\",\"revision\":1,\"update\":" +
+                "{\"utf16_start\":0,\"delete_utf16\":0," +
+                "\"insert\":\"a\\\"b\\n\\ud83d\\ude00\"}}",
+        )
+        assertEquals(
+            NativeTextSyncDecision.Update(0, 0, "a\"b\n😀"), d,
+        )
+        assertEquals(null, NativeTextSyncDecision.parse("not json"))
+        assertEquals(null, NativeTextSyncDecision.parse("{}"))
+        assertEquals(
+            null,
+            NativeTextSyncDecision.parse(
+                """{"action":"update","update":{"utf16_start":-1,""" +
+                    """"delete_utf16":0,"insert":"x"}}""",
+            ),
+        )
+    }
 }
