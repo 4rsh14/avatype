@@ -5,6 +5,10 @@
 //! **Batch mode**: the shell records a finished utterance
 //! (AudioRecord / AVAudioEngine), then calls `avatype_transcribe`
 //! once with the complete 16 kHz mono f32 buffer.
+//! `avatype_transcribe_segments` is the long-dictation final pass:
+//! several recorded chunks transcribed concurrently on the shared
+//! engine, one explicit language, JSON array of transcripts in
+//! segment order.
 //!
 //! **Streaming mode**: `avatype_stream_create` starts a session in
 //! exactly one language, `avatype_stream_feed` pushes 16 kHz mono f32
@@ -509,6 +513,225 @@ pub extern "C" fn avatype_transcribe(
     })
 }
 
+/// Most segments one `avatype_transcribe_segments` call accepts.
+pub const MAX_SEGMENTS: usize = 256;
+
+/// Largest total audio one `avatype_transcribe_segments` call
+/// accepts: 2 hours of 16 kHz audio across all segments (each
+/// segment individually stays within [`MAX_BATCH_SAMPLES`], the
+/// 30-minute batch bound). Long dictation legitimately exceeds
+/// one 30-minute batch in total, but an unbounded total would let
+/// a bogus length claim gigabytes; 2 h is past any single
+/// dictation the shells produce.
+pub const MAX_SEGMENTS_TOTAL_SAMPLES: usize = 16_000 * 60 * 60 * 2;
+
+/// Validate segment lengths against the total: count 1..=256, each
+/// length 0..=30 min, sum exactly `total_len`, total within the
+/// 2-hour cap. Pure (no engine, no audio read) so the bounds are
+/// unit-testable without a model. Errors are code 1.
+fn validate_segment_lens(total_len: usize, lens: &[i64]) -> Result<Vec<usize>, String> {
+    if lens.is_empty() || lens.len() > MAX_SEGMENTS {
+        return Err(format!(
+            "segment count {} is outside 1..={MAX_SEGMENTS}",
+            lens.len()
+        ));
+    }
+    if total_len > MAX_SEGMENTS_TOTAL_SAMPLES {
+        return Err(format!(
+            "total audio of {total_len} samples exceeds the {MAX_SEGMENTS_TOTAL_SAMPLES}-sample (2 h) limit"
+        ));
+    }
+    let mut out = Vec::with_capacity(lens.len());
+    let mut sum: usize = 0;
+    for (i, &len) in lens.iter().enumerate() {
+        if len < 0 {
+            return Err(format!("segment {i} has negative length {len}"));
+        }
+        let len = len as usize;
+        if len > MAX_BATCH_SAMPLES {
+            return Err(format!(
+                "segment {i} of {len} samples exceeds the {MAX_BATCH_SAMPLES}-sample (30 min) limit"
+            ));
+        }
+        sum = sum
+            .checked_add(len)
+            .ok_or_else(|| "segment lengths overflow".to_string())?;
+        out.push(len);
+    }
+    if sum != total_len {
+        return Err(format!(
+            "segment lengths sum to {sum}, not the total length {total_len}"
+        ));
+    }
+    Ok(out)
+}
+
+/// JSON array of strings, e.g. `["hello",""]`. Hand-rolled (the
+/// FFI crate carries no serde_json) with full string escaping;
+/// non-ASCII text passes through as UTF-8.
+fn json_string_array(texts: &[String]) -> String {
+    let mut out = String::from("[");
+    for (i, text) in texts.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push('"');
+        for ch in text.chars() {
+            match ch {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                '\u{08}' => out.push_str("\\b"),
+                '\u{0c}' => out.push_str("\\f"),
+                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+    }
+    out.push(']');
+    out
+}
+
+/// Transcribe several independent segments of one long dictation
+/// concurrently (the final pass; live partials stay on the
+/// streaming API). `audio` holds all segments concatenated
+/// (16 kHz mono f32, `total_len` samples); `segment_lens` is an
+/// array of `segment_count` lengths (1..=256) that must sum to
+/// `total_len`, each at most 30 minutes, total at most 2 hours.
+/// Empty segments yield empty strings. `workers` is clamped to
+/// `1..=segment_count` (see core `perf::long_final_workers` for
+/// the budget table); the engine mutex is held for the call while
+/// workers share the engine's weights.
+///
+/// `lang` is one explicit language for all segments — there is no
+/// per-segment detection: `"auto"`/empty/null resolves only on a
+/// single-language pack and fails with code 10 on a multilingual
+/// pack (detect once first, like stream create). Returns a JSON
+/// array of normalized transcript strings, one per segment, in
+/// order, as a new C string freed with `avatype_string_free`; on
+/// failure an empty string with the last error set (1 invalid
+/// argument/bounds, 5 unsupported language, 7 invalid audio,
+/// 8 transcription failure, 10 detection required).
+#[no_mangle]
+pub extern "C" fn avatype_transcribe_segments(
+    engine: *mut Engine,
+    audio: *const c_float,
+    total_len: usize,
+    segment_lens: *const i64,
+    segment_count: usize,
+    lang: *const c_char,
+    workers: i32,
+) -> *mut c_char {
+    clear_error();
+    guard(
+        "avatype_transcribe_segments",
+        string_to_c(String::new()),
+        || {
+            // Bounds first, before reading either caller buffer.
+            if segment_count == 0 || segment_count > MAX_SEGMENTS {
+                set_error(
+                    1,
+                    format!("segment count {segment_count} is outside 1..={MAX_SEGMENTS}"),
+                );
+                return string_to_c(String::new());
+            }
+            if segment_lens.is_null() {
+                set_error(1, "segment_lens pointer is null");
+                return string_to_c(String::new());
+            }
+            if total_len > MAX_SEGMENTS_TOTAL_SAMPLES {
+                set_error(
+                    1,
+                    format!(
+                        "total audio of {total_len} samples exceeds the {MAX_SEGMENTS_TOTAL_SAMPLES}-sample (2 h) limit"
+                    ),
+                );
+                return string_to_c(String::new());
+            }
+            let lens = unsafe { std::slice::from_raw_parts(segment_lens, segment_count) };
+            let lens = match validate_segment_lens(total_len, lens) {
+                Ok(lens) => lens,
+                Err(e) => {
+                    set_error(1, e);
+                    return string_to_c(String::new());
+                }
+            };
+            let samples: &[f32] = if total_len == 0 {
+                &[]
+            } else {
+                if audio.is_null() {
+                    set_error(1, "audio pointer is null");
+                    return string_to_c(String::new());
+                }
+                let samples = unsafe { std::slice::from_raw_parts(audio, total_len) };
+                if let Err(e) = avatype_core::validate_audio(samples) {
+                    set_core_error(&e);
+                    return string_to_c(String::new());
+                }
+                samples
+            };
+            if engine.is_null() {
+                set_error(1, "engine handle is null");
+                return string_to_c(String::new());
+            }
+            let explicit = if lang.is_null() {
+                None
+            } else {
+                match cstr_to_string(lang) {
+                    Some(s) => Some(s),
+                    None => {
+                        set_error(1, "language is not valid UTF-8");
+                        return string_to_c(String::new());
+                    }
+                }
+            };
+            let engine = unsafe { &*engine };
+            let Some(inner) = lock(&engine.inner) else {
+                return string_to_c(String::new());
+            };
+            let resolved = match avatype_core::languages::resolve_language(
+                &inner.languages(),
+                explicit.as_deref(),
+                None,
+            ) {
+                Ok(l) => l,
+                Err(e) => {
+                    set_core_error(&e);
+                    return string_to_c(String::new());
+                }
+            };
+            let mut segments: Vec<&[f32]> = Vec::with_capacity(lens.len());
+            let mut offset = 0usize;
+            for len in &lens {
+                segments.push(&samples[offset..offset + len]);
+                offset += len;
+            }
+            match inner.transcribe_segments_parallel(
+                &segments,
+                &resolved,
+                workers.max(1) as usize,
+            ) {
+                Ok(per_segment) => {
+                    let texts: Vec<String> = per_segment
+                        .iter()
+                        .map(|words| {
+                            avatype_core::text::normalize_spacing(&words_to_text(words))
+                        })
+                        .collect();
+                    string_to_c(json_string_array(&texts))
+                }
+                Err(e) => {
+                    set_error(8, e);
+                    string_to_c(String::new())
+                }
+            }
+        },
+    )
+}
+
 /// Largest chunk `avatype_stream_feed` accepts: 30 s of 16 kHz audio.
 /// Feed is synchronous, so this bounds how long one call can block;
 /// shells feeding microphone frames are far below it. A larger chunk
@@ -916,7 +1139,7 @@ pub extern "C" fn avatype_string_free(s: *mut c_char) {
 mod jni_bindings {
     use super::*;
     use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
-    use jni::objects::{JClass, JFloatArray, JString};
+    use jni::objects::{JClass, JFloatArray, JIntArray, JString};
     use jni::sys::{jint, jlong, jstring};
     use jni::{Env, EnvUnowned};
 
@@ -1070,6 +1293,70 @@ mod jni_bindings {
             let c = CString::new(lang).unwrap_or_default();
             let out =
                 avatype_transcribe(handle as *mut Engine, buf.as_ptr(), buf.len(), c.as_ptr());
+            let text = if out.is_null() {
+                String::new()
+            } else {
+                let s = unsafe { CStr::from_ptr(out) }
+                    .to_string_lossy()
+                    .into_owned();
+                avatype_string_free(out);
+                s
+            };
+            Ok(to_jstring(env, text))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun transcribeSegments(handle: Long, audio: FloatArray, segmentLens: IntArray, lang: String, workers: Int): String`.
+    /// JSON array of per-segment transcripts in order; empty
+    /// string on failure (see `avatype_transcribe_segments` for
+    /// bounds and language rules; the last error is set).
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_transcribeSegments<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        handle: jlong,
+        audio: JFloatArray<'caller>,
+        segment_lens: JIntArray<'caller>,
+        lang: JString<'caller>,
+        workers: jint,
+    ) -> jstring {
+        env.with_env(|env| -> JniResult<jstring> {
+            // Reject oversized inputs before copying them out of
+            // the Java arrays, matching the C API's bounds.
+            #[allow(deprecated)]
+            let audio_len = env.get_array_length(&audio).unwrap_or(0) as usize;
+            #[allow(deprecated)]
+            let segment_count = env.get_array_length(&segment_lens).unwrap_or(0) as usize;
+            if audio_len > MAX_SEGMENTS_TOTAL_SAMPLES
+                || segment_count == 0
+                || segment_count > MAX_SEGMENTS
+            {
+                clear_error();
+                set_error(
+                    1,
+                    format!(
+                        "segments input out of bounds: {segment_count} segments, {audio_len} samples (limits {MAX_SEGMENTS} segments, {MAX_SEGMENTS_TOTAL_SAMPLES} samples)"
+                    ),
+                );
+                return Ok(to_jstring(env, String::new()));
+            }
+            let buf = samples(env, &audio);
+            let mut lens32 = vec![0i32; segment_count];
+            #[allow(deprecated)]
+            let _ = env.get_int_array_region(&segment_lens, 0, &mut lens32);
+            let lens: Vec<i64> = lens32.into_iter().map(i64::from).collect();
+            let lang = jstring_to_string(env, &lang);
+            let c = CString::new(lang).unwrap_or_default();
+            let out = avatype_transcribe_segments(
+                handle as *mut Engine,
+                buf.as_ptr(),
+                buf.len(),
+                lens.as_ptr(),
+                lens.len(),
+                c.as_ptr(),
+                workers,
+            );
             let text = if out.is_null() {
                 String::new()
             } else {
@@ -1653,5 +1940,194 @@ mod tests {
         assert_eq!(avatype_last_error_code(), 1);
         assert!(audio_slice(tiny.as_ptr(), tiny.len()).is_some());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn segment_lens_validation_bounds() {
+        assert_eq!(validate_segment_lens(10, &[4, 0, 6]).unwrap(), vec![4, 0, 6]);
+        assert_eq!(validate_segment_lens(0, &[0, 0]).unwrap(), vec![0, 0]);
+        // Count bounds.
+        assert!(validate_segment_lens(0, &[]).is_err());
+        assert!(validate_segment_lens(0, &vec![0i64; MAX_SEGMENTS + 1]).is_err());
+        assert!(validate_segment_lens(0, &vec![0i64; MAX_SEGMENTS]).is_ok());
+        // Negative, oversized segment, sum mismatch, oversized total.
+        assert!(validate_segment_lens(3, &[4, -1]).is_err());
+        assert!(validate_segment_lens(
+            MAX_BATCH_SAMPLES + 1,
+            &[(MAX_BATCH_SAMPLES + 1) as i64]
+        )
+        .is_err());
+        assert!(validate_segment_lens(10, &[4, 5]).is_err());
+        assert!(validate_segment_lens(10, &[4, 7]).is_err());
+        let over_total = MAX_SEGMENTS_TOTAL_SAMPLES + 1;
+        assert!(validate_segment_lens(over_total, &[over_total as i64]).is_err());
+        // Two 30-minute segments are fine; total may exceed one batch.
+        let half_hour = MAX_BATCH_SAMPLES as i64;
+        assert_eq!(
+            validate_segment_lens(2 * MAX_BATCH_SAMPLES, &[half_hour, half_hour]).unwrap(),
+            vec![MAX_BATCH_SAMPLES, MAX_BATCH_SAMPLES]
+        );
+    }
+
+    #[test]
+    fn json_string_array_escapes() {
+        assert_eq!(json_string_array(&[]), "[]");
+        assert_eq!(
+            json_string_array(&["hello".into(), "".into()]),
+            r#"["hello",""]"#
+        );
+        assert_eq!(
+            json_string_array(&["a\"b\\c\nd\te\u{01}سلام".into()]),
+            "[\"a\\\"b\\\\c\\nd\\te\\u0001سلام\"]"
+        );
+    }
+
+    #[test]
+    fn transcribe_segments_argument_validation_without_model() {
+        let audio = [0.0f32; 16];
+        let lang = CString::new("fa").unwrap();
+        // Null engine with otherwise valid arguments: code 1.
+        let lens = [16i64];
+        let out = avatype_transcribe_segments(
+            std::ptr::null_mut(),
+            audio.as_ptr(),
+            audio.len(),
+            lens.as_ptr(),
+            lens.len(),
+            lang.as_ptr(),
+            2,
+        );
+        assert_eq!(take_c_string(out), "");
+        assert_eq!(avatype_last_error_code(), 1);
+        assert!(last_message().contains("engine"), "{}", last_message());
+        // Bounds are rejected before the engine is touched, so the
+        // message names the bound even with a null engine.
+        for (total, lens, needle) in [
+            (16usize, vec![8i64, 7], "sum"),
+            (16, vec![-1, 17], "negative"),
+            (0, vec![], "segment count"),
+        ] {
+            let out = avatype_transcribe_segments(
+                std::ptr::null_mut(),
+                audio.as_ptr(),
+                total,
+                lens.as_ptr(),
+                lens.len(),
+                lang.as_ptr(),
+                2,
+            );
+            assert_eq!(take_c_string(out), "");
+            assert_eq!(avatype_last_error_code(), 1);
+            assert!(last_message().contains(needle), "{}", last_message());
+        }
+        // Null segment_lens / oversized total / non-finite audio.
+        let out = avatype_transcribe_segments(
+            std::ptr::null_mut(),
+            audio.as_ptr(),
+            16,
+            std::ptr::null(),
+            1,
+            lang.as_ptr(),
+            1,
+        );
+        assert_eq!(take_c_string(out), "");
+        assert_eq!(avatype_last_error_code(), 1);
+        let big_lens = [16i64];
+        let out = avatype_transcribe_segments(
+            std::ptr::null_mut(),
+            audio.as_ptr(),
+            MAX_SEGMENTS_TOTAL_SAMPLES + 1,
+            big_lens.as_ptr(),
+            1,
+            lang.as_ptr(),
+            1,
+        );
+        assert_eq!(take_c_string(out), "");
+        assert_eq!(avatype_last_error_code(), 1);
+        let nan_audio = [f32::NAN; 4];
+        let nan_lens = [4i64];
+        let out = avatype_transcribe_segments(
+            std::ptr::null_mut(),
+            nan_audio.as_ptr(),
+            nan_audio.len(),
+            nan_lens.as_ptr(),
+            1,
+            lang.as_ptr(),
+            1,
+        );
+        assert_eq!(take_c_string(out), "");
+        assert_eq!(avatype_last_error_code(), 7);
+    }
+
+    /// Real-model segment pass, gated like the stream test:
+    /// AVATYPE_TEST_MODEL_DIR (+ optional pack/lang). Silence
+    /// segments must come back as a JSON array of empty strings in
+    /// order; "auto" on a multilingual pack is code 10.
+    #[test]
+    fn transcribe_segments_real_model_when_available() {
+        let Ok(dir) = std::env::var("AVATYPE_TEST_MODEL_DIR") else {
+            return;
+        };
+        if !std::path::Path::new(&dir).is_dir() {
+            return;
+        }
+        let pack = std::env::var("AVATYPE_TEST_PACK").unwrap_or_default();
+        let lang = std::env::var("AVATYPE_TEST_LANG").unwrap_or_else(|_| "en".into());
+        let cdir = CString::new(dir).unwrap();
+        let cpack = CString::new(pack).unwrap();
+        let engine = avatype_engine_create_pack(cdir.as_ptr(), cpack.as_ptr(), 2);
+        assert!(
+            !engine.is_null(),
+            "engine create failed: {}",
+            last_message()
+        );
+        // 1 s silence + empty + 0.5 s silence, 2 workers.
+        let audio = vec![0.0f32; 24_000];
+        let lens = [16_000i64, 0, 8_000];
+        let clang = CString::new(lang).unwrap();
+        let out = avatype_transcribe_segments(
+            engine,
+            audio.as_ptr(),
+            audio.len(),
+            lens.as_ptr(),
+            lens.len(),
+            clang.as_ptr(),
+            2,
+        );
+        assert_eq!(take_c_string(out), r#"["","",""]"#);
+        assert_eq!(avatype_last_error_code(), 0);
+        // Unsupported language: code 5. Auto on multilingual: 10
+        // (single-language packs resolve instead — accept either
+        // only when the pack really is single-language, which the
+        // default en-fa is not).
+        let bad = CString::new("xx").unwrap();
+        let out = avatype_transcribe_segments(
+            engine,
+            audio.as_ptr(),
+            audio.len(),
+            lens.as_ptr(),
+            lens.len(),
+            bad.as_ptr(),
+            2,
+        );
+        assert_eq!(take_c_string(out), "");
+        assert_eq!(avatype_last_error_code(), 5);
+        let auto = CString::new("auto").unwrap();
+        let out = avatype_transcribe_segments(
+            engine,
+            audio.as_ptr(),
+            audio.len(),
+            lens.as_ptr(),
+            lens.len(),
+            auto.as_ptr(),
+            2,
+        );
+        let text = take_c_string(out);
+        if text.is_empty() {
+            assert_eq!(avatype_last_error_code(), 10);
+        } else {
+            assert_eq!(text, r#"["","",""]"#);
+        }
+        avatype_engine_free(engine);
     }
 }
