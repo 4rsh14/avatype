@@ -103,7 +103,7 @@ enum UpdateChecker {
             guard let http = response as? HTTPURLResponse,
                 http.statusCode == 200
             else { return .failed }
-            if http.expectedContentLength > maxMetadataBytes {
+            if http.expectedContentLength > Int64(maxMetadataBytes) {
                 return .failed
             }
             var data = Data()
