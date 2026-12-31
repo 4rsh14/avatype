@@ -443,7 +443,7 @@ pub extern "C" fn avatype_detect_language(
                 return string_to_c(String::new());
             };
             let engine = unsafe { &*engine };
-            let Some(mut inner) = lock(&engine.inner) else {
+            let Some(inner) = lock(&engine.inner) else {
                 return string_to_c(String::new());
             };
             let pack_languages = inner.languages();
