@@ -214,26 +214,6 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::resolve_threads;
-
-    #[test]
-    fn resolve_threads_modes_and_numbers() {
-        // 8-core machine through the desktop budget table.
-        assert_eq!(resolve_threads(None, 8).unwrap(), 6);
-        assert_eq!(resolve_threads(Some("auto"), 8).unwrap(), 6);
-        assert_eq!(resolve_threads(Some("low"), 8).unwrap(), 2);
-        assert_eq!(resolve_threads(Some("balanced"), 8).unwrap(), 6);
-        assert_eq!(resolve_threads(Some("max"), 8).unwrap(), 7);
-        assert_eq!(resolve_threads(Some("4"), 8).unwrap(), 4);
-        assert_eq!(resolve_threads(Some("1"), 8).unwrap(), 1);
-        assert!(resolve_threads(Some("0"), 8).is_err());
-        assert!(resolve_threads(Some("33"), 8).is_err());
-        assert!(resolve_threads(Some("turbo"), 8).is_err());
-    }
-}
-
 fn doctor() -> avatype_core::Result<()> {
     let mm = ModelManager::with_default_dir()?;
     let pack = mm.manifest.default_pack().ok_or("no default pack")?.clone();
@@ -424,4 +404,23 @@ fn model_cleanup(args: &[String]) -> avatype_core::Result<()> {
     avatype_update::cleanup_pack(&mm, pack_id, true).map_err(|e| Error::Msg(e.to_string()))?;
     println!("removed");
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::resolve_threads;
+
+    #[test]
+    fn resolve_threads_modes_and_numbers() {
+        // 8-core machine through the desktop budget table.
+        assert_eq!(resolve_threads(None, 8).unwrap(), 6);
+        assert_eq!(resolve_threads(Some("auto"), 8).unwrap(), 6);
+        assert_eq!(resolve_threads(Some("low"), 8).unwrap(), 2);
+        assert_eq!(resolve_threads(Some("balanced"), 8).unwrap(), 6);
+        assert_eq!(resolve_threads(Some("max"), 8).unwrap(), 7);
+        assert_eq!(resolve_threads(Some("4"), 8).unwrap(), 4);
+        assert_eq!(resolve_threads(Some("1"), 8).unwrap(), 1);
+        assert!(resolve_threads(Some("0"), 8).is_err());
+        assert!(resolve_threads(Some("33"), 8).is_err());
+        assert!(resolve_threads(Some("turbo"), 8).is_err());
+    }
 }

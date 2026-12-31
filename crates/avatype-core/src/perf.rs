@@ -305,11 +305,11 @@ mod tests {
         assert!(empty.is_empty());
         // workers > count and workers == 0 both clamp, not hang.
         assert_eq!(
-            parallel_map_ordered(3, 99, |i| Ok::<usize, String>(i)).unwrap(),
+            parallel_map_ordered(3, 99, Ok::<usize, String>).unwrap(),
             vec![0, 1, 2]
         );
         assert_eq!(
-            parallel_map_ordered(3, 0, |i| Ok::<usize, String>(i)).unwrap(),
+            parallel_map_ordered(3, 0, Ok::<usize, String>).unwrap(),
             vec![0, 1, 2]
         );
     }
