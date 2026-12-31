@@ -71,5 +71,13 @@
         ]
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNFQ0ZFRjdBRjk4N0M5QUYKUldTdnlZZjVldS9QUG9NU0FFUHhGVDEyaXljbThnNVdwMUpWbXRGdUk0MDd5NHRqZWFrYkRjUWIK",
+      "endpoints": [
+        "https://4rsh14.github.io/avatype/latest.json"
+      ]
+    }
   }
 }
