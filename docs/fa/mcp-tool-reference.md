@@ -41,7 +41,7 @@
 | ابزار | رفتار |
 |---|---|
 | `transcribe_audio` | **Job.** رونویسی یک فایل صدا با بستهٔ مدل نصب‌شده |
-| `transcribe_media` | **Job.** استخراج + رونویسی یک فایل رسانه در یک job |
+| `transcribe_media` | **Job.** استخراج + رونویسی یک فایل رسانه در یک job. گزینه‌های `workers` / `engine_threads` (۱ تا ۳۲، حاصل‌ضرب حداکثر ۶۴) و `vad_skip_silence` (پیش‌فرض true) خط لولهٔ موازی را تنظیم می‌کنند؛ ببینید media-processing.md |
 | `get_transcript` | گرفتن رونویسی job تمام‌شده، با زمان‌بندی کلمه‌ها |
 | `export_transcript` | **تأیید لازم.** نوشتن رونویسی در فایل (TXT/JSON) |
 

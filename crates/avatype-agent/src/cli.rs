@@ -67,6 +67,7 @@ COMMANDS:
   transcribe <file>        Transcribe audio/video offline (waits for the job)
       [--lang fa|en|auto] [--pack <id>] [--track <n>]
       [--profile general|movie|education|short_form] [--subtitles] [--no-wait]
+      [--workers <n>] [--engine-threads <n>] [--no-vad]
   inspect <file>           Media format/duration/streams (needs system FFmpeg)
   languages                List supported languages and model packs
   format [--intent <i>] [--stdin | <text...>]
@@ -340,17 +341,39 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             "--profile",
             "--subtitles",
             "--no-wait",
+            "--workers",
+            "--engine-threads",
+            "--no-vad",
         ],
     )?;
-    for flag in ["--lang", "--pack", "--track", "--profile"] {
+    for flag in [
+        "--lang",
+        "--pack",
+        "--track",
+        "--profile",
+        "--workers",
+        "--engine-threads",
+    ] {
         if has_flag(args, flag) && flag_value(args, flag).is_none() {
             return Err(usage_err(format!("{flag} needs a value")));
         }
     }
-    let path = positional(args, &["--lang", "--pack", "--track", "--profile"])
-        .ok_or_else(|| {
-            usage_err("usage: avatype-agent transcribe <file> [--lang fa|en|auto] [--pack <id>]")
-        })?
+    let path = positional(
+        args,
+        &[
+            "--lang",
+            "--pack",
+            "--track",
+            "--profile",
+            "--workers",
+            "--engine-threads",
+        ],
+    )
+    .ok_or_else(|| {
+        usage_err(
+            "usage: avatype-agent transcribe <file> [--lang fa|en|auto] [--pack <id>] [--workers N] [--engine-threads N] [--no-vad]",
+        )
+    })?
         .to_string();
     let track = match flag_value(args, "--track") {
         Some(v) => Some(v.parse::<u32>().map_err(|_| {
@@ -358,9 +381,21 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
         })?),
         None => None,
     };
+    let parse_count = |flag: &str| -> AgentResult<Option<u32>> {
+        match flag_value(args, flag) {
+            Some(v) => v
+                .parse::<u32>()
+                .map(Some)
+                .map_err(|_| usage_err(format!("{flag} must be an integer 1-32, got {v:?}"))),
+            None => Ok(None),
+        }
+    };
     let request = PipelineRequest {
         path,
         audio_track: track,
+        workers: parse_count("--workers")?,
+        engine_threads: parse_count("--engine-threads")?,
+        vad_skip_silence: !has_flag(args, "--no-vad"),
         language: flag_value(args, "--lang").unwrap_or("auto").to_string(),
         pack_id: flag_value(args, "--pack").map(str::to_string),
         profile: flag_value(args, "--profile")

@@ -52,6 +52,44 @@ fail at decode time with FFmpeg's error surfaced, not silently.
    track into a copy of the video with FFmpeg. The original file is
    never modified in place.
 
+## Parallel transcription, silence skipping, streaming decode (0.5.3)
+
+Long recordings no longer decode into one big buffer and transcribe
+chunk-by-chunk on a single engine:
+
+- **Streaming decode.** FFmpeg pipes 16 kHz mono audio straight into
+  the pipeline (WAV without FFmpeg streams through the core reader).
+  Memory is bounded by the segment/channel/worker windows — model
+  plus a few tens of MB — whatever the duration. A 2-hour file no
+  longer needs ~0.5 GB of sample buffer.
+- **Silence skipping.** The pack's Silero VAD segments speech before
+  decoding; only speech spans (plus 0.35 s padding each side, gaps
+  under 1.2 s merged) are transcribed, with timestamps mapped back
+  exactly. The threshold is the pack's lower, conservative VAD
+  threshold: the failure mode is decoding some silence, never
+  dropping quiet speech. If VAD fails, or finds no speech in loud
+  audio, the pipeline falls back to transcribing everything.
+  Disable with `vad_skip_silence=false` (CLI/agent `--no-vad`).
+- **Parallel segments.** Speech segments (at most 55 s) decode
+  concurrently on separate recognizer sessions sharing one loaded
+  engine's read-only weights — no per-worker model copies. Results
+  assemble in segment order; the same file and options always
+  produce the same transcript, and changing the worker count does
+  not change segmentation or output.
+
+CPU budget: by default about 3/4 of the machine's cores, capped
+(16 threads → 6 workers × 2 engine threads; 8 → 3×2; 4 → 2×2), so a
+laptop keeps headroom and does not pin every core. Override per job
+with `workers` and/or `engine_threads` (each 1–32, product ≤ 64;
+CLI/agent `--workers N --engine-threads N`, MCP arguments of the
+same names). The job result reports the budget used plus
+`segments`, `decoded_ratio` (share of audio actually decoded) and
+`vad_fallback`, so savings are visible, not claimed.
+
+Benchmark your own machine with `scripts/benchmark-media.py`
+(wall time, realtime factor, peak RSS, CPU%; synthetic file or
+`--file` for a real recording, repeat `--binary` for before/after).
+
 ## Translation provider abstraction
 
 Translation is **not** core functionality and is disabled by
