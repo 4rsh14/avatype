@@ -98,6 +98,20 @@ enum AppPrefs {
         set { defaults?.set(AvaAccents.normalized(newValue), forKey: "theme_accent") }
     }
 
+    /// Dictation performance mode (0.5.4), shared-defaults key
+    /// `dictation_perf`, default auto. Read on every
+    /// transcription, so a change applies from the next
+    /// dictation (the bridge reloads the engine if the thread
+    /// budget changed). The keyboard extension does not
+    /// transcribe; this affects the containing app only.
+    static var dictationPerfMode: DictationPerfMode {
+        get {
+            DictationPerfMode.parse(
+                defaults?.string(forKey: "dictation_perf"))
+        }
+        set { defaults?.set(newValue.rawValue, forKey: "dictation_perf") }
+    }
+
     static var onboardingDone: Bool {
         get { defaults?.bool(forKey: "onboarding_done") ?? false }
         set { defaults?.set(newValue, forKey: "onboarding_done") }
@@ -228,6 +242,12 @@ enum Strings {
         "ui_lang_auto": "Automatic (%1$s)",
         "ui_lang_note": "Automatic follows your per-app or system language. An explicit choice here wins over both.",
         "settings_dictation": "Dictation",
+        "settings_dictation_perf": "Dictation performance",
+        "settings_dictation_perf_note": "Controls how many CPU cores dictation uses. Automatic uses the fast cores and leaves the rest free; Maximum can warm the phone during long dictation. Applies from the next dictation.",
+        "perf_auto": "Automatic (recommended)",
+        "perf_low": "Low — saves battery",
+        "perf_balanced": "Balanced",
+        "perf_max": "Maximum — fastest, more heat",
         "settings_history_privacy": "History & privacy",
         "keep_history": "Keep history",
         "keep_history_note": "Transcripts are stored only on this phone. Audio is never stored.",
@@ -358,6 +378,12 @@ enum Strings {
         "ui_lang_auto": "خودکار (%1$s)",
         "ui_lang_note": "حالت خودکار از زبان برنامه یا سیستم پیروی می‌کند. انتخاب صریح اینجا بر هر دو مقدم است.",
         "settings_dictation": "دیکته",
+        "settings_dictation_perf": "کارایی دیکته",
+        "settings_dictation_perf_note": "مشخص می‌کند دیکته از چند هستهٔ پردازنده استفاده کند. حالت خودکار هسته‌های سریع را به‌کار می‌گیرد و بقیه را آزاد می‌گذارد؛ حالت حداکثر در دیکتهٔ طولانی ممکن است گوشی را گرم کند. از دیکتهٔ بعدی اعمال می‌شود.",
+        "perf_auto": "خودکار (پیشنهادی)",
+        "perf_low": "کم‌مصرف — صرفه‌جویی در باتری",
+        "perf_balanced": "متعادل",
+        "perf_max": "حداکثر — سریع‌ترین، گرمای بیشتر",
         "settings_history_privacy": "تاریخچه و حریم خصوصی",
         "keep_history": "نگهداری تاریخچه",
         "keep_history_note": "متن‌ها فقط روی همین گوشی ذخیره می‌شوند. صدا هرگز ذخیره نمی‌شود.",
@@ -488,6 +514,12 @@ enum Strings {
         "ui_lang_auto": "تلقائي (%1$s)",
         "ui_lang_note": "يتبع الوضع التلقائي لغة التطبيق أو النظام. الاختيار الصريح هنا يتقدم عليهما.",
         "settings_dictation": "الإملاء",
+        "settings_dictation_perf": "أداء الإملاء",
+        "settings_dictation_perf_note": "يتحكم في عدد أنوية المعالج التي يستخدمها الإملاء. يستخدم الوضع التلقائي الأنوية السريعة ويترك الباقي حرًا؛ وقد يسخّن الوضع الأقصى الهاتف أثناء الإملاء الطويل. يُطبَّق بدءًا من الإملاء التالي.",
+        "perf_auto": "تلقائي (موصى به)",
+        "perf_low": "منخفض — يوفّر البطارية",
+        "perf_balanced": "متوازن",
+        "perf_max": "الأقصى — الأسرع، حرارة أكثر",
         "settings_history_privacy": "السجل والخصوصية",
         "keep_history": "حفظ السجل",
         "keep_history_note": "تُحفظ النصوص على هذا الهاتف فقط. الصوت لا يُحفظ أبدًا.",
