@@ -37,6 +37,8 @@ export interface SettingsDto {
   keep_history: boolean;
   dictionary: [string, string][];
   mic_device: string | null;
+  /** Dictation performance preference: "auto" | "low" | "balanced" | "max". */
+  dictation_perf: string;
 }
 
 export interface ProgressPayload {
