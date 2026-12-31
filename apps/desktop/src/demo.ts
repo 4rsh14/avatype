@@ -75,6 +75,7 @@ export const DEMO_SETTINGS: SettingsDto = {
     ["تینی ای اس آر", "TinyASR"],
   ],
   mic_device: null,
+  dictation_perf: "auto",
 };
 
 export const DEMO_STATUS: Status = {

@@ -99,6 +99,7 @@ struct ContentView: View {
         InterfaceLanguage.currentResolution().language
     @State private var themeMode = AppPrefs.themeMode
     @State private var accentId = AppPrefs.accentId
+    @State private var perfMode = AppPrefs.dictationPerfMode
     @State private var selectedTab = 0
     @State private var status = ""
     @State private var text = ""
@@ -780,6 +781,19 @@ struct ContentView: View {
                     pillButton(t("action_choose_model"), filled: false) {
                         selectedTab = 2
                     }
+                    Text(t("settings_dictation_perf")).font(.headline)
+                    ForEach(DictationPerfMode.allCases, id: \.self) { mode in
+                        optionRow(
+                            t("perf_\(mode.rawValue)"),
+                            selected: perfMode == mode
+                        ) {
+                            perfMode = mode
+                            AppPrefs.dictationPerfMode = mode
+                        }
+                    }
+                    Text(t("settings_dictation_perf_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
                 }
 
                 card {

@@ -48,11 +48,13 @@ pub const SAMPLE_RATE: usize = 16_000;
 pub const VAD_CHUNK_SAMPLES: usize = 512;
 /// Longest segment handed to one worker (the pre-0.5.3 chunk size).
 pub const MAX_SEGMENT_SAMPLES: usize = 55 * SAMPLE_RATE;
-/// Silence kept on each side of a speech span (0.35 s). Generous on
-/// purpose: Silero can mark onsets late, and clipping a quiet first
-/// syllable costs accuracy while 0.35 s of silence costs almost no
-/// decode time (tinyasr compresses long pauses internally too).
-pub const PAD_SAMPLES: usize = 5_600;
+/// Silence kept on each side of a speech span (0.6 s, raised from
+/// 0.35 s in 0.5.4 after a real 2h6m run whose opening cue moved
+/// ~13 s versus the pre-VAD pipeline). Generous on purpose: Silero
+/// can mark quiet onsets late, and clipping a quiet first syllable
+/// costs accuracy while 0.6 s of silence costs almost no decode
+/// time (tinyasr compresses long pauses internally too).
+pub const PAD_SAMPLES: usize = 9_600;
 /// Speech spans separated by less silence than this are one segment
 /// (1.2 s): sentence-internal pauses stay in context.
 pub const MERGE_GAP_SAMPLES: usize = 19_200;
@@ -78,17 +80,22 @@ pub struct ThreadBudget {
 }
 
 impl ThreadBudget {
-    /// Thermal-friendly default from the machine's parallelism:
-    /// use about 3/4 of the cores (leaving headroom for the OS, the
-    /// decoder and the UI, and not pinning every core of a laptop),
-    /// capped at 12 on desktop and 4 on Android (media transcription
-    /// is desktop/agent-only today; the cap keeps the math sane if
-    /// it ever runs on a phone). Workers and per-worker threads
-    /// split the budget roughly evenly, so a single segment still
-    /// gets multi-threaded decode and many segments still parallelise.
+    /// Efficiency-first default from the machine's parallelism
+    /// (0.5.4 sweep, docs/en/benchmarks.md): engine_threads = 1
+    /// was the most speed-per-CPU-second at every worker count —
+    /// per-worker thread parallelism mostly buys contention —
+    /// and workers = half the 3/4-core budget was the knee
+    /// (4-core VM: 2x1 best on BOTH wall time and efficiency,
+    /// 98x realtime at 8.4 CPU-s vs 2x2 at 90x / 9.2 CPU-s).
+    /// The real i7-11700 0.5.3 run (6x2) was 1.91x faster in
+    /// wall time but spent +54% total CPU-seconds; that shape
+    /// stays available explicitly via --workers/--engine-threads
+    /// as the fast option, it is just no longer the default.
+    /// Capped at 6 workers; Android cap keeps the math sane if
+    /// media ever runs on a phone.
     ///
-    /// Examples: 16 threads -> 6 workers x 2; 8 -> 3x2; 4 -> 2x2;
-    /// 2 -> 1x2; 1 -> 1x1.
+    /// Examples: 16 threads -> 6 workers x 1; 8 -> 3x1; 4 -> 2x1;
+    /// 2 -> 1x1; 1 -> 1x1.
     pub fn default_for(available: usize) -> ThreadBudget {
         #[cfg(target_os = "android")]
         let cap = 4;
@@ -96,7 +103,7 @@ impl ThreadBudget {
         let cap = 12;
         let budget = available.saturating_sub(available / 4).clamp(1, cap);
         let workers = budget.div_ceil(2).clamp(1, 6);
-        let engine_threads = budget.div_ceil(workers).max(1);
+        let engine_threads = 1;
         ThreadBudget {
             workers,
             engine_threads,
@@ -128,7 +135,7 @@ impl ThreadBudget {
             }
         }
         let default = Self::default_for(available);
-        let budget = default.workers * default.engine_threads;
+        let budget = default.workers * 2; // pre-0.5.4 split budget for single overrides
         let resolved = match (workers, engine_threads) {
             (Some(w), Some(t)) => ThreadBudget {
                 workers: w as usize,
@@ -207,11 +214,13 @@ impl SegmentStats {
 /// (the pre-0.5.3 behaviour, plus left context at the joins).
 ///
 /// Speech classification is deliberately conservative: a chunk is
-/// speech when its probability exceeds the model's `vad_off`
-/// (the lower hysteresis threshold, per-pack tuned — e.g. very low
-/// for soft-speech packs), spans merge across gaps under 1.2 s, and
-/// 0.35 s of padding is kept on both sides. The failure mode this
-/// chooses is "decode some silence", never "drop quiet speech".
+/// speech when its probability exceeds 70% of the model's
+/// `vad_off` (the lower hysteresis threshold, per-pack tuned —
+/// e.g. very low for soft-speech packs; the 0.7 factor, added in
+/// 0.5.4, keeps quiet dialogue that hovers just under `vad_off`),
+/// spans merge across gaps under 1.2 s, and 0.6 s of padding is
+/// kept on both sides. The failure mode this chooses is "decode
+/// some silence", never "drop quiet speech".
 pub struct Segmenter {
     vad_enabled: bool,
     speech_threshold: f32,
@@ -240,7 +249,7 @@ impl Segmenter {
     pub fn new(vad_enabled: bool, vad_off: f32) -> Segmenter {
         Segmenter {
             vad_enabled,
-            speech_threshold: vad_off.clamp(0.0, 1.0),
+            speech_threshold: (vad_off.clamp(0.0, 1.0) * 0.7),
             buf: Vec::new(),
             buf_start: 0,
             total_samples: 0,
@@ -641,11 +650,11 @@ mod tests {
     fn thread_budget_defaults_are_thermal_friendly() {
         let cases = [
             (1, 1, 1),
-            (2, 1, 2),
-            (4, 2, 2),
-            (8, 3, 2),
-            (16, 6, 2),
-            (64, 6, 2), // capped: never pin a big machine by default
+            (2, 1, 1),
+            (4, 2, 1), // sweep winner on the 4-core VM
+            (8, 3, 1),
+            (16, 6, 1),
+            (64, 6, 1), // capped: never pin a big machine by default
         ];
         for (available, workers, threads) in cases {
             let budget = ThreadBudget::default_for(available);
@@ -762,6 +771,35 @@ mod tests {
     }
 
     #[test]
+    fn vad_quiet_onset_below_vad_off_is_kept_with_padding() {
+        // Reference fixture for the 0.5.3 opening-cue difference
+        // class: quiet dialogue whose VAD probability (0.28) sits
+        // below the pack vad_off (0.35) must still be decoded,
+        // with padding before the onset, not dropped as silence.
+        let mut seg = Segmenter::new(true, 0.35);
+        let chunks = 10 * SAMPLE_RATE / CHUNK;
+        let probs: Vec<f32> = (0..chunks)
+            .map(|c| {
+                let t = c as f64 * CHUNK as f64 / SAMPLE_RATE as f64;
+                if (2.0..5.0).contains(&t) {
+                    0.28
+                } else {
+                    0.01
+                }
+            })
+            .collect();
+        let mut segments = seg.push(&vec![0.05; chunks * CHUNK], &probs);
+        segments.extend(seg.finish());
+        assert_eq!(segments.len(), 1, "{segments:?}");
+        assert!(!seg.stats().vad_fallback);
+        // Onset chunk starts at 2.0 s; segment must start PAD
+        // before it and end PAD after the 5.0 s offset chunk.
+        assert!(segments[0].start_sample <= 2 * 16_000 - PAD_SAMPLES as u64 + CHUNK as u64);
+        assert!(segments[0].end_sample() >= 5 * 16_000 + PAD_SAMPLES as u64 - CHUNK as u64);
+        assert!(seg.stats().speech_samples > 0);
+    }
+
+    #[test]
     fn vad_disabled_emits_fixed_segments() {
         let mut seg = Segmenter::new(false, 0.35);
         let mut segments = feed(&mut seg, 120.0, &[]);
@@ -828,9 +866,9 @@ mod tests {
         let texts: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
         assert_eq!(texts, ["w0", "w1", "w2", "w3"]);
         assert_eq!(words[0].start, 0.5);
-        // Segment 1 starts at 16000-5600 samples; its 1.5 s word
-        // lands at (10400/16000)+1.5 = 2.15 s exactly.
-        assert!((words[1].start - 2.15).abs() < 1e-6, "{}", words[1].start);
+        // Segment 1 starts at 16000-PAD samples; its 1.5 s word
+        // lands at (6400/16000)+1.5 = 1.9 s exactly.
+        assert!((words[1].start - 1.9).abs() < 1e-6, "{}", words[1].start);
         assert_eq!(words[3].start, 3.5);
         assert_eq!(progress.load(Ordering::Relaxed), 4 * 16_000);
     }

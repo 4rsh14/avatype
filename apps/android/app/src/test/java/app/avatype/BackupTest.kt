@@ -108,6 +108,34 @@ class BackupTest {
     }
 
     @Test
+    fun dictationPerfRoundTripsAndOldBackupsStillImport() {
+        val withPerf = sample().copy(dictationPerf = "max")
+        val parsed = parseBackupJson(backupToJson(withPerf))
+        assertTrue(parsed is BackupParseResult.Ok)
+        assertEquals(
+            withPerf,
+            (parsed as BackupParseResult.Ok).backup,
+        )
+        // Pre-0.5.4 backup: no dictationPerf key at all. It
+        // imports with null, so apply leaves the mode untouched.
+        val oldJson = backupToJson(withPerf).lines()
+            .filterNot { "\"dictationPerf\"" in it }
+            .joinToString("\n")
+        val oldParsed = parseBackupJson(oldJson)
+        assertTrue(oldParsed is BackupParseResult.Ok)
+        assertEquals(
+            null,
+            (oldParsed as BackupParseResult.Ok).backup.dictationPerf,
+        )
+        // A present-but-unknown mode rejects the whole file.
+        val bad = sample().copy(dictationPerf = "turbo")
+        assertTrue(
+            parseBackupJson(backupToJson(bad))
+                is BackupParseResult.Invalid,
+        )
+    }
+
+    @Test
     fun rejectsOversizedAndGarbage() {
         assertTrue(
             parseBackupJson(" ".repeat(BACKUP_JSON_MAX_BYTES + 1))

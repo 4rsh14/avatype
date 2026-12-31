@@ -3,7 +3,44 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
-## [0.5.3] - Unreleased
+## [0.5.4] - Unreleased
+
+### Changed (dictation performance)
+- Smart dictation thread budget on every shell, replacing the
+  hardcoded 4 engine threads: shared `auto` (default) / `low` /
+  `balanced` / `max` modes in desktop Settings, Android
+  Settings -> Dictation (carried in backup), iOS Settings and
+  CLI `avatype transcribe --threads`. Desktop auto is ~3/4 of
+  cores capped at 8 (16 threads -> 8, 4 -> 3); Android auto
+  follows detected big cores capped at 4 (Galaxy A52s class:
+  4, low 2, max 6); iOS auto is half the active processors
+  clamped to 2..4. Mode changes reload the engine when idle,
+  never mid-session. See `docs/en/dictation-performance.md`.
+- Android long-dictation fallback segments now transcribe in
+  parallel (2 workers auto, 3 max) over shared model weights
+  via the core's parallel segment transcription, in bounded
+  batches with deterministic ordered merge; live streaming
+  stays a single realtime session.
+- Efficiency tuning: `scripts/benchmark-sweep.py` ranks
+  workers x engine-threads by speed-per-CPU-second. 4-core VM
+  sweep: 2x1 best on wall time AND efficiency (98x realtime,
+  8.4 CPU-s) vs pre-0.5.4 default shape 2x2 (90x, 9.2 CPU-s),
+  so the default media budget is now efficiency-first
+  (16 threads -> 6x1, 8 -> 3x1, 4 -> 2x1); the old 6x2 shape
+  stays an explicit fast option. Official benchmark page
+  (docs/en/benchmarks.md + fa) publishes the real i7-11700
+  0.5.2 -> 0.5.3 table with tradeoffs (+54% CPU-seconds,
+  +5C peak temp, accuracy ungraded, GPU unused).
+- VAD safety: speech threshold lowered to 70% of the pack
+  `vad_off` and span padding raised 0.35 s -> 0.6 s so quiet
+  dialogue at segment starts is kept; quiet-onset fixture
+  test added. No accuracy claim without reference subtitles.
+- `scripts/benchmark-dictation.py` measures final-pass latency
+  and peak RSS per thread budget. 4-core VM, 60 s synthetic
+  audio: old hardcoded 4 threads 408 ms median, auto (3)
+  322 ms, identical transcripts (VM numbers, decode-cost only).
+
+## [0.5.3] - 2026-12-31
 
 ### Changed (media pipeline performance)
 - Media transcription now runs speech segments **in parallel**

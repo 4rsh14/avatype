@@ -18,6 +18,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use avatype_core::dictation::{DictationEvent, DictationMachine};
 use avatype_core::engine::TinyAsrEngine;
 use avatype_core::model_manager::{ModelManager, Progress};
+use avatype_core::perf::{desktop_threads, DictationPerf};
 use avatype_core::storage::{HistoryEntry, Settings, Storage};
 use avatype_core::{audio, words_to_text, AsrEngine, Event, Word};
 use serde::{Deserialize, Serialize};
@@ -93,12 +94,25 @@ struct SettingsDto {
     keep_history: bool,
     dictionary: Vec<(String, String)>,
     mic_device: Option<String>,
+    /// Dictation performance preference: "auto" | "low" |
+    /// "balanced" | "max" (core `perf::DictationPerf`). Defaults
+    /// so a frontend that predates the field still saves.
+    #[serde(default = "default_dictation_perf")]
+    dictation_perf: String,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+fn default_dictation_perf() -> String {
+    DictationPerf::Auto.as_str().to_string()
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct DesktopSettings {
     mic_device: Option<String>,
+    /// Dictation performance preference (see `SettingsDto`);
+    /// "auto" when absent, so pre-0.5.4 files load unchanged.
+    #[serde(default = "default_dictation_perf")]
+    dictation_perf: String,
     /// Floating Mini Voice Studio (0.4.0): off by default, pin and
     /// geometry remembered where the platform permits. All fields
     /// default, so pre-0.4.0 desktop-settings.json files load as-is.
@@ -108,6 +122,30 @@ struct DesktopSettings {
     mini_y: Option<i32>,
     mini_w: Option<u32>,
     mini_h: Option<u32>,
+}
+
+impl Default for DesktopSettings {
+    fn default() -> Self {
+        Self {
+            mic_device: None,
+            dictation_perf: default_dictation_perf(),
+            mini_enabled: false,
+            mini_pinned: false,
+            mini_x: None,
+            mini_y: None,
+            mini_w: None,
+            mini_h: None,
+        }
+    }
+}
+
+impl DesktopSettings {
+    /// The stored preference, normalized: anything unparseable
+    /// (hand-edited file, future value) reads as Auto rather than
+    /// failing dictation.
+    fn dictation_perf_mode(&self) -> DictationPerf {
+        DictationPerf::parse(&self.dictation_perf).unwrap_or_default()
+    }
 }
 
 fn storage() -> Storage {
@@ -148,6 +186,8 @@ fn save_desktop_settings(ds: &DesktopSettings) -> Result<(), String> {
 
 fn current_settings_dto() -> SettingsDto {
     let s = storage().settings();
+    let ds = desktop_settings();
+    let dictation_perf = ds.dictation_perf_mode().as_str().to_string();
     SettingsDto {
         ui_language: s.ui_language,
         dictation_language: s.dictation_language,
@@ -159,7 +199,8 @@ fn current_settings_dto() -> SettingsDto {
         start_on_login: s.start_on_login,
         keep_history: s.keep_history,
         dictionary: s.dictionary.replacements,
-        mic_device: desktop_settings().mic_device,
+        mic_device: ds.mic_device,
+        dictation_perf,
     }
 }
 
@@ -862,6 +903,12 @@ fn save_settings(
             settings.ui_language
         ));
     }
+    let dictation_perf = DictationPerf::parse(&settings.dictation_perf).ok_or_else(|| {
+        format!(
+            "unsupported dictation performance {:?} (expected auto, low, balanced or max)",
+            settings.dictation_perf
+        )
+    })?;
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
     let packs = pack_langs(&mm);
     {
@@ -901,6 +948,7 @@ fn save_settings(
     st.save_settings(&core).map_err(|e| e.to_string())?;
     let mut ds = desktop_settings();
     ds.mic_device = settings.mic_device.clone().filter(|m| !m.is_empty());
+    ds.dictation_perf = dictation_perf.as_str().to_string();
     save_desktop_settings(&ds)?;
     state
         .push_to_talk
@@ -1875,8 +1923,25 @@ fn run_dictation(
         ));
     }
     let settings = storage().settings();
-    let mic_device = desktop_settings().mic_device;
-    let mut engine = TinyAsrEngine::load(&mm, &pack, 4).map_err(|e| e.to_string())?;
+    let ds = desktop_settings();
+    let mic_device = ds.mic_device.clone();
+    // Dictation thread budget (0.5.4): derived from the machine
+    // and the user's perf preference instead of the old hardcoded
+    // 4 (which pinned a 4-core laptop and underused a desktop).
+    // Live dictation is a single streaming session and the audio
+    // is not retained (the pre-detection buffer is cleared once
+    // the session starts), so there is no chunk final pass to
+    // parallelize here without buffering up to 30 minutes of audio
+    // for a re-transcribe; instead the finish latency benefits
+    // from this budget, since the session's bigger decode steps
+    // run on these threads. The parallel segment final pass lives
+    // in core/FFI for shells that record chunks (mobile long
+    // dictation).
+    let available = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let threads = desktop_threads(available, ds.dictation_perf_mode());
+    let mut engine = TinyAsrEngine::load(&mm, &pack, threads).map_err(|e| e.to_string())?;
     engine.set_dictionary_phrases(settings.dictionary.context_phrases());
 
     // Bounded channel: ~48 chunks of headroom; drop-newest on overflow
@@ -3649,6 +3714,15 @@ mod tests {
         let old: DesktopSettings = serde_json::from_str(r#"{"mic_device":"USB Mic"}"#).unwrap();
         assert_eq!(old.mic_device.as_deref(), Some("USB Mic"));
         assert!(!old.mini_enabled);
+        // Dictation perf defaults to auto in old files and in
+        // Default; stored values parse, garbage reads as auto.
+        assert_eq!(ds.dictation_perf, "auto");
+        assert_eq!(old.dictation_perf_mode(), DictationPerf::Auto);
+        assert_eq!(DesktopSettings::default().dictation_perf, "auto");
+        let max: DesktopSettings = serde_json::from_str(r#"{"dictation_perf":"max"}"#).unwrap();
+        assert_eq!(max.dictation_perf_mode(), DictationPerf::Max);
+        let junk: DesktopSettings = serde_json::from_str(r#"{"dictation_perf":"turbo"}"#).unwrap();
+        assert_eq!(junk.dictation_perf_mode(), DictationPerf::Auto);
     }
 
     fn offered_artifact(signature: Option<&str>) -> avatype_update::Artifact {

@@ -98,6 +98,53 @@ struct AvaTypeSelection: Equatable {
     let pack: String
 }
 
+/// Dictation performance mode (0.5.4): how much of the phone's
+/// CPU dictation may use. Stored in the shared defaults under
+/// `dictation_perf`; the raw values are the cross-platform
+/// contract ("auto"/"low"/"balanced"/"max", same strings on
+/// Android and desktop). Unknown/missing values read as auto.
+///
+/// The keyboard extension never records or transcribes (iOS
+/// keyboard extensions cannot access the microphone), so this
+/// budget applies to the containing app's batch transcription.
+/// Auto and balanced compute the same budget today, mirroring
+/// Android; both ids stay stable so stored preferences never
+/// need migration if they diverge.
+enum DictationPerfMode: String, CaseIterable {
+    case auto, low, balanced, max
+
+    static func parse(_ raw: String?) -> DictationPerfMode {
+        guard let raw else { return .auto }
+        return DictationPerfMode(
+            rawValue: raw.trimmingCharacters(in: .whitespaces)
+                .lowercased()) ?? .auto
+    }
+
+    /// Engine thread budget on a device with `processors`
+    /// active processors. iOS exposes no big/little topology,
+    /// so auto/balanced use half the processors clamped to
+    /// 2..4 (thermal-friendly, leaves cores for the UI), low
+    /// is 2, max is 6; never above the processor count, and a
+    /// single-core device gets 1. A 6-core iPhone: 3/2/3/6.
+    func engineThreads(processors: Int) -> Int {
+        let procs = Swift.max(1, processors)
+        switch self {
+        case .low:
+            return min(2, procs)
+        case .auto, .balanced:
+            return min(Swift.max(procs / 2, 2), 4, procs)
+        case .max:
+            return min(6, procs)
+        }
+    }
+
+    /// Budget for this device under the stored mode.
+    static func currentEngineThreads() -> Int {
+        AppPrefs.dictationPerfMode.engineThreads(
+            processors: ProcessInfo.processInfo.activeProcessorCount)
+    }
+}
+
 /// Swift wrapper over the avatype-ffi C ABI (Rust core + TinyASR).
 ///
 /// The model lives in the App Group container so the containing app
@@ -119,6 +166,8 @@ enum AvaTypeBridge {
     // Only touched on `queue`.
     private static var engine: OpaquePointer?
     private static var loadedPack = ""
+    /// Thread budget the loaded engine was created with.
+    private static var loadedThreads = 0
 
     // Download cancel-before-start flag; guarded by its own lock so
     // it can be set while a download holds `queue`.
@@ -390,17 +439,29 @@ enum AvaTypeBridge {
         }
         let dir = try modelDir()
         return try queue.sync {
-            if engine != nil && loadedPack != selection.pack {
+            // Reload when the pack or the dictation-perf thread
+            // budget changed since load (0.5.4: computed budget
+            // instead of a hardcoded 4). No live sessions exist
+            // on iOS, so the reload is immediate on next use;
+            // a perf-setting change applies from the next
+            // dictation.
+            let threads = DictationPerfMode.currentEngineThreads()
+            if engine != nil
+                && (loadedPack != selection.pack
+                    || loadedThreads != threads) {
                 avatype_engine_free(engine)
                 engine = nil
                 loadedPack = ""
+                loadedThreads = 0
             }
             if engine == nil {
-                engine = avatype_engine_create_pack(dir, selection.pack, 4)
+                engine = avatype_engine_create_pack(
+                    dir, selection.pack, Int32(threads))
                 if engine == nil {
                     throw lastError(fallback: 6)
                 }
                 loadedPack = selection.pack
+                loadedThreads = threads
             }
             guard let engine else {
                 throw lastError(fallback: 6)
