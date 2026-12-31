@@ -99,6 +99,23 @@ object Native {
     external fun transcribe(handle: Long, audio: FloatArray, lang: String): String
 
     /**
+     * Parallel batch transcription of several segments (0.5.4,
+     * long-dictation final pass): [audio] is the segments
+     * concatenated back to back, [segmentLens] their sample
+     * counts in order, [workers] the decode parallelism inside
+     * the core (shared weights, one decode per worker). Returns
+     * a JSON array of per-segment transcript strings in segment
+     * order, or "" with the last-error state set on failure.
+     */
+    external fun transcribeSegments(
+        handle: Long,
+        audio: FloatArray,
+        segmentLens: IntArray,
+        lang: String,
+        workers: Int,
+    ): String
+
+    /**
      * Open a live streaming session on [engine] for one language
      * ([lang] must belong to the engine's pack). Returns a session
      * handle, or 0 when streaming is unavailable for this

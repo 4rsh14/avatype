@@ -14,6 +14,7 @@ pub mod gpu;
 pub mod manifest;
 pub mod model_manager;
 pub mod paragraph;
+pub mod perf;
 pub mod registry;
 pub mod session_config;
 pub mod storage;

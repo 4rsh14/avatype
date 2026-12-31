@@ -134,6 +134,7 @@ _Terjemahan ini ialah terjemahan awal/mesin; sumbangan untuk memperbaikinya amat
 
 
 
+
 ---
 
 > **AvaType 0.5.5 status note (English; this translation is
@@ -150,7 +151,11 @@ _Terjemahan ini ialah terjemahan awal/mesin; sumbangan untuk memperbaikinya amat
 > preview and best-partial recovery, session/VAD/decode
 > configuration with a configurable final beam, deterministic
 > paragraph segmentation, model download/resume/storage
-> management, and a Persian regression suite. 0.5.3 features: a
+> management, and a Persian regression suite. 0.5.4: dictation
+> performance — a smart thread budget on desktop/Android/iOS
+> (auto/low/balanced/max, big-core aware on Android), a parallel
+> long-dictation final pass on Android, efficiency tuning and an
+> official benchmark page. 0.5.3 features: a
 > faster media pipeline — parallel speech-segment transcription
 > with a smart thread budget, Silero VAD silence skipping,
 > streaming bounded-memory decode — plus honest GPU work: a

@@ -202,7 +202,15 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/xcodebuild.log | tail -50
-          test ${PIPESTATUS[0]} -eq 0
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            # Surface compiler errors as annotations: job logs
+            # need admin rights, annotations do not.
+            grep -E "error:|BUILD FAILED|The following build commands failed" \
+              /tmp/xcodebuild.log | head -20 | \
+              while IFS= read -r line; do echo "::error::xcodebuild: $line"; done
+          fi
+          test "$STATUS" -eq 0
       # Simulator .app only: labelled simulator, never a device build.
       - name: Package simulator app
         shell: bash

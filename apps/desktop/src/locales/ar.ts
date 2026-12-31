@@ -35,6 +35,12 @@ export const ar: LocaleStrings = {
   keepHistory: "حفظ السجل",
   microphone: "الميكروفون",
   defaultMicrophone: "ميكروفون النظام الافتراضي",
+  dictationPerf: "أداء الإملاء",
+  dictationPerfHint:
+    "عدد خيوط المعالج التي يمكن للتعرّف على الكلام استخدامها؛ «تلقائي» يختار حسب جهازك. «الأقصى» أسرع لكنه يُجهد المعالج والمراوح أكثر؛ «موفّر للطاقة» أفضل للبطارية والهدوء.",
+  perfLow: "موفّر للطاقة",
+  perfBalanced: "متوازن",
+  perfMax: "الأقصى",
   dictionary: "القاموس (سطر لكل كلمة: المنطوقة => المكتوبة)",
   selectionLocked: "لا يمكن تغيير الحزمة أو اللغة أثناء التسجيل.",
   hotkeyHint:

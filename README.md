@@ -129,6 +129,14 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   final beam, deterministic paragraph segmentation, model
   download/resume/storage management, and a Persian regression
   suite. See [0.5.5 release notes](docs/en/release-notes-0.5.5.md).
+- **Dictation performance (0.5.4)** — smart
+  dictation thread budget on desktop/Android/iOS (auto/low/
+  balanced/max; i7-11700 auto 8 threads was hardcoded 4,
+  Galaxy A52s class auto 4 on the big cluster), parallel
+  long-dictation final pass on Android, and
+  `scripts/benchmark-dictation.py`. See
+  [docs/en/dictation-performance.md](docs/en/dictation-performance.md)
+  and [0.5.4 release notes](docs/en/release-notes-0.5.4.md).
 - **Faster media pipeline + GPU investigation (0.5.3)** — parallel speech-segment transcription with a
   smart thread budget, Silero VAD silence skipping, streaming
   bounded-memory decode (60-min synthetic peak RSS 554 -> 90 MB
@@ -176,7 +184,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.5, in development (v0.5.3 is the current published release). Test evidence is
+Version 0.5.5, in development, on top of 0.5.4 (dictation performance). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |

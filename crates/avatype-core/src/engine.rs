@@ -144,6 +144,45 @@ impl TinyAsrEngine {
         lid.as_mut()?.detect(audio_16k_mono, &langs)
     }
 
+    /// Transcribe independent segments concurrently on this shared
+    /// engine (weights loaded once; each worker runs its own
+    /// tinyasr transcription session), returning one word list per
+    /// segment **in segment order**. This is the long-dictation
+    /// final pass: live partials stay on the single streaming
+    /// session, but re-transcribing recorded chunks at the end is
+    /// embarrassingly parallel and latency-bound.
+    ///
+    /// `workers` is clamped to `1..=segments.len().max(1)` (see
+    /// [`crate::perf::long_final_workers`] for the budget table).
+    /// An empty segment yields an empty word list without touching
+    /// the engine. The language is validated once up front:
+    /// explicit languages must belong to the pack, and
+    /// `"auto"`/empty resolves only on a single-language pack —
+    /// there is no per-segment detection, so a multilingual pack
+    /// needs the caller to detect/pass one language for the whole
+    /// dictation. Results are identical to calling
+    /// [`AsrEngine::transcribe`] per segment in order.
+    pub fn transcribe_segments_parallel(
+        &self,
+        segments: &[&[f32]],
+        lang: &str,
+        workers: usize,
+    ) -> std::result::Result<Vec<Vec<Word>>, String> {
+        if segments.is_empty() {
+            return Ok(Vec::new());
+        }
+        let langs = self.languages();
+        let lang = crate::languages::resolve_language(&langs, Some(lang), None)
+            .map_err(|e| e.to_string())?;
+        crate::perf::parallel_map_ordered(segments.len(), workers, |i| {
+            let segment = segments[i];
+            if segment.is_empty() {
+                return Ok(Vec::new());
+            }
+            self.transcribe(segment, &lang)
+        })
+    }
+
     /// Start a streaming session in one language (default decode
     /// config apart from `low_cpu`; see [`Self::session_configured`]).
     pub fn session(&self, lang: &str, low_cpu: bool) -> Result<StreamingSession<'_>> {

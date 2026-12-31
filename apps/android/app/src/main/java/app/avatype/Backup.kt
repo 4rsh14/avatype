@@ -40,6 +40,12 @@ data class BackupData(
     val personalWords: List<String>,
     val recentEmoji: List<String>,
     val installedPacks: List<String>,
+    /**
+     * Dictation perf mode id (0.5.4). Null in backups written
+     * before the setting existed; applying one leaves the
+     * current mode untouched instead of resetting it.
+     */
+    val dictationPerf: String? = null,
 )
 
 const val BACKUP_JSON_MAX_BYTES = 256 * 1024
@@ -95,6 +101,7 @@ fun backupToJson(backup: BackupData): String = """
       "personalWords": ${backupJsonArray(backup.personalWords)},
       "recentEmoji": ${backupJsonArray(backup.recentEmoji)},
       "installedPacks": ${backupJsonArray(backup.installedPacks)},
+      "dictationPerf": ${backupJsonStringOrNull(backup.dictationPerf)},
       "modelFilesNote": "Model files are not in this backup. They live in the app-private models/ folder; re-download the packs in installedPacks after reinstall."
     }
 """.trimIndent() + "\n"
@@ -127,7 +134,7 @@ fun parseBackupJson(text: String): BackupParseResult {
         "dictationPack", "keyboardHeight", "suggestions",
         "clipboardHistory", "keyboardLayout", "maxDurationSeconds",
         "keepHistory", "personalWords", "recentEmoji",
-        "installedPacks", "modelFilesNote",
+        "installedPacks", "modelFilesNote", "dictationPerf",
     )
     for (key in obj.entries.keys) {
         if (key !in allowedKeys) errors += "unknown key \"$key\""
@@ -288,6 +295,15 @@ fun parseBackupJson(text: String): BackupParseResult {
         itemRule = "known model pack id",
     )
     optionalString("modelFilesNote", 512)
+    // Optional for pre-0.5.4 backups; when present it must be a
+    // known mode id exactly (no silent parse fallback here: a
+    // backup is validated strictly or rejected whole).
+    val dictationPerf = optionalString("dictationPerf", 16)
+    if (dictationPerf != null &&
+        DictationPerfMode.entries.none { it.id == dictationPerf }
+    ) {
+        errors += "dictationPerf must be auto, low, balanced or max"
+    }
 
     if (errors.isNotEmpty()) return BackupParseResult.Invalid(errors)
     return BackupParseResult.Ok(
@@ -307,6 +323,7 @@ fun parseBackupJson(text: String): BackupParseResult {
             personalWords = personalWords,
             recentEmoji = recentEmoji,
             installedPacks = installedPacks,
+            dictationPerf = dictationPerf,
         ),
     )
 }
@@ -343,6 +360,7 @@ object BackupStore {
             recentEmoji = KeyboardStore.recentEmoji(context),
             installedPacks = EngineHolder.installedPacks(context)
                 .sorted(),
+            dictationPerf = AppPrefs.dictationPerfMode(context).id,
         )
     }
 
@@ -418,6 +436,9 @@ object BackupStore {
                 "keyboard_recent_emoji",
                 backup.recentEmoji.joinToString(" "),
             )
+        }
+        if (backup.dictationPerf != null) {
+            editor.putString("dictation_perf", backup.dictationPerf)
         }
         editor.putBoolean("onboarding_done", true)
         if (!editor.commit()) return null

@@ -1200,6 +1200,19 @@ function MainApp() {
                 </select>
               </label>
               <label className="field">
+                {t.dictationPerf}
+                <select
+                  value={settings.dictation_perf}
+                  onChange={(e) => patch({ dictation_perf: e.target.value })}
+                >
+                  <option value="auto">{t.auto}</option>
+                  <option value="low">{t.perfLow}</option>
+                  <option value="balanced">{t.perfBalanced}</option>
+                  <option value="max">{t.perfMax}</option>
+                </select>
+              </label>
+              <p className="hint">{t.dictationPerfHint}</p>
+              <label className="field">
                 {t.hotkey}
                 <input value={settings.hotkey} onChange={(e) => patch({ hotkey: e.target.value })} dir="ltr" />
               </label>

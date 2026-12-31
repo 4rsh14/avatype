@@ -30,7 +30,7 @@ fn main() {
         "model-status" => model_status(&args),
         "model-cleanup" => model_cleanup(&args),
         _ => {
-            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype inspect <media-file>\n  avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--workers N] [--engine-threads N] [--no-vad]\n  avatype export-subtitles <subtitle-id> [--format srt|vtt|txt|json] [--out path] [--bilingual]\n  avatype jobs [list|status|cancel|retry] [job-id]\n  avatype mcp-info\n  avatype update-check --metadata <path|https-url> [--channel stable|beta|nightly] [--platform linux|windows|macos|android|ios] [--arch x86_64|aarch64|armv7] [--current x.y.z] [--os-version x.y]\n  avatype model-status [--available-manifest <path>]\n  avatype model-cleanup <pack> [--confirm]\n  avatype doctor");
+            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack] [--threads N|auto|low|balanced|max]\n  avatype inspect <media-file>\n  avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--workers N] [--engine-threads N] [--no-vad]\n  avatype export-subtitles <subtitle-id> [--format srt|vtt|txt|json] [--out path] [--bilingual]\n  avatype jobs [list|status|cancel|retry] [job-id]\n  avatype mcp-info\n  avatype update-check --metadata <path|https-url> [--channel stable|beta|nightly] [--platform linux|windows|macos|android|ios] [--arch x86_64|aarch64|armv7] [--current x.y.z] [--os-version x.y]\n  avatype model-status [--available-manifest <path>]\n  avatype model-cleanup <pack> [--confirm]\n  avatype doctor");
             Ok(())
         }
     };
@@ -109,11 +109,55 @@ fn download_model(pack_id: Option<&str>) -> avatype_core::Result<()> {
     Ok(())
 }
 
+/// Resolve `--threads <n|auto|low|balanced|max>` (absent = auto
+/// budget) to an engine thread count. Numeric values are 1..=32;
+/// modes go through the same core budget table as desktop
+/// dictation, so benchmark numbers map to what the app would do.
+fn resolve_threads(value: Option<&str>, available: usize) -> avatype_core::Result<usize> {
+    use avatype_core::perf::{desktop_threads, DictationPerf};
+    match value {
+        None => Ok(desktop_threads(available, DictationPerf::Auto)),
+        Some(v) => {
+            if let Some(mode) = DictationPerf::parse(v) {
+                return Ok(desktop_threads(available, mode));
+            }
+            match v.trim().parse::<usize>() {
+                Ok(n) if (1..=32).contains(&n) => Ok(n),
+                _ => Err(Error::InvalidArgument(format!(
+                    "--threads must be 1..=32 or auto|low|balanced|max, got {v:?}"
+                ))),
+            }
+        }
+    }
+}
+
 fn transcribe(args: &[String]) -> avatype_core::Result<()> {
-    let wav = args
-        .get(2)
-        .ok_or("usage: avatype transcribe <file.wav> [fa|en|auto]")?;
-    let lang_arg = args.get(3).map(|s| s.as_str()).unwrap_or("auto");
+    // `--threads <value>` may appear anywhere after the command;
+    // the rest stays positional: <file.wav> [lang|auto] [pack].
+    let mut positional: Vec<&str> = Vec::new();
+    let mut threads_arg: Option<&str> = None;
+    let mut iter = args.iter().skip(2).peekable();
+    while let Some(arg) = iter.next() {
+        if arg == "--threads" {
+            threads_arg = Some(
+                iter.next()
+                    .map(|s| s.as_str())
+                    .ok_or("--threads needs a value (1..=32 or auto|low|balanced|max)")?,
+            );
+        } else if let Some(v) = arg.strip_prefix("--threads=") {
+            threads_arg = Some(v);
+        } else {
+            positional.push(arg.as_str());
+        }
+    }
+    let wav = positional
+        .first()
+        .ok_or("usage: avatype transcribe <file.wav> [fa|en|auto] [pack] [--threads N|auto|low|balanced|max]")?;
+    let lang_arg = positional.get(1).copied().unwrap_or("auto");
+    let available = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let threads = resolve_threads(threads_arg, available)?;
     let bytes = std::fs::read(wav)?;
     let (mono, rate) = audio::read_wav_pcm16(&bytes)?;
     let audio16k = audio::resample(&mono, rate, audio::TARGET_RATE);
@@ -121,7 +165,7 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
     let mm = ModelManager::with_default_dir()?;
     // Pick the smallest installed pack that covers the language, or the
     // explicitly requested / default pack.
-    let pack = match args.get(4) {
+    let pack = match positional.get(2) {
         Some(id) => resolve_pack(&mm, Some(id))?,
         None if lang_arg != "auto" => {
             avatype_core::languages::packs_for_language(&mm.manifest, lang_arg)
@@ -139,7 +183,9 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
             pack.id, pack.id
         )));
     }
-    let engine = avatype_core::engine::TinyAsrEngine::load(&mm, &pack, 4)?;
+    let load_started = std::time::Instant::now();
+    let engine = avatype_core::engine::TinyAsrEngine::load(&mm, &pack, threads)?;
+    let load_ms = load_started.elapsed().as_secs_f64() * 1000.0;
     // Pack-aware resolution, no hardcoded fallback: explicit language is
     // validated against the pack, single-language packs need no
     // detection, failed detection on a multilingual pack is an error.
@@ -154,7 +200,16 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
     };
     let lang =
         avatype_core::languages::resolve_language(&pack.languages, explicit, detected.as_deref())?;
+    // Final-pass timing on stderr (stdout stays the transcript):
+    // scripts/benchmark-dictation.py parses this line to separate
+    // recognition latency from model load.
+    let transcribe_started = std::time::Instant::now();
     let words = engine.transcribe(&audio16k, &lang)?;
+    let transcribe_ms = transcribe_started.elapsed().as_secs_f64() * 1000.0;
+    eprintln!(
+        "avatype: threads={threads} load_ms={load_ms:.1} transcribe_ms={transcribe_ms:.1} audio_s={:.2}",
+        audio16k.len() as f64 / 16_000.0
+    );
     println!("{}", words_to_text(&words));
     Ok(())
 }
@@ -349,4 +404,23 @@ fn model_cleanup(args: &[String]) -> avatype_core::Result<()> {
     avatype_update::cleanup_pack(&mm, pack_id, true).map_err(|e| Error::Msg(e.to_string()))?;
     println!("removed");
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::resolve_threads;
+
+    #[test]
+    fn resolve_threads_modes_and_numbers() {
+        // 8-core machine through the desktop budget table.
+        assert_eq!(resolve_threads(None, 8).unwrap(), 6);
+        assert_eq!(resolve_threads(Some("auto"), 8).unwrap(), 6);
+        assert_eq!(resolve_threads(Some("low"), 8).unwrap(), 2);
+        assert_eq!(resolve_threads(Some("balanced"), 8).unwrap(), 6);
+        assert_eq!(resolve_threads(Some("max"), 8).unwrap(), 7);
+        assert_eq!(resolve_threads(Some("4"), 8).unwrap(), 4);
+        assert_eq!(resolve_threads(Some("1"), 8).unwrap(), 1);
+        assert!(resolve_threads(Some("0"), 8).is_err());
+        assert!(resolve_threads(Some("33"), 8).is_err());
+        assert!(resolve_threads(Some("turbo"), 8).is_err());
+    }
 }

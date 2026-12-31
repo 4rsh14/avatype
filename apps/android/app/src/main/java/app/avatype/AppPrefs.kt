@@ -168,6 +168,25 @@ object AppPrefs {
         )
     }
 
+    // -- Dictation performance -----------------------------------------
+    // Key: dictation_perf ("auto"/"low"/"balanced"/"max", default
+    // auto). Read by EngineHolder/LongDictation on every use, so a
+    // change applies from the next dictation; a live streaming
+    // session keeps its engine until it ends (see EngineHolder).
+
+    private const val KEY_DICTATION_PERF = "dictation_perf"
+
+    fun dictationPerfMode(context: Context): DictationPerfMode =
+        DictationPerfMode.parse(
+            prefs(context).getString(KEY_DICTATION_PERF, null),
+        )
+
+    fun setDictationPerfMode(context: Context, mode: DictationPerfMode) {
+        prefs(context).edit()
+            .putString(KEY_DICTATION_PERF, mode.id)
+            .apply()
+    }
+
     // -- Onboarding ----------------------------------------------------
 
     fun onboardingDone(context: Context): Boolean =

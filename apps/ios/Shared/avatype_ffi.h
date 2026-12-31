@@ -40,6 +40,30 @@ void avatype_engine_free(AvaTypeEngine *engine);
 char *avatype_detect_language(AvaTypeEngine *engine, const float *audio, size_t len);
 char *avatype_transcribe(AvaTypeEngine *engine, const float *audio, size_t len,
                          const char *lang);
+/*
+ * Long-dictation final pass: transcribe segment_count (1..256)
+ * independent segments concurrently on the shared engine.
+ * audio holds all segments concatenated (16 kHz mono float,
+ * total_len samples); segment_lens must sum to total_len, each
+ * segment at most AVATYPE_SEGMENT_MAX_SAMPLES (30 min), the total
+ * at most AVATYPE_SEGMENTS_MAX_TOTAL_SAMPLES (2 h). Empty segments
+ * yield empty strings. workers is clamped to 1..segment_count.
+ * lang is one explicit language for all segments: "auto"/empty/
+ * NULL resolves only on a single-language pack (code 10 on a
+ * multilingual pack; detect first). Returns a JSON array of
+ * normalized transcript strings in segment order, freed with
+ * avatype_string_free; an empty string on failure with the last
+ * error set (1 bounds, 5 language, 7 audio, 8 transcription,
+ * 10 detection required).
+ */
+#define AVATYPE_MAX_SEGMENTS 256
+#define AVATYPE_SEGMENT_MAX_SAMPLES 28800000
+#define AVATYPE_SEGMENTS_MAX_TOTAL_SAMPLES 115200000
+char *avatype_transcribe_segments(AvaTypeEngine *engine, const float *audio,
+                                  size_t total_len,
+                                  const int64_t *segment_lens,
+                                  size_t segment_count, const char *lang,
+                                  int32_t workers);
 void avatype_string_free(char *s);
 
 /*

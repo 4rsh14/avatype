@@ -1241,6 +1241,21 @@ class MainActivity : AppCompatActivity() {
         dictation.addView(muted(
             getString(R.string.settings_max_duration_note), 12f,
         ).apply { setPadding(0, dp(6), 0, 0) })
+        dictation.addView(body(
+            getString(R.string.settings_dictation_perf), 15f,
+        ).apply { setPadding(0, dp(14), 0, 0) })
+        val perfMode = AppPrefs.dictationPerfMode(this)
+        for (mode in DictationPerfMode.entries) {
+            dictation.addView(optionRow(
+                getString(perfModeLabel(mode)), perfMode == mode,
+            ) {
+                AppPrefs.setDictationPerfMode(this, mode)
+                render()
+            })
+        }
+        dictation.addView(muted(
+            getString(R.string.settings_dictation_perf_note), 12f,
+        ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(dictation)
 
         val keyboard = card()
@@ -1367,6 +1382,13 @@ class MainActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
         ).apply { topMargin = dp(6) }
         setOnCheckedChangeListener { _, value -> onChange(value) }
+    }
+
+    private fun perfModeLabel(mode: DictationPerfMode): Int = when (mode) {
+        DictationPerfMode.AUTO -> R.string.perf_auto
+        DictationPerfMode.LOW -> R.string.perf_low
+        DictationPerfMode.BALANCED -> R.string.perf_balanced
+        DictationPerfMode.MAX -> R.string.perf_max
     }
 
     private fun durationLabel(seconds: Int): String = when (seconds) {

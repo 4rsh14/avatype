@@ -63,10 +63,10 @@ chunk-by-chunk on a single engine:
   plus a few tens of MB — whatever the duration. A 2-hour file no
   longer needs ~0.5 GB of sample buffer.
 - **Silence skipping.** The pack's Silero VAD segments speech before
-  decoding; only speech spans (plus 0.35 s padding each side, gaps
+  decoding; only speech spans (plus 0.6 s padding each side since 0.5.4, gaps
   under 1.2 s merged) are transcribed, with timestamps mapped back
-  exactly. The threshold is the pack's lower, conservative VAD
-  threshold: the failure mode is decoding some silence, never
+  exactly. The threshold is 70% of the pack's lower VAD threshold
+  (0.5.4 quiet-dialogue safety): the failure mode is decoding some silence, never
   dropping quiet speech. If VAD fails, or finds no speech in loud
   audio, the pipeline falls back to transcribing everything.
   Disable with `vad_skip_silence=false` (CLI/agent `--no-vad`).
@@ -78,7 +78,7 @@ chunk-by-chunk on a single engine:
   not change segmentation or output.
 
 CPU budget: by default about 3/4 of the machine's cores, capped
-(16 threads → 6 workers × 2 engine threads; 8 → 3×2; 4 → 2×2), so a
+(16 threads → 6 workers × 1 engine thread; 8 → 3×1; 4 → 2×1; efficiency-first since 0.5.4, see benchmarks.md), so a
 laptop keeps headroom and does not pin every core. Override per job
 with `workers` and/or `engine_threads` (each 1–32, product ≤ 64;
 CLI/agent `--workers N --engine-threads N`, MCP arguments of the

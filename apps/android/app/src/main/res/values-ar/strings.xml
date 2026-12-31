@@ -99,6 +99,12 @@
     <string name="settings_about">حول</string>
     <string name="settings_appearance">المظهر</string>
     <string name="settings_dictation">الإملاء</string>
+    <string name="settings_dictation_perf">أداء الإملاء</string>
+    <string name="settings_dictation_perf_note">يتحكم في عدد أنوية المعالج التي يستخدمها الإملاء. يستخدم الوضع التلقائي الأنوية السريعة ويترك الباقي حرًا؛ وقد يسخّن الوضع الأقصى الهاتف أثناء الإملاء الطويل. يُطبَّق بدءًا من الإملاء التالي.</string>
+    <string name="perf_auto">تلقائي (موصى به)</string>
+    <string name="perf_low">منخفض — يوفّر البطارية</string>
+    <string name="perf_balanced">متوازن</string>
+    <string name="perf_max">الأقصى — الأسرع، حرارة أكثر</string>
     <string name="settings_history_privacy">السجل والخصوصية</string>
     <string name="settings_interface_language">لغة الواجهة</string>
     <string name="settings_keyboard_note">الصوت أولًا، مع لوحة كتابة فارسية/إنجليزية كاملة تحتها.</string>

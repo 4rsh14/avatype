@@ -14,8 +14,7 @@ android {
         // are applied in MainActivity, ShareActivity and the IME
         // input view; see "targetSdk 37" in apps/android/README.md.
         targetSdk = 37
-        // 12 for 0.5.5: signed-over-signed upgrade over 0.5.3 (10);
-        // 11 was reserved for the in-flight 0.5.4.
+        // 12 for 0.5.5: signed-over-signed upgrade over 0.5.4 (11).
         versionCode = 12
         versionName = "0.5.5"
         ndk {

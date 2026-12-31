@@ -35,6 +35,12 @@ export const en: LocaleStrings = {
   keepHistory: "Keep history",
   microphone: "Microphone",
   defaultMicrophone: "System default microphone",
+  dictationPerf: "Dictation performance",
+  dictationPerfHint:
+    "How many CPU threads speech recognition may use; Auto picks from your machine. Maximum is fastest but works the CPU and fans harder; Low power is kinder to battery and noise.",
+  perfLow: "Low power",
+  perfBalanced: "Balanced",
+  perfMax: "Maximum",
   dictionary: "Dictionary (one per line: spoken => written)",
   selectionLocked: "Pack and language cannot change while recording.",
   hotkeyHint:

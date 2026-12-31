@@ -99,6 +99,12 @@
     <string name="settings_about">About</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_dictation">Dictation</string>
+    <string name="settings_dictation_perf">Dictation performance</string>
+    <string name="settings_dictation_perf_note">Controls how many CPU cores dictation uses. Automatic uses the fast cores and leaves the rest free; Maximum can warm the phone during long dictation. Applies from the next dictation.</string>
+    <string name="perf_auto">Automatic (recommended)</string>
+    <string name="perf_low">Low — saves battery</string>
+    <string name="perf_balanced">Balanced</string>
+    <string name="perf_max">Maximum — fastest, more heat</string>
     <string name="settings_history_privacy">History &amp; privacy</string>
     <string name="settings_interface_language">Interface language</string>
     <string name="settings_keyboard_note">Voice first, with a full Persian/English typing keyboard underneath.</string>
