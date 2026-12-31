@@ -1,6 +1,7 @@
 package app.avatype
 
 import android.content.Context
+import android.os.StatFs
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -216,6 +217,39 @@ object EngineHolder {
             .getOrDefault(false)
 
     fun isDownloading(): Boolean = downloadingPack != null
+
+    /** Pack currently inside the native download call, if any. */
+    fun downloadingPack(): String? = downloadingPack
+
+    /**
+     * File names in the models directory (for partial-download
+     * detection; see [ModelManagement.packState]). Names only —
+     * contents are the core's, verified by SHA-256 at install.
+     */
+    fun modelFileNames(context: Context): List<String> =
+        File(modelDir(context)).listFiles()
+            ?.filter { it.isFile }
+            ?.map { it.name }
+            ?: emptyList()
+
+    /**
+     * Actual on-disk model storage (shared VAD/LID/TinyPar files
+     * counted once, as stored), installed-pack count, and free
+     * space on the app volume (-1 when unknown).
+     */
+    fun storageSummary(
+        context: Context,
+        installed: Set<String>,
+    ): ModelManagement.StorageSummary {
+        val sizes = File(modelDir(context)).listFiles()
+            ?.filter { it.isFile }
+            ?.map { it.length() }
+            ?: emptyList()
+        val free = runCatching {
+            StatFs(context.filesDir.absolutePath).availableBytes
+        }.getOrDefault(-1L)
+        return ModelManagement.storageSummary(sizes, installed, free)
+    }
 
     /**
      * Cancel the in-flight download (cooperative native cancel:

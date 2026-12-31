@@ -23,6 +23,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.Toast
@@ -62,7 +63,12 @@ import kotlin.concurrent.thread
  *
  * Model downloads never start silently: selecting a language
  * whose pack is not installed asks first, with pack, size and
- * covered languages, and only then downloads.
+ * covered languages, and only then downloads. Interrupted
+ * downloads keep their partial files and offer an explicit
+ * Resume (one bounded attempt per tap, no auto-retry loop);
+ * storage usage and pack integrity state are shown in Models.
+ * A failed final decode keeps the best live partial instead of
+ * discarding recognized text (0.5.5).
  */
 class MainActivity : AppCompatActivity() {
     private enum class Tab { HOME, HISTORY, MODELS, SETTINGS }
@@ -125,6 +131,12 @@ class MainActivity : AppCompatActivity() {
 
     /** Pack currently downloading (indeterminate), if any. */
     private var downloadingPack: String? = null
+
+    /** Models-dir file names, for partial-download detection. */
+    private var modelFileNames: List<String> = emptyList()
+
+    /** Best live partial of the current dictation (recovery text). */
+    private var bestPartial: String = ""
 
     /** Live row views by language code, refreshed on state changes. */
     private val rowViews = mutableMapOf<String, LanguageRow>()
@@ -388,7 +400,14 @@ class MainActivity : AppCompatActivity() {
                 downloadingPack in language.packs ->
                     getString(R.string.value_downloading)
                 modelReady -> "$homePack · " +
-                    getString(R.string.value_installed)
+                    getString(R.string.value_installed_verified) +
+                    (ModelPacks.sizeLabel(homePack)
+                        ?.let { " · $it" } ?: "")
+                languagePackState(language) == PackState.PARTIAL ->
+                    "$homePack · " +
+                        getString(R.string.value_partial_download) +
+                        (ModelPacks.sizeLabel(homePack)
+                            ?.let { " · $it" } ?: "")
                 else -> "$homePack · " +
                     getString(R.string.value_not_downloaded) +
                     (ModelPacks.sizeLabel(homePack)
@@ -416,7 +435,15 @@ class MainActivity : AppCompatActivity() {
             ) { tab = Tab.MODELS; render() })
             !modelReady && downloadingPack == null ->
                 stateCard.addView(pillButton(
-                    getString(R.string.action_download) + " · " +
+                    getString(
+                        if (languagePackState(language) ==
+                            PackState.PARTIAL
+                        ) {
+                            R.string.action_resume_download
+                        } else {
+                            R.string.action_download
+                        },
+                    ) + " · " +
                         (homePack?.let { ModelPacks.sizeLabel(it) }
                             ?: language.pack),
                     filled = false,
@@ -429,6 +456,15 @@ class MainActivity : AppCompatActivity() {
             ) { openKeyboardSettings() })
         }
         content.addView(stateCard)
+        downloadProgressViews().forEach { content.addView(it) }
+        if (language != null && !modelReady &&
+            downloadingPack == null &&
+            languagePackState(language) == PackState.PARTIAL
+        ) {
+            content.addView(muted(
+                getString(R.string.status_download_partial), 13f,
+            ).apply { setPadding(dp(4), dp(10), dp(4), 0) })
+        }
 
         micButton = Button(this).apply {
             textSize = 20f
@@ -493,8 +529,12 @@ class MainActivity : AppCompatActivity() {
         updateMicButton()
         if (recorder.isRecording) {
             recordingBar?.showRecording()
+            recordingBar?.setPreview(bestPartial)
             pauseButton?.visibility = View.VISIBLE
             cancelButton?.visibility = View.VISIBLE
+        } else if (finishingRecording) {
+            recordingBar?.showTranscribing()
+            recordingBar?.setPreview(bestPartial)
         }
     }
 
@@ -681,13 +721,50 @@ class MainActivity : AppCompatActivity() {
         content.addView(title(getString(R.string.models_title), 24f))
         content.addView(muted(getString(R.string.models_intro), 14f)
             .apply { setPadding(0, dp(6), 0, dp(4)) })
+        // Storage visibility: actual on-disk model bytes (shared
+        // files counted once), installed count, free space.
+        val storage = EngineHolder.storageSummary(this, installedPacks)
+        content.addView(body(
+            if (storage.freeBytes >= 0) {
+                getString(
+                    R.string.models_storage,
+                    ModelManagement.formatBytes(storage.modelsBytes),
+                    storage.installedPackCount,
+                    ModelManagement.formatBytes(storage.freeBytes),
+                )
+            } else {
+                getString(
+                    R.string.models_storage_no_free,
+                    ModelManagement.formatBytes(storage.modelsBytes),
+                    storage.installedPackCount,
+                )
+            },
+            14f,
+        ).apply { setPadding(0, dp(8), 0, 0) })
+        content.addView(muted(
+            getString(R.string.models_integrity_note), 12f,
+        ).apply { setPadding(0, dp(6), 0, dp(4)) })
         if (downloadingPack != null) {
             content.addView(body(
                 getString(R.string.status_downloading_model), 14f,
             ).apply { setPadding(0, dp(8), 0, 0) })
+            downloadProgressViews().forEach { content.addView(it) }
             content.addView(pillButton(
                 getString(R.string.action_cancel_download), filled = false,
             ) { EngineHolder.requestCancelDownload() })
+        } else {
+            val selected = lang?.let { Languages.byCode(it) }
+            if (selected != null && !modelReady &&
+                languagePackState(selected) == PackState.PARTIAL
+            ) {
+                content.addView(body(
+                    getString(R.string.status_download_partial), 14f,
+                ).apply { setPadding(0, dp(8), 0, 0) })
+                content.addView(pillButton(
+                    getString(R.string.action_resume_download),
+                    filled = false,
+                ) { confirmDownload(selected) })
+            }
         }
         val search = EditText(this).apply {
             hint = getString(R.string.models_search_hint)
@@ -767,6 +844,33 @@ class MainActivity : AppCompatActivity() {
             currentPack = EngineHolder.pack(this),
         )
 
+    /** State of a language's packs (installed/partial/…). */
+    private fun languagePackState(
+        language: DictationLanguage,
+    ): PackState = ModelManagement.languageState(
+        language, installedPacks, modelFileNames, downloadingPack,
+    )
+
+    /**
+     * Indeterminate download progress + cancel. The JNI download
+     * reports no percentage, so none is invented; the bar only
+     * says "working", next to the pack/size text already shown.
+     */
+    private fun downloadProgressViews(): List<View> {
+        if (downloadingPack == null) return emptyList()
+        val bar = ProgressBar(
+            this, null, android.R.attr.progressBarStyleHorizontal,
+        ).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6),
+            ).apply { topMargin = dp(10) }
+            contentDescription =
+                getString(R.string.status_downloading_model)
+        }
+        return listOf(bar)
+    }
+
     /** One row: name, state/size, coverage, description, pill. */
     private fun languageRow(language: DictationLanguage): View {
         val subtitle = muted("", 13f)
@@ -843,11 +947,14 @@ class MainActivity : AppCompatActivity() {
                 language, installedPacks,
             )
             val downloading = downloadingPack in language.packs
+            val partial = !installed && !downloading &&
+                languagePackState(language) == PackState.PARTIAL
             val size = ModelPacks.sizeLabel(resolved)
             row.subtitle.text = buildString {
                 append(getString(when {
                     downloading -> R.string.value_downloading
-                    installed -> R.string.value_installed
+                    installed -> R.string.value_installed_verified
+                    partial -> R.string.value_partial_download
                     else -> R.string.value_not_downloaded
                 }))
                 append(" · ").append(resolved)
@@ -867,6 +974,7 @@ class MainActivity : AppCompatActivity() {
                 downloading -> R.string.value_downloading
                 selected && installed -> R.string.action_selected
                 installed -> R.string.action_select
+                partial -> R.string.action_resume_download
                 else -> R.string.action_download
             })
             row.pill.contentDescription =
@@ -907,9 +1015,11 @@ class MainActivity : AppCompatActivity() {
     private fun refreshInstalledPacks() {
         thread {
             val found = EngineHolder.installedPacks(this)
+            val fileNames = EngineHolder.modelFileNames(this)
             runOnUiThread {
                 installedPacks.clear()
                 installedPacks.addAll(found)
+                modelFileNames = fileNames
                 val selection = EngineHolder.selectionOrNull(this)
                 val repaired = selection != null &&
                     selection.pack !in found &&
@@ -965,15 +1075,29 @@ class MainActivity : AppCompatActivity() {
         val pack = resolvedPack(language)
         val coverage = ModelPacks.packLanguages(pack)
             .joinToString(", ") { ModelPacks.isolate(it.native, it.rtl) }
+        val resuming =
+            languagePackState(language) == PackState.PARTIAL
         AlertDialog.Builder(this)
-            .setTitle(R.string.download_confirm_title)
+            .setTitle(
+                if (resuming) {
+                    R.string.action_resume_download
+                } else {
+                    R.string.download_confirm_title
+                },
+            )
             .setMessage(getString(
                 R.string.download_confirm_body,
                 pack,
                 ModelPacks.sizeLabel(pack) ?: "?",
                 coverage,
             ))
-            .setPositiveButton(R.string.action_download) { _, _ ->
+            .setPositiveButton(
+                if (resuming) {
+                    R.string.action_resume_download
+                } else {
+                    R.string.action_download
+                },
+            ) { _, _ ->
                 applySelection(language)
                 ensureModelAsync()
                 if (tab == Tab.MODELS) render()
@@ -1986,10 +2110,17 @@ class MainActivity : AppCompatActivity() {
             coverage,
         )).apply { setPadding(0, dp(10), 0, 0) })
         when {
-            downloadingPack in language.packs -> content.addView(
-                body(getString(R.string.status_downloading_model))
-                    .apply { setPadding(0, dp(12), 0, 0) },
-            )
+            downloadingPack in language.packs -> {
+                content.addView(
+                    body(getString(R.string.status_downloading_model))
+                        .apply { setPadding(0, dp(12), 0, 0) },
+                )
+                downloadProgressViews().forEach { content.addView(it) }
+                content.addView(pillButton(
+                    getString(R.string.action_cancel_download),
+                    filled = false,
+                ) { EngineHolder.requestCancelDownload() })
+            }
             ModelPacks.isLanguageAvailable(language, installedPacks) ||
                 modelReady -> content.addView(
                 body(getString(R.string.ob_model_ready))
@@ -1997,12 +2128,25 @@ class MainActivity : AppCompatActivity() {
             )
             else -> {
                 // The button itself is the explicit confirm: pack,
-                // size and coverage are on screen above it.
+                // size and coverage are on screen above it. An
+                // interrupted download resumes instead.
+                if (languagePackState(language) == PackState.PARTIAL) {
+                    content.addView(muted(
+                        getString(R.string.status_download_partial),
+                        13f,
+                    ).apply { setPadding(0, dp(10), 0, 0) })
+                }
                 content.addView(pillButton(
-                    getString(
-                        R.string.ob_model_download,
-                        ModelPacks.sizeLabel(pack) ?: pack,
-                    ),
+                    if (languagePackState(language) ==
+                        PackState.PARTIAL
+                    ) {
+                        getString(R.string.action_resume_download)
+                    } else {
+                        getString(
+                            R.string.ob_model_download,
+                            ModelPacks.sizeLabel(pack) ?: pack,
+                        )
+                    },
                     filled = true,
                 ) {
                     applySelection(language)
@@ -2092,14 +2236,22 @@ class MainActivity : AppCompatActivity() {
                     updateMicButton()
                     return@runOnUiThread
                 }
+                // Refresh partial state: a cancelled/failed
+                // download keeps partial files for Resume; a
+                // success clears the partial marker. One bounded
+                // attempt per explicit tap — no auto-retry loop.
+                modelFileNames = EngineHolder.modelFileNames(this)
                 when {
                     error == null ->
                         setStatus(getString(R.string.status_ready_offline))
                     error is AvaTypeException &&
                         error.code == AvaTypeException.CANCELLED ->
-                        setStatus(getString(R.string.status_download_cancelled))
+                        setStatus(getString(
+                            R.string.status_download_cancelled_partial,
+                        ))
                     else -> setStatus(getString(
-                        R.string.status_download_failed, error.toString(),
+                        R.string.status_download_failed_resume,
+                        error.toString(),
                     ))
                 }
                 if (onboardingStep >= 0) render() else refreshHome()
@@ -2202,6 +2354,7 @@ class MainActivity : AppCompatActivity() {
         }
         val generation = ++dictationGeneration
         segmentProgress = null
+        bestPartial = ""
         val session = LongDictation(this, chosen) { done, total ->
             runOnUiThread {
                 if (generation == dictationGeneration &&
@@ -2235,8 +2388,10 @@ class MainActivity : AppCompatActivity() {
                     if (generation == dictationGeneration &&
                         recorder.isRecording
                     ) {
+                        bestPartial = partial
                         recentText?.text = partial
                         recentText?.setTextColor(AvaTheme.text)
+                        recordingBar?.setPreview(partial)
                     }
                 }
             },
@@ -2286,13 +2441,30 @@ class MainActivity : AppCompatActivity() {
                         setStatus(getString(R.string.ime_interrupted))
                         finishRecording()
                     } else {
+                        // Capture failed early: keep any preview
+                        // text and show the error state.
                         dictationGeneration++
                         live.cancel()
                         session.cancel()
                         longDictation = null
                         focusGuard?.abandon()
                         focusGuard = null
-                        recordingBar?.hideBar()
+                        if (bestPartial.isNotEmpty()) {
+                            lastTranscript = bestPartial
+                            HistoryStore.add(
+                                this,
+                                HistoryEntry(
+                                    text = bestPartial,
+                                    language = chosen,
+                                    timestampMillis =
+                                        System.currentTimeMillis(),
+                                    source = HistorySource.DICTATION,
+                                ),
+                            )
+                        }
+                        recordingBar?.showError(getString(
+                            R.string.status_mic_error, message,
+                        ))
                         setStatus(getString(
                             R.string.status_mic_error, message,
                         ))
@@ -2310,6 +2482,7 @@ class MainActivity : AppCompatActivity() {
         )
         if (started) {
             recordingBar?.showRecording()
+            recordingBar?.setPreview("")
             setStatus(homeStatusText())
             updateMicButton()
             startElapsedTicker(generation)
@@ -2324,7 +2497,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun togglePause() {
         if (!recorder.isRecording) return
-        if (recorder.isPaused) recorder.resume() else recorder.pause()
+        if (recorder.isPaused) {
+            recorder.resume()
+            recordingBar?.showResumed()
+        } else {
+            recorder.pause()
+            recordingBar?.showPaused()
+        }
         setStatus(homeStatusText())
         updateMicButton()
     }
@@ -2351,7 +2530,12 @@ class MainActivity : AppCompatActivity() {
         elapsedTicker = null
     }
 
-    /** Discard the partial recording; nothing is transcribed/kept. */
+    /**
+     * Stop capture. Explicit user cancel discards the preview;
+     * lifecycle stops ([showStatus] false, e.g. onPause) keep the
+     * best partial in history instead of discarding recognized
+     * text unseen.
+     */
     private fun cancelRecording(showStatus: Boolean = true) {
         dictationGeneration++
         stopElapsedTicker()
@@ -2363,6 +2547,19 @@ class MainActivity : AppCompatActivity() {
         recorder.cancel()
         finishingRecording = false
         recordingBar?.hideBar()
+        if (!showStatus && bestPartial.isNotEmpty()) {
+            lastTranscript = bestPartial
+            HistoryStore.add(
+                this,
+                HistoryEntry(
+                    text = bestPartial,
+                    language = lang,
+                    timestampMillis = System.currentTimeMillis(),
+                    source = HistorySource.DICTATION,
+                ),
+            )
+        }
+        bestPartial = ""
         if (showStatus) {
             setStatus(getString(R.string.status_recording_cancelled))
         }
@@ -2427,47 +2624,100 @@ class MainActivity : AppCompatActivity() {
             }
             finishingRecording = false
             longDictation = null
+            // A failed/empty final keeps the best live partial:
+            // recognized text is never silently discarded.
+            val resolved = DictationRecovery.resolveFinal(
+                finalText = if (error == null) outcome else null,
+                bestPartial = bestPartial,
+                hadError = error != null,
+            )
+            var barError: String? = null
+            var barInserted = false
             when {
-                error != null -> {
-                    setStatus(getString(
-                        R.string.status_error, error.toString(),
-                    ))
-                    recordingBar?.hideBar()
-                }
-                outcome.isNotEmpty() -> {
-                    lastTranscript = outcome
+                resolved.text.isNotEmpty() -> {
+                    lastTranscript = resolved.text
                     HistoryStore.add(
                         this,
                         HistoryEntry(
-                            text = outcome,
+                            text = resolved.text,
                             language = chosen,
                             timestampMillis =
                                 System.currentTimeMillis(),
                             source = HistorySource.DICTATION,
                         ),
                     )
-                    setStatus(getString(
-                        if (usedFallback) {
-                            R.string.status_live_unavailable_done
-                        } else {
-                            R.string.status_ready_offline
-                        },
-                    ))
+                    when {
+                        resolved.recovered -> {
+                            val message = if (error != null &&
+                                isModelError(error)
+                            ) {
+                                getString(
+                                    R.string.status_model_load_failed,
+                                    error.toString(),
+                                )
+                            } else {
+                                getString(R.string.status_kept_preview)
+                            }
+                            setStatus(message)
+                            barError = message
+                        }
+                        usedFallback -> setStatus(getString(
+                            R.string.status_live_unavailable_done,
+                        ))
+                        else -> setStatus(getString(
+                            R.string.status_ready_offline,
+                        ))
+                    }
+                    barInserted = !resolved.recovered
+                }
+                error != null -> {
+                    val message = if (isModelError(error)) {
+                        getString(
+                            R.string.status_model_load_failed,
+                            error.toString(),
+                        )
+                    } else {
+                        getString(
+                            R.string.status_error, error.toString(),
+                        )
+                    }
+                    setStatus(message)
+                    barError = message
+                }
+                else -> {
+                    setStatus(getString(R.string.status_nothing_heard))
+                    barError = getString(R.string.status_nothing_heard)
+                }
+            }
+            val previewText = resolved.text
+            bestPartial = ""
+            updateMicButton()
+            if (tab == Tab.HOME && onboardingStep < 0) render()
+            // render() rebuilt the bar; re-apply the terminal
+            // state so completed/error stays visible.
+            when {
+                barError != null -> {
+                    recordingBar?.showError(barError)
+                    recordingBar?.setPreview(previewText)
+                }
+                barInserted -> {
                     recordingBar?.showInserted()
+                    recordingBar?.setPreview(previewText)
                     recordingBar?.postDelayed(
                         { recordingBar?.hideBar() },
                         INSERTED_VISIBLE_MS,
                     )
                 }
-                else -> {
-                    setStatus(getString(R.string.status_nothing_heard))
-                    recordingBar?.hideBar()
-                }
             }
-            updateMicButton()
-            if (tab == Tab.HOME && onboardingStep < 0) render()
         }
     }
+
+    /** Model load/missing/corrupt errors get a recovery message. */
+    private fun isModelError(error: AvaTypeException): Boolean =
+        error.code == AvaTypeException.MODEL_MISSING ||
+            error.code == AvaTypeException.MODEL_CORRUPT ||
+            error.code == AvaTypeException.ENGINE_INIT_FAILURE ||
+            error.code == AvaTypeException.UNKNOWN_PACK
 
     companion object {
         private const val INSERTED_VISIBLE_MS = 1200L
