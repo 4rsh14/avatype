@@ -179,8 +179,10 @@ class KeyboardView(
         layoutCode = code
         layoutId = when (code) {
             "fa" -> KeyboardLayoutId.PERSIAN
-            "en" -> KeyboardLayoutId.ENGLISH
-            else -> layoutId
+            // Generated layouts render from layoutCode; layoutId
+            // only needs a non-symbols value so leaving the
+            // symbols layer restores the letter layout.
+            else -> KeyboardLayoutId.ENGLISH
         }
         if (code == "fa" || code == "en") {
             lastLetterLayout = layoutId

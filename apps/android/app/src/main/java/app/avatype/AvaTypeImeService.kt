@@ -333,7 +333,9 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             } else if (keyboard.currentLayout ==
                 KeyboardLayoutId.SYMBOLS
             ) {
-                keyboard.setLayout(KeyboardStore.lastLayout(this))
+                keyboard.setLayoutCode(
+                    KeyboardStore.lastLayoutCode(this),
+                )
             }
             keyboard.showKeys()
         }
