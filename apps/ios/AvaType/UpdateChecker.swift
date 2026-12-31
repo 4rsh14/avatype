@@ -95,12 +95,26 @@ enum UpdateChecker {
         request.setValue(
             "application/json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await URLSession.shared
-                .data(for: request)
+            // Stream with a hard cap enforced while receiving:
+            // buffering first and checking after would let a
+            // huge body exhaust memory before the cap applies.
+            let (bytes, response) = try await URLSession.shared
+                .bytes(for: request)
             guard let http = response as? HTTPURLResponse,
-                http.statusCode == 200,
-                data.count <= maxMetadataBytes
+                http.statusCode == 200
             else { return .failed }
+            if http.expectedContentLength > maxMetadataBytes {
+                return .failed
+            }
+            var data = Data()
+            data.reserveCapacity(
+                min(maxMetadataBytes, 64 * 1024))
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > maxMetadataBytes {
+                    return .failed
+                }
+            }
             return decide(
                 metadata: data, currentVersion: currentVersion)
         } catch {

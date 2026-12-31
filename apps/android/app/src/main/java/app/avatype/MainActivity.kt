@@ -2849,6 +2849,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Drop a previously shown offer that fresh metadata
+     *  withdrew. An in-flight download/verify keeps its state;
+     *  its own verification still gates the install handoff. */
+    private fun clearStaleUpdateOffer() {
+        if (updateUi == UpdateUi.DOWNLOADING ||
+            updateUi == UpdateUi.VERIFYING
+        ) {
+            return
+        }
+        if (updateOffer != null || updateUi != UpdateUi.NONE) {
+            updateOffer = null
+            updateUi = UpdateUi.NONE
+            refreshUpdateBanner()
+        }
+    }
+
     private fun applyUpdateDecision(
         decision: UpdateDecision?,
         manual: Boolean,
@@ -2878,12 +2894,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             UpdateDecision.UpToDate -> {
+                clearStaleUpdateOffer()
                 thread(name = "avatype-update-clean") {
                     UpdateClient.cleanStaleDownloads(this)
                 }
                 if (manual) {
                     updateCheckStatus =
                         getString(R.string.update_up_to_date)
+                    if (tab == Tab.SETTINGS) render()
+                }
+            }
+            is UpdateDecision.NotOffered,
+            UpdateDecision.NoMatchingRelease -> {
+                // Fresh metadata no longer offers what an earlier
+                // check showed (withdrawn/skipped/staged): the
+                // stale banner must not stay actionable.
+                clearStaleUpdateOffer()
+                if (manual) {
+                    updateCheckStatus =
+                        getString(R.string.update_check_failed)
                     if (tab == Tab.SETTINGS) render()
                 }
             }
