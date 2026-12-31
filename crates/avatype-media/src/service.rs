@@ -11,11 +11,11 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use avatype_core::model_manager::{FileStatus, ModelManager, ProgressAggregator};
-use avatype_core::{audio, languages, words_to_text, AsrEngine, Word};
+use avatype_core::{audio, languages, words_to_text, AsrEngine};
 
 use crate::error::{MediaError, Result};
 use crate::jobs::{now_ms, Job, JobKind, JobManager};
-use crate::media::{self, MediaInfo, MediaTools, TempFile};
+use crate::media::{self, MediaInfo, MediaTools};
 use crate::subtitles::{
     self, Cue, ExportOptions, Profile, SubtitleDocument, SubtitleFormat, TimedWord,
 };
@@ -54,7 +54,7 @@ pub struct StoredSubtitles {
     pub created_at_ms: u64,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PipelineRequest {
     pub path: String,
     #[serde(default)]
@@ -84,6 +84,46 @@ pub struct PipelineRequest {
     pub confirm_external_translation: bool,
     #[serde(default)]
     pub terminology: HashMap<String, String>,
+    /// Parallel transcription workers (segments decoded at once).
+    /// None = thermal-friendly default from CPU count (see
+    /// pipeline::ThreadBudget). 1..=32.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workers: Option<u32>,
+    /// Threads each worker's engine may use for its bigger steps.
+    /// None = derived from the same CPU budget. 1..=32, and
+    /// workers x engine_threads <= 64.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_threads: Option<u32>,
+    /// Skip silence with Silero VAD before decoding (default true).
+    /// Disable to transcribe every sample (fixed 55 s segments).
+    #[serde(default = "default_true")]
+    pub vad_skip_silence: bool,
+}
+
+/// Matches the serde defaults, so `..Default::default()` in Rust
+/// constructions means the same as omitting fields in JSON (the
+/// derived Default silently meant language="", subtitles off).
+impl Default for PipelineRequest {
+    fn default() -> Self {
+        PipelineRequest {
+            path: String::new(),
+            audio_track: None,
+            language: default_auto(),
+            pack_id: None,
+            profile: default_profile(),
+            create_subtitles: true,
+            target_language: None,
+            translation_provider: default_none(),
+            translation_endpoint: None,
+            translation_model: None,
+            translation_api_key_env: None,
+            confirm_external_translation: false,
+            terminology: HashMap::new(),
+            workers: None,
+            engine_threads: None,
+            vad_skip_silence: true,
+        }
+    }
 }
 
 fn default_auto() -> String {
@@ -128,7 +168,9 @@ impl ServiceConfig {
 pub struct AvaTypeService {
     pub config: ServiceConfig,
     pub jobs: Arc<JobManager>,
-    engine_cache: Mutex<Option<(String, avatype_core::engine::TinyAsrEngine)>>,
+    /// One shared engine (pack id, engine threads): parallel
+    /// workers and concurrent jobs share its read-only weights.
+    engine_cache: Mutex<Option<(String, usize, Arc<avatype_core::engine::TinyAsrEngine>)>>,
 }
 
 fn new_id(prefix: &str) -> String {
@@ -285,7 +327,7 @@ impl AvaTypeService {
         // Drop cached engine if it uses this pack.
         {
             let mut cache = self.engine_cache.lock().unwrap_or_else(|e| e.into_inner());
-            if matches!(&*cache, Some((id, _)) if id == pack_id) {
+            if matches!(&*cache, Some((id, _, _)) if id == pack_id) {
                 *cache = None;
             }
         }
@@ -355,6 +397,13 @@ impl AvaTypeService {
                 "providers": ["none", "mock", "openai_compatible"],
                 "note": "external translation only with explicit user configuration and confirmation",
             },
+            "media_pipeline": {
+                "streaming_decode": true,
+                "vad_silence_skipping": true,
+                "default_workers": crate::pipeline::ThreadBudget::current_default().workers,
+                "default_engine_threads": crate::pipeline::ThreadBudget::current_default().engine_threads,
+                "options": ["workers", "engine_threads", "vad_skip_silence"],
+            },
             "mcp": {"transport": "stdio", "daemon": false, "listener": false},
             "mobile_media_studio": false,
         })
@@ -373,6 +422,13 @@ impl AvaTypeService {
             )));
         }
         Profile::parse(&request.profile)?;
+        crate::pipeline::ThreadBudget::resolve(
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1),
+            request.workers,
+            request.engine_threads,
+        )?;
         self.translation_provider(&request)?; // validates provider config early
         let kind = if request.create_subtitles {
             JobKind::Pipeline
@@ -437,14 +493,20 @@ impl AvaTypeService {
         let canonical =
             media::validate_input_path(Path::new(&request.path), &self.config.allowed_roots)?;
         let ext = media::extension_of(&canonical);
+        let budget = crate::pipeline::ThreadBudget::resolve(
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1),
+            request.workers,
+            request.engine_threads,
+        )?;
+
+        // Inspect first so media errors surface before model errors.
         ctx.report("inspecting", None);
         let tools = MediaTools::discover();
         let mut duration_ms = 0u64;
-        let audio16k: Vec<f32> = if ext == "wav" && tools.is_err() {
-            // WAV works without FFmpeg through the core reader.
-            let bytes = std::fs::read(&canonical)?;
-            let (mono, rate) = audio::read_wav(&bytes)?;
-            audio::resample(&mono, rate, audio::TARGET_RATE)
+        let source = if ext == "wav" && tools.is_err() {
+            DecodeSource::Wav
         } else {
             let tools = tools?;
             let info = media::inspect(&tools, &canonical, &ctx.cancel_flag())?;
@@ -469,31 +531,8 @@ impl AvaTypeService {
                 }
                 None => info.default_audio_track(),
             };
-            ctx.report("extracting_audio", None);
-            let tmp = TempFile::new(&self.config.data_dir.join("tmp"), "wav")?;
-            let timeout = Duration::from_secs(600 + duration_ms / 1000);
-            media::extract_audio_16k(
-                &tools,
-                &canonical,
-                track,
-                &tmp.path,
-                timeout,
-                &ctx.cancel_flag(),
-            )?;
-            ctx.check_cancelled()?;
-            let bytes = std::fs::read(&tmp.path)?;
-            let (mono, rate) = audio::read_wav(&bytes)?;
-            audio::resample(&mono, rate, audio::TARGET_RATE)
-            // tmp deleted here by RAII.
+            DecodeSource::Ffmpeg { tools, track }
         };
-        if audio16k.is_empty() {
-            return Err(MediaError::InvalidArgument(
-                "extracted audio is empty".into(),
-            ));
-        }
-        if duration_ms == 0 {
-            duration_ms = (audio16k.len() as u64 * 1000) / audio::TARGET_RATE as u64;
-        }
 
         ctx.report("loading_model", None);
         let mm = self.model_manager()?;
@@ -504,9 +543,143 @@ impl AvaTypeService {
                 pack.id
             )));
         }
+        let engine = self.cached_engine(&mm, &pack, budget.engine_threads)?;
 
+        // Producer/consumer: a decoder thread streams 16 kHz audio
+        // through VAD segmentation into a bounded channel; workers
+        // transcribe segments concurrently on the shared engine.
+        // Nothing holds the whole recording (see pipeline.rs).
         ctx.report("transcribing", Some(0.0));
-        let (language, words) = self.transcribe_audio(&mm, &pack, &audio16k, request, ctx)?;
+        let cancel = ctx.cancel_flag();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, rx) = crate::pipeline::segment_channel(budget.workers);
+        let producer_error: Arc<Mutex<Option<MediaError>>> = Arc::new(Mutex::new(None));
+        let stats: Arc<Mutex<crate::pipeline::SegmentStats>> =
+            Arc::new(Mutex::new(Default::default()));
+        let wav_duration_ms: Arc<Mutex<Option<u64>>> = Arc::new(Mutex::new(None));
+
+        let outcome = std::thread::scope(|scope| {
+            let producer = {
+                let engine = engine.clone();
+                let cancel = cancel.clone();
+                let stop = stop.clone();
+                let producer_error = producer_error.clone();
+                let stats = stats.clone();
+                let wav_duration_ms = wav_duration_ms.clone();
+                let canonical = canonical.clone();
+                let vad_enabled = request.vad_skip_silence;
+                let timeout = Duration::from_secs(600 + duration_ms / 1000);
+                scope.spawn(move || {
+                    let result = produce_segments(
+                        &source,
+                        &canonical,
+                        &engine,
+                        vad_enabled,
+                        timeout,
+                        &cancel,
+                        &stop,
+                        &tx,
+                        &wav_duration_ms,
+                    );
+                    match result {
+                        Ok(segment_stats) => {
+                            *stats.lock().unwrap_or_else(|e| e.into_inner()) = segment_stats;
+                        }
+                        Err(error) => {
+                            stop.store(true, Ordering::Relaxed);
+                            let mut slot = producer_error.lock().unwrap_or_else(|e| e.into_inner());
+                            if slot.is_none() {
+                                *slot = Some(error);
+                            }
+                        }
+                    }
+                })
+            };
+
+            // First segment doubles as the language-detection sample
+            // (speech, not leading silence — better than the old
+            // first-55 s guess when a file opens quietly).
+            let first = rx.recv().ok();
+            let explicit = (request.language != "auto").then_some(request.language.as_str());
+            let detected = match (&first, explicit) {
+                (Some(segment), None) if pack.languages.len() > 1 => {
+                    let audio = &segment.audio[segment.context_samples.min(segment.audio.len())..];
+                    engine.detect_language(audio)
+                }
+                _ => None,
+            };
+            let language = match languages::resolve_language_confident(
+                &pack.languages,
+                explicit,
+                detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
+                languages::DEFAULT_MIN_LID_CONFIDENCE,
+            ) {
+                Ok(language) => language,
+                Err(error) => {
+                    // Unblock the producer, then surface the error.
+                    stop.store(true, Ordering::Relaxed);
+                    while rx.recv().is_ok() {}
+                    let _ = producer.join();
+                    return Err(error.into());
+                }
+            };
+
+            let expected_samples = duration_ms * 16;
+            let furthest_end = std::sync::atomic::AtomicU64::new(0);
+            let words = crate::pipeline::run_parallel(
+                first,
+                rx,
+                budget.workers,
+                &cancel,
+                &stop,
+                &|segment| {
+                    if expected_samples > 0 {
+                        let end = furthest_end
+                            .fetch_max(segment.end_sample(), Ordering::Relaxed)
+                            .max(segment.end_sample());
+                        ctx.report(
+                            "transcribing",
+                            Some((end as f64 / expected_samples as f64).min(1.0)),
+                        );
+                    }
+                },
+                |segment| {
+                    engine
+                        .transcribe(&segment.audio, &language)
+                        .map_err(avatype_core::Error::Transcription)
+                        .map_err(MediaError::from)
+                },
+            );
+            let _ = producer.join();
+            words.map(|words| (language, words))
+        });
+        let (language, words) = outcome?;
+        if let Some(error) = producer_error
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
+            // A decode failure after some segments transcribed is
+            // still a failure: never present a truncated transcript
+            // as complete. (Worker/cancel errors already returned.)
+            if error.kind() != "cancelled" || cancel.load(Ordering::Relaxed) {
+                return Err(error);
+            }
+        }
+        let segment_stats = *stats.lock().unwrap_or_else(|e| e.into_inner());
+        if segment_stats.total_samples == 0 {
+            return Err(MediaError::InvalidArgument(
+                "extracted audio is empty".into(),
+            ));
+        }
+        if duration_ms == 0 {
+            duration_ms = wav_duration_ms
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or(segment_stats.total_samples / 16);
+        }
+        ctx.report("transcribing", Some(1.0));
+
         let transcript = Transcript {
             id: new_id("transcript"),
             source_name: canonical
@@ -544,6 +717,17 @@ impl AvaTypeService {
             "duration_ms": duration_ms,
             "word_count": transcript.words.len(),
             "text_preview": transcript.text.chars().take(280).collect::<String>(),
+            "pipeline": {
+                "workers": budget.workers,
+                "engine_threads": budget.engine_threads,
+                "vad_skip_silence": request.vad_skip_silence,
+                "vad_fallback": segment_stats.vad_fallback,
+                "segments": segment_stats.segments,
+                "decoded_ratio": segment_stats.decoded_ratio(),
+                "speech_ratio": if segment_stats.total_samples > 0 {
+                    segment_stats.speech_samples as f64 / segment_stats.total_samples as f64
+                } else { 0.0 },
+            },
         });
 
         if request.create_subtitles {
@@ -571,6 +755,31 @@ impl AvaTypeService {
         Ok(result)
     }
 
+    /// The shared engine for a pack + thread count, loading it if
+    /// needed. Workers share this one instance (read-only weights);
+    /// a different thread count loads a fresh engine rather than
+    /// mutating one other jobs may be using.
+    fn cached_engine(
+        &self,
+        mm: &ModelManager,
+        pack: &avatype_core::manifest::Pack,
+        engine_threads: usize,
+    ) -> Result<Arc<avatype_core::engine::TinyAsrEngine>> {
+        let mut cache = self.engine_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((id, threads, engine)) = &*cache {
+            if id == &pack.id && *threads == engine_threads {
+                return Ok(engine.clone());
+            }
+        }
+        let engine = Arc::new(avatype_core::engine::TinyAsrEngine::load(
+            mm,
+            pack,
+            engine_threads,
+        )?);
+        *cache = Some((pack.id.clone(), engine_threads, engine.clone()));
+        Ok(engine)
+    }
+
     fn resolve_pack(
         &self,
         mm: &ModelManager,
@@ -595,54 +804,6 @@ impl AvaTypeService {
             .default_pack()
             .cloned()
             .ok_or_else(|| MediaError::NotFound("no default model pack".into()))
-    }
-
-    fn transcribe_audio(
-        &self,
-        mm: &ModelManager,
-        pack: &avatype_core::manifest::Pack,
-        audio16k: &[f32],
-        request: &PipelineRequest,
-        ctx: &crate::jobs::JobContext,
-    ) -> Result<(String, Vec<Word>)> {
-        let mut cache = self.engine_cache.lock().unwrap_or_else(|e| e.into_inner());
-        let needs_load = !matches!(&*cache, Some((id, _)) if id == &pack.id);
-        if needs_load {
-            let engine = avatype_core::engine::TinyAsrEngine::load(mm, pack, 4)?;
-            *cache = Some((pack.id.clone(), engine));
-        }
-        let (_, engine) = cache.as_mut().expect("engine just loaded");
-        let explicit = (request.language != "auto").then_some(request.language.as_str());
-        // Detect on the first chunk when needed.
-        let chunk_len = audio::TARGET_RATE as usize * 55;
-        let first = &audio16k[..audio16k.len().min(chunk_len)];
-        let detected = if explicit.is_none() && pack.languages.len() > 1 {
-            engine.detect_language(first)
-        } else {
-            None
-        };
-        let language = languages::resolve_language_confident(
-            &pack.languages,
-            explicit,
-            detected.as_ref().map(|(l, p)| (l.as_str(), *p)),
-            languages::DEFAULT_MIN_LID_CONFIDENCE,
-        )?;
-        let total_chunks = audio16k.len().div_ceil(chunk_len).max(1);
-        let mut all_words: Vec<Word> = Vec::new();
-        for (i, chunk) in audio16k.chunks(chunk_len).enumerate() {
-            ctx.check_cancelled()?;
-            let offset_s = (i * chunk_len) as f32 / audio::TARGET_RATE as f32;
-            let words = engine
-                .transcribe(chunk, &language)
-                .map_err(avatype_core::Error::Transcription)?;
-            for mut w in words {
-                w.start += offset_s;
-                w.end += offset_s;
-                all_words.push(w);
-            }
-            ctx.report("transcribing", Some((i + 1) as f64 / total_chunks as f64));
-        }
-        Ok((language, all_words))
     }
 
     // ---- transcripts / subtitles store ------------------------------------
@@ -1172,6 +1333,101 @@ pub fn job_to_json(job: &Job) -> serde_json::Value {
 #[allow(dead_code)]
 fn _unused(_: &AtomicBool) {
     let _ = Ordering::Relaxed;
+}
+
+/// Where decoded audio comes from: the user's FFmpeg (streamed
+/// pipe) or, for WAV when FFmpeg is absent, the core WAV reader.
+enum DecodeSource {
+    Ffmpeg {
+        tools: MediaTools,
+        track: Option<u32>,
+    },
+    Wav,
+}
+
+/// Decoder thread body: stream 16 kHz mono audio from the source
+/// through VAD segmentation into the segment channel. Bounded
+/// memory regardless of duration. Stops promptly on cancel/stop;
+/// the channel closing is how workers learn the stream ended.
+#[allow(clippy::too_many_arguments)] // producer wiring, mirrors run_pipeline
+fn produce_segments(
+    source: &DecodeSource,
+    canonical: &Path,
+    engine: &avatype_core::engine::TinyAsrEngine,
+    vad_enabled: bool,
+    timeout: Duration,
+    cancel: &AtomicBool,
+    stop: &AtomicBool,
+    tx: &std::sync::mpsc::SyncSender<crate::pipeline::Segment>,
+    wav_duration_ms: &Mutex<Option<u64>>,
+) -> Result<crate::pipeline::SegmentStats> {
+    let (_, vad_off) = engine.vad_thresholds();
+    let mut segmenter = crate::pipeline::Segmenter::new(vad_enabled, vad_off);
+    let mut vad = engine.speech_vad();
+    let send = |segments: Vec<crate::pipeline::Segment>| -> Result<()> {
+        for segment in segments {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(MediaError::Cancelled);
+            }
+            if tx.send(segment).is_err() {
+                // Workers are gone (error/cancel): stop decoding.
+                return Err(MediaError::Cancelled);
+            }
+        }
+        Ok(())
+    };
+    let on_audio = |chunk: &[f32],
+                    segmenter: &mut crate::pipeline::Segmenter,
+                    vad: &mut avatype_core::engine::SpeechVad<'_>|
+     -> Result<()> {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(MediaError::Cancelled);
+        }
+        if stop.load(Ordering::Relaxed) {
+            return Err(MediaError::Cancelled);
+        }
+        let probs = if vad_enabled {
+            vad.push(chunk)
+        } else {
+            Vec::new()
+        };
+        send(segmenter.push(chunk, &probs))
+    };
+
+    match source {
+        DecodeSource::Ffmpeg { tools, track } => {
+            media::stream_audio_16k(tools, canonical, *track, timeout, cancel, &mut |chunk| {
+                on_audio(chunk, &mut segmenter, &mut vad)
+            })?;
+        }
+        DecodeSource::Wav => {
+            let file = std::fs::File::open(canonical)?;
+            let mut reader = audio::WavStreamReader::new(std::io::BufReader::new(file))?;
+            *wav_duration_ms.lock().unwrap_or_else(|e| e.into_inner()) = reader.duration_ms();
+            let mut resampler =
+                audio::StreamingResampler::new(reader.sample_rate(), audio::TARGET_RATE);
+            loop {
+                let mono = reader.next_mono(audio::TARGET_RATE as usize)?;
+                if mono.is_empty() {
+                    break;
+                }
+                let chunk = resampler.push(&mono);
+                if !chunk.is_empty() {
+                    on_audio(&chunk, &mut segmenter, &mut vad)?;
+                }
+            }
+            let tail = resampler.finish();
+            if !tail.is_empty() {
+                on_audio(&tail, &mut segmenter, &mut vad)?;
+            }
+        }
+    }
+    if vad_enabled {
+        let probs = vad.finish();
+        send(segmenter.push(&[], &probs))?;
+    }
+    send(segmenter.finish())?;
+    Ok(segmenter.stats())
 }
 
 #[cfg(all(test, unix))]

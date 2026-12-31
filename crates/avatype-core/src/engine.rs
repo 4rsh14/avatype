@@ -10,7 +10,10 @@ use crate::{AsrEngine, Error, Event, Result, Word};
 
 pub struct TinyAsrEngine {
     models: tinyasr::Models,
-    lid: Option<tinyasr::lid::Model>,
+    /// tinylid keeps per-call state, so detection serialises on
+    /// this mutex; recognition/VAD do not touch it and stay fully
+    /// concurrent on a shared engine.
+    lid: std::sync::Mutex<Option<tinyasr::lid::Model>>,
     context_phrases: Vec<String>,
 }
 
@@ -95,7 +98,7 @@ impl TinyAsrEngine {
         };
         Ok(Self {
             models,
-            lid,
+            lid: std::sync::Mutex::new(lid),
             context_phrases: Vec::new(),
         })
     }
@@ -129,6 +132,15 @@ impl TinyAsrEngine {
             state: tinyasr::VadState::new(),
             pending: Vec::new(),
         }
+    }
+
+    /// Detect the spoken language among the pack's languages.
+    /// Takes `&self` (tinylid state is mutex-guarded) so a shared
+    /// engine can detect while other workers transcribe.
+    pub fn detect_language(&self, audio_16k_mono: &[f32]) -> Option<(String, f32)> {
+        let langs = self.models.langs();
+        let mut lid = self.lid.lock().unwrap_or_else(|e| e.into_inner());
+        lid.as_mut()?.detect(audio_16k_mono, &langs)
     }
 
     /// Start a streaming session in one language.
@@ -168,7 +180,7 @@ impl SpeechVad<'_> {
         self.pending.extend_from_slice(audio_16k_mono);
         let whole = self.pending.len() / VAD_CHUNK_SAMPLES * VAD_CHUNK_SAMPLES;
         let mut probs = Vec::with_capacity(whole / VAD_CHUNK_SAMPLES);
-        for chunk in self.pending[..whole].chunks_exact(VAD_CHUNK_SAMPLES) {
+        for chunk in self.pending[..whole].as_chunks::<VAD_CHUNK_SAMPLES>().0 {
             probs.push(self.engine.models.vad_probability(&mut self.state, chunk));
         }
         self.pending.drain(..whole);
@@ -224,8 +236,7 @@ impl AsrEngine for TinyAsrEngine {
     }
 
     fn detect_language(&mut self, audio_16k_mono: &[f32]) -> Option<(String, f32)> {
-        let langs = self.models.langs();
-        self.lid.as_mut()?.detect(audio_16k_mono, &langs)
+        TinyAsrEngine::detect_language(self, audio_16k_mono)
     }
 
     fn transcribe(
@@ -271,8 +282,8 @@ mod tests {
     /// sessions, shared weights). That is only sound while the
     /// engine is Sync; pin it at compile time so a future field
     /// with interior mutability breaks the build here, not at
-    /// runtime. `detect_language` stays `&mut` (tinylid state), so
-    /// language detection happens before the engine is shared.
+    /// runtime. Language detection is mutex-guarded internally, so
+    /// it can run on the shared engine too.
     #[test]
     fn engine_is_sync_for_parallel_workers() {
         fn assert_sync<T: Sync>() {}

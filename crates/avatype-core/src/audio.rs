@@ -349,6 +349,7 @@ pub struct WavStreamReader<R: Read> {
     /// Bytes left in the data chunk; `None` = streaming size
     /// 0xFFFF_FFFF, read to EOF (as [`read_wav`] treats it).
     remaining: Option<u64>,
+    data_total: Option<u64>,
     /// Bytes of a partial frame carried between reads.
     carry: Vec<u8>,
     eof: bool,
@@ -388,6 +389,7 @@ impl<R: Read> WavStreamReader<R> {
                     rate,
                     bits,
                     remaining: (size != u32::MAX as u64).then_some(size),
+                    data_total: (size != u32::MAX as u64).then_some(size),
                     carry: Vec::new(),
                     eof: false,
                 });
@@ -455,6 +457,14 @@ impl<R: Read> WavStreamReader<R> {
 
     pub fn channels(&self) -> usize {
         self.channels
+    }
+
+    /// Duration from the declared data-chunk size, when known
+    /// (streaming-size WAVs report `None`).
+    pub fn duration_ms(&self) -> Option<u64> {
+        let frame = (self.bits / 8) as u64 * self.channels as u64;
+        self.data_total
+            .map(|bytes| bytes / frame * 1000 / self.rate as u64)
     }
 
     /// Next up-to-`max_frames` mono samples at the file's native

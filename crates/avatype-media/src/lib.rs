@@ -10,6 +10,7 @@
 pub mod error;
 pub mod jobs;
 pub mod media;
+pub mod pipeline;
 pub mod service;
 pub mod subtitles;
 pub mod translation;
