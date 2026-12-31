@@ -39,8 +39,20 @@ export interface Prefs {
   miniEnabled: boolean;
   miniPinned: boolean;
   updateCheck: UpdateCheckPref;
-  /** Update metadata URL the user typed in Settings ("" = none;
-   *  check_for_updates then makes no network request). */
+  /** One-time 0.5.6 migration flag: launch update checks are
+   *  opt-out, so existing installs (whose stored "manual" was
+   *  the old default, from before a working automatic check)
+   *  are moved to "auto" once — an explicit stored "off" is
+   *  respected. After that the stored choice is exact. */
+  updateCheckMigrated: boolean;
+  /** Epoch ms of the last launch update check (throttle: max
+   *  once per 6 h); null = never checked. */
+  lastUpdateCheckAt: number | null;
+  /** Version the user chose to skip; the banner stays hidden for
+   *  it (manual checks still report it). Null = none skipped. */
+  skippedUpdateVersion: string | null;
+  /** Update metadata URL the user typed in Settings ("" = the
+   *  official version.json on the project page). */
   updateMetadataUrl: string;
   /** External translation provider config (Media Studio). Only the
    *  endpoint, model and the NAME of the environment variable that
@@ -59,7 +71,10 @@ export const DEFAULT_PREFS: Prefs = {
   onboarded: false,
   miniEnabled: false,
   miniPinned: true,
-  updateCheck: "manual",
+  updateCheck: "auto",
+  updateCheckMigrated: true,
+  lastUpdateCheckAt: null,
+  skippedUpdateVersion: null,
   updateMetadataUrl: "",
   translationEndpoint: "",
   translationModel: "",
@@ -97,6 +112,23 @@ export function loadPrefs(): { prefs: Prefs; existed: boolean } {
       prefs: {
         ...DEFAULT_PREFS,
         ...parsed,
+        // 0.5.6 opt-out migration (see updateCheckMigrated).
+        ...(parsed.updateCheckMigrated === true
+          ? {}
+          : {
+              updateCheck: (parsed.updateCheck === "off"
+                ? "off"
+                : "auto") as UpdateCheckPref,
+              updateCheckMigrated: true,
+            }),
+        lastUpdateCheckAt:
+          typeof parsed.lastUpdateCheckAt === "number"
+            ? parsed.lastUpdateCheckAt
+            : null,
+        skippedUpdateVersion:
+          typeof parsed.skippedUpdateVersion === "string"
+            ? parsed.skippedUpdateVersion
+            : null,
         theme: theme === "custom" && !customTheme ? "pure-black" : theme,
         accentDark: parseAccentChoice(parsed.accentDark),
         accentLight: parseAccentChoice(parsed.accentLight),

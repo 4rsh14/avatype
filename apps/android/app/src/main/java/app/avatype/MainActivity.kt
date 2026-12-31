@@ -34,6 +34,7 @@ import androidx.core.content.ContextCompat
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
@@ -55,11 +56,13 @@ import kotlin.concurrent.thread
  * accent choice in Settings (ThemeSpec.kt); interface language fa/en/ar resolved by
  * [LocaleResolver] (explicit > per-app > system > dictation
  * language > English), RTL for fa/ar. Every touch target is at
- * least 44dp. No new permissions and no foreground service:
- * recording only happens while this activity (or the IME) is
- * visible, and leaving discards the partial recording.
- * Rotation does not discard it
- * (configChanges), because the activity stays visible.
+ * least 44dp. No foreground service: recording only happens
+ * while this activity (or the IME) is visible, and leaving
+ * discards the partial recording. Rotation does not discard it
+ * (configChanges), because the activity stays visible. The one
+ * permission added since is REQUEST_INSTALL_PACKAGES for the
+ * in-app updater (0.5.6, see UpdateClient): verified APKs go to
+ * the system installer prompt, never a silent install.
  *
  * Model downloads never start silently: selecting a language
  * whose pack is not installed asks first, with pack, size and
@@ -132,6 +135,28 @@ class MainActivity : AppCompatActivity() {
     /** Pack currently downloading (indeterminate), if any. */
     private var downloadingPack: String? = null
 
+    // -- In-app updater (0.5.6) --------------------------------------
+    // Banner state only; the check/download run on background
+    // threads and never block dictation or the keyboard (the IME
+    // does no update work at all). See UpdateCore/UpdateClient.
+
+    private enum class UpdateUi {
+        NONE, AVAILABLE, DOWNLOADING, VERIFYING, READY, ERROR,
+    }
+
+    private var updateUi: UpdateUi = UpdateUi.NONE
+    private var updateOffer: UpdateOffer? = null
+    private var updateErrorRes: Int = 0
+    private var updateProgress: Int = 0
+    private var updateChecking: Boolean = false
+    private var updateInstallInFlight: Boolean = false
+    private var updateCheckStatus: String? = null
+    private var updateForeground: Boolean = false
+    private val updateCancelled = AtomicBoolean(false)
+    private var updateBanner: LinearLayout? = null
+    private var updateProgressBar: ProgressBar? = null
+    private var updateProgressText: TextView? = null
+
     /** Models-dir file names, for partial-download detection. */
     private var modelFileNames: List<String> = emptyList()
 
@@ -165,6 +190,7 @@ class MainActivity : AppCompatActivity() {
         render()
         refreshInstalledPacks()
         checkModelReady()
+        maybeCheckForUpdateOnLaunch()
     }
 
     // -- Chrome ---------------------------------------------------------
@@ -247,6 +273,9 @@ class MainActivity : AppCompatActivity() {
             bottomNav.setBackgroundColor(AvaTheme.surface)
         }
         content.removeAllViews()
+        updateBanner = null
+        updateProgressBar = null
+        updateProgressText = null
         rowViews.clear()
         modelsList = null
         status = null
@@ -265,6 +294,8 @@ class MainActivity : AppCompatActivity() {
             renderOnboarding()
             return
         }
+        // Non-blocking update banner above whichever tab is open.
+        refreshUpdateBanner()
         when (tab) {
             Tab.HOME -> renderHome()
             Tab.HISTORY -> renderHistory()
@@ -1354,6 +1385,8 @@ class MainActivity : AppCompatActivity() {
         ) { importBackupFile() })
         content.addView(backup)
 
+        content.addView(updateSettingsCard())
+
         val about = card()
         about.addView(body(getString(R.string.settings_about), 16f))
         val version = runCatching {
@@ -2284,6 +2317,7 @@ class MainActivity : AppCompatActivity() {
     // -- Lifecycle --------------------------------------------------------------
 
     override fun onPause() {
+        updateForeground = false
         // No foreground service: leaving the activity ends capture
         // and discards the partial recording rather than recording
         // unseen. (Rotation keeps the activity visible via
@@ -2296,6 +2330,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        updateForeground = true
         AvaTheme.apply(this)
         // The IME can cycle language within the pack while this
         // activity is paused; re-sync instead of dictating in the
@@ -2740,6 +2775,580 @@ class MainActivity : AppCompatActivity() {
             error.code == AvaTypeException.MODEL_CORRUPT ||
             error.code == AvaTypeException.ENGINE_INIT_FAILURE ||
             error.code == AvaTypeException.UNKNOWN_PACK
+
+
+    // -- In-app updater -----------------------------------------------------
+    // Launch check (throttled, opt-out in Settings), non-blocking
+    // banner, verified download, PackageInstaller handoff. All
+    // network/disk work is on background threads; the banner is a
+    // plain card in the scroll content, so dictation and the
+    // keyboard are never blocked or interrupted by a check. The
+    // system install prompt only appears after the user taps
+    // update (and never while recording: then the banner waits
+    // with an Install button).
+
+    private fun maybeCheckForUpdateOnLaunch() {
+        val due = UpdateClient.isReleasePackage(this) &&
+            UpdatePrefs.enabled(this) &&
+            updateCheckDue(
+                System.currentTimeMillis(),
+                UpdatePrefs.lastCheckMs(this),
+            )
+        if (!due) {
+            // No check this launch (debug build, opted out, or
+            // throttled): drop any stale downloaded APK so the
+            // cache never accumulates old installers.
+            thread(name = "avatype-update-clean") {
+                UpdateClient.cleanStaleDownloads(this)
+            }
+            return
+        }
+        runUpdateCheck(manual = false)
+    }
+
+    private fun runUpdateCheck(manual: Boolean) {
+        if (updateChecking ||
+            updateUi == UpdateUi.DOWNLOADING ||
+            updateUi == UpdateUi.VERIFYING
+        ) {
+            return
+        }
+        if (!UpdateClient.isReleasePackage(this)) return
+        updateChecking = true
+        if (manual) {
+            updateCheckStatus = getString(R.string.update_checking)
+            if (tab == Tab.SETTINGS) render()
+        }
+        // Stamp the attempt up front: an offline failure still
+        // counts for the throttle, so launches do not hammer.
+        UpdatePrefs.setLastCheckMs(this, System.currentTimeMillis())
+        thread(name = "avatype-update-check") {
+            val metadata = UpdateClient.fetchMetadata()
+            val installed = UpdateClient.installedVersion(this)
+            val decision = if (metadata != null && installed != null) {
+                evaluateUpdate(
+                    metadata = metadata,
+                    installedPackage = packageName,
+                    currentVersion = installed.first,
+                    currentVersionCode = installed.second,
+                    deviceArch = UpdateClient.deviceArch(),
+                    skippedVersion = UpdatePrefs.skippedVersion(this),
+                    snoozedVersion = UpdatePrefs.snoozedVersion(this),
+                    snoozeUntilMs = UpdatePrefs.snoozeUntilMs(this),
+                    nowMs = System.currentTimeMillis(),
+                    manual = manual,
+                    rolloutSeed = UpdatePrefs.rolloutSeed(this),
+                )
+            } else {
+                null
+            }
+            uiHandler.post {
+                updateChecking = false
+                applyUpdateDecision(decision, manual)
+            }
+        }
+    }
+
+    /** Drop a previously shown offer that fresh metadata
+     *  withdrew. An in-flight download/verify keeps its state;
+     *  its own verification still gates the install handoff. */
+    private fun clearStaleUpdateOffer() {
+        if (updateUi == UpdateUi.DOWNLOADING ||
+            updateUi == UpdateUi.VERIFYING
+        ) {
+            return
+        }
+        if (updateOffer != null || updateUi != UpdateUi.NONE) {
+            updateOffer = null
+            updateUi = UpdateUi.NONE
+            refreshUpdateBanner()
+        }
+    }
+
+    private fun applyUpdateDecision(
+        decision: UpdateDecision?,
+        manual: Boolean,
+    ) {
+        when (decision) {
+            is UpdateDecision.Available -> {
+                updateOffer = decision.offer
+                if (updateUi == UpdateUi.NONE ||
+                    updateUi == UpdateUi.ERROR
+                ) {
+                    updateUi = UpdateUi.AVAILABLE
+                }
+                val keep = UpdateClient.apkFile(this, decision.offer)
+                thread(name = "avatype-update-clean") {
+                    UpdateClient.cleanStaleDownloads(this, keep)
+                }
+                if (manual) {
+                    updateCheckStatus = getString(
+                        R.string.update_available_title,
+                        decision.offer.version.toString(),
+                    )
+                }
+                if (manual && tab == Tab.SETTINGS) {
+                    render()
+                } else {
+                    refreshUpdateBanner()
+                }
+            }
+            UpdateDecision.UpToDate -> {
+                clearStaleUpdateOffer()
+                thread(name = "avatype-update-clean") {
+                    UpdateClient.cleanStaleDownloads(this)
+                }
+                if (manual) {
+                    updateCheckStatus =
+                        getString(R.string.update_up_to_date)
+                    if (tab == Tab.SETTINGS) render()
+                }
+            }
+            is UpdateDecision.NotOffered,
+            UpdateDecision.NoMatchingRelease -> {
+                // Fresh metadata no longer offers what an earlier
+                // check showed (withdrawn/skipped/staged): the
+                // stale banner must not stay actionable.
+                clearStaleUpdateOffer()
+                if (manual) {
+                    updateCheckStatus =
+                        getString(R.string.update_check_failed)
+                    if (tab == Tab.SETTINGS) render()
+                }
+            }
+            else -> {
+                // Automatic checks fail silently (offline, skipped,
+                // snoozed, staged, unusable metadata): no banner,
+                // no status change, dictation untouched. A manual
+                // check says honestly that it could not confirm.
+                if (manual) {
+                    updateCheckStatus =
+                        getString(R.string.update_check_failed)
+                    if (tab == Tab.SETTINGS) render()
+                }
+            }
+        }
+    }
+
+    /** Insert/rebuild/remove the banner card at the top of content. */
+    private fun refreshUpdateBanner() {
+        if (!::content.isInitialized) return
+        val existing = updateBanner
+        if (updateUi == UpdateUi.NONE || updateOffer == null) {
+            if (existing != null) content.removeView(existing)
+            updateBanner = null
+            updateProgressBar = null
+            updateProgressText = null
+            return
+        }
+        if (onboardingStep >= 0) return
+        if (existing == null &&
+            (recorder.isRecording || finishingRecording)
+        ) {
+            // Do not shove the recording UI around mid-dictation;
+            // the next render (after dictation) shows the banner.
+            return
+        }
+        val banner = buildUpdateBanner()
+        if (existing != null) {
+            val index = content.indexOfChild(existing)
+            content.removeView(existing)
+            content.addView(banner, if (index >= 0) index else 0)
+        } else {
+            content.addView(banner, 0)
+        }
+        updateBanner = banner
+    }
+
+    private fun buildUpdateBanner(): LinearLayout {
+        val offer = updateOffer!!
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = AvaTheme.card(
+                this@MainActivity, stroke = AvaTheme.accent,
+            )
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(12) }
+        }
+        updateProgressBar = null
+        updateProgressText = null
+        when (updateUi) {
+            UpdateUi.AVAILABLE -> {
+                banner.addView(body(
+                    getString(
+                        R.string.update_available_title,
+                        offer.version.toString(),
+                    ), 16f,
+                ))
+                val current = UpdateClient.installedVersion(this)
+                    ?.first?.toString() ?: ""
+                banner.addView(muted(
+                    getString(
+                        R.string.update_available_body,
+                        offer.version.toString(),
+                        updateSizeLabel(offer),
+                        current,
+                    ), 13f,
+                ).apply { setPadding(0, dp(6), 0, 0) })
+                val summary = offer.notes.trim()
+                if (summary.isNotEmpty()) {
+                    banner.addView(muted(
+                        if (summary.length > 280) {
+                            summary.take(280).trimEnd() + "…"
+                        } else {
+                            summary
+                        }, 13f,
+                    ).apply {
+                        setPadding(0, dp(6), 0, 0)
+                        textDirection =
+                            View.TEXT_DIRECTION_FIRST_STRONG
+                    })
+                }
+                banner.addView(pillButton(
+                    getString(R.string.update_action_update),
+                    filled = true,
+                ) { startUpdateDownload() })
+                banner.addView(updateSecondaryRow(offer))
+            }
+            UpdateUi.DOWNLOADING, UpdateUi.VERIFYING -> {
+                banner.addView(body(
+                    getString(
+                        R.string.update_available_title,
+                        offer.version.toString(),
+                    ), 16f,
+                ))
+                val verifying = updateUi == UpdateUi.VERIFYING
+                updateProgressText = muted(
+                    if (verifying) {
+                        getString(R.string.update_verifying)
+                    } else {
+                        getString(
+                            R.string.update_downloading, updateProgress,
+                        )
+                    }, 13f,
+                ).apply { setPadding(0, dp(6), 0, 0) }
+                banner.addView(updateProgressText)
+                updateProgressBar = ProgressBar(
+                    this, null,
+                    android.R.attr.progressBarStyleHorizontal,
+                ).apply {
+                    max = 100
+                    isIndeterminate = verifying
+                    if (!verifying) progress = updateProgress
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(6),
+                    ).apply { topMargin = dp(10) }
+                    contentDescription = getString(
+                        R.string.update_available_title,
+                        offer.version.toString(),
+                    )
+                }
+                banner.addView(updateProgressBar)
+                if (!verifying) {
+                    banner.addView(pillButton(
+                        getString(R.string.action_cancel_download),
+                        filled = false,
+                    ) { updateCancelled.set(true) })
+                }
+            }
+            UpdateUi.READY -> {
+                banner.addView(body(
+                    getString(
+                        R.string.update_ready_title,
+                        offer.version.toString(),
+                    ), 16f,
+                ))
+                banner.addView(muted(
+                    getString(R.string.update_ready_body), 13f,
+                ).apply { setPadding(0, dp(6), 0, 0) })
+                banner.addView(pillButton(
+                    getString(R.string.update_action_install),
+                    filled = true,
+                ) { installReadyUpdate() })
+                banner.addView(updateSecondaryRow(offer))
+            }
+            UpdateUi.ERROR -> {
+                banner.addView(body(
+                    getString(
+                        R.string.update_available_title,
+                        offer.version.toString(),
+                    ), 16f,
+                ))
+                banner.addView(muted(
+                    getString(updateErrorRes), 13f,
+                ).apply { setPadding(0, dp(6), 0, 0) })
+                banner.addView(pillButton(
+                    getString(R.string.update_action_update),
+                    filled = true,
+                ) { startUpdateDownload() })
+                banner.addView(pillButton(
+                    getString(R.string.update_dismiss), filled = false,
+                ) {
+                    updateUi = UpdateUi.AVAILABLE
+                    refreshUpdateBanner()
+                })
+            }
+            UpdateUi.NONE -> Unit
+        }
+        return banner
+    }
+
+    /** Later / Skip / Release-notes row under the primary action. */
+    private fun updateSecondaryRow(offer: UpdateOffer): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+        }
+        fun secondary(text: String, onClick: () -> Unit): Button =
+            Button(this).apply {
+                this.text = text
+                textSize = 14f
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, dp(48), 1f,
+                ).apply { marginStart = dp(2); marginEnd = dp(2) }
+                AvaTheme.stylePillButton(this, filled = false)
+                setOnClickListener { onClick() }
+            }
+        row.addView(secondary(getString(R.string.update_action_later)) {
+            UpdatePrefs.setSnooze(
+                this, offer.version,
+                System.currentTimeMillis() + UPDATE_SNOOZE_MS,
+            )
+            updateUi = UpdateUi.NONE
+            updateOffer = null
+            refreshUpdateBanner()
+        })
+        row.addView(secondary(getString(R.string.update_action_skip)) {
+            UpdatePrefs.setSkippedVersion(this, offer.version)
+            val file = UpdateClient.apkFile(this, offer)
+            thread(name = "avatype-update-clean") { file.delete() }
+            updateUi = UpdateUi.NONE
+            updateOffer = null
+            refreshUpdateBanner()
+        })
+        if (offer.notesUrl != null) {
+            row.addView(secondary(
+                getString(R.string.update_release_notes),
+            ) { openUpdateNotes(offer) })
+        }
+        return row
+    }
+
+    private fun openUpdateNotes(offer: UpdateOffer) {
+        val url = offer.notesUrl ?: return
+        if (!UpdateMetadataParser.isHttpsUrl(url)) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            setStatus(getString(R.string.update_check_failed))
+        }
+    }
+
+    private fun updateSizeLabel(offer: UpdateOffer): String {
+        val bytes = offer.artifact.sizeBytes ?: 0L
+        return String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
+    }
+
+    private fun showInstallPermissionDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_permission_title)
+            .setMessage(R.string.update_permission_body)
+            .setPositiveButton(
+                R.string.update_permission_open_settings,
+            ) { _, _ ->
+                UpdateClient.openInstallPermissionSettings(this)
+            }
+            .setNegativeButton(R.string.mic_cancel, null)
+            .show()
+    }
+
+    private fun startUpdateDownload() {
+        val offer = updateOffer ?: return
+        if (updateUi == UpdateUi.DOWNLOADING ||
+            updateUi == UpdateUi.VERIFYING
+        ) {
+            return
+        }
+        if (!UpdateClient.canRequestInstalls(this)) {
+            // Honest permission flow before any bytes move: explain,
+            // send the user to the system grant screen, keep the
+            // banner so one more tap continues after they return.
+            showInstallPermissionDialog()
+            return
+        }
+        updateCancelled.set(false)
+        updateProgress = 0
+        updateUi = UpdateUi.DOWNLOADING
+        refreshUpdateBanner()
+        thread(name = "avatype-update-download") {
+            val file = UpdateClient.apkFile(this, offer)
+            // A previously verified download of this exact version
+            // (permission detour, snooze) is reused after a full
+            // re-verification, never trusted as-is.
+            val reused = file.isFile &&
+                UpdateClient.verifyDownloadedFile(this, offer, file)
+            val result = if (reused) {
+                UpdateClient.DownloadResult.OK
+            } else {
+                if (file.isFile) file.delete()
+                UpdateClient.downloadApk(
+                    offer, file, updateCancelled,
+                ) { percent ->
+                    uiHandler.post {
+                        updateProgress = percent
+                        updateProgressBar?.progress = percent
+                        updateProgressText?.text = getString(
+                            R.string.update_downloading, percent,
+                        )
+                    }
+                }
+            }
+            var verified = false
+            if (result == UpdateClient.DownloadResult.OK &&
+                !updateCancelled.get()
+            ) {
+                uiHandler.post {
+                    if (updateOffer == offer) {
+                        updateUi = UpdateUi.VERIFYING
+                        refreshUpdateBanner()
+                    }
+                }
+                verified = UpdateClient.verifyApk(this, offer, file)
+                if (!verified) file.delete()
+            }
+            uiHandler.post {
+                if (updateOffer != offer) return@post
+                when {
+                    updateCancelled.get() ||
+                        result ==
+                        UpdateClient.DownloadResult.CANCELLED -> {
+                        updateUi = UpdateUi.AVAILABLE
+                        refreshUpdateBanner()
+                    }
+                    result != UpdateClient.DownloadResult.OK -> {
+                        updateErrorRes = R.string.update_error_download
+                        updateUi = UpdateUi.ERROR
+                        refreshUpdateBanner()
+                    }
+                    !verified -> {
+                        updateErrorRes = R.string.update_error_verify
+                        updateUi = UpdateUi.ERROR
+                        refreshUpdateBanner()
+                    }
+                    else -> {
+                        updateUi = UpdateUi.READY
+                        refreshUpdateBanner()
+                        // Continue straight to Android's prompt, as
+                        // tapped — unless dictation is running or
+                        // the app is backgrounded, in which case
+                        // the Ready banner's Install button waits.
+                        if (updateForeground &&
+                            !recorder.isRecording &&
+                            !finishingRecording
+                        ) {
+                            installReadyUpdate()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun installReadyUpdate() {
+        if (updateInstallInFlight) return
+        val offer = updateOffer ?: return
+        val file = UpdateClient.apkFile(this, offer)
+        if (!file.isFile) {
+            updateUi = UpdateUi.AVAILABLE
+            startUpdateDownload()
+            return
+        }
+        if (!UpdateClient.canRequestInstalls(this)) {
+            showInstallPermissionDialog()
+            return
+        }
+        // Session copy is disk I/O; keep it off the UI thread.
+        // The banner stays Ready; the in-flight guard stops a
+        // second tap from opening a second session.
+        updateInstallInFlight = true
+        thread(name = "avatype-update-install") {
+            val committed = UpdateClient.install(this, file)
+            uiHandler.post {
+                updateInstallInFlight = false
+                if (updateOffer != offer) return@post
+                if (committed) {
+                    // Android's own update/cancel prompt owns the
+                    // flow now; the receiver reports the outcome.
+                    updateUi = UpdateUi.NONE
+                    updateOffer = null
+                    refreshUpdateBanner()
+                } else {
+                    updateErrorRes = R.string.update_error_install
+                    updateUi = UpdateUi.ERROR
+                    refreshUpdateBanner()
+                }
+            }
+        }
+    }
+
+    /** Settings card: opt-out switch, manual check, honest status. */
+    private fun updateSettingsCard(): LinearLayout {
+        val card = card()
+        card.addView(body(getString(R.string.update_settings_title), 16f))
+        if (!UpdateClient.isReleasePackage(this)) {
+            card.addView(muted(
+                getString(R.string.update_debug_note), 13f,
+            ).apply { setPadding(0, dp(6), 0, 0) })
+            return card
+        }
+        card.addView(settingsSwitch(
+            R.string.update_auto_check,
+            UpdatePrefs.enabled(this),
+        ) { UpdatePrefs.setEnabled(this, it) })
+        card.addView(muted(
+            getString(R.string.update_auto_check_note), 13f,
+        ))
+        card.addView(pillButton(
+            getString(
+                if (updateChecking) {
+                    R.string.update_checking
+                } else {
+                    R.string.update_check_now
+                },
+            ),
+            filled = false,
+        ) { runUpdateCheck(manual = true) }.apply {
+            isEnabled = !updateChecking
+        })
+        val status = updateCheckStatus ?: run {
+            val last = UpdatePrefs.lastCheckMs(this)
+            if (last <= 0L) {
+                getString(R.string.update_never_checked)
+            } else {
+                val format = DateFormat.getDateTimeInstance(
+                    DateFormat.SHORT, DateFormat.SHORT,
+                    Locale.forLanguageTag(
+                        AppPrefs.resolveUiLanguage(this).language,
+                    ),
+                )
+                getString(
+                    R.string.update_last_checked,
+                    format.format(Date(last)),
+                )
+            }
+        }
+        card.addView(muted(status, 13f)
+            .apply { setPadding(0, dp(6), 0, 0) })
+        return card
+    }
 
     companion object {
         private const val INSERTED_VISIBLE_MS = 1200L

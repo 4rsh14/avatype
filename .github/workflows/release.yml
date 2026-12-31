@@ -107,6 +107,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      # Updater artifacts ship unsigned from CI and are signed in
+      # the local release step (private key never enters CI):
+      # createUpdaterArtifacts=true in tauri.conf.json would make
+      # `tauri build` demand that key, so builds override it off.
+      # The AppImage/NSIS exe are themselves the updater
+      # artifacts; macOS .app.tar.gz comes from the collect script.
       - name: Build bundles
         working-directory: apps/desktop
         shell: bash
@@ -130,9 +136,9 @@ jobs:
           npm ci
           python3 ../../scripts/generate-icon.py
           if [ -n "$TARGET" ]; then
-            npx tauri build --target "$TARGET"
+            npx tauri build --target "$TARGET" --config '{"bundle":{"createUpdaterArtifacts":false}}'
           else
-            npx tauri build
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
           fi
       # Exactly the expected installers, architecture-checked, with
       # bundler helpers (linuxdeploy + plugins) excluded and unique
@@ -363,6 +369,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      # Same unsigned-updater-artifact override as the desktop
+      # job: no updater private key in CI, signing is local.
       - name: Build desktop DMGs (arm64 + x86_64 cross-compile)
         working-directory: apps/desktop
         shell: bash
@@ -399,7 +407,7 @@ jobs:
           python3 ../../scripts/generate-icon.py
           for pair in "aarch64-apple-darwin macos-arm64" "x86_64-apple-darwin macos-x86_64"; do
             set -- $pair
-            npx tauri build --target "$1"
+            npx tauri build --target "$1" --config '{"bundle":{"createUpdaterArtifacts":false}}'
             # The bundled .app must carry a valid (ad-hoc or real)
             # signature, especially on arm64.
             APP_BUNDLE=$(find "src-tauri/target/$1/release/bundle" \
@@ -679,6 +687,8 @@ jobs:
             "AvaType-${VERSION}-windows-x86_64-setup.exe" \
             "AvaType-${VERSION}-macos-arm64.dmg" \
             "AvaType-${VERSION}-macos-x86_64.dmg" \
+            "AvaType-${VERSION}-macos-arm64.app.tar.gz" \
+            "AvaType-${VERSION}-macos-x86_64.app.tar.gz" \
             "AvaType-${VERSION}-ios-simulator.zip" \
             "AvaType-Agent-${VERSION}-linux-x86_64.tar.gz" \
             "AvaType-Agent-${VERSION}-windows-x86_64.zip" \

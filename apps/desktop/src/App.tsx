@@ -47,6 +47,14 @@ import {
   resolveSelectionPack,
 } from "./packs";
 import { loadPrefs, savePrefs, type Prefs, type UpdateCheckPref } from "./prefs";
+import {
+  installPluginUpdate,
+  launchCheckDue,
+  openProjectPage,
+  relaunchApp,
+  runUpdateCheck,
+  type UpdateOffer,
+} from "./updater";
 import { applyThemePref, type ThemePrefShape } from "./theme";
 import { ThemeSettings } from "./ThemeSettings";
 import type {
@@ -185,6 +193,15 @@ function MainApp() {
   const [appVersion, setAppVersion] = useState<string>(demo ? "0.4.0" : "…");
   const [updateResult, setUpdateResult] = useState<string | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
+  // In-app updater banner state (0.5.6): an offer waiting for the
+  // user's decision, download progress, then a relaunch prompt.
+  const [updateOffer, setUpdateOffer] = useState<UpdateOffer | null>(null);
+  const [updatePhase, setUpdatePhase] = useState<
+    "idle" | "downloading" | "installed" | "failed"
+  >("idle");
+  const [updatePct, setUpdatePct] = useState<number | null>(null);
+  const [updateInstallError, setUpdateInstallError] = useState<string | null>(null);
+  const launchUpdateCheckStarted = useRef(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [obDone, setObDone] = useState(false);
@@ -394,6 +411,33 @@ function MainApp() {
     };
   }, [demo, refresh, loadSettings, showNotice, setPrefs]);
 
+  // Launch update check (0.5.6): opt-out (Settings -> Updates),
+  // throttled to once per 6 h via the persisted timestamp, silent
+  // on failure/offline, and never blocking dictation. An offer
+  // shows the non-blocking banner unless the user skipped that
+  // exact version. Nothing downloads or installs here.
+  useEffect(() => {
+    if (demo || launchUpdateCheckStarted.current) return;
+    launchUpdateCheckStarted.current = true;
+    const initial = loadPrefs().prefs;
+    if (initial.updateCheck !== "auto") return;
+    if (!launchCheckDue(initial.lastUpdateCheckAt)) return;
+    setPrefs({ lastUpdateCheckAt: Date.now() });
+    runUpdateCheck(initial.updateMetadataUrl)
+      .then((outcome) => {
+        if (
+          outcome.offer &&
+          outcome.offer.version !== initial.skippedUpdateVersion
+        ) {
+          setUpdateOffer(outcome.offer);
+          setUpdatePhase("idle");
+        }
+      })
+      .catch(() => {
+        // Offline / metadata unreachable: silent by design.
+      });
+  }, [demo, setPrefs]);
+
   // Recording duration (frontend clock from dictation start; the
   // backend overlay keeps its own elapsed for the pill/mini).
   useEffect(() => {
@@ -587,14 +631,11 @@ function MainApp() {
     }
   };
 
-  // Real manual update check (0.4.0 integration): invokes the Rust
-  // check_for_updates command, which uses crates/avatype-update.
-  // Opt-in only — it runs solely from this button; automatic checks
-  // are not scheduled in this build. With no metadata URL set (and
-  // no AVATYPE_UPDATE_METADATA_URL env) the backend makes no network
-  // request and reports not_configured rather than "up to date". A
-  // check never downloads/installs, and this build has no signing
-  // key, so signatures are reported unverified, never verified.
+  // Manual update check (Settings -> Check now), unified with the
+  // launch check: plugin path where this install supports
+  // in-place update, version.json guidance otherwise (see
+  // updater.ts). Manual checks ignore the 6 h throttle and a
+  // skipped version, and always report an honest result.
   const checkForUpdates = async () => {
     if (demo) {
       setUpdateResult(t.updateNotConfigured);
@@ -603,36 +644,77 @@ function MainApp() {
     setUpdateChecking(true);
     setUpdateResult(t.updateChecking);
     try {
-      const r = await invoke<{
-        status: string;
-        latest_version: string | null;
-        notes: string | null;
-        signature_status: string;
-        message: string;
-      }>("check_for_updates", { metadataUrl: prefs.updateMetadataUrl || null });
-      const version = r.latest_version ?? appVersion;
-      let text =
-        r.status === "not_configured"
-          ? t.updateNotConfigured
-          : r.status === "up_to_date"
-            ? fill(t.updateUpToDate, { version })
-            : r.status === "update_available"
-              ? fill(t.updateAvailable, { version })
-              : r.status === "rollback_available"
-                ? fill(t.updateRollback, { version })
-                : r.status === "not_offered"
-                  ? fill(t.updateNotOffered, { version })
-                  : r.status === "no_matching_release"
-                    ? t.updateNoMatch
-                    : fill(t.updateError, { detail: r.message });
-      if (r.signature_status === "unverified_no_signature") text += ` ${t.updateSigNone}`;
-      else if (r.signature_status === "unverified_no_key") text += ` ${t.updateSigUnverified}`;
-      if (r.notes) text += `\n${r.notes}`;
-      setUpdateResult(text);
+      const outcome = await runUpdateCheck(prefs.updateMetadataUrl);
+      if (outcome.offer) {
+        setUpdateOffer(outcome.offer);
+        setUpdatePhase("idle");
+        setUpdateResult(
+          fill(t.updateAvailable, { version: outcome.offer.version }),
+        );
+      } else if (outcome.pluginUpToDate) {
+        setUpdateResult(fill(t.updateUpToDate, { version: appVersion }));
+      } else if (outcome.versionJson) {
+        const r = outcome.versionJson;
+        const version = r.latest_version ?? appVersion;
+        let text =
+          r.status === "not_configured"
+            ? t.updateNotConfigured
+            : r.status === "up_to_date"
+              ? fill(t.updateUpToDate, { version })
+              : r.status === "update_available"
+                ? fill(t.updateAvailable, { version })
+                : r.status === "rollback_available"
+                  ? fill(t.updateRollback, { version })
+                  : r.status === "not_offered"
+                    ? fill(t.updateNotOffered, { version })
+                    : r.status === "no_matching_release"
+                      ? t.updateNoMatch
+                      : fill(t.updateError, { detail: r.message });
+        if (r.signature_status === "unverified_no_signature")
+          text += ` ${t.updateSigNone}`;
+        else if (r.signature_status === "unverified_no_key")
+          text += ` ${t.updateSigUnverified}`;
+        if (r.notes) text += `\n${r.notes}`;
+        setUpdateResult(text);
+      } else {
+        setUpdateResult(
+          fill(t.updateError, { detail: outcome.error ?? "unknown" }),
+        );
+      }
     } catch (e) {
       setUpdateResult(fill(t.updateError, { detail: String(e) }));
     } finally {
       setUpdateChecking(false);
+    }
+  };
+
+  const dismissUpdateOffer = () => {
+    setUpdateOffer(null);
+    setUpdatePhase("idle");
+    setUpdateInstallError(null);
+  };
+
+  const skipUpdateOffer = () => {
+    if (updateOffer) setPrefs({ skippedUpdateVersion: updateOffer.version });
+    dismissUpdateOffer();
+  };
+
+  // Download + install the offered plugin update. The plugin
+  // verifies the minisign signature before installing; failure
+  // leaves the current install untouched and is reported.
+  // Windows exits/restarts itself inside the installer; macOS
+  // and Linux land on the relaunch prompt below.
+  const installOfferedUpdate = async () => {
+    if (!updateOffer || updateOffer.kind !== "plugin") return;
+    setUpdatePhase("downloading");
+    setUpdatePct(null);
+    setUpdateInstallError(null);
+    try {
+      await installPluginUpdate(updateOffer.update, setUpdatePct);
+      setUpdatePhase("installed");
+    } catch (e) {
+      setUpdatePhase("failed");
+      setUpdateInstallError(String(e));
     }
   };
 
@@ -760,6 +842,120 @@ function MainApp() {
         )}
         {notice && (
           <p className="banner notice-banner" role="status" dir="auto">{notice}</p>
+        )}
+        {updateOffer && (
+          <div className="banner update-banner" role="status">
+            <div className="update-banner-body">
+              <strong>
+                {fill(t.updateBannerTitle, { version: updateOffer.version })}
+              </strong>
+              {updateOffer.notes && (
+                <span className="update-notes" dir="auto">
+                  {updateOffer.notes.slice(0, 600)}
+                </span>
+              )}
+              {updatePhase === "installed" ? (
+                <span>{t.updateRestartPrompt}</span>
+              ) : updatePhase === "failed" ? (
+                <span dir="auto">
+                  {fill(t.updateInstallFailed, {
+                    detail: updateInstallError ?? "",
+                  })}
+                </span>
+              ) : updateOffer.kind === "plugin" ? (
+                <span className="hint">{t.updateSignatureNote}</span>
+              ) : (
+                <>
+                  <span className="hint">{t.updateGuidance}</span>
+                  {updateOffer.artifactSha256 && (
+                    <span className="hint" dir="ltr">
+                      {fill(t.updateSha256, { sha: updateOffer.artifactSha256 })}
+                    </span>
+                  )}
+                </>
+              )}
+              {updatePhase === "downloading" && (
+                <div className="download-progress">
+                  <div
+                    className={`bar${updatePct === null ? " indeterminate" : ""}`}
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={updatePct ?? undefined}
+                    aria-label={t.updateDownloading}
+                  >
+                    <div
+                      style={
+                        updatePct === null
+                          ? undefined
+                          : { width: `${updatePct}%` }
+                      }
+                    />
+                  </div>
+                  <span>{t.updateDownloading}</span>
+                  {updatePct !== null && <span dir="ltr">{updatePct}%</span>}
+                </div>
+              )}
+            </div>
+            <div className="update-banner-actions">
+              {updatePhase === "installed" ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => void relaunchApp().catch(() => {})}
+                  >
+                    {t.updateRestartNow}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    onClick={dismissUpdateOffer}
+                  >
+                    {t.updateLater}
+                  </button>
+                </>
+              ) : updatePhase === "downloading" ? null : (
+                <>
+                  {updateOffer.kind === "plugin" ? (
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => void installOfferedUpdate()}
+                    >
+                      {t.updateInstall}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() =>
+                        void openProjectPage().catch((e) =>
+                          setError(String(e)),
+                        )
+                      }
+                    >
+                      {t.updateOpenProjectPage}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    onClick={dismissUpdateOffer}
+                  >
+                    {t.updateLater}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    onClick={skipUpdateOffer}
+                  >
+                    {t.updateSkipVersion}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         )}
 
         {!demo && (!settings || !packsLoaded) && !error ? (

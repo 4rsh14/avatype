@@ -64,6 +64,11 @@ jobs:
         run: npm ci
       - name: Ensure real logo icons (committed; fallback redraw only if missing)
         run: python3 scripts/generate-icon.py
+      # createUpdaterArtifacts=true in tauri.conf.json would make
+      # `tauri build` demand the updater private key, which never
+      # enters CI (local signing step); override it off here. The
+      # collect script still emits the macOS .app.tar.gz updater
+      # artifact, and AppImage/NSIS are updater artifacts as-is.
       - name: Build app and bundles
         working-directory: apps/desktop
         shell: bash
@@ -71,9 +76,9 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           if [ -n "$TARGET" ]; then
-            npx tauri build --target "$TARGET"
+            npx tauri build --target "$TARGET" --config '{"bundle":{"createUpdaterArtifacts":false}}'
           else
-            npx tauri build
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
           fi
       # Precise selection: exactly the expected installers for this
       # label, architecture-checked, bundler helpers (linuxdeploy and
