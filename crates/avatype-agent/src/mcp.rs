@@ -37,7 +37,7 @@ use avatype_media::service::{job_to_json, PipelineRequest};
 use avatype_media::subtitles::SubtitleFormat;
 use avatype_media::AvaTypeService;
 
-use crate::cli::{contrast_json, theme_media_err, theme_summary_json};
+use crate::cli::{contrast_json, gpu_json, theme_media_err, theme_summary_json};
 use crate::Mode;
 
 #[derive(Clone)]
@@ -97,6 +97,7 @@ fn tool_defs() -> Vec<Tool> {
         Tool::new("validate_theme", "Validate a theme JSON object (format v1, data only, 64 KiB cap): required color roles, #RRGGBB, WCAG contrast minimums, recording color distinguishable from accent/danger. Returns valid + contrast ratios, or valid=false with the specific error. Read-only; validate before apply_theme.", schema(json!({"theme": {"type": "object", "description": "Theme object: {schemaVersion:1, id, name, mode:dark|light, colors:{bg,surface,surfaceRaised,border,text,textMuted,textFaint,accent,accentStrong,onAccent,focus,recording,success,warning,danger}, radius?, spacing?, author?, description?}"}}), &["theme"])),
         Tool::new("list_theme_presets", "List theme presets (pure-black default, soft-dark, light) as full theme JSON, installed custom themes, the current selection and curated accents. Read-only.", schema(json!({}), &[])),
         Tool::new("apply_theme", "Apply a theme: exactly one of preset_id, custom_id (installed), or theme (full theme JSON object, validated then installed). Writes only under the data dir themes/ store; an invalid theme leaves the current theme untouched. Side effect: requires confirm=true (ask the user first, preview with validate_theme/list_theme_presets).", schema(json!({"preset_id": prop("string", "Preset id: pure-black|soft-dark|light"), "custom_id": prop("string", "Installed custom theme id"), "theme": {"type": "object", "description": "Full theme JSON object to import and apply"}, "confirm": confirm}), &["confirm"])),
+        Tool::new("gpu_status", "Detected GPUs, Vulkan loader presence, and the chosen ASR backend with reason. Detection only in this build: no GPU kernel is compiled in, transcription always runs on CPU, dictation stays CPU by design. Optional backend: auto|cpu|gpu preference. Read-only.", schema(json!({"backend": prop("string", "auto|cpu|gpu (default: AVATYPE_BACKEND env or auto)")}), &[])),
         Tool::new("export_theme", "Export a theme as JSON: id is a preset id, an installed custom id, or current (default). With output_path (inside an allowed root) writes the file instead; export side effect requires confirm=true then.", schema(json!({"id": prop("string", "Preset/custom theme id, or current (default)"), "output_path": prop("string", "Optional output path inside an allowed root"), "confirm": confirm}), &[])),
     ]
 }
@@ -210,6 +211,7 @@ fn arg_spec(name: &str) -> Option<&'static [(&'static str, ArgType)]> {
             ("confirm", Bool),
         ],
         "export_theme" => &[("id", Str), ("output_path", Str), ("confirm", Bool)],
+        "gpu_status" => &[("backend", Str)],
         "get_model_status" | "verify_model" | "download_model" => &[("pack_id", Str)],
         "remove_model" => &[("pack_id", Str), ("confirm", Bool)],
         "inspect_media" | "list_audio_tracks" | "get_media_metadata" => &[("path", Str)],
@@ -576,6 +578,19 @@ impl AvaTypeMcp {
                     }
                     None => json!({"theme": serde_json::to_value(&theme)?}),
                 }
+            }
+            "gpu_status" => {
+                let pref = match args.opt_str("backend") {
+                    Some(v) => {
+                        avatype_core::gpu::BackendPreference::parse(&v).ok_or_else(|| {
+                            MediaError::InvalidArgument(format!(
+                                "backend must be auto|cpu|gpu, got {v:?}"
+                            ))
+                        })?
+                    }
+                    None => avatype_core::gpu::BackendPreference::from_env(),
+                };
+                gpu_json(pref)
             }
             other => return Err(MediaError::InvalidArgument(format!("unknown tool {other}"))),
         })
@@ -1093,8 +1108,8 @@ mod tests {
     }
 
     #[test]
-    fn tool_surface_is_31_tools_6_resources_5_prompts() {
-        assert_eq!(tool_defs().len(), 31);
+    fn tool_surface_is_32_tools_6_resources_5_prompts() {
+        assert_eq!(tool_defs().len(), 32);
         assert_eq!(prompt_defs().len(), 5);
         for tool in tool_defs() {
             assert!(
