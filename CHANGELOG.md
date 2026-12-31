@@ -50,7 +50,9 @@ iOS build 12.
   builds without the native symbols.
 - Minimal range partials, live preview in the recording bar,
   listening/paused/processing/completed/error states with a
-  speech/silence indicator, user-edit/cursor detach, final
+  speech/silence indicator, user-edit/cursor detach (including a
+  cursor-only move inside the composing span on the native path),
+  final
   decode failure keeps the best partial, field-change/lifecycle
   stops save to history instead of discarding, and
   "nothing heard" is no longer an error state.
