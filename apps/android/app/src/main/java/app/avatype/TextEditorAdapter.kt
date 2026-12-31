@@ -199,10 +199,21 @@ class TextEditorAdapter(
                 lastCandStart = candStart
                 lastCandEnd = candEnd
                 if (regionText.isNotEmpty() &&
-                    candEnd - candStart == regionText.length &&
-                    newSelStart == candEnd && newSelEnd == candEnd
+                    candEnd - candStart == regionText.length
                 ) {
-                    regionStart = candStart
+                    if (newSelStart == candEnd && newSelEnd == candEnd) {
+                        regionStart = candStart
+                    } else if (nativeDetachReason == null && !nativeFrozen) {
+                        // Cursor-only move (inside the span or away
+                        // from its end) changes no text, so the core
+                        // would see the region as in sync and the
+                        // next partial would yank the cursor back to
+                        // the span end. Honor the user's move like
+                        // the Kotlin fallback: detach save-only.
+                        nativeDetachReason = DetachReason.USER_EDIT
+                        finishComposingQuietly()
+                        return true
+                    }
                 }
             }
             return false

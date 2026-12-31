@@ -304,9 +304,13 @@ Tauri/اندروید/سیستم‌عامل واگذار شده است. این ک
 
 ## version.json روی صفحهٔ پروژه (0.5.5)
 
-از 0.5.5 خط لولهٔ انتشار این سند فراداده را در
-<https://4rsh14.github.io/avatype/version.json> منتشر می‌کند؛
-با `scripts/generate-version-json.py` از روی فایل‌های واقعی
+از 0.5.5 این سند فراداده در
+<https://4rsh14.github.io/avatype/version.json> منتشر می‌شود؛
+با `scripts/generate-version-json.py` در مرحلهٔ محلی امضای
+انتشار ساخته می‌شود (همان مرحله‌ای که APK اندروید را امضا
+می‌کند، چون CI secret امضا ندارد و خود
+`.github/workflows/release.yml` آن را تولید یا منتشر نمی‌کند)
+از روی فایل‌های واقعی
 انتشار و APK امضاشدهٔ اندروید ساخته می‌شود (اندازه و SHA-256
 از خود فایل‌ها محاسبه می‌شود، شناسهٔ پکیج و اثر انگشت گواهی
 امضا و versionCode اندروید هم هست، `min_supported_version`
