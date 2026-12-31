@@ -33,7 +33,8 @@ fn punctuation_spacing() {
 #[test]
 fn zwnj_preserved_and_repaired() {
     // Correct ZWNJ forms pass through untouched.
-    for word in ["می‌خواهم", "نمی‌شود", "کتاب‌ها", "خانهٔ من", "می‌روم"] {
+    for word in ["می‌خواهم", "نمی‌شود", "کتاب‌ها", "خانهٔ من", "می‌روم"]
+    {
         assert_eq!(normalize_spacing(word), word);
         assert!(word.contains(ZWNJ) || word.contains('ٔ'));
     }
@@ -42,10 +43,7 @@ fn zwnj_preserved_and_repaired() {
     assert_eq!(normalize_spacing("می‌ خواهم"), "می‌خواهم");
     assert_eq!(normalize_spacing("کتاب‌ ها"), "کتاب‌ها");
     // Repeated ZWNJ collapses to one.
-    assert_eq!(
-        normalize_spacing("می\u{200C}\u{200C}خواهم"),
-        "می‌خواهم"
-    );
+    assert_eq!(normalize_spacing("می\u{200C}\u{200C}خواهم"), "می‌خواهم");
     // Persian normalization joins verbal prefixes / suffixes with ZWNJ.
     assert_eq!(normalize_persian("می روم"), "می‌روم");
     assert_eq!(normalize_persian("نمی دانم"), "نمی‌دانم");
@@ -119,10 +117,16 @@ fn numbers_and_dates() {
     };
     assert_eq!(format_text(text, &profile).text, text);
     // Dates and decimals are not split or respaced.
-    assert_eq!(normalize_spacing("تاریخ ۱۴۰۳/۱۰/۱۱ است"), "تاریخ ۱۴۰۳/۱۰/۱۱ است");
+    assert_eq!(
+        normalize_spacing("تاریخ ۱۴۰۳/۱۰/۱۱ است"),
+        "تاریخ ۱۴۰۳/۱۰/۱۱ است"
+    );
     assert_eq!(normalize_spacing("ساعت ۱۴:۳۰"), "ساعت ۱۴:۳۰");
     assert_eq!(normalize_spacing("قیمت 3.14 دلار"), "قیمت 3.14 دلار");
-    assert_eq!(normalize_spacing("نسخه 0.5.5 منتشر شد"), "نسخه 0.5.5 منتشر شد");
+    assert_eq!(
+        normalize_spacing("نسخه 0.5.5 منتشر شد"),
+        "نسخه 0.5.5 منتشر شد"
+    );
     // Persian decimal/thousands separators survive.
     assert_eq!(normalize_spacing("عدد ۳٫۱۴ و ۱٬۰۰۰"), "عدد ۳٫۱۴ و ۱٬۰۰۰");
     // Digit styles convert only when explicitly chosen.
@@ -141,7 +145,10 @@ fn sentence_boundaries() {
         vec!["سلام دنیا.", "چطوری؟", "خوبم!"]
     );
     // Decimals, domains and versions do not split.
-    assert_eq!(split_sentences("قیمت 3.14 است. تمام."), vec!["قیمت 3.14 است.", "تمام."]);
+    assert_eq!(
+        split_sentences("قیمت 3.14 است. تمام."),
+        vec!["قیمت 3.14 است.", "تمام."]
+    );
     assert_eq!(
         split_sentences("سایت example.com را ببین. بعد بیا."),
         vec!["سایت example.com را ببین.", "بعد بیا."]
@@ -173,14 +180,20 @@ fn rtl_detection_and_insertion() {
         (HypothesisKind::Partial, "من با Rust کار"),
         (HypothesisKind::Commit, "من با Rust کار می‌کنم."),
         (HypothesisKind::Partial, "من با Rust کار می‌کنم. خیلی"),
-        (HypothesisKind::Final, "من با Rust کار می‌کنم. خیلی سریع است."),
+        (
+            HypothesisKind::Final,
+            "من با Rust کار می‌کنم. خیلی سریع است.",
+        ),
     ] {
         if let SyncDecision::Update { update, .. } = sync.apply(kind, text, Some(&editor)) {
             editor = apply_update(&editor, &update).expect("update fits editor");
         }
         assert_eq!(editor, text);
     }
-    assert_eq!(sync.committed_text(), "من با Rust کار می‌کنم. خیلی سریع است.");
+    assert_eq!(
+        sync.committed_text(),
+        "من با Rust کار می‌کنم. خیلی سریع است."
+    );
 }
 
 #[test]
@@ -192,7 +205,10 @@ fn unicode_edge_cases() {
     let mixed = "سلام hello привет 你好";
     assert_eq!(normalize_spacing(mixed), mixed);
     // Combining marks are not detached by spacing normalization.
-    assert_eq!(normalize_spacing("cafe\u{301} باز است"), "cafe\u{301} باز است");
+    assert_eq!(
+        normalize_spacing("cafe\u{301} باز است"),
+        "cafe\u{301} باز است"
+    );
     // Paragraph layer preserves every character of fa/en text.
     let text = "امروز با تیم دربارهٔ پروژه صحبت کردیم و تصمیم گرفتیم. \
                 قرار شد نسخهٔ جدید هفتهٔ آینده منتشر شود. \

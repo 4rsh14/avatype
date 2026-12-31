@@ -63,6 +63,7 @@ version = "0.5.3"
 dependencies = [
  "avatype-core",
  "jni",
+ "serde_json",
 ]
 
 [[package]]

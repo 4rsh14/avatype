@@ -162,10 +162,7 @@ pub fn segment_paragraphs(text: &str, config: &ParagraphConfig) -> Vec<String> {
 /// (`pause_before_ms`, 0 for the first). This is the streaming path:
 /// the VAD/session layer knows pause lengths the text alone cannot
 /// show, and a long pause is the speaker's own paragraph signal.
-pub fn segment_with_pauses(
-    sentences: &[(String, u32)],
-    config: &ParagraphConfig,
-) -> Vec<String> {
+pub fn segment_with_pauses(sentences: &[(String, u32)], config: &ParagraphConfig) -> Vec<String> {
     let config = config.clone().sanitized();
     let texts: Vec<String> = sentences.iter().map(|(s, _)| s.clone()).collect();
     let pauses: Vec<u32> = sentences.iter().map(|(_, p)| *p).collect();
@@ -258,7 +255,9 @@ mod tests {
         let text = sentence.repeat(9);
         let paras = segment_paragraphs(text.trim(), &cfg());
         assert!(paras.len() >= 3, "{paras:?}");
-        assert!(paras.iter().all(|p| crate::format::split_sentences(p).len() <= 4));
+        assert!(paras
+            .iter()
+            .all(|p| crate::format::split_sentences(p).len() <= 4));
     }
 
     #[test]
@@ -276,16 +275,21 @@ mod tests {
     fn pause_forces_break() {
         let sentences = vec![
             ("امروز صبح زود بیدار شدم و به سر کار رفتم.".to_string(), 0),
-            ("جلسهٔ مهمی داشتیم و دربارهٔ پروژه صحبت کردیم.".to_string(), 300),
-            ("بعد از جلسه به خانه برگشتم و استراحت کردم.".to_string(), 2_500),
+            (
+                "جلسهٔ مهمی داشتیم و دربارهٔ پروژه صحبت کردیم.".to_string(),
+                300,
+            ),
+            (
+                "بعد از جلسه به خانه برگشتم و استراحت کردم.".to_string(),
+                2_500,
+            ),
             ("فردا هم برنامهٔ شلوغی در پیش دارم.".to_string(), 200),
         ];
         let paras = segment_with_pauses(&sentences, &cfg());
         assert_eq!(paras.len(), 2, "{paras:?}");
         assert!(paras[1].starts_with("بعد از جلسه"));
         // Short pauses alone do not break.
-        let no_pause: Vec<(String, u32)> =
-            sentences.into_iter().map(|(s, _)| (s, 100)).collect();
+        let no_pause: Vec<(String, u32)> = sentences.into_iter().map(|(s, _)| (s, 100)).collect();
         assert_eq!(segment_with_pauses(&no_pause, &cfg()).len(), 1);
     }
 

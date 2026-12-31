@@ -487,7 +487,9 @@ mod tests {
         feed_ms(&mut t, 0.9, 500);
         // Auto-stop disabled: long silence only reports short pause.
         let events = feed_ms(&mut t, 0.0, 10_000);
-        assert!(events.iter().all(|e| matches!(e, VadEvent::ShortPause { .. })));
+        assert!(events
+            .iter()
+            .all(|e| matches!(e, VadEvent::ShortPause { .. })));
     }
 
     #[test]
@@ -534,7 +536,15 @@ mod tests {
         let mut d = DecodeConfig::default();
         d.final_pass.beam = Some(99);
         assert_eq!(d.sanitized().effective_final_beam(), 16);
-        assert_eq!(DecodeConfig { final_beam: 0, ..Default::default() }.sanitized().final_beam, 1);
+        assert_eq!(
+            DecodeConfig {
+                final_beam: 0,
+                ..Default::default()
+            }
+            .sanitized()
+            .final_beam,
+            1
+        );
     }
 
     #[test]

@@ -645,7 +645,11 @@ mod tests {
 
     fn apply_ok(old: &str, new: &str) -> TextUpdate {
         let u = diff_update(old, new).expect("diff");
-        assert_eq!(apply_update(old, &u).as_deref(), Some(new), "{old:?} -> {new:?}");
+        assert_eq!(
+            apply_update(old, &u).as_deref(),
+            Some(new),
+            "{old:?} -> {new:?}"
+        );
         u
     }
 
@@ -653,7 +657,10 @@ mod tests {
     fn diff_minimal_prefix_suffix() {
         // Append only.
         let u = apply_ok("سلام دنیا", "سلام دنیا!");
-        assert_eq!((u.char_start, u.delete_chars, u.insert.as_str()), (9, 0, "!"));
+        assert_eq!(
+            (u.char_start, u.delete_chars, u.insert.as_str()),
+            (9, 0, "!")
+        );
         // Middle word revised, common suffix kept.
         let u = apply_ok("من به مدرسه می‌روم", "من به دانشگاه می‌روم");
         // مدرسه/دانشگاه share the final ه: minimal diff keeps it.
@@ -692,9 +699,12 @@ mod tests {
         let u = apply_ok(old, "سَلَم");
         let old_chars: Vec<char> = old.chars().collect();
         assert!(is_grapheme_boundary(&old_chars, u.char_start));
-        assert!(is_grapheme_boundary(&old_chars, u.char_start + u.delete_chars));
+        assert!(is_grapheme_boundary(
+            &old_chars,
+            u.char_start + u.delete_chars
+        ));
         assert!(!is_grapheme_boundary(&old_chars, 1)); // before fatha
-        // ZWNJ: می‌خواهم -> می‌خواهیم cut must not land at the ZWNJ.
+                                                       // ZWNJ: می‌خواهم -> می‌خواهیم cut must not land at the ZWNJ.
         let old = "می‌خواهم بروم";
         let new = "می‌خواهیم برویم";
         let u = apply_ok(old, new);
@@ -731,7 +741,7 @@ mod tests {
     fn partial_commit_final_flow() {
         let mut s = TextSynchronizer::new();
         let mut editor = String::new();
-        let mut step = |s: &mut TextSynchronizer, kind, text: &str, editor: &mut String| {
+        let step = |s: &mut TextSynchronizer, kind, text: &str, editor: &mut String| {
             match s.apply(kind, text, Some(editor.as_str())) {
                 SyncDecision::Update { update, .. } => {
                     *editor = apply_update(editor, &update).unwrap();
@@ -751,10 +761,20 @@ mod tests {
         step(&mut s, HypothesisKind::Commit, "سلام دنیا.", &mut editor);
         assert_eq!(s.committed_text(), "سلام دنیا.");
         assert_eq!(s.provisional_text(), "");
-        step(&mut s, HypothesisKind::Partial, "سلام دنیا. چطوری", &mut editor);
+        step(
+            &mut s,
+            HypothesisKind::Partial,
+            "سلام دنیا. چطوری",
+            &mut editor,
+        );
         assert_eq!(s.provisional_text(), " چطوری");
         // Final pass revises the provisional tail only.
-        step(&mut s, HypothesisKind::Final, "سلام دنیا. چطوری؟", &mut editor);
+        step(
+            &mut s,
+            HypothesisKind::Final,
+            "سلام دنیا. چطوری؟",
+            &mut editor,
+        );
         assert_eq!(s.committed_text(), "سلام دنیا. چطوری؟");
     }
 

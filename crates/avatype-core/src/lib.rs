@@ -12,8 +12,8 @@ pub mod format;
 #[cfg(feature = "gpu-probe")]
 pub mod gpu;
 pub mod manifest;
-pub mod paragraph;
 pub mod model_manager;
+pub mod paragraph;
 pub mod registry;
 pub mod session_config;
 pub mod storage;
