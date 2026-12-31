@@ -596,18 +596,44 @@ impl AvaTypeService {
                 })
             };
 
-            // First segment doubles as the language-detection sample
-            // (speech, not leading silence — better than the old
-            // first-55 s guess when a file opens quietly).
-            let first = rx.recv().ok();
+            // Early segments double as the language-detection
+            // sample (speech, not leading silence — better than
+            // the old first-55 s guess when a file opens quietly).
+            // A brief opening utterance can be its own segment, so
+            // accumulate up to ~10 s of speech (max 8 segments),
+            // retrying detection as the sample grows, instead of
+            // failing the job on one short segment.
             let explicit = (request.language != "auto").then_some(request.language.as_str());
-            let detected = match (&first, explicit) {
-                (Some(segment), None) if pack.languages.len() > 1 => {
-                    let audio = &segment.audio[segment.context_samples.min(segment.audio.len())..];
-                    engine.detect_language(audio)
+            let need_lid = explicit.is_none() && pack.languages.len() > 1;
+            let mut initial = Vec::new();
+            let mut detected = None;
+            if let Ok(first) = rx.recv() {
+                initial.push(first);
+            }
+            if need_lid {
+                loop {
+                    let sample: Vec<f32> = initial
+                        .iter()
+                        .flat_map(|segment| {
+                            segment.audio[segment.context_samples.min(segment.audio.len())..]
+                                .iter()
+                                .copied()
+                        })
+                        .collect();
+                    detected = engine.detect_language(&sample);
+                    let confident = detected.as_ref().is_some_and(|(lang, prob)| {
+                        *prob >= languages::DEFAULT_MIN_LID_CONFIDENCE
+                            && pack.languages.iter().any(|l| l == lang)
+                    });
+                    if confident || sample.len() >= 10 * 16_000 || initial.len() >= 8 {
+                        break;
+                    }
+                    match rx.recv() {
+                        Ok(segment) => initial.push(segment),
+                        Err(_) => break,
+                    }
                 }
-                _ => None,
-            };
+            }
             let language = match languages::resolve_language_confident(
                 &pack.languages,
                 explicit,
@@ -627,7 +653,7 @@ impl AvaTypeService {
             let expected_samples = duration_ms * 16;
             let furthest_end = std::sync::atomic::AtomicU64::new(0);
             let words = crate::pipeline::run_parallel(
-                first,
+                initial,
                 rx,
                 budget.workers,
                 &cancel,

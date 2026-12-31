@@ -498,8 +498,8 @@ impl Segmenter {
 
 // ---- parallel execution ------------------------------------------------
 
-/// Transcribe segments from `rx` (plus an optional already-received
-/// `first` segment, used for language detection) on `workers`
+/// Transcribe segments from `rx` (plus already-received
+/// `initial` segments, e.g. the language-detection sample) on `workers`
 /// threads, assembling words in segment order with exact timestamp
 /// offsets. `transcribe` runs concurrently and must be `Sync`.
 ///
@@ -509,7 +509,7 @@ impl Segmenter {
 /// finish (bounded by one segment's decode). `on_progress` is
 /// called with each completed segment (in completion order).
 pub fn run_parallel<F>(
-    first: Option<Segment>,
+    initial: Vec<Segment>,
     rx: Receiver<Segment>,
     workers: usize,
     cancel: &AtomicBool,
@@ -522,7 +522,7 @@ where
 {
     let workers = workers.max(1);
     let rx = Mutex::new(rx);
-    let first = Mutex::new(first);
+    let initial = Mutex::new(initial.into_iter());
     // (seq, start_sample, context_samples, words) per segment.
     type SegmentWords = (u64, u64, usize, Vec<Word>);
     let results: Mutex<Vec<SegmentWords>> = Mutex::new(Vec::new());
@@ -540,8 +540,8 @@ where
         for _ in 0..workers {
             scope.spawn(|| loop {
                 let segment = {
-                    let mut first = first.lock().unwrap_or_else(|e| e.into_inner());
-                    match first.take() {
+                    let mut initial = initial.lock().unwrap_or_else(|e| e.into_inner());
+                    match initial.next() {
                         Some(segment) => Some(segment),
                         None => rx.lock().unwrap_or_else(|e| e.into_inner()).recv().ok(),
                     }
@@ -804,7 +804,7 @@ mod tests {
         let stop = AtomicBool::new(false);
         let progress = std::sync::atomic::AtomicU64::new(0);
         let words = run_parallel(
-            None,
+            Vec::new(),
             rx,
             4,
             &cancel,
@@ -857,7 +857,7 @@ mod tests {
         });
         let cancel = AtomicBool::new(false);
         let stop = AtomicBool::new(false);
-        let err = run_parallel(None, rx, 2, &cancel, &stop, &|_| {}, |segment| {
+        let err = run_parallel(Vec::new(), rx, 2, &cancel, &stop, &|_| {}, |segment| {
             if segment.seq == 3 {
                 Err(MediaError::ProcessFailed("boom".into()))
             } else {
@@ -881,7 +881,7 @@ mod tests {
         drop(tx);
         let cancel = AtomicBool::new(true);
         let stop = AtomicBool::new(false);
-        let err = run_parallel(None, rx, 1, &cancel, &stop, &|_| {}, |_| {
+        let err = run_parallel(Vec::new(), rx, 1, &cancel, &stop, &|_| {}, |_| {
             panic!("must not decode after cancellation")
         })
         .unwrap_err();

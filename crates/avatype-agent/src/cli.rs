@@ -911,6 +911,21 @@ fn cmd_gpu_bench(parsed: &Parsed, args: &[String]) -> AgentResult<i32> {
     if inner % 16 != 0 {
         return Err(usage_err("--inner must be a multiple of 16 (quant group)"));
     }
+    // Aggregate bound: per-dimension caps alone allow shapes like
+    // 100000x100000 whose output allocation alone is tens of GB.
+    // Cap every buffer and the total work before allocating.
+    const MAX_ELEMS: usize = 64_000_000;
+    const MAX_MACS: u128 = 50_000_000_000;
+    let elems = |a: usize, b: usize| a.checked_mul(b).filter(|n| *n <= MAX_ELEMS);
+    if elems(rows, inner).is_none()
+        || elems(cols, inner).is_none()
+        || elems(rows, cols).is_none()
+        || (rows as u128) * (cols as u128) * (inner as u128) * (iters as u128) > MAX_MACS
+    {
+        return Err(usage_err(
+            "bench shape too large: rows*inner, cols*inner and rows*cols              must each be <= 64000000 and total work <= 50 GMAC",
+        ));
+    }
     let pref = parse_backend_flag(args)?;
     let group = 16usize;
     let act: Vec<f32> = (0..rows * inner)
