@@ -1,0 +1,23 @@
+{
+  "version": "0.5.6",
+  "notes": "# AvaType 0.5.6 release notes\n\nIn-app updater release. Android versionCode 13 / iOS build 13.\n\n## What is new\n\n- **Android updates itself.** On launch (at most once every\n  6 hours, opt-out in settings) AvaType checks\n  `version.json` on the project page. If a newer signed\n  release exists, a small banner offers Update / Later /\n  Skip this version. Updating downloads the signed APK\n  in-app with progress, verifies its SHA-256 and signing\n  certificate against the installed app, then hands it to\n  Android's own installer, which shows the native\n  update/cancel prompt. Nothing installs silently.\n- **Desktop updates itself.** AppImage, Windows and macOS\n  builds use the Tauri updater with minisign-verified\n  download and install, progress, and a relaunch prompt.\n  deb/rpm and other package-manager Linux installs are never\n  overwritten: they get the version check plus verified\n  download guidance instead.\n- **iOS tells you honestly.** The main app checks and shows\n  a notice with a link; iOS does not allow self-update\n  outside the App Store. The keyboard extension makes no\n  network requests.\n\nNo account, no telemetry: the check is a plain HTTPS GET of\na static file, sends no identifiers, and can be turned off.\n\n## Signing honesty\n\nAndroid APK/AAB are signed with the same self-signed\ncertificate as every release since 0.2.1 and install over\nthe previous signed version. macOS is ad-hoc signed and\nunnotarized, Windows relies on checksums plus the updater\nsignature, iOS is simulator-only. Nothing is on any store.",
+  "pub_date": "2026-12-31T20:28:24Z",
+  "platforms": {
+    "linux-x86_64": {
+      "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.6/AvaType-0.5.6-linux-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdnlZZjVldS9QUGt3UkJvM3VqVVhCZnJmc1pkYUY4U0xYTVRDZml3SGFCN0RCY3k3S3VpN2JuVEhRODhHWVpVejI5VVp0b1dVc005OEhSZmVrTTJla1BtY1ZWWXg3aGdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzQ4ODk5CWZpbGU6QXZhVHlwZS0wLjUuNi1saW51eC14ODZfNjQuQXBwSW1hZ2UKZitrUEQ5eFRRSUFoRlJBMDlKZ2hjQi9sZDhtTjVIQmhMRjZ5R3Z3UklTbWcrZjgyUW5TSXRVUlJFWDNvb2dsd09vL2VLczhOdTRyUm5hSlJlMWFHQUE9PQo="
+    },
+    "windows-x86_64": {
+      "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.6/AvaType-0.5.6-windows-x86_64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdnlZZjVldS9QUHBLV3dMUEQyUFJqdnRPNi9zUmNzTEkxajZBQVNYUThtSURNUlIwMlFwc280Ukp3OG1nV2JMT1lLdiszT0p1eEdRTEp4ZjJoZmFjbmR3eTJCVnNkMVFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzQ4OTAwCWZpbGU6QXZhVHlwZS0wLjUuNi13aW5kb3dzLXg4Nl82NC1zZXR1cC5leGUKZFJFWWFDMVRqUmtNMkQvYXI3RnFmRjY4WGhrMlU5ZllpTkZLQjdaUFM1R1RuazIrVU50M0lYMWhaU1RkSW0rRUVFbzhnZUk4WVUydzJPbGZHemFRQlE9PQo="
+    },
+    "darwin-aarch64": {
+      "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.6/AvaType-0.5.6-macos-arm64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdnlZZjVldS9QUGtnOWRRaURtVTZ4aUhONFlta25nT0J6U25sM0FIbFhyNktXTWdOTWo4OHJXOW5leDhzSktSVDZzNG1td2RRTGRNZnNYWUJzTU0xUmZXdzlDV1pKM0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzQ4OTAwCWZpbGU6QXZhVHlwZS0wLjUuNi1tYWNvcy1hcm02NC5hcHAudGFyLmd6CmhvcWRyYUdnb2RhYWNOSnhQSjVsdEFGeHB1L0hHck9jVld5eDQzTldNZkpYekczU3Z5UVZOczk5Z1VNSFdKbUVWeXZWRlZ6K2FSdGxXOU9mNnpDUEJ3PT0K"
+    },
+    "darwin-x86_64": {
+      "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.6/AvaType-0.5.6-macos-x86_64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTdnlZZjVldS9QUGlFQnp2dGNzZllHVkxja2FLMlllcWNwc1NnUVBwWUNFdjlxczQ1ZTVqUXJ3TnhSSDNwTVFFOFVoakhIbHVJcFFVb3hIMlB1bnk5aHBLc1NPenBlcXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzQ4OTAxCWZpbGU6QXZhVHlwZS0wLjUuNi1tYWNvcy14ODZfNjQuYXBwLnRhci5negp4TXJLWWJheFo0NmpKRmJmZlRic2dld1VTbXB0THJsUzBvNHRjb1FnSWtadm84QkJQcWw4bWxkcW5wTzQ0WU5pcnNGTEdyVXo3VVhpSVNEV2pzR3BBUT09Cg=="
+    }
+  }
+}
