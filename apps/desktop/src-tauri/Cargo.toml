@@ -1,6 +1,6 @@
 [package]
 name = "avatype-desktop"
-version = "0.5.3"
+version = "0.5.5"
 edition = "2021"
 license = "Apache-2.0"
 description = "AvaType desktop app (Tauri 2)"

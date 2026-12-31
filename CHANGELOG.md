@@ -3,6 +3,80 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
+## [0.5.5] - Unreleased
+
+Voice-typing experience release (Android IME first). In
+development on `feat/avatype-0.5.5-voice`; v0.5.3 remains the
+current published release and download links stay on it until
+0.5.5 is tagged. The in-flight 0.5.4 work is not in this branch
+yet — it must be rebased/merged before 0.5.5 ships, so Android
+versionCode 12 / iOS build 12 leave 11 for 0.5.4.
+
+### Added (core text synchronization)
+- Prefix-diff text synchronizer (`text_sync`): minimal
+  common-prefix/suffix range updates with grapheme-safe cut
+  points (combining marks, Arabic harakat, ZWNJ/ZWJ, emoji),
+  offsets in char/byte/UTF-16 units, committed vs provisional
+  tracking, monotonic revisions with stale-hypothesis rejection,
+  duplicate suppression, user-edit detection from the editor's
+  actual text (append/prepend protected, inside edit freezes the
+  region, cleared editor restarts it) and fallback decisions that
+  always carry the text still to deliver — recognized text is
+  never silently discarded.
+- FFI/JNI surface: `avatype_text_sync_create/apply/reset/free`
+  (JSON decisions) and `avatype_stream_create_configured`
+  (final beam + low-CPU flag; beam <= 0 = upstream default 4,
+  clamped 1..=16). Existing stream creation keeps its defaults.
+
+### Added (session / VAD / decode config, paragraphs)
+- One serializable `SessionConfig` (VAD + decode + paragraph,
+  stored in `Settings.voice` with a serde default so older
+  settings load unchanged): speech on/off hysteresis, pause vs
+  end-of-speech silence, no-speech timeout, long-speech
+  segmentation, pre-roll; `VadTracker` pure state machine.
+- Two-stage decoding config: configurable final beam with
+  low_end/balanced/accurate presets (beam 4 remains only the
+  documented upstream default, to be benchmarked per device),
+  wired through engine `session_configured` /
+  `transcribe_configured`.
+- Deterministic paragraph segmentation independent of the
+  decoder (TinyPar stays the in-decoder path when a `.tpar`
+  ships): respects existing breaks and fa/en discourse markers,
+  never rewrites sentence text, idempotent.
+
+### Added (Android voice UX + editor-safe dictation)
+- IME dictation drives the core text synchronizer when its
+  handle can be created (region-start tracking, editor region
+  read-back before each hypothesis, update/no_change/fallback/
+  frozen_preview/append_new applied as UTF-16 range edits);
+  the pure-Kotlin provisional sync remains the fallback on
+  builds without the native symbols.
+- Minimal range partials, live preview in the recording bar,
+  listening/paused/processing/completed/error states with a
+  speech/silence indicator, user-edit/cursor detach, final
+  decode failure keeps the best partial, field-change/lifecycle
+  stops save to history instead of discarding, and
+  "nothing heard" is no longer an error state.
+- Model management: indeterminate download progress + cancel,
+  partial-download state with explicit Resume (one bounded
+  attempt per tap, no auto-download/auto-retry), storage usage
+  and free space, installed-verified/integrity notes. Strings
+  en/fa/ar. Persian-model bundling evaluated and not adopted
+  (documented decision; APK stays small, download is explicit).
+
+### Added (Persian quality + benchmarks)
+- Persian regression suite over the public API: punctuation
+  spacing, ZWNJ preservation/repair, fa/ar normalization without
+  destroying distinctions, mixed fa/en technical terms,
+  numbers/dates in all three digit sets, sentence boundaries,
+  RTL streaming insertion, verbatim byte-identity. It caught and
+  fixed a real bug (space kept before …).
+- `scripts/benchmark-dictation.py`: pack sizes, hypothesis
+  editor-sync rewrite cost and batch CLI wall/RSS without a
+  device; device metrics are planned, not invented.
+- Docs EN/FA: voice-typing audit, core sync/session/paragraph
+  guide, Android sync/voice/model UX.
+
 ## [0.5.3] - Unreleased
 
 ### Changed (media pipeline performance)

@@ -131,46 +131,51 @@ _Овај превод је почетни/машински превод и по
 
 
 
+
 ---
 
-> **AvaType 0.5.3 status note (English; this translation is
+> **AvaType 0.5.5 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.2 is the current published release**
-> (2026-12-31, Apache-2.0) — download it from
+> and Persian docs):** **v0.5.3 is the current published release**
+> (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.3 is in
-> development** (not yet published): a faster media pipeline —
-> parallel speech-segment transcription with a smart thread
-> budget, Silero VAD silence skipping, streaming bounded-memory
-> decode — plus honest GPU work: a feasibility study, runtime
-> GPU detection and backend selection in `avatype-agent`
-> (`gpu` CLI, MCP `gpu_status`, 32 tools) with explicit CPU
-> fallback until a GPU kernel is measured on real hardware.
-> 0.5.2 features: pure-black premium theme system
-> (pure-black/soft-dark/light/system modes, Android Material
-> You dynamic colour, curated and custom accents) replacing
-> the purple-gradient default, and themes as data — a versioned
-> JSON theme format with contrast and recording-state
-> validation, import/export in the apps, a `avatype-agent
-> theme` CLI and MCP theme tools. 0.5.1: Apache-2.0 licensing
-> after upstream TinyASR relicensed, Android debug builds as a
-> separate testing app (`app.avatype.debug`) so signed updates
-> install in place, Gboard-grade keyboard. Earlier:
-> multilingual model packs registered once for all their
-> languages (73 language codes across 38 packs), mixed
-> Persian/English code-switching preserved, intent-aware local
-> formatting (no cloud LLM), a full Android keyboard with voice
-> dictation primary, long/streaming recording, and
-> `avatype-agent`, a standalone no-GUI binary exposing AvaType
-> over MCP (stdio) and a CLI for AI agents. Honest limits:
-> recognition quality is not claimed equal for all 73 languages;
-> GPU execution does not exist yet (detection/reporting only);
-> iOS ships as a labelled simulator build only and its keyboard
-> extension cannot access the microphone (Apple restriction) or
-> import custom themes; Android's signed APK is self-signed and
-> hosted on the project page; macOS is ad-hoc signed/not
-> notarized and Windows is unsigned; nothing is published to
-> Google Play or the App Store; physical-device testing is
-> still pending (Galaxy A52s + Linux).
+> page <https://4rsh14.github.io/avatype/>. **0.5.5 is in
+> development** (not yet published): a voice-typing experience
+> release — core prefix-diff text synchronization (minimal range
+> updates, user-edit freeze/protection, recognized text never
+> silently discarded) wired into the Android IME with a
+> pure-Kotlin fallback, labelled dictation states with live
+> preview and best-partial recovery, session/VAD/decode
+> configuration with a configurable final beam, deterministic
+> paragraph segmentation, model download/resume/storage
+> management, and a Persian regression suite. 0.5.3 features: a
+> faster media pipeline — parallel speech-segment transcription
+> with a smart thread budget, Silero VAD silence skipping,
+> streaming bounded-memory decode — plus honest GPU work: a
+> feasibility study, runtime GPU detection and backend selection
+> in `avatype-agent` (`gpu` CLI, MCP `gpu_status`, 32 tools) with
+> explicit CPU fallback until a GPU kernel is measured on real
+> hardware, and Android backup/migration export-import. 0.5.2:
+> pure-black premium theme system and themes as data (validated
+> JSON theme format, `avatype-agent theme` CLI, MCP theme tools).
+> 0.5.1: Apache-2.0 licensing after upstream TinyASR relicensed,
+> Android debug builds as a separate testing app
+> (`app.avatype.debug`) so signed updates install in place,
+> Gboard-grade keyboard. Earlier: multilingual model packs
+> registered once for all their languages (73 language codes
+> across 38 packs), mixed Persian/English code-switching
+> preserved, intent-aware local formatting (no cloud LLM), a full
+> Android keyboard with voice dictation primary, long/streaming
+> recording, and `avatype-agent`, a standalone no-GUI binary
+> exposing AvaType over MCP (stdio) and a CLI for AI agents.
+> Honest limits: recognition quality is not claimed equal for
+> all 73 languages; GPU execution does not exist yet (detection/
+> reporting only); iOS ships as a labelled simulator build only
+> and its keyboard extension cannot access the microphone (Apple
+> restriction) or import custom themes; Android's signed APK is
+> self-signed and hosted on the project page; macOS is ad-hoc
+> signed/not notarized and Windows is unsigned; nothing is
+> published to Google Play or the App Store; physical-device
+> testing is still pending (Galaxy A52s + Linux).
 > Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

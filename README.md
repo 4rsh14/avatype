@@ -62,7 +62,7 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
 > **Honest label:** these are the real 0.4.0 desktop UI rendered in
 > its built-in demo mode (sample data, visible "Demo data" badge, no
 > backend running) on the build host — not photos of a phone.
-> **v0.5.0 is the current published release** (the screenshots
+> **v0.5.3 is the current published release** (the screenshots
 > and promo still show the 0.4.0 UI). Physical-device testing is
 > still pending; see platform status below.
 
@@ -120,8 +120,16 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   import/export, `avatype-agent theme` CLI and MCP theme tools so
   an AI agent can design and apply a theme for you. See
   [docs/en/theming.md](docs/en/theming.md).
-- **Faster media pipeline + GPU investigation (0.5.3, in
-  development)** — parallel speech-segment transcription with a
+- **Voice-typing experience (0.5.5, in development)** — core
+  prefix-diff text synchronization (minimal range updates,
+  user-edit freeze/protection, never silently discard recognized
+  text) wired into the Android IME with a pure-Kotlin fallback,
+  labelled dictation states with live preview and best-partial
+  recovery, session/VAD/decode configuration with a configurable
+  final beam, deterministic paragraph segmentation, model
+  download/resume/storage management, and a Persian regression
+  suite. See [0.5.5 release notes](docs/en/release-notes-0.5.5.md).
+- **Faster media pipeline + GPU investigation (0.5.3)** — parallel speech-segment transcription with a
   smart thread budget, Silero VAD silence skipping, streaming
   bounded-memory decode (60-min synthetic peak RSS 554 -> 90 MB
   on a 4-core VM), and honest GPU work: feasibility study,
@@ -135,7 +143,7 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   build, nothing downloads or installs from a check, and signatures
   are reported unverified until a signing key is configured. See
   [docs/en/updates.md](docs/en/updates.md).
-- **0.5.0 (current published release)** — all 20 multilingual
+- **0.5.0** — all 20 multilingual
   packs registered once for all their languages in core and every
   shell (e.g. one en-fa pack serves English + Persian, and English
   is equally served by an installed en-es-it-pt — no duplicate
@@ -168,7 +176,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.3, in development (v0.5.2 is the current published release). Test evidence is
+Version 0.5.5, in development (v0.5.3 is the current published release). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |
@@ -185,12 +193,12 @@ labelled honestly — compiled is not the same as physically tested.
 Nothing is published to Google Play or the App Store. Branding is
 the voiceprint logo (0.4.0, `brand/`). The screenshots and promo
 video above show the real 0.4.0 UI in demo mode with sample data,
-rendered on the build host. v0.5.0 is published but not yet
+rendered on the build host. v0.5.3 is published but not yet
 physically tested on the maintainer's phone or computer.
 
 ## ⬇️ Download & install
 
-Current published release: **v0.5.0** — downloads on
+Current published release: **v0.5.3** — downloads on
 [GitHub Releases](https://github.com/4rsh14/avatype/releases) and
 the [project page](https://4rsh14.github.io/avatype/). Three
 desktop install paths, all

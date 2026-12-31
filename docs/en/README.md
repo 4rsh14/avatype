@@ -23,6 +23,8 @@ The main English README lives at the repository root:
 - [Install guide](install.md)
 - [Agent integration (avatype-agent / MCP)](agent-integration/README.md)
 - [Android keyboard](android-keyboard.md)
+- [0.5.5 release notes](release-notes-0.5.5.md)
+- [0.5.3 release notes](release-notes-0.5.3.md)
 - [0.5.0 release notes](release-notes-0.5.0.md)
 - [0.4.0 release notes](release-notes-0.4.0.md)
 - [0.4.0 engineering report](engineering-report-0.4.0.md)
