@@ -765,7 +765,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                         } else {
                             R.string.ime_timeout
                         },
-                    )
+                    ))
                     // The recorder already stopped itself at the
                     // limit (isRecording is false); finalize
                     // unconditionally so the captured tail is
