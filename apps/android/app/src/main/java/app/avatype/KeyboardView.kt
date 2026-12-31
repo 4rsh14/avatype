@@ -27,6 +27,10 @@ interface KeyboardActions {
     fun onEnter()
     fun onCursorMove(left: Boolean)
     fun onLayoutChanged(layout: KeyboardLayoutId)
+    /** Any of the 73 keyboard languages was selected. */
+    fun onLayoutCodeChanged(code: String)
+    fun enabledLayoutCodes(): List<String>
+    fun onEnabledLayoutCodesChanged(codes: List<String>)
     fun onSuggestionPicked(word: String)
     fun onAddPersonalWord(word: String)
     fun onClipboardPaste(text: String)
@@ -34,6 +38,13 @@ interface KeyboardActions {
     fun onClipboardClearAll()
     fun onEmojiPicked(emoji: String)
     fun onOpenApp()
+    /** Mic in the toolbar: start/stop dictation. */
+    fun onVoiceToggle()
+    /** False in password fields / no model / no mic permission. */
+    fun voiceEnabled(): Boolean
+    /** Dictation language native name for the toolbar chip. */
+    fun voiceLanguageLabel(): String?
+    fun onVoiceLanguageCycle()
     fun clipboardEntries(): List<ClipboardEntry>
     fun clipboardEnabled(): Boolean
     fun recentEmoji(): List<String>
@@ -51,9 +62,13 @@ interface KeyboardActions {
  * InputConnection itself, so the service keeps sole ownership
  * of editor identity and privacy policy.
  *
- * Voice stays primary: the service renders its big Speak
- * button above this view and collapses the keyboard while
- * recording. Colours come from [AvaTheme] tokens: Material You
+ * Voice stays primary without eating the screen (0.5.7):
+ * the mic is a first-class accent button in the toolbar
+ * strip, always visible (also beside suggestions), and the
+ * service swaps the key rows for a compact voice panel while
+ * recording. Geometry comes from [KeyboardGeometry] —
+ * responsive to width, orientation and the user's height
+ * scale. Colours come from [AvaTheme] tokens: Material You
  * dynamic colour on Android 12+, AvaType dark (default) /
  * light palettes below that.
  */
@@ -62,11 +77,25 @@ class KeyboardView(
     private val actions: KeyboardActions,
     initialLayout: KeyboardLayoutId,
     private val heightScale: Float,
+    private val toolbarConfig: ToolbarConfig = ToolbarConfig(),
+    private val hapticsEnabled: Boolean = true,
 ) : LinearLayout(context) {
 
-    private enum class Panel { KEYS, CLIPBOARD, EMOJI }
+    private var metrics: KeyboardMetrics = KeyboardGeometry.metrics(
+        widthDp = context.resources.configuration.screenWidthDp.toFloat(),
+        heightScale = heightScale,
+        landscape = context.resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+    )
+
+    private enum class Panel { KEYS, CLIPBOARD, EMOJI, LANGUAGE }
 
     private var layoutId: KeyboardLayoutId = initialLayout
+
+    /** Current keyboard language; fa/en/symbols use [layoutId]. */
+    var layoutCode: String =
+        if (initialLayout == KeyboardLayoutId.PERSIAN) "fa" else "en"
+        private set
     private var lastLetterLayout: KeyboardLayoutId =
         if (initialLayout == KeyboardLayoutId.SYMBOLS) {
             KeyboardLayoutId.ENGLISH
@@ -101,7 +130,8 @@ class KeyboardView(
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(STRIP_HEIGHT_DP),
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(metrics.stripHeightDp),
             )
             setPadding(dp(6), dp(2), dp(6), dp(2))
         }
@@ -118,14 +148,58 @@ class KeyboardView(
         renderStrip()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0 || w == oldw) return
+        val density = resources.displayMetrics.density
+        val updated = KeyboardGeometry.metrics(
+            widthDp = w / density,
+            heightScale = heightScale,
+            landscape = resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+        )
+        if (updated != metrics) {
+            metrics = updated
+            strip.layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(metrics.stripHeightDp),
+            )
+            renderBody()
+        }
+    }
+
+    /** Re-render the strip (voice availability/language changed). */
+    fun refreshVoice() = renderStrip()
+
     // -- Public state ---------------------------------------------------
 
     /** Switch layout (e.g. symbols for number fields). */
+    /** Switch to any of the 73 keyboard languages. */
+    fun setLayoutCode(code: String) {
+        layoutCode = code
+        layoutId = when (code) {
+            "fa" -> KeyboardLayoutId.PERSIAN
+            // Generated layouts render from layoutCode; layoutId
+            // only needs a non-symbols value so leaving the
+            // symbols layer restores the letter layout.
+            else -> KeyboardLayoutId.ENGLISH
+        }
+        if (code == "fa" || code == "en") {
+            lastLetterLayout = layoutId
+        }
+        shift.reset()
+        panel = Panel.KEYS
+        dismissPreview()
+        renderBody()
+    }
+
     fun setLayout(newLayout: KeyboardLayoutId) {
         if (newLayout != KeyboardLayoutId.SYMBOLS) {
             lastLetterLayout = newLayout
         }
         layoutId = newLayout
+        if (newLayout == KeyboardLayoutId.PERSIAN) layoutCode = "fa"
+        if (newLayout == KeyboardLayoutId.ENGLISH) layoutCode = "en"
         shift.reset()
         panel = Panel.KEYS
         dismissPreview()
@@ -212,6 +286,88 @@ class KeyboardView(
                 actions.onSuggestionPicked(word)
             })
         }
+        // Voice never disappears while typing.
+        strip.addView(micStripButton())
+    }
+
+    /**
+     * The mic: accent-filled circle, first in the toolbar and
+     * last beside suggestions. Dimmed (but still tappable, so
+     * the service can explain why) when voice is unavailable.
+     */
+    private fun micStripButton(): Button = Button(context).apply {
+        isAllCaps = false
+        stateListAnimator = null
+        elevation = 0f
+        minWidth = dp(48)
+        minimumWidth = dp(48)
+        minHeight = dp(44)
+        minimumHeight = dp(44)
+        setPadding(0, 0, 0, 0)
+        val enabled = actions.voiceEnabled()
+        background = AvaTheme.keySurfaceDrawable(
+            context,
+            fill = if (enabled) {
+                AvaTheme.accentContainer
+            } else {
+                AvaTheme.functionKeySurface
+            },
+            pressedFill = AvaTheme.keyPressed,
+            radiusDp = 22,
+        )
+        setCompoundDrawables(
+            context.tintedIcon(
+                R.drawable.ic_kb_mic,
+                if (enabled) {
+                    AvaTheme.onAccentContainer
+                } else {
+                    AvaTheme.muted
+                },
+                sizeDp = metrics.toolbarIconDp,
+            ),
+            null, null, null,
+        )
+        contentDescription = context.getString(R.string.ime_speak)
+        layoutParams = LayoutParams(dp(50), dp(44)).apply {
+            marginStart = dp(1)
+            marginEnd = dp(1)
+        }
+        setOnClickListener { actions.onVoiceToggle() }
+    }
+
+    /** Dictation-language chip; tap cycles pack languages. */
+    private fun languageChip(): Button? {
+        val label = actions.voiceLanguageLabel() ?: return null
+        return Button(context).apply {
+            text = label
+            textSize = 13f
+            typeface = Typeface.create(
+                "sans-serif-medium", Typeface.NORMAL,
+            )
+            isAllCaps = false
+            stateListAnimator = null
+            elevation = 0f
+            includeFontPadding = false
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            background = AvaTheme.keySurfaceDrawable(
+                context,
+                fill = TRANSPARENT,
+                pressedFill = AvaTheme.keyPressed,
+                radiusDp = 22,
+            )
+            setTextColor(AvaTheme.muted)
+            minHeight = dp(44)
+            minimumHeight = dp(44)
+            setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(44),
+            )
+            contentDescription = context.getString(
+                R.string.lang_cycle, label,
+            )
+            setOnClickListener { actions.onVoiceLanguageCycle() }
+        }
     }
 
     private fun chip(label: String, onClick: () -> Unit): Button =
@@ -239,6 +395,8 @@ class KeyboardView(
         }
 
     private fun renderToolbar() {
+        strip.addView(micStripButton())
+        languageChip()?.let { strip.addView(it) }
         if (panel != Panel.KEYS) {
             strip.addView(stripIconButton(
                 R.drawable.ic_kb_keyboard,
@@ -249,44 +407,56 @@ class KeyboardView(
                 renderBody()
             })
         }
-        strip.addView(stripIconButton(
-            R.drawable.ic_kb_clipboard,
-            R.string.kb_clipboard,
-            selected = panel == Panel.CLIPBOARD,
-        ) {
-            panel = if (panel == Panel.CLIPBOARD) {
-                Panel.KEYS
-            } else {
-                Panel.CLIPBOARD
-            }
-            renderBody()
-        })
-        strip.addView(stripIconButton(
-            R.drawable.ic_kb_emoji,
-            R.string.kb_emoji,
-            selected = panel == Panel.EMOJI,
-        ) {
-            panel = if (panel == Panel.EMOJI) Panel.KEYS else Panel.EMOJI
-            renderBody()
-        })
-        strip.addView(stripIconButton(
-            R.drawable.ic_kb_cursor_left,
-            R.string.kb_cursor_left,
-            selected = false,
-        ) { actions.onCursorMove(left = true) })
-        strip.addView(stripIconButton(
-            R.drawable.ic_kb_cursor_right,
-            R.string.kb_cursor_right,
-            selected = false,
-        ) { actions.onCursorMove(left = false) })
+        if (toolbarConfig.clipboard) {
+            strip.addView(stripIconButton(
+                R.drawable.ic_kb_clipboard,
+                R.string.kb_clipboard,
+                selected = panel == Panel.CLIPBOARD,
+            ) {
+                panel = if (panel == Panel.CLIPBOARD) {
+                    Panel.KEYS
+                } else {
+                    Panel.CLIPBOARD
+                }
+                renderBody()
+            })
+        }
+        if (toolbarConfig.emoji) {
+            strip.addView(stripIconButton(
+                R.drawable.ic_kb_emoji,
+                R.string.kb_emoji,
+                selected = panel == Panel.EMOJI,
+            ) {
+                panel = if (panel == Panel.EMOJI) {
+                    Panel.KEYS
+                } else {
+                    Panel.EMOJI
+                }
+                renderBody()
+            })
+        }
+        if (toolbarConfig.cursor) {
+            strip.addView(stripIconButton(
+                R.drawable.ic_kb_cursor_left,
+                R.string.kb_cursor_left,
+                selected = false,
+            ) { actions.onCursorMove(left = true) })
+            strip.addView(stripIconButton(
+                R.drawable.ic_kb_cursor_right,
+                R.string.kb_cursor_right,
+                selected = false,
+            ) { actions.onCursorMove(left = false) })
+        }
         strip.addView(View(context).apply {
             layoutParams = LayoutParams(0, 1, 1f)
         })
-        strip.addView(stripIconButton(
-            R.drawable.ic_kb_settings,
-            R.string.kb_open_settings,
-            selected = false,
-        ) { actions.onOpenApp() })
+        if (toolbarConfig.settings) {
+            strip.addView(stripIconButton(
+                R.drawable.ic_kb_settings,
+                R.string.kb_open_settings,
+                selected = false,
+            ) { actions.onOpenApp() })
+        }
     }
 
     private fun stripIconButton(
@@ -319,7 +489,7 @@ class KeyboardView(
             AvaTheme.muted
         }
         setCompoundDrawables(
-            context.tintedIcon(iconRes, tint, sizeDp = 23), null, null, null,
+            context.tintedIcon(iconRes, tint, sizeDp = metrics.toolbarIconDp), null, null, null,
         )
         contentDescription = context.getString(descriptionRes)
         layoutParams = LayoutParams(dp(50), dp(44)).apply {
@@ -338,13 +508,23 @@ class KeyboardView(
             Panel.KEYS -> renderKeys()
             Panel.CLIPBOARD -> renderClipboard()
             Panel.EMOJI -> renderEmoji()
+            Panel.LANGUAGE -> renderLanguagePicker()
         }
         renderStrip()
     }
 
-    private fun keyRowHeight(): Int = (dp(KEY_ROW_HEIGHT_DP) * heightScale).toInt()
+    private fun keyRowHeight(): Int = dp(metrics.rowHeightDp)
 
     private fun renderKeys() {
+        val generic = if (layoutCode == "fa" || layoutCode == "en") {
+            null
+        } else {
+            KeyboardLayouts73.letterRows(layoutCode)
+        }
+        if (generic != null && layoutId != KeyboardLayoutId.SYMBOLS) {
+            renderGenericKeys(generic)
+            return
+        }
         val rtl = KeyboardLayouts.isRtl(layoutId)
         val container = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -353,7 +533,7 @@ class KeyboardView(
             } else {
                 View.LAYOUT_DIRECTION_LTR
             }
-            setPadding(dp(4), dp(2), dp(4), dp(8))
+            setPadding(dp(metrics.sidePaddingDp), dp(2), dp(metrics.sidePaddingDp), dp(8))
         }
         for (row in KeyboardLayouts.rows(layoutId)) {
             val rowView = LinearLayout(context).apply {
@@ -367,6 +547,140 @@ class KeyboardView(
             }
             container.addView(rowView)
         }
+        bodyContainer.addView(container)
+    }
+
+    /**
+     * Letter rows for the other 71 languages: generated data
+     * ([KeyboardLayouts73]) plus the same shift/backspace/
+     * bottom-row chrome as fa/en, RTL where the script is.
+     */
+    private fun renderGenericKeys(letterRows: List<List<KeyDef>>) {
+        val rtl = KeyboardLayouts73.isRtl(layoutCode)
+        val container = LinearLayout(context).apply {
+            orientation = VERTICAL
+            layoutDirection = if (rtl) {
+                View.LAYOUT_DIRECTION_RTL
+            } else {
+                View.LAYOUT_DIRECTION_LTR
+            }
+            setPadding(
+                dp(metrics.sidePaddingDp), dp(2),
+                dp(metrics.sidePaddingDp), dp(8),
+            )
+        }
+        val rows = letterRows.mapIndexed { index, row ->
+            if (index == letterRows.lastIndex) {
+                listOf(
+                    KeyDef("⇧", type = KeyType.SHIFT, weight = 1.3f),
+                ) + row + KeyDef(
+                    "⌫", type = KeyType.BACKSPACE, weight = 1.3f,
+                )
+            } else {
+                row
+            }
+        } + listOf(
+            listOf(
+                KeyDef("123", type = KeyType.SYMBOLS, weight = 1.3f),
+                KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.0f),
+                KeyDef("", output = " ", type = KeyType.SPACE, weight = 4.2f),
+                KeyDef(",", weight = 0.85f),
+                KeyDef(".", weight = 0.85f),
+                KeyDef("⏎", type = KeyType.ENTER, weight = 1.3f),
+            ),
+        )
+        for (row in rows) {
+            val rowView = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                layoutParams = LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, keyRowHeight(),
+                )
+            }
+            for (key in row) rowView.addView(keyButton(key))
+            container.addView(rowView)
+        }
+        bodyContainer.addView(container)
+    }
+
+    /**
+     * All 73 keyboard languages with native names; tap to
+     * type in it (and add it to the globe cycle). Voice
+     * language is separate — this only changes typing.
+     */
+    private fun renderLanguagePicker() {
+        val container = LinearLayout(context).apply {
+            orientation = VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(10))
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                keyRowHeight() * 4,
+            )
+        }
+        container.addView(TextView(context).apply {
+            text = context.getString(R.string.kb_choose_language)
+            textSize = 16f
+            typeface = Typeface.create(
+                "sans-serif-medium", Typeface.NORMAL,
+            )
+            setTextColor(AvaTheme.text)
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44),
+            )
+            gravity = Gravity.CENTER_VERTICAL
+        })
+        val list = LinearLayout(context).apply {
+            orientation = VERTICAL
+        }
+        val enabled = actions.enabledLayoutCodes()
+        for (language in Languages.all) {
+            val selected = language.code == layoutCode
+            list.addView(Button(context).apply {
+                text = "${language.native} · ${language.english}"
+                textSize = 15f
+                isAllCaps = false
+                stateListAnimator = null
+                elevation = 0f
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                background = AvaTheme.keySurfaceDrawable(
+                    context,
+                    fill = if (selected) {
+                        AvaTheme.accentContainer
+                    } else {
+                        TRANSPARENT
+                    },
+                    pressedFill = AvaTheme.keyPressed,
+                    radiusDp = 12,
+                )
+                setTextColor(
+                    if (selected) {
+                        AvaTheme.onAccentContainer
+                    } else {
+                        AvaTheme.text
+                    },
+                )
+                setPadding(dp(14), 0, dp(14), 0)
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                layoutParams = LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
+                )
+                setOnClickListener {
+                    if (language.code !in enabled) {
+                        actions.onEnabledLayoutCodesChanged(
+                            enabled + language.code,
+                        )
+                    }
+                    setLayoutCode(language.code)
+                    actions.onLayoutCodeChanged(language.code)
+                }
+            })
+        }
+        container.addView(ScrollView(context).apply {
+            layoutParams = LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            )
+            addView(list)
+        })
         bodyContainer.addView(container)
     }
 
@@ -412,28 +726,29 @@ class KeyboardView(
         val accentKey = shiftActive || key.type == KeyType.ENTER
         val button = KeyButton(context).apply {
             text = when (key.type) {
-                KeyType.SPACE -> if (
-                    letterLayout == KeyboardLayoutId.PERSIAN
-                ) {
-                    "فارسی"
-                } else {
-                    "English"
-                }
+                KeyType.SPACE -> Languages.byCode(layoutCode)?.native
+                    ?: if (letterLayout == KeyboardLayoutId.PERSIAN) {
+                        "فارسی"
+                    } else {
+                        "English"
+                    }
                 // Icon keys carry no text label.
                 KeyType.SHIFT, KeyType.BACKSPACE,
                 KeyType.ENTER, KeyType.LANGUAGE -> ""
                 else -> key.labelFor(shift.active)
             }
             textSize = when (key.type) {
-                KeyType.ZWNJ -> 11f
-                KeyType.SPACE -> 13f
-                KeyType.SYMBOLS, KeyType.LETTERS -> 15f
+                KeyType.ZWNJ -> metrics.functionTextSp - 2f
+                KeyType.SPACE -> metrics.functionTextSp
+                KeyType.SYMBOLS, KeyType.LETTERS ->
+                    metrics.functionTextSp + 1f
                 else -> if (layoutId == KeyboardLayoutId.SYMBOLS) {
-                    18f
+                    metrics.letterTextSp - 2f
                 } else {
-                    20f
+                    metrics.letterTextSp
                 }
             }
+            gravity = Gravity.CENTER
             typeface = Typeface.create(
                 if (isLetterKey && key.type != KeyType.SPACE) {
                     "sans-serif"
@@ -445,7 +760,10 @@ class KeyboardView(
             if (key.type == KeyType.SPACE) letterSpacing = 0.04f
             isAllCaps = false
             stateListAnimator = null
-            includeFontPadding = false
+            // Font padding on: Persian glyphs carry tall
+            // ascenders/dots; without it they hug the top of
+            // the key instead of sitting on the optical centre.
+            includeFontPadding = true
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
@@ -464,7 +782,7 @@ class KeyboardView(
                     isLetterKey -> AvaTheme.keyPressed
                     else -> AvaTheme.functionKeyPressed
                 },
-                radiusDp = KEY_RADIUS_DP,
+                radiusDp = metrics.keyRadiusDp,
             )
             setTextColor(
                 when {
@@ -492,7 +810,7 @@ class KeyboardView(
                     AvaTheme.functionKeyText
                 }
                 setCompoundDrawables(
-                    context.tintedIcon(iconRes, tint, sizeDp = 23),
+                    context.tintedIcon(iconRes, tint, sizeDp = metrics.toolbarIconDp),
                     null, null, null,
                 )
             }
@@ -533,8 +851,8 @@ class KeyboardView(
             layoutParams = LayoutParams(
                 0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight,
             ).apply {
-                marginStart = dp(KEY_GAP_DP / 2)
-                marginEnd = dp(KEY_GAP_DP / 2)
+                marginStart = dp(metrics.keyGapDp / 2)
+                marginEnd = dp(metrics.keyGapDp / 2)
                 topMargin = dp(3)
                 bottomMargin = dp(3)
             }
@@ -548,12 +866,23 @@ class KeyboardView(
                 // Persian digits on the symbols layer, آ/ژ/ؤ on
                 // Persian letters, capitals on English.
                 val shifted = key.shiftedOutput
-                if (key.type == KeyType.TEXT && shifted != null &&
-                    shifted != key.output
+                val variant = key.longPressOutput?.firstOrNull()
+                    ?.toString()
+                if (key.type == KeyType.LANGUAGE) {
+                    button.setOnLongClickListener {
+                        panel = Panel.LANGUAGE
+                        renderBody()
+                        true
+                    }
+                } else if (key.type == KeyType.TEXT &&
+                    (variant != null ||
+                        (shifted != null && shifted != key.output))
                 ) {
                     button.setOnLongClickListener {
                         dismissPreview()
-                        actions.onText(shifted)
+                        actions.onText(
+                            variant ?: shifted ?: key.output,
+                        )
                         true
                     }
                 }
@@ -584,6 +913,7 @@ class KeyboardView(
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    haptic(view)
                     if (previewLabel != null) {
                         showPreview(view, previewLabel)
                     } else {
@@ -599,6 +929,13 @@ class KeyboardView(
             }
             false
         }
+    }
+
+    private fun haptic(view: View) {
+        if (!hapticsEnabled) return
+        view.performHapticFeedback(
+            android.view.HapticFeedbackConstants.KEYBOARD_TAP,
+        )
     }
 
     private fun showPreview(anchor: View, label: String) {
@@ -666,21 +1003,24 @@ class KeyboardView(
             KeyType.SPACE -> actions.onText(" ")
             KeyType.LANGUAGE -> switchLanguage()
             KeyType.SYMBOLS -> setLayout(KeyboardLayoutId.SYMBOLS)
-            KeyType.LETTERS -> setLayout(lastLetterLayout)
+            KeyType.LETTERS -> setLayoutCode(layoutCode)
             KeyType.CURSOR_LEFT -> actions.onCursorMove(left = true)
             KeyType.CURSOR_RIGHT -> actions.onCursorMove(left = false)
         }
     }
 
-    /** fa ⇄ en; from symbols, jump to the other letter layout. */
+    /** Globe tap cycles the enabled keyboard languages. */
     private fun switchLanguage() {
-        val next = if (lastLetterLayout == KeyboardLayoutId.PERSIAN) {
-            KeyboardLayoutId.ENGLISH
-        } else {
-            KeyboardLayoutId.PERSIAN
+        val enabled = actions.enabledLayoutCodes()
+            .ifEmpty { listOf("fa", "en") }
+        val index = enabled.indexOf(layoutCode)
+        val next = enabled[(index + 1).mod(enabled.size)]
+        setLayoutCode(next)
+        actions.onLayoutCodeChanged(next)
+        when (next) {
+            "fa" -> actions.onLayoutChanged(KeyboardLayoutId.PERSIAN)
+            "en" -> actions.onLayoutChanged(KeyboardLayoutId.ENGLISH)
         }
-        setLayout(next)
-        actions.onLayoutChanged(next)
     }
 
     /**
@@ -694,6 +1034,7 @@ class KeyboardView(
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    haptic(view)
                     view.isPressed = true
                     view.animate().scaleX(0.94f).scaleY(0.94f)
                         .setDuration(60).start()
@@ -736,6 +1077,7 @@ class KeyboardView(
         button.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    haptic(view)
                     view.isPressed = true
                     downX = event.rawX
                     lastStepX = event.rawX
@@ -1023,12 +1365,7 @@ class KeyboardView(
         private const val EMOJI_COLUMNS = 8
         private const val TRANSPARENT = 0
 
-        // Gboard-comparable rhythm: 48dp smart strip, 56dp
-        // key rows (50dp key + 3dp margins top/bottom), 6dp
-        // horizontal key gap, 7dp key corner radius.
-        private const val STRIP_HEIGHT_DP = 48
-        private const val KEY_ROW_HEIGHT_DP = 56
-        private const val KEY_GAP_DP = 6
-        private const val KEY_RADIUS_DP = 7
+        // Geometry lives in KeyboardGeometry (responsive);
+        // no fixed strip/row/gap constants here any more.
     }
 }

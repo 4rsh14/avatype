@@ -300,4 +300,12 @@
     <string name="update_dismiss">بستن</string>
     <string name="update_install_success">آواتایپ به‌روزرسانی شد.</string>
     <string name="update_install_failed">به‌روزرسانی نصب نشد.</string>
+    <string name="settings_toolbar">نوار ابزار کیبورد</string>
+    <string name="settings_toolbar_clipboard">نمایش کلیپ‌بورد</string>
+    <string name="settings_toolbar_emoji">نمایش ایموجی</string>
+    <string name="settings_toolbar_cursor">نمایش کلیدهای مکان‌نما</string>
+    <string name="settings_toolbar_settings">نمایش تنظیمات</string>
+    <string name="settings_haptics">لرزش هنگام فشردن کلید</string>
+    <string name="kb_choose_language">زبان کیبورد</string>
+    <string name="kb_language_fallback">چیدمان لاتین با حروف فشردن طولانی</string>
 </resources>

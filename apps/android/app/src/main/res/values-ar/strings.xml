@@ -312,4 +312,12 @@
     <string name="update_dismiss">إغلاق</string>
     <string name="update_install_success">تم تحديث أفاتايب.</string>
     <string name="update_install_failed">لم يُثبَّت التحديث.</string>
+    <string name="settings_toolbar">شريط أدوات لوحة المفاتيح</string>
+    <string name="settings_toolbar_clipboard">إظهار الحافظة</string>
+    <string name="settings_toolbar_emoji">إظهار الرموز التعبيرية</string>
+    <string name="settings_toolbar_cursor">إظهار مفاتيح المؤشر</string>
+    <string name="settings_toolbar_settings">إظهار الإعدادات</string>
+    <string name="settings_haptics">الاهتزاز عند الضغط على المفاتيح</string>
+    <string name="kb_choose_language">لغة لوحة المفاتيح</string>
+    <string name="kb_language_fallback">تخطيط لاتيني مع حروف بالضغط المطول</string>
 </resources>

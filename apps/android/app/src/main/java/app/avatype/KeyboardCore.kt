@@ -31,6 +31,8 @@ data class KeyDef(
     val weight: Float = 1f,
     val shiftedLabel: String? = null,
     val shiftedOutput: String? = null,
+    /** Long-press variants (diacritics); first char is used. */
+    val longPressOutput: String? = null,
 ) {
     fun labelFor(shiftActive: Boolean): String =
         if (shiftActive) shiftedLabel ?: label else label
@@ -99,34 +101,39 @@ object KeyboardLayouts {
             shiftedLabel = shifted,
             shiftedOutput = shifted,
         )
+        // 0.5.7: eleven keys per letter row (چ moves to the
+        // third row, as in the Iranian standard arrangement),
+        // so Persian keys are as wide as English ones instead
+        // of the cramped twelve-across rows before. Shift
+        // stays for the آ/ژ/ؤ layer; long-press does the same.
         return listOf(
             listOf(
                 fa("ض", "ّ"), fa("ص", "ً"), fa("ث", "ٌ"), fa("ق", "ٍ"),
                 fa("ف", "َ"), fa("غ", "ُ"), fa("ع", "ِ"), fa("ه", "ة"),
-                fa("خ"), fa("ح"), fa("ج", "»"), fa("چ", "«"),
+                fa("خ"), fa("ح"), fa("ج", "»"),
             ),
             listOf(
                 fa("ش"), fa("س", "ئ"), fa("ی", "ي"), fa("ب", "إ"),
                 fa("ل", "أ"), fa("ا", "آ"), fa("ت", "ـ"), fa("ن", "ى"),
                 fa("م", "ء"), fa("ک", "ك"), fa("گ"),
             ),
-            listOf(KeyDef("⇧", type = KeyType.SHIFT, weight = 1.5f)) +
+            listOf(KeyDef("⇧", type = KeyType.SHIFT, weight = 1.3f)) +
                 listOf(
                     fa("ظ"), fa("ط"), fa("ز", "ژ"), fa("ر"), fa("ذ"),
-                    fa("د"), fa("پ"), fa("و", "ؤ"),
+                    fa("د"), fa("پ"), fa("و", "ؤ"), fa("چ", "«"),
                 ) +
-                KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.5f),
+                KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.3f),
             listOf(
-                KeyDef("۱۲۳", type = KeyType.SYMBOLS, weight = 1.4f),
+                KeyDef("۱۲۳", type = KeyType.SYMBOLS, weight = 1.3f),
                 KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.0f),
                 KeyDef(
                     "نیم‌فاصله", output = "‌", type = KeyType.ZWNJ,
-                    weight = 1.8f,
+                    weight = 1.5f,
                 ),
-                KeyDef("", output = " ", type = KeyType.SPACE, weight = 3.4f),
-                KeyDef("،", weight = 0.9f),
-                KeyDef("؟", weight = 0.9f),
-                KeyDef("⏎", type = KeyType.ENTER, weight = 1.4f),
+                KeyDef("", output = " ", type = KeyType.SPACE, weight = 3.6f),
+                KeyDef("،", weight = 0.85f),
+                KeyDef("؟", weight = 0.85f),
+                KeyDef("⏎", type = KeyType.ENTER, weight = 1.3f),
             ),
         )
     }
@@ -323,4 +330,76 @@ object WordContext {
     /** True when [word] is Persian/Arabic-script (for wordlists). */
     fun isPersianScript(word: String): Boolean =
         word.any { it in '؀'..'ۿ' }
+}
+
+/**
+ * Responsive keyboard geometry (0.5.7 redesign). Every size is
+ * derived from the available width in dp plus the user's height
+ * scale — no fixed pixel dimensions, so small phones, large
+ * phones, landscape and display scaling all keep the same
+ * proportions. Pure and unit-tested; [KeyboardView] only renders.
+ *
+ * Portrait rhythm at a typical 392 dp phone: 46 dp toolbar
+ * strip + four ~54 dp rows ≈ 262 dp total, in line with mature
+ * keyboards instead of the pre-0.5.7 voice-bar stack that took
+ * nearly twice the height. Landscape rows shrink so the editor
+ * stays visible.
+ */
+data class KeyboardMetrics(
+    val stripHeightDp: Int,
+    val rowHeightDp: Int,
+    val keyGapDp: Int,
+    val keyRadiusDp: Int,
+    val sidePaddingDp: Int,
+    val letterTextSp: Float,
+    val functionTextSp: Float,
+    val hintTextSp: Float,
+    val toolbarIconDp: Int,
+) {
+    /** Total keyboard height: strip + four key rows + paddings. */
+    val totalHeightDp: Int get() = stripHeightDp + rowHeightDp * 4 + 10
+}
+
+object KeyboardGeometry {
+    fun metrics(
+        widthDp: Float,
+        heightScale: Float,
+        landscape: Boolean,
+    ): KeyboardMetrics {
+        val w = widthDp.coerceIn(280f, 900f)
+        val baseRow = when {
+            landscape -> (w * 0.062f).coerceIn(40f, 50f)
+            else -> (w * 0.138f).coerceIn(48f, 60f)
+        }
+        val row = (baseRow * heightScale.coerceIn(0.8f, 1.3f))
+            .toInt().coerceIn(38, 72)
+        return KeyboardMetrics(
+            stripHeightDp = if (landscape) 42 else 46,
+            rowHeightDp = row,
+            keyGapDp = if (w < 340f) 4 else 6,
+            keyRadiusDp = 8,
+            sidePaddingDp = if (w < 340f) 3 else 5,
+            letterTextSp = (w * 0.056f).coerceIn(18f, 23f),
+            functionTextSp = (w * 0.040f).coerceIn(13f, 16f),
+            hintTextSp = 9f,
+            toolbarIconDp = 23,
+        )
+    }
+}
+
+/** Toolbar actions the user can show or hide (voice always stays). */
+enum class ToolbarAction { CLIPBOARD, EMOJI, CURSOR, SETTINGS }
+
+data class ToolbarConfig(
+    val clipboard: Boolean = true,
+    val emoji: Boolean = true,
+    val cursor: Boolean = true,
+    val settings: Boolean = true,
+) {
+    fun visible(action: ToolbarAction): Boolean = when (action) {
+        ToolbarAction.CLIPBOARD -> clipboard
+        ToolbarAction.EMOJI -> emoji
+        ToolbarAction.CURSOR -> cursor
+        ToolbarAction.SETTINGS -> settings
+    }
 }

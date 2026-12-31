@@ -136,22 +136,29 @@ _Tai preliminarus / mašininis vertimas; patobulinimai labai laukiami._
 
 
 
+
 ---
 
-> **AvaType 0.5.6 status note (English; this translation is
+> **AvaType 0.5.7 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.5 is the current published release**
+> and Persian docs):** **v0.5.6 is the current published release**
 > (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.6 is in
-> development** (not yet published): an in-app updater release
-> — Android checks version.json on launch (6h throttle,
-> opt-out), downloads the signed APK in-app, verifies SHA-256
-> and the signing certificate, and hands off to Android's
-> native update prompt; desktop AppImage/Windows/macOS update
-> via the minisign-verified Tauri updater (deb/rpm get
-> verified-download guidance); iOS shows an honest notice.
-> 0.5.5: a voice-typing experience
+> page <https://4rsh14.github.io/avatype/>. **0.5.7 is in
+> development** (not yet published): an Android keyboard
+> redesign — mic in the toolbar instead of oversized voice
+> bars, rebuilt Persian layout, and a typeable layout for
+> every one of the 73 voice-supported languages (globe tap
+> cycles, long-press picks; Chinese/Cantonese are Latin
+> layouts without a candidate engine yet). AvaType is not
+> Persian-specific; Persian is a strength, not the boundary.
+> 0.5.6: in-app updater — Android checks version.json on
+> launch (6h throttle, opt-out), downloads the signed APK
+> in-app, verifies SHA-256 and the signing certificate, and
+> hands off to Android's native update prompt; desktop
+> AppImage/Windows/macOS update via the minisign-verified
+> Tauri updater (deb/rpm get verified-download guidance);
+> iOS shows an honest notice. 0.5.5: a voice-typing experience
 > release — core prefix-diff text synchronization (minimal range
 > updates, user-edit freeze/protection, recognized text never
 > silently discarded) wired into the Android IME with a
