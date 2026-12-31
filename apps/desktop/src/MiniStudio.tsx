@@ -18,7 +18,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { DEMO_LEVELS, DEMO_TRANSCRIPT, demoParams } from "./demo";
 import { applyDocumentLang, isUiLang, strings, type UiLang } from "./i18n";
-import { applyTheme, loadPrefs } from "./prefs";
+import { loadPrefs } from "./prefs";
+import { applyThemePref, type ThemePrefShape } from "./theme";
 import type { DictationPhase } from "./types";
 
 interface MiniState {
@@ -59,11 +60,31 @@ export default function MiniStudio() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
-  useEffect(() => {
+  // Follow the main window's theme/accent: re-read prefs on mount,
+  // on cross-window storage events, and in the snapshot poll below
+  // (storage events do not fire between Tauri webviews everywhere).
+  const applyStoredTheme = () => {
     const { prefs } = loadPrefs();
-    applyTheme(demo?.theme ?? prefs.theme);
+    const pref: ThemePrefShape = {
+      theme: demo?.theme ?? prefs.theme,
+      accentDark: demo?.accent
+        ? { kind: "curated", id: demo.accent }
+        : prefs.accentDark,
+      accentLight: demo?.accent
+        ? { kind: "curated", id: demo.accent }
+        : prefs.accentLight,
+      customTheme: prefs.customTheme,
+    };
+    applyThemePref(pref);
+  };
+  useEffect(() => {
+    applyStoredTheme();
     applyDocumentLang(lang);
-  }, [lang, demo?.theme]);
+    const onStorage = () => applyStoredTheme();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, demo?.theme, demo?.accent]);
 
   // Instant pin sync via event (capability added in integration);
   // the poll below remains the source of truth and covers misses.
@@ -82,6 +103,7 @@ export default function MiniStudio() {
     if (demo) return;
     let cancelled = false;
     const tick = async () => {
+      applyStoredTheme();
       try {
         const s = await invoke<MiniState>("get_mini_state");
         if (cancelled) return;
@@ -204,7 +226,7 @@ export default function MiniStudio() {
         )}
       </div>
 
-      <div className="waveform mini-wave" role="img" aria-label={t.waveformLabel}>
+      <div className={`waveform mini-wave phase-${phase}`} role="img" aria-label={t.waveformLabel}>
         {levels.map((v, i) => (
           <span
             key={i}

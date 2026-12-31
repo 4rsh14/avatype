@@ -3,7 +3,43 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
-## [0.5.1] - Unreleased
+## [0.5.2] - Unreleased
+
+### Changed (theme)
+- New default look: **pure black premium** (`#000000` background,
+  very dark gray surfaces, white text, violet demoted to a small
+  accent; purple gradients removed as a default) across Android
+  app/keyboard, desktop Voice/Mini Studio and overlay, iOS and
+  the project page, after user feedback that the purple-gradient
+  theme read as vibe-coded.
+- Theme modes `pure-black` (default), `soft-dark`, `light`,
+  `system`, Android `dynamic` (Material You) and `custom`, with
+  curated accents (violet/mint/blue/amber/rose/white) plus
+  contrast-checked custom accent colours and live-preview
+  settings on Android and desktop. Existing explicit light/system
+  choices are respected; old dark/no-choice migrates to
+  pure-black. Recording colour stays semantically distinct from
+  accent/danger in every mode (fallback colour + non-colour cues).
+  All presets meet WCAG AA text contrast.
+
+### Added (agent theming)
+- Versioned JSON theme format v1 on the brand tokens (15 colour
+  roles, optional radius/spacing, 64 KiB cap, data only) with
+  shared validation in `avatype-core`: required roles, hex,
+  contrast minimums, recording distinguishability (CIELAB
+  ΔE >= 25 vs accent and danger). Invalid themes are rejected
+  without touching the current theme.
+- Import/export in Android and desktop settings;
+  `avatype-agent theme list|current|validate|apply|export` CLI;
+  MCP tools `validate_theme`, `list_theme_presets`, `apply_theme`,
+  `export_theme` (31 tools total; server still off-by-default
+  STDIO, no network listener).
+- Agent theme guideline in English and Persian
+  (`docs/en/theming.md`, `docs/fa/theming.md`) with a worked
+  example; example themes `warm-paper`, `deep-ocean` and
+  `graphite` in `brand/themes/`.
+
+## [0.5.1] - 2026-12-30
 
 ### Changed (licence)
 - AvaType's own code is relicensed to **Apache-2.0** for 0.5.1,

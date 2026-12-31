@@ -17,6 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use avatype_core::format::{format_text, FormatProfile, Intent};
+use avatype_core::theme::{self, Theme, ThemeError, ThemeStore};
 use avatype_media::error::MediaError;
 use avatype_media::jobs::JobStatus;
 use avatype_media::service::{job_to_json, wait_for_job, PipelineRequest};
@@ -83,6 +84,16 @@ COMMANDS:
   status | doctor          Version, config paths, FFmpeg preflight, models
   config show              Effective configuration and where it came from
   config path              Default config file path
+  theme list               Presets (pure-black default, soft-dark, light),
+                           installed custom themes, current selection
+  theme current            Currently applied theme
+  theme validate <file>    Validate a theme JSON file (format v1: roles,
+                           hex, WCAG contrast, recording distinctness)
+  theme apply <preset-id|file|custom-id>
+                           Apply a preset or import+apply a theme file
+                           (invalid files leave the current theme untouched)
+  theme export [preset-id|custom-id|current] [--output <file>] [--force]
+                           Export a theme as JSON (default: current)
   jobs list                Recent jobs
   jobs status <job-id>     One job's status/result
   jobs cancel <job-id>     Cancel a running job
@@ -310,6 +321,7 @@ fn run_inner(mode: Mode, args: &[String]) -> AgentResult<i32> {
         Some("models") => cmd_models(mode, &parsed),
         Some("status") | Some("doctor") => cmd_status(mode, &parsed),
         Some("config") => cmd_config(mode, &parsed),
+        Some("theme") => cmd_theme(mode, &parsed),
         Some("jobs") => cmd_jobs(mode, &parsed),
         Some(other) => Err(usage_err(format!(
             "unknown command {other:?} (try avatype-agent --help)"
@@ -883,6 +895,339 @@ fn cmd_jobs(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
     }
 }
 
+// ---- themes (0.5.2) -------------------------------------------------------
+//
+// Theme selection/custom files live in `<data_dir>/themes/`
+// (avatype_core::theme::ThemeStore): `current.json` records
+// {"kind":"preset"|"custom","id":...}, custom themes are
+// `<id>.json`, re-validated on every read. Shells read the same
+// store; applying here is what the desktop/Android pickers mirror.
+
+/// Map a theme error onto the agent's stable error kinds: invalid
+/// theme content is `invalid_argument` (exit 2), missing themes
+/// `not_found`, store corruption `core_error`, I/O `io_error`.
+pub(crate) fn theme_media_err(e: ThemeError) -> MediaError {
+    match e {
+        ThemeError::Io(io) => MediaError::Io(io),
+        ThemeError::NotFound(m) => MediaError::NotFound(m),
+        ThemeError::CorruptStore(m) => MediaError::Core(avatype_core::Error::Msg(m)),
+        other => MediaError::InvalidArgument(other.to_string()),
+    }
+}
+
+pub(crate) fn theme_summary_json(theme: &Theme) -> Value {
+    json!({
+        "id": theme.id,
+        "name": theme.name,
+        "mode": theme.mode.as_str(),
+        "preset": theme::is_preset_id(&theme.id),
+        "author": theme.author,
+        "description": theme.description,
+    })
+}
+
+pub(crate) fn contrast_json(theme: &Theme) -> Value {
+    Value::Array(
+        theme
+            .contrast_report()
+            .iter()
+            .map(|c| {
+                json!({
+                    "pair": c.pair,
+                    "ratio": (c.ratio * 100.0).round() / 100.0,
+                    "minimum": c.minimum,
+                    "pass": c.pass,
+                })
+            })
+            .collect(),
+    )
+}
+
+fn theme_store(resolved: &Resolved) -> ThemeStore {
+    ThemeStore::new(resolved.service.data_dir.clone())
+}
+
+/// All positional arguments, skipping flags and flag values.
+fn positionals<'a>(args: &'a [String], value_flags: &[&str]) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        if value_flags.contains(&arg.as_str()) {
+            iter.next();
+        } else if !arg.starts_with("--") {
+            out.push(arg.as_str());
+        }
+    }
+    out
+}
+
+/// Read a theme file with the 64 KiB cap checked before reading.
+fn read_theme_file(path: &str) -> AgentResult<Vec<u8>> {
+    let meta = std::fs::metadata(path).map_err(|e| {
+        AgentError::from(MediaError::NotFound(format!(
+            "cannot read theme file {path}: {e}"
+        )))
+    })?;
+    if meta.len() > theme::MAX_THEME_BYTES as u64 {
+        return Err(theme_media_err(ThemeError::TooLarge {
+            bytes: meta.len() as usize,
+            max: theme::MAX_THEME_BYTES,
+        })
+        .into());
+    }
+    std::fs::read(path).map_err(|e| AgentError::from(MediaError::Io(e)))
+}
+
+fn cmd_theme(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    let args = &parsed.command[1..];
+    let sub = args.first().map(|s| s.as_str()).unwrap_or("list");
+    match sub {
+        "validate" => {
+            let rest = &args[1..];
+            reject_unknown_flags(rest, &[])?;
+            let files = positionals(rest, &[]);
+            let [file] = files.as_slice() else {
+                return Err(usage_err("usage: avatype-agent theme validate <file>"));
+            };
+            let bytes = read_theme_file(file)?;
+            let theme = theme::parse_theme(&bytes).map_err(theme_media_err)?;
+            let mut human = format!(
+                "valid: {} ({}, {})\n",
+                theme.id,
+                theme.name,
+                theme.mode.as_str()
+            );
+            for check in theme.contrast_report() {
+                human.push_str(&format!(
+                    "  contrast {:16} {:5.2}:1 (min {:.1})\n",
+                    check.pair, check.ratio, check.minimum
+                ));
+            }
+            Output {
+                json: parsed.json,
+                command: "theme validate",
+            }
+            .emit(
+                json!({
+                    "valid": true,
+                    "theme": serde_json::to_value(&theme).unwrap_or_default(),
+                    "contrast": contrast_json(&theme),
+                }),
+                human,
+            );
+            Ok(0)
+        }
+        "list" => {
+            reject_unknown_flags(&args[1..], &[])?;
+            let resolved = resolve(mode, parsed, false)?;
+            let store = theme_store(&resolved);
+            let selection = store.current_selection().map_err(theme_media_err)?;
+            let mut human = String::new();
+            let mut presets_json = Vec::new();
+            for preset in theme::presets() {
+                let current = selection.is_preset() && selection.id == preset.id;
+                human.push_str(&format!(
+                    "{} {:14} {:12} {} (preset{})\n",
+                    if current { "*" } else { " " },
+                    preset.id,
+                    preset.name,
+                    preset.mode.as_str(),
+                    if preset.id == theme::DEFAULT_PRESET_ID {
+                        ", default"
+                    } else {
+                        ""
+                    }
+                ));
+                let mut summary = theme_summary_json(&preset);
+                summary["current"] = json!(current);
+                summary["default"] = json!(preset.id == theme::DEFAULT_PRESET_ID);
+                presets_json.push(summary);
+            }
+            let mut custom_json = Vec::new();
+            for installed in store.list_custom() {
+                let current = !selection.is_preset() && selection.id == installed.id;
+                match &installed.theme {
+                    Ok(theme) => {
+                        human.push_str(&format!(
+                            "{} {:14} {:12} {} (custom)\n",
+                            if current { "*" } else { " " },
+                            theme.id,
+                            theme.name,
+                            theme.mode.as_str()
+                        ));
+                        let mut summary = theme_summary_json(theme);
+                        summary["current"] = json!(current);
+                        summary["path"] = json!(installed.path.to_string_lossy());
+                        custom_json.push(summary);
+                    }
+                    Err(e) => {
+                        human.push_str(&format!("  {:14} INVALID: {e}\n", installed.id));
+                        custom_json.push(json!({
+                            "id": installed.id,
+                            "current": current,
+                            "path": installed.path.to_string_lossy(),
+                            "error": e.to_string(),
+                        }));
+                    }
+                }
+            }
+            human.push_str(&format!(
+                "current: {} ({})\nthemes dir: {}\n",
+                selection.id,
+                selection.kind,
+                store.dir().display()
+            ));
+            Output {
+                json: parsed.json,
+                command: "theme list",
+            }
+            .emit(
+                json!({
+                    "presets": presets_json,
+                    "custom": custom_json,
+                    "current": {"kind": selection.kind, "id": selection.id},
+                    "default_preset": theme::DEFAULT_PRESET_ID,
+                    "curated_accents": theme::CURATED_ACCENTS.iter()
+                        .map(|(id, hex)| json!({"id": id, "hex": hex}))
+                        .collect::<Vec<_>>(),
+                    "themes_dir": store.dir().to_string_lossy(),
+                }),
+                human,
+            );
+            Ok(0)
+        }
+        "current" => {
+            reject_unknown_flags(&args[1..], &[])?;
+            let resolved = resolve(mode, parsed, false)?;
+            let store = theme_store(&resolved);
+            let selection = store.current_selection().map_err(theme_media_err)?;
+            let theme = store.current_theme().map_err(theme_media_err)?;
+            Output {
+                json: parsed.json,
+                command: "theme current",
+            }
+            .emit(
+                json!({
+                    "selection": {"kind": selection.kind, "id": selection.id},
+                    "theme": serde_json::to_value(&theme).unwrap_or_default(),
+                    "contrast": contrast_json(&theme),
+                }),
+                format!(
+                    "{} ({}, {}, {})\n",
+                    theme.id,
+                    theme.name,
+                    theme.mode.as_str(),
+                    selection.kind
+                ),
+            );
+            Ok(0)
+        }
+        "apply" => {
+            let rest = &args[1..];
+            reject_unknown_flags(rest, &[])?;
+            let targets = positionals(rest, &[]);
+            let [target] = targets.as_slice() else {
+                return Err(usage_err(
+                    "usage: avatype-agent theme apply <preset-id|file|custom-id>",
+                ));
+            };
+            let resolved = resolve(mode, parsed, false)?;
+            let store = theme_store(&resolved);
+            // Preset id wins, then an existing file, then an
+            // installed custom id.
+            let applied = if theme::is_preset_id(target) {
+                store.apply_preset(target).map_err(theme_media_err)?
+            } else if std::path::Path::new(target).is_file() {
+                let bytes = read_theme_file(target)?;
+                store.import_and_apply(&bytes).map_err(theme_media_err)?
+            } else if store
+                .list_custom()
+                .iter()
+                .any(|installed| installed.id == *target)
+            {
+                store.apply_installed(target).map_err(theme_media_err)?
+            } else {
+                return Err(usage_err(format!(
+                    "unknown theme {target:?}: not a preset ({}), an existing file, or an installed custom theme",
+                    theme::PRESET_IDS.join(", ")
+                )));
+            };
+            let selection = store.current_selection().map_err(theme_media_err)?;
+            Output {
+                json: parsed.json,
+                command: "theme apply",
+            }
+            .emit(
+                json!({
+                    "applied": theme_summary_json(&applied),
+                    "selection": {"kind": selection.kind, "id": selection.id},
+                }),
+                format!(
+                    "applied theme {} ({}, {})\n",
+                    applied.id, applied.name, selection.kind
+                ),
+            );
+            Ok(0)
+        }
+        "export" => {
+            let rest = &args[1..];
+            reject_unknown_flags(rest, &["--output", "--force"])?;
+            if has_flag(rest, "--output") && flag_value(rest, "--output").is_none() {
+                return Err(usage_err("--output needs a value"));
+            }
+            let targets = positionals(rest, &["--output"]);
+            if targets.len() > 1 {
+                return Err(usage_err(
+                    "usage: avatype-agent theme export [preset-id|custom-id|current] [--output <file>] [--force]",
+                ));
+            }
+            let resolved = resolve(mode, parsed, false)?;
+            let store = theme_store(&resolved);
+            let theme = match targets.first().copied() {
+                None | Some("current") => store.current_theme().map_err(theme_media_err)?,
+                Some(id) if theme::is_preset_id(id) => {
+                    theme::preset(id).expect("preset id checked")
+                }
+                Some(id) => store.installed_theme(id).map_err(theme_media_err)?,
+            };
+            match flag_value(rest, "--output") {
+                Some(output) => {
+                    let path = std::path::Path::new(output);
+                    if path.exists() && !has_flag(rest, "--force") {
+                        return Err(AgentError::from(MediaError::OutputExists(format!(
+                            "output {output} already exists; pass --force to replace it"
+                        ))));
+                    }
+                    std::fs::write(path, format!("{}\n", theme.to_json()))
+                        .map_err(|e| AgentError::from(MediaError::Io(e)))?;
+                    Output {
+                        json: parsed.json,
+                        command: "theme export",
+                    }
+                    .emit(
+                        json!({"theme_id": theme.id, "output_path": output}),
+                        format!("wrote theme {} to {output}\n", theme.id),
+                    );
+                }
+                None => {
+                    Output {
+                        json: parsed.json,
+                        command: "theme export",
+                    }
+                    .emit(
+                        serde_json::to_value(&theme).unwrap_or_default(),
+                        format!("{}\n", theme.to_json()),
+                    );
+                }
+            }
+            Ok(0)
+        }
+        other => Err(usage_err(format!(
+            "unknown theme subcommand {other:?} (list|current|validate|apply|export)"
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -914,5 +1259,53 @@ mod tests {
     fn unknown_flags_rejected() {
         assert!(reject_unknown_flags(&strings(&["--confrim"]), &["--confirm"]).is_err());
         assert!(reject_unknown_flags(&strings(&["--confirm"]), &["--confirm"]).is_ok());
+    }
+
+    #[test]
+    fn theme_commands_end_to_end() {
+        let dir =
+            std::env::temp_dir().join(format!("avatype-agent-theme-cli-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let data = dir.to_string_lossy().to_string();
+        let run_theme = |args: &[&str]| {
+            let mut full = vec!["--data-dir", data.as_str(), "theme"];
+            full.extend_from_slice(args);
+            run(Mode::Agent, &strings(&full))
+        };
+        assert_eq!(run_theme(&["list"]), 0);
+        assert_eq!(run_theme(&["current"]), 0);
+        assert_eq!(run_theme(&["apply", "soft-dark"]), 0);
+        // Unknown theme / invalid file: failure, current untouched.
+        assert_ne!(run_theme(&["apply", "no-such-theme"]), 0);
+        let bad = dir.join("bad.json");
+        std::fs::write(&bad, "{\"schemaVersion\":1}").unwrap();
+        assert_ne!(run_theme(&["validate", bad.to_str().unwrap()]), 0);
+        assert_ne!(run_theme(&["apply", bad.to_str().unwrap()]), 0);
+        let store = ThemeStore::new(dir.clone());
+        assert_eq!(store.current_theme().unwrap().id, "soft-dark");
+        // Example theme from brand/themes validates, applies, exports.
+        let example = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../brand/themes/warm-paper.json"
+        );
+        assert_eq!(run_theme(&["validate", example]), 0);
+        assert_eq!(run_theme(&["apply", example]), 0);
+        assert_eq!(store.current_theme().unwrap().id, "warm-paper");
+        assert_eq!(run_theme(&["apply", "warm-paper"]), 0);
+        let out = dir.join("exported.json");
+        assert_eq!(
+            run_theme(&["export", "current", "--output", out.to_str().unwrap()]),
+            0
+        );
+        // Refuses to overwrite without --force.
+        assert_ne!(
+            run_theme(&["export", "current", "--output", out.to_str().unwrap()]),
+            0
+        );
+        let exported = theme::parse_theme(&std::fs::read(&out).unwrap()).unwrap();
+        assert_eq!(exported.id, "warm-paper");
+        assert_eq!(run_theme(&["export", "pure-black"]), 0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

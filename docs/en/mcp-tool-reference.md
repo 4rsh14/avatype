@@ -1,4 +1,4 @@
-# MCP tool reference (0.3.0)
+# MCP tool reference (0.5.2)
 
 Reference for the `avatype-mcp` STDIO server. Design and safety
 rules are in [mcp-integration.md](mcp-integration.md). Conventions
@@ -14,7 +14,7 @@ that apply to every tool:
   directly.
 - Errors are typed MCP errors with a readable message.
 
-## Tools (24)
+## Tools (31)
 
 ### Languages and models
 
@@ -64,6 +64,26 @@ that apply to every tool:
 | `list_jobs` | Recent jobs from persistent metadata, newest first |
 | `cancel_job` | Cancel a running job; stops the underlying work |
 | `retry_job` | Re-run a failed/cancelled job with its original parameters |
+
+### Formatting and language availability (0.5.0)
+
+| Tool | Behaviour |
+|---|---|
+| `format_text` | Local deterministic intent formatting of a transcript (verbatim mode is byte-for-byte) |
+| `detect_intent` | Classify the formatting intent of a text locally |
+| `language_availability` | Which languages are usable from installed packs, without redundant downloads |
+
+### Themes (0.5.2)
+
+Theme files are data only (see [theming.md](theming.md) for the
+format, validation rules and the agent guideline).
+
+| Tool | Behaviour |
+|---|---|
+| `validate_theme` | Validate theme JSON passed as data; returns contrast table or a specific error, never throws for bad content |
+| `list_theme_presets` | Presets, curated accents, installed custom themes and the current selection |
+| `apply_theme` | **Confirmation required.** Apply a preset, installed custom theme, or theme JSON passed as data; invalid themes leave the current theme untouched |
+| `export_theme` | Export a preset/custom/current theme as JSON; writing to a path requires confirmation and an allowed root |
 
 ## Resources (6)
 

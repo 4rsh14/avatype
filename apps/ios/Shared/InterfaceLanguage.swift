@@ -65,10 +65,8 @@ enum InterfaceLanguage {
     }
 }
 
-/// Theme preference. Dark is the default, as everywhere in AvaType.
-enum ThemeMode: String {
-    case dark, light, system
-}
+// ThemeMode / palettes / accents live in Shared/Theme.swift
+// (pure-black default, 0.5.2).
 
 /// Interface-language / theme / onboarding preferences in the App
 /// Group, so the app and keyboard extension agree. Existing keys
@@ -90,8 +88,14 @@ enum AppPrefs {
     }
 
     static var themeMode: ThemeMode {
-        get { ThemeMode(rawValue: defaults?.string(forKey: "theme_mode") ?? "") ?? .dark }
+        get { ThemeMode.migrated(from: defaults?.string(forKey: "theme_mode")) }
         set { defaults?.set(newValue.rawValue, forKey: "theme_mode") }
+    }
+
+    /// Curated accent id (see AvaAccents); default violet.
+    static var accentId: String {
+        get { AvaAccents.normalized(defaults?.string(forKey: "theme_accent")) }
+        set { defaults?.set(AvaAccents.normalized(newValue), forKey: "theme_accent") }
     }
 
     static var onboardingDone: Bool {
@@ -208,10 +212,18 @@ enum Strings {
         "pack_desc_single": "Offline model for %1$s dictation on this phone.",
         "settings_title": "Settings",
         "settings_appearance": "Appearance",
-        "theme_dark": "Dark",
+        "theme_pure_black": "Pure black",
+        "theme_soft_dark": "Soft dark",
         "theme_light": "Light",
         "theme_system": "System",
-        "theme_note": "Dark is the AvaType default.",
+        "theme_note": "Pure black is the AvaType default. The keyboard follows this choice.",
+        "theme_accent": "Accent colour",
+        "accent_violet": "Violet",
+        "accent_mint": "Mint",
+        "accent_blue": "Blue",
+        "accent_amber": "Amber",
+        "accent_rose": "Rose",
+        "accent_white": "White",
         "settings_interface_language": "Interface language",
         "ui_lang_auto": "Automatic (%1$s)",
         "ui_lang_note": "Automatic follows your per-app or system language. An explicit choice here wins over both.",
@@ -330,10 +342,18 @@ enum Strings {
         "pack_desc_single": "مدل آفلاین تک‌زبانه برای دیکتهٔ %1$s روی گوشی.",
         "settings_title": "تنظیمات",
         "settings_appearance": "ظاهر",
-        "theme_dark": "تیره",
+        "theme_pure_black": "مشکی خالص",
+        "theme_soft_dark": "تیرهٔ ملایم",
         "theme_light": "روشن",
         "theme_system": "سیستم",
-        "theme_note": "حالت تیره پیش‌فرض آواتایپ است.",
+        "theme_note": "مشکی خالص پیش‌فرض آواتایپ است. صفحه‌کلید هم از همین انتخاب پیروی می‌کند.",
+        "theme_accent": "رنگ تأکیدی",
+        "accent_violet": "بنفش",
+        "accent_mint": "نعنایی",
+        "accent_blue": "آبی",
+        "accent_amber": "کهربایی",
+        "accent_rose": "صورتی",
+        "accent_white": "سفید",
         "settings_interface_language": "زبان برنامه",
         "ui_lang_auto": "خودکار (%1$s)",
         "ui_lang_note": "حالت خودکار از زبان برنامه یا سیستم پیروی می‌کند. انتخاب صریح اینجا بر هر دو مقدم است.",
@@ -452,10 +472,18 @@ enum Strings {
         "pack_desc_single": "نموذج دون اتصال لإملاء %1$s على هذا الهاتف.",
         "settings_title": "الإعدادات",
         "settings_appearance": "المظهر",
-        "theme_dark": "داكن",
+        "theme_pure_black": "أسود خالص",
+        "theme_soft_dark": "داكن ناعم",
         "theme_light": "فاتح",
         "theme_system": "النظام",
-        "theme_note": "الداكن هو الافتراضي في أفاتايب.",
+        "theme_note": "الأسود الخالص هو الافتراضي في أفاتايب. لوحة المفاتيح تتبع هذا الاختيار.",
+        "theme_accent": "لون التمييز",
+        "accent_violet": "بنفسجي",
+        "accent_mint": "نعناعي",
+        "accent_blue": "أزرق",
+        "accent_amber": "كهرماني",
+        "accent_rose": "وردي",
+        "accent_white": "أبيض",
         "settings_interface_language": "لغة الواجهة",
         "ui_lang_auto": "تلقائي (%1$s)",
         "ui_lang_note": "يتبع الوضع التلقائي لغة التطبيق أو النظام. الاختيار الصريح هنا يتقدم عليهما.",

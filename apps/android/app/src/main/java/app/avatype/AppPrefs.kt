@@ -9,8 +9,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import java.util.Locale
 
-/** Theme preference. Dark is the default, as everywhere in AvaType. */
-enum class ThemeMode { DARK, LIGHT, SYSTEM }
+// ThemeMode lives in ThemeSpec.kt (pure-black default, 0.5.2).
 
 /**
  * Interface-language and theme preferences, stored in the existing
@@ -107,31 +106,66 @@ object AppPrefs {
     }
 
     // -- Theme ---------------------------------------------------------
+    // Keys: theme_mode (mode id; <=0.5.1 wrote dark/light/system,
+    // migrated on read by migrateThemeMode), theme_accent (curated
+    // id or custom:#RRGGBB), custom_theme_json + custom_theme_dark
+    // for an imported theme. The IME reads the same file, so app,
+    // keyboard and recording bar always agree.
+
+    private const val KEY_ACCENT = "theme_accent"
+    private const val KEY_CUSTOM_THEME = "custom_theme_json"
+    private const val KEY_CUSTOM_THEME_DARK = "custom_theme_dark"
 
     fun themeMode(context: Context): ThemeMode =
-        when (prefs(context).getString(KEY_THEME, null)) {
-            "light" -> ThemeMode.LIGHT
-            "system" -> ThemeMode.SYSTEM
-            // Absent (upgrade / fresh install) and "dark" both mean
-            // the AvaType default: dark.
-            else -> ThemeMode.DARK
-        }
+        migrateThemeMode(prefs(context).getString(KEY_THEME, null))
 
     fun setThemeMode(context: Context, mode: ThemeMode) {
+        prefs(context).edit().putString(KEY_THEME, mode.id).apply()
+    }
+
+    fun accentChoice(context: Context): AccentChoice =
+        AccentChoice.parse(prefs(context).getString(KEY_ACCENT, null))
+
+    fun setAccentChoice(context: Context, choice: AccentChoice) {
         prefs(context).edit()
-            .putString(KEY_THEME, mode.name.lowercase())
+            .putString(KEY_ACCENT, choice.stored())
+            .apply()
+    }
+
+    /** The imported theme, re-validated on read; null if absent/bad. */
+    fun customTheme(context: Context): CustomTheme? {
+        val json = prefs(context).getString(KEY_CUSTOM_THEME, null)
+            ?: return null
+        return (parseThemeJson(json) as? ThemeParseResult.Ok)?.theme
+    }
+
+    /**
+     * Store an already-validated imported theme and switch to it.
+     * Callers must validate first (parseThemeJson): an invalid
+     * import never reaches here, so the current theme is untouched.
+     */
+    fun setCustomTheme(context: Context, theme: CustomTheme) {
+        prefs(context).edit()
+            .putString(KEY_CUSTOM_THEME, themeToJson(theme))
+            .putBoolean(KEY_CUSTOM_THEME_DARK, theme.dark)
+            .putString(KEY_THEME, ThemeMode.CUSTOM.id)
             .apply()
     }
 
     /** True when the dark palette should render right now. */
-    fun isDark(context: Context): Boolean = when (themeMode(context)) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM -> {
-            val night = context.resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK
-            night == Configuration.UI_MODE_NIGHT_YES
+    fun isDark(context: Context): Boolean {
+        val night = context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK
+        val customDark = if (prefs(context).contains(KEY_CUSTOM_THEME_DARK)) {
+            prefs(context).getBoolean(KEY_CUSTOM_THEME_DARK, true)
+        } else {
+            null
         }
+        return themeIsDark(
+            themeMode(context),
+            systemDark = night == Configuration.UI_MODE_NIGHT_YES,
+            customDark = customDark,
+        )
     }
 
     // -- Onboarding ----------------------------------------------------

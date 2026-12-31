@@ -19,6 +19,7 @@ The main English README lives at the repository root:
 - [App and model updates](updates.md)
 - [Localization](localization.md)
 - [Design system](design-system.md)
+- [Theming and agent guideline](theming.md)
 - [Install guide](install.md)
 - [Agent integration (avatype-agent / MCP)](agent-integration/README.md)
 - [Android keyboard](android-keyboard.md)

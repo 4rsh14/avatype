@@ -18,8 +18,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.avatype.ios
-        MARKETING_VERSION: "0.5.1"
-        CURRENT_PROJECT_VERSION: "8"
+        MARKETING_VERSION: "0.5.2"
+        CURRENT_PROJECT_VERSION: "9"
         INFOPLIST_FILE: AvaType/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: AvaType/AvaType.entitlements
@@ -37,8 +37,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.avatype.ios.keyboard
-        MARKETING_VERSION: "0.5.1"
-        CURRENT_PROJECT_VERSION: "8"
+        MARKETING_VERSION: "0.5.2"
+        CURRENT_PROJECT_VERSION: "9"
         INFOPLIST_FILE: AvaTypeKeyboard/Info.plist
         CODE_SIGN_ENTITLEMENTS: AvaTypeKeyboard/AvaTypeKeyboard.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Shared/avatype_ffi.h

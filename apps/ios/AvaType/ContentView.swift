@@ -1,55 +1,48 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
-/// AvaType 0.5.1 design tokens, shared with Android/desktop
-/// (brand/tokens.json; Material 3 role names in comments).
-/// Dark by default, near-black: background/surface #08080D,
-/// surfaceContainer #12121B, accent (primary) #A78BFA,
-/// recording mint (tertiary) #5EEAD4 sparingly. Light: #F8F7FB /
-/// #7657C8. Radii 16-20, xl 28. System font (Vazirmatn where the
-/// platform provides it, native otherwise); no bundled font.
+/// AvaType 0.5.2 design tokens: pure black by default
+/// (#000000 / #0A0A0A, violet #A78BFA as a small accent,
+/// recording mint #2DD4BF sparingly), soft-dark/light/system
+/// modes and a curated accent. Presets/accents live in
+/// Shared/Theme.swift so the keyboard extension matches; this
+/// struct is the SwiftUI view of the resolved colours. System
+/// font, no bundled font.
 struct AvaPalette {
-    let background: Color          // M3 background / surface
-    let surface: Color             // M3 surfaceContainerLow
-    let surfaceContainer: Color    // M3 surfaceContainer
+    let background: Color
+    let surface: Color
+    let surfaceContainer: Color
     let surfaceContainerHigh: Color
     let primaryContainer: Color
     let onPrimaryContainer: Color
-    let border: Color              // M3 outlineVariant
-    let text: Color                // M3 onSurface
-    let muted: Color               // M3 onSurfaceVariant
-    let accent: Color              // brand primary fill
+    let border: Color
+    let text: Color
+    let muted: Color
+    let accent: Color
     let onAccent: Color
-    let recording: Color           // M3 tertiary, live state only
+    let recording: Color
 
-    static let dark = AvaPalette(
-        background: Color(red: 0x08 / 255, green: 0x08 / 255, blue: 0x0d / 255),
-        surface: Color(red: 0x10 / 255, green: 0x10 / 255, blue: 0x18 / 255),
-        surfaceContainer: Color(red: 0x12 / 255, green: 0x12 / 255, blue: 0x1b / 255),
-        surfaceContainerHigh: Color(red: 0x1b / 255, green: 0x1b / 255, blue: 0x28 / 255),
-        primaryContainer: Color(red: 0x3b / 255, green: 0x2a / 255, blue: 0x6b / 255),
-        onPrimaryContainer: Color(red: 0xe9 / 255, green: 0xe2 / 255, blue: 0xff / 255),
-        border: Color(red: 0x26 / 255, green: 0x26 / 255, blue: 0x35 / 255),
-        text: Color(red: 0xf6 / 255, green: 0xf5 / 255, blue: 0xfb / 255),
-        muted: Color(red: 0xab / 255, green: 0xa8 / 255, blue: 0xbc / 255),
-        accent: Color(red: 0xa7 / 255, green: 0x8b / 255, blue: 0xfa / 255),
-        onAccent: Color(red: 0x1b / 255, green: 0x10 / 255, blue: 0x35 / 255),
-        recording: Color(red: 0x5e / 255, green: 0xea / 255, blue: 0xd4 / 255)
-    )
-    static let light = AvaPalette(
-        background: Color(red: 0xf8 / 255, green: 0xf7 / 255, blue: 0xfb / 255),
-        surface: .white,
-        surfaceContainer: Color(red: 0xed / 255, green: 0xea / 255, blue: 0xf6 / 255),
-        surfaceContainerHigh: Color(red: 0xe7 / 255, green: 0xe3 / 255, blue: 0xf4 / 255),
-        primaryContainer: Color(red: 0xe9 / 255, green: 0xe2 / 255, blue: 0xff / 255),
-        onPrimaryContainer: Color(red: 0x2a / 255, green: 0x1a / 255, blue: 0x52 / 255),
-        border: Color(red: 0xdd / 255, green: 0xd9 / 255, blue: 0xea / 255),
-        text: Color(red: 0x1b / 255, green: 0x1a / 255, blue: 0x24 / 255),
-        muted: Color(red: 0x55 / 255, green: 0x53 / 255, blue: 0x6b / 255),
-        accent: Color(red: 0x76 / 255, green: 0x57 / 255, blue: 0xc8 / 255),
-        onAccent: .white,
-        recording: Color(red: 0x0f / 255, green: 0x76 / 255, blue: 0x6e / 255)
-    )
+    init(colors: AvaThemeColors, dark: Bool) {
+        func color(_ hex: Int) -> Color {
+            Color(uiColor: UIColor(avaHex: hex))
+        }
+        background = color(colors.bg)
+        surface = color(colors.surface)
+        surfaceContainer = color(colors.surfaceRaised)
+        surfaceContainerHigh = color(
+            AvaThemeResolver.mix(colors.surfaceRaised, colors.border, 0.5))
+        primaryContainer = color(AvaThemeResolver.mix(
+            colors.accent, colors.bg, dark ? 0.78 : 0.86))
+        onPrimaryContainer = color(
+            dark ? colors.accentStrong : colors.accent)
+        border = color(colors.border)
+        text = color(colors.text)
+        muted = color(colors.textMuted)
+        accent = color(colors.accent)
+        onAccent = color(colors.onAccent)
+        recording = color(colors.recording)
+    }
 }
 
 /// Spacing / radius / type tokens (brand/tokens.json).
@@ -105,6 +98,7 @@ struct ContentView: View {
     @State private var uiLanguage =
         InterfaceLanguage.currentResolution().language
     @State private var themeMode = AppPrefs.themeMode
+    @State private var accentId = AppPrefs.accentId
     @State private var selectedTab = 0
     @State private var status = ""
     @State private var text = ""
@@ -126,12 +120,14 @@ struct ContentView: View {
 
     private let recorder = AudioRecorder()
 
+    private var resolvedTheme: (colors: AvaThemeColors, dark: Bool) {
+        AvaThemeResolver.resolve(
+            mode: themeMode, accentId: accentId,
+            systemDark: colorScheme == .dark)
+    }
     private var palette: AvaPalette {
-        switch themeMode {
-        case .dark: return .dark
-        case .light: return .light
-        case .system: return colorScheme == .dark ? .dark : .light
-        }
+        let resolved = resolvedTheme
+        return AvaPalette(colors: resolved.colors, dark: resolved.dark)
     }
     private var isRtl: Bool { uiLanguage == "fa" || uiLanguage == "ar" }
     private func t(_ key: String) -> String { Strings.t(key, uiLanguage) }
@@ -160,7 +156,7 @@ struct ContentView: View {
         .environment(\.layoutDirection, isRtl ? .rightToLeft : .leftToRight)
         .preferredColorScheme(
             themeMode == .system ? nil
-                : (themeMode == .dark ? .dark : .light))
+                : (resolvedTheme.dark ? .dark : .light))
         .fullScreenCover(isPresented: $showOnboarding) {
             onboardingView
         }
@@ -711,9 +707,14 @@ struct ContentView: View {
 
                 card {
                     Text(t("settings_appearance")).font(.headline)
-                    optionRow(t("theme_dark"), selected: themeMode == .dark) {
-                        setTheme(.dark)
-                    }
+                    optionRow(
+                        t("theme_pure_black"),
+                        selected: themeMode == .pureBlack
+                    ) { setTheme(.pureBlack) }
+                    optionRow(
+                        t("theme_soft_dark"),
+                        selected: themeMode == .softDark
+                    ) { setTheme(.softDark) }
                     optionRow(t("theme_light"), selected: themeMode == .light) {
                         setTheme(.light)
                     }
@@ -723,6 +724,31 @@ struct ContentView: View {
                     Text(t("theme_note"))
                         .font(.caption)
                         .foregroundStyle(palette.muted)
+                    Text(t("theme_accent")).font(.headline)
+                    HStack(spacing: 10) {
+                        ForEach(AvaAccents.all, id: \.id) { accent in
+                            Button {
+                                accentId = accent.id
+                                AppPrefs.accentId = accent.id
+                            } label: {
+                                Circle()
+                                    .fill(Color(uiColor: UIColor(avaHex:
+                                        resolvedTheme.dark
+                                            ? accent.darkHex
+                                            : accent.lightHex)))
+                                    .frame(width: 36, height: 36)
+                                    .overlay(
+                                        Circle().stroke(
+                                            accentId == accent.id
+                                                ? palette.text
+                                                : palette.border,
+                                            lineWidth: accentId == accent.id
+                                                ? 3 : 1))
+                                    .frame(width: 48, height: 48)
+                            }
+                            .accessibilityLabel(Text(t("accent_\(accent.id)")))
+                        }
+                    }
                 }
 
                 card {
@@ -865,7 +891,7 @@ struct ContentView: View {
         .environment(\.layoutDirection, isRtl ? .rightToLeft : .leftToRight)
         .preferredColorScheme(
             themeMode == .system ? nil
-                : (themeMode == .dark ? .dark : .light))
+                : (resolvedTheme.dark ? .dark : .light))
     }
 
     @ViewBuilder
