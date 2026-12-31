@@ -104,6 +104,33 @@ impl TinyAsrEngine {
         self.context_phrases = phrases;
     }
 
+    /// Change how many threads the model's bigger steps may use.
+    /// Results are identical for any count (tinyasr parallel-for
+    /// contract); this only trades CPU for latency.
+    pub fn set_threads(&mut self, threads: usize) {
+        self.models.set_threads(threads.max(1));
+    }
+
+    /// The pack's Silero VAD hysteresis thresholds `(on, off)`.
+    pub fn vad_thresholds(&self) -> (f32, f32) {
+        self.models.vad_thresholds()
+    }
+
+    /// A VAD cursor over one audio stream, sharing this engine's
+    /// already-loaded Silero weights (no second copy). Several
+    /// cursors — and several concurrent transcriptions — may share
+    /// one engine: `tinyasr::Models` is read-only after load and its
+    /// internal thread pool explicitly tolerates several sessions on
+    /// one instance (contending parallel steps run on the calling
+    /// thread instead of queueing).
+    pub fn speech_vad(&self) -> SpeechVad<'_> {
+        SpeechVad {
+            engine: self,
+            state: tinyasr::VadState::new(),
+            pending: Vec::new(),
+        }
+    }
+
     /// Start a streaming session in one language.
     pub fn session(&self, lang: &str, low_cpu: bool) -> Result<StreamingSession<'_>> {
         let langs = self.languages();
@@ -119,6 +146,43 @@ impl TinyAsrEngine {
             inner.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);
         }
         Ok(StreamingSession { inner })
+    }
+}
+
+/// Stateful Silero VAD over one 16 kHz mono stream: feed samples in
+/// any chunking, get one speech probability per 512 samples (32 ms).
+/// Leftover samples (< 512) are buffered for the next push; call
+/// [`SpeechVad::finish`] at end-of-stream to score the zero-padded
+/// tail. Memory is bounded by the caller's chunk plus 511 samples.
+pub struct SpeechVad<'e> {
+    engine: &'e TinyAsrEngine,
+    state: tinyasr::VadState,
+    pending: Vec<f32>,
+}
+
+/// Samples per VAD probability (512 = 32 ms at 16 kHz).
+pub const VAD_CHUNK_SAMPLES: usize = 512;
+
+impl SpeechVad<'_> {
+    pub fn push(&mut self, audio_16k_mono: &[f32]) -> Vec<f32> {
+        self.pending.extend_from_slice(audio_16k_mono);
+        let whole = self.pending.len() / VAD_CHUNK_SAMPLES * VAD_CHUNK_SAMPLES;
+        let mut probs = Vec::with_capacity(whole / VAD_CHUNK_SAMPLES);
+        for chunk in self.pending[..whole].chunks_exact(VAD_CHUNK_SAMPLES) {
+            probs.push(self.engine.models.vad_probability(&mut self.state, chunk));
+        }
+        self.pending.drain(..whole);
+        probs
+    }
+
+    /// Score the buffered tail (zero-padded to 512), if any.
+    pub fn finish(&mut self) -> Vec<f32> {
+        if self.pending.is_empty() {
+            return Vec::new();
+        }
+        let mut tail = std::mem::take(&mut self.pending);
+        tail.resize(VAD_CHUNK_SAMPLES, 0.0);
+        vec![self.engine.models.vad_probability(&mut self.state, &tail)]
     }
 }
 
@@ -177,9 +241,20 @@ impl AsrEngine for TinyAsrEngine {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();
             tr.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);
         }
-        tr.push(audio_16k_mono);
-        tr.finish();
+        // Feed in slices and drain decoded pieces as they complete:
+        // Transcription keeps a sliding window (~2-3 MiB) only when
+        // the caller pulls pieces while feeding; pushing a whole
+        // recording at once would copy it entire into the window.
+        // Piece boundaries and words are the same either way (the
+        // iterator is designed for chunked feeding).
         let mut words = Vec::new();
+        for slice in audio_16k_mono.chunks(16_000 * 4) {
+            tr.push(slice);
+            for piece in tr.by_ref() {
+                words.extend(map_words(piece));
+            }
+        }
+        tr.finish();
         for piece in tr.by_ref() {
             words.extend(map_words(piece));
         }
@@ -190,6 +265,20 @@ impl AsrEngine for TinyAsrEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The media pipeline shares one loaded engine across parallel
+    /// transcription workers (separate tinyasr Transcription
+    /// sessions, shared weights). That is only sound while the
+    /// engine is Sync; pin it at compile time so a future field
+    /// with interior mutability breaks the build here, not at
+    /// runtime. `detect_language` stays `&mut` (tinylid state), so
+    /// language detection happens before the engine is shared.
+    #[test]
+    fn engine_is_sync_for_parallel_workers() {
+        fn assert_sync<T: Sync>() {}
+        assert_sync::<TinyAsrEngine>();
+        assert_sync::<tinyasr::Models>();
+    }
 
     #[test]
     fn load_missing_model_is_model_missing() {

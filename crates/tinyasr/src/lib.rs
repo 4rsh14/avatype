@@ -246,6 +246,29 @@ impl Models {
         (self.asr.chunk * 20) as u32
     }
 
+    /// Silero VAD speech probability of the next 512 samples (32 ms at
+    /// 16 kHz) of one stream, advancing `state`. This is the same VAD
+    /// and state the sessions use internally, exposed so a host can
+    /// segment a long recording (e.g. skip silence before decoding)
+    /// without loading a second copy of the VAD weights. `Models` is
+    /// read-only here: several streams may run VAD (or recognition)
+    /// concurrently on one instance, each with its own `VadState`.
+    /// A chunk that is not exactly 512 samples is not scored (0.0)
+    /// and does not advance the state.
+    pub fn vad_probability(&self, state: &mut VadState, chunk: &[f32]) -> f32 {
+        if chunk.len() != vad::CHUNK {
+            return 0.0;
+        }
+        self.vad.chunk(state, chunk)
+    }
+
+    /// The model's VAD hysteresis thresholds `(vad_on, vad_off)`:
+    /// speech starts above `vad_on` and ends at or below `vad_off`
+    /// (per-model, from the .tzf; defaults 0.5 / 0.35).
+    pub fn vad_thresholds(&self) -> (f32, f32) {
+        (self.asr.vad_on, self.asr.vad_off)
+    }
+
     /// P(the speaker has finished) at the end of `turn` (the audio since the last sentence end, with the pause); None
     /// without the head or for a turn too short to decode.
     fn eou(&self, turn: &[f32], lang: usize) -> Option<f32> {
