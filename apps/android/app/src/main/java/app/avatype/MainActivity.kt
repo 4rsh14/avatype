@@ -1200,6 +1200,21 @@ class MainActivity : AppCompatActivity() {
         })
         content.addView(privacy)
 
+        val backup = card()
+        backup.addView(body(getString(R.string.backup_title), 16f))
+        backup.addView(muted(getString(R.string.backup_note), 13f)
+            .apply { setPadding(0, dp(6), 0, 0) })
+        backup.addView(pillButton(
+            getString(R.string.backup_export), filled = false,
+        ) { exportBackupFile() })
+        backup.addView(pillButton(
+            getString(R.string.backup_share), filled = false,
+        ) { shareBackup() })
+        backup.addView(pillButton(
+            getString(R.string.backup_import), filled = false,
+        ) { importBackupFile() })
+        content.addView(backup)
+
         val about = card()
         about.addView(body(getString(R.string.settings_about), 16f))
         val version = runCatching {
@@ -1541,6 +1556,90 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // -- Backup / migration (data-only JSON, schema v1) ------------
+
+    private fun exportBackupFile() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "avatype-backup.json")
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_EXPORT_BACKUP)
+    }
+
+    private fun shareBackup() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "avatype-backup.json")
+            putExtra(
+                Intent.EXTRA_TEXT,
+                backupToJson(BackupStore.collect(this@MainActivity)),
+            )
+        }
+        startActivity(
+            Intent.createChooser(intent, getString(R.string.backup_share)),
+        )
+    }
+
+    private fun importBackupFile() {
+        if (recorder.isRecording || finishingRecording) return
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_IMPORT_BACKUP)
+    }
+
+    /**
+     * Validate then apply a backup. Invalid input shows the
+     * validation errors and leaves every setting untouched;
+     * nothing is written before validation passes.
+     */
+    private fun applyImportedBackup(json: String) {
+        when (val result = parseBackupJson(json)) {
+            is BackupParseResult.Ok -> {
+                val missingPacks =
+                    BackupStore.apply(this, result.backup)
+                if (missingPacks == null) {
+                    Toast.makeText(
+                        this, R.string.theme_file_error,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    return
+                }
+                AvaTheme.apply(this)
+                enableEdgeToEdge()
+                refreshInstalledPacks()
+                render()
+                val message = if (missingPacks.isEmpty()) {
+                    getString(R.string.backup_imported)
+                } else {
+                    getString(
+                        R.string.backup_imported_packs,
+                        missingPacks.joinToString(", "),
+                    )
+                }
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.backup_title)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            is BackupParseResult.Invalid -> {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.backup_import_invalid_title)
+                    .setMessage(getString(
+                        R.string.backup_import_invalid,
+                        result.errors.joinToString("\n"),
+                    ))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+        }
+    }
+
     private fun importThemePaste() {
         if (recorder.isRecording || finishingRecording) return
         val input = EditText(this).apply {
@@ -1646,6 +1745,53 @@ class MainActivity : AppCompatActivity() {
                     this,
                     if (written) {
                         R.string.theme_exported
+                    } else {
+                        R.string.theme_file_error
+                    },
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            REQUEST_IMPORT_BACKUP -> {
+                // Read at most the 256KiB cap (+1 for overflow).
+                val bytes = runCatching {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        val buffer = ByteArray(BACKUP_JSON_MAX_BYTES + 1)
+                        var total = 0
+                        while (total < buffer.size) {
+                            val read = stream.read(
+                                buffer, total, buffer.size - total,
+                            )
+                            if (read < 0) break
+                            total += read
+                        }
+                        buffer.copyOf(total)
+                    }
+                }.getOrNull()
+                if (bytes == null) {
+                    Toast.makeText(
+                        this, R.string.theme_file_error, Toast.LENGTH_LONG,
+                    ).show()
+                } else if (bytes.size > BACKUP_JSON_MAX_BYTES) {
+                    applyImportedBackup(
+                        " ".repeat(BACKUP_JSON_MAX_BYTES + 1),
+                    )
+                } else {
+                    applyImportedBackup(String(bytes, Charsets.UTF_8))
+                }
+            }
+            REQUEST_EXPORT_BACKUP -> {
+                val written = runCatching {
+                    contentResolver.openOutputStream(uri, "wt")?.use {
+                        it.write(
+                            backupToJson(BackupStore.collect(this))
+                                .toByteArray(Charsets.UTF_8),
+                        )
+                    } != null
+                }.getOrDefault(false)
+                Toast.makeText(
+                    this,
+                    if (written) {
+                        R.string.backup_exported
                     } else {
                         R.string.theme_file_error
                     },
@@ -2329,5 +2475,7 @@ class MainActivity : AppCompatActivity() {
         private const val REQUEST_RECORD_AUDIO = 1
         private const val REQUEST_IMPORT_THEME = 2
         private const val REQUEST_EXPORT_THEME = 3
+        private const val REQUEST_IMPORT_BACKUP = 4
+        private const val REQUEST_EXPORT_BACKUP = 5
     }
 }

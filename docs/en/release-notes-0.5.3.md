@@ -56,6 +56,19 @@ four, and investigates GPU offload honestly.
   is a Vulkan/WGSL quantized-linear kernel for batched media,
   gated on on-hardware equivalence tests.
 
+- **Android backup & migration.** Settings → Backup &
+  migration exports settings, personal dictionary, theme and
+  the installed-model list to one validated JSON file (share
+  sheet included) and imports it back. This is the safe path
+  for "App not installed as package conflicts with an
+  existing package": that error means the installed copy was
+  signed with a different certificate (usually a pre-0.5.1
+  debug build), which Android will never update in place.
+  Export the backup, uninstall once, install the signed APK,
+  import, re-download the listed packs — after that, signed
+  updates install in place. History/clipboard and model files
+  are not in the backup.
+
 ## Honest limits
 
 - No real-speech accuracy fixture was available on the build

@@ -170,6 +170,16 @@
     <string name="theme_import_invalid">The file is not a valid AvaType theme, so your current theme was kept.\n\n%1$s</string>
     <string name="theme_exported">Theme exported.</string>
     <string name="theme_file_error">Could not read or write that file.</string>
+    <string name="backup_title">Backup &amp; migration</string>
+    <string name="backup_note">Export your settings, personal dictionary, theme and installed-model list to one file before uninstalling or switching phones, then import it in the new install. History and clipboard are not included. Model files live in the app-private models folder and must be re-downloaded; the backup lists which packs.</string>
+    <string name="backup_export">Export backup file…</string>
+    <string name="backup_share">Share backup JSON</string>
+    <string name="backup_import">Import backup file…</string>
+    <string name="backup_exported">Backup exported.</string>
+    <string name="backup_imported">Backup applied. Your settings, dictionary and theme are restored.</string>
+    <string name="backup_imported_packs">Backup applied. Re-download these model packs to finish: %1$s</string>
+    <string name="backup_import_invalid_title">Backup not imported</string>
+    <string name="backup_import_invalid">The file is not a valid AvaType backup, so nothing was changed.\n\n%1$s</string>
     <string name="action_apply">Apply</string>
     <string name="transcribing_label">Transcribing…</string>
     <string name="transcript_placeholder">Your transcript will appear here…</string>

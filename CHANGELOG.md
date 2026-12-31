@@ -41,6 +41,16 @@ Format follows Keep a Changelog; versions follow SemVer.
   `scripts/bench-gpu.py` benchmarks detection/backend on your
   machine.
 
+### Added (Android backup & migration)
+- Settings → Backup & migration: export/import settings,
+  personal dictionary, theme and installed-model list as one
+  validated JSON file (share sheet included), so the one-time
+  uninstall a differently-signed pre-0.5.1 debug build forces
+  ("App not installed as package conflicts with an existing
+  package") loses nothing except model re-download. Download
+  page and troubleshooting docs (EN/FA) explain the exact
+  error and the backup-first steps.
+
 ## [0.5.2] - 2026-12-31
 
 ### Changed (theme)

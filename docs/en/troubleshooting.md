@@ -59,6 +59,29 @@ build once — this deletes its app data (models, history,
 dictionary) — then install the signed APK; after that, signed
 updates install in place and keep your data.
 
+**Android says "App not installed as package conflicts with an existing package"**
+The AvaType already on the phone was signed with a different
+certificate than the signed release APK — almost always a
+pre-0.5.1 debug build, which shared the `app.avatype` id.
+Android never allows an update to change signature, and no
+release can override that. Fix it once, keeping your data:
+
+1. In the installed app, open Settings → Backup & migration
+   and export/share the backup file (settings, personal
+   dictionary, theme, installed-model list; history and
+   clipboard are not included).
+2. Uninstall the old AvaType (this deletes its app data and
+   downloaded models).
+3. Install the signed release APK from
+   https://4rsh14.github.io/avatype/
+4. Open Settings → Backup & migration → Import backup file,
+   then re-download the model packs the import lists.
+
+After that one-time switch, every signed update installs in
+place over the previous version and keeps your data. Since
+0.5.1 the debug build is a separate app (`app.avatype.debug`)
+and cannot cause this again.
+
 **macOS says the app is damaged / from an unidentified developer**
 The DMG is ad-hoc signed, not notarized (notarization needs a paid
 Apple Developer account). Right-click the app → Open, then confirm.

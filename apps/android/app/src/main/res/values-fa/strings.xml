@@ -170,6 +170,16 @@
     <string name="theme_import_invalid">این فایل یک تم معتبر آواتایپ نیست، پس تم فعلی شما حفظ شد.\n\n%1$s</string>
     <string name="theme_exported">از تم خروجی گرفته شد.</string>
     <string name="theme_file_error">خواندن یا نوشتن آن فایل ممکن نشد.</string>
+    <string name="backup_title">پشتیبان و انتقال</string>
+    <string name="backup_note">قبل از حذف برنامه یا تعویض گوشی، تنظیمات و دیکشنری شخصی و تم و فهرست مدل‌های نصب‌شده را در یک فایل خروجی بگیرید و در نصب جدید وارد کنید. تاریخچه و کلیپ‌بورد شامل نمی‌شود. فایل مدل‌ها در پوشهٔ خصوصی models برنامه است و باید دوباره دانلود شود؛ پشتیبان مشخص می‌کند کدام پک‌ها.</string>
+    <string name="backup_export">خروجی گرفتن از فایل پشتیبان…</string>
+    <string name="backup_share">اشتراک‌گذاری JSON پشتیبان</string>
+    <string name="backup_import">وارد کردن فایل پشتیبان…</string>
+    <string name="backup_exported">پشتیبان خروجی گرفته شد.</string>
+    <string name="backup_imported">پشتیبان اعمال شد. تنظیمات و دیکشنری و تم شما برگشت.</string>
+    <string name="backup_imported_packs">پشتیبان اعمال شد. برای کامل شدن، این پک‌های مدل را دوباره دانلود کنید: %1$s</string>
+    <string name="backup_import_invalid_title">پشتیبان وارد نشد</string>
+    <string name="backup_import_invalid">این فایل پشتیبان معتبر آواتایپ نیست، پس چیزی تغییر نکرد.\n\n%1$s</string>
     <string name="action_apply">اعمال</string>
     <string name="transcribing_label">در حال رونویسی…</string>
     <string name="transcript_placeholder">متن رونویسی‌شده اینجا می‌آید…</string>
