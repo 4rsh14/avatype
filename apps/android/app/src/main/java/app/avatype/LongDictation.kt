@@ -212,16 +212,27 @@ class LongDictation(
     }
 
     private fun drainLoop() {
-        while (true) {
-            val batch = claimBatch()
-            if (batch == null) {
-                lock.withLock {
-                    drainRunning = false
-                    stateChanged.signalAll()
-                }
-                return
+        try {
+            while (true) {
+                val batch = claimBatch() ?: return
+                transcribeBatch(batch)
             }
-            transcribeBatch(batch)
+        } catch (e: Throwable) {
+            // Unexpected (native link failure, OOM): record it
+            // and stop draining. Remaining pending segments are
+            // still claimed by finishTask, so finish cannot
+            // wait forever on a dead drainer.
+            if (firstError == null) {
+                firstError = AvaTypeException(
+                    AvaTypeException.INTERNAL,
+                    "segment transcription failed: ${e.message}",
+                )
+            }
+        } finally {
+            lock.withLock {
+                drainRunning = false
+                stateChanged.signalAll()
+            }
         }
     }
 
@@ -434,10 +445,18 @@ class LongDictation(
             }
             val merged = TranscriptMerge.mergeAll(parts)
             if (merged.isEmpty() && firstError != null) {
-                deliver(onResult, null, null)
+                deliver(onResult, null, firstError)
             } else {
                 deliver(onResult, merged, null)
             }
+        } catch (e: Throwable) {
+            deliver(
+                onResult, null,
+                firstError ?: AvaTypeException(
+                    AvaTypeException.INTERNAL,
+                    "long dictation finish failed: ${e.message}",
+                ),
+            )
         } finally {
             cleanup()
             executor.shutdown()
