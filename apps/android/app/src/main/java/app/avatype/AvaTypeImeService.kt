@@ -21,8 +21,10 @@ import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
 /**
- * AvaType keyboard (0.5.0): voice dictation stays primary — the
- * big Speak button sits above a full typing keyboard (English
+ * AvaType keyboard: voice dictation stays primary — the mic
+ * lives in the keyboard toolbar (0.5.7 redesign; the old
+ * oversized Speak/open-app bars are gone) above a full typing
+ * keyboard (English
  * QWERTY + Persian, symbols, suggestions, clipboard history,
  * emoji) so editing no longer means switching keyboards. While
  * recording, the typing keyboard collapses and Pause/Cancel
@@ -65,11 +67,12 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     /** Localized context for strings/direction; rebuilt per view. */
     private lateinit var ui: Context
     private lateinit var status: TextView
-    private lateinit var micButton: Button
+    private lateinit var noticeBar: LinearLayout
+    private lateinit var noticeAction: Button
+    private lateinit var voicePanel: LinearLayout
+    private lateinit var finishButton: Button
     private lateinit var pauseButton: Button
     private lateinit var cancelButton: Button
-    private lateinit var openAppButton: Button
-    private lateinit var langButton: Button
     private lateinit var recordingBar: RecordingBar
     private var keyboardView: KeyboardView? = null
 
@@ -128,7 +131,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         val root = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(6), dp(10), dp(6), dp(8))
+            setPadding(dp(2), dp(2), dp(2), dp(4))
             setBackgroundColor(AvaTheme.keyBackground)
             layoutDirection = if (resolution.isRtl) {
                 View.LAYOUT_DIRECTION_RTL
@@ -136,63 +139,49 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                 View.LAYOUT_DIRECTION_LTR
             }
         }
+        // Compact notice banner (setup problems, terminal
+        // messages). One slim row, hidden when all is well —
+        // never the old full-width Speak/open-app stack.
         status = TextView(ui).apply {
-            gravity = Gravity.CENTER
-            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            textSize = 13f
+            maxLines = 2
             setTextColor(AvaTheme.text)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+            )
         }
-        root.addView(status)
+        noticeAction = Button(ui).apply {
+            text = s(R.string.ime_open_app)
+            textSize = 13f
+            minHeight = dp(40)
+            minimumHeight = dp(40)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(40),
+            ).apply { marginStart = dp(8) }
+            AvaTheme.stylePillButton(this, filled = false)
+            visibility = View.GONE
+            setOnClickListener { openContainingApp() }
+        }
+        noticeBar = LinearLayout(ui).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(2), dp(6), dp(2))
+            visibility = View.GONE
+            addView(status)
+            addView(noticeAction)
+        }
+        root.addView(noticeBar)
 
+        // Voice panel: replaces the key rows while recording,
+        // at roughly keyboard height so the editor does not jump.
         recordingBar = RecordingBar(ui).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) }
-        }
-        root.addView(recordingBar)
-
-        // Voice row: dictation language + the primary Speak button.
-        val voiceRow = LinearLayout(ui).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8) }
-        }
-        langButton = Button(ui).apply {
-            textSize = 15f
-            minHeight = dp(56)
-            minimumHeight = dp(56)
-            minWidth = dp(72)
-            layoutParams = LinearLayout.LayoutParams(0, dp(56), 1f)
-            AvaTheme.stylePillButton(this, filled = false)
-            setCompoundDrawables(
-                ui.tintedIcon(R.drawable.ic_kb_globe, AvaTheme.muted, 20),
-                null, null, null,
             )
-            compoundDrawablePadding = dp(6)
-            setOnClickListener { cycleDictationLanguage() }
         }
-        voiceRow.addView(langButton)
-        micButton = Button(ui).apply {
-            textSize = 20f
-            minHeight = dp(56)
-            minimumHeight = dp(56)
-            layoutParams = LinearLayout.LayoutParams(0, dp(56), 2.4f)
-                .apply { marginStart = dp(8) }
-            AvaTheme.stylePillButton(this, filled = true)
-            setCompoundDrawables(
-                ui.tintedIcon(R.drawable.ic_kb_mic, AvaTheme.onAccent, 24),
-                null, null, null,
-            )
-            compoundDrawablePadding = dp(8)
-            setOnClickListener { toggleRecording() }
-        }
-        voiceRow.addView(micButton)
-        root.addView(voiceRow)
-
-        // Pause/Cancel row, only while recording.
         val controlRow = LinearLayout(ui).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -202,42 +191,46 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         }
         pauseButton = Button(ui).apply {
             text = s(R.string.ime_pause)
-            textSize = 16f
-            minHeight = dp(52)
-            minimumHeight = dp(52)
-            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
+            textSize = 15f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
             AvaTheme.stylePillButton(this, filled = false)
-            visibility = View.GONE
             setOnClickListener { togglePause() }
         }
         controlRow.addView(pauseButton)
         cancelButton = Button(ui).apply {
             text = s(R.string.ime_cancel)
-            textSize = 16f
-            minHeight = dp(52)
-            minimumHeight = dp(52)
-            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
-                .apply { marginStart = dp(8) }
-            AvaTheme.stylePillButton(this, filled = false)
-            visibility = View.GONE
-            setOnClickListener { cancelDictation(userInitiated = true) }
-        }
-        controlRow.addView(cancelButton)
-        root.addView(controlRow)
-
-        openAppButton = Button(ui).apply {
-            text = s(R.string.ime_open_app)
             textSize = 15f
             minHeight = dp(48)
             minimumHeight = dp(48)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48),
-            ).apply { topMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+                .apply { marginStart = dp(8) }
             AvaTheme.stylePillButton(this, filled = false)
-            visibility = View.GONE
-            setOnClickListener { openContainingApp() }
+            setOnClickListener { cancelDictation(userInitiated = true) }
         }
-        root.addView(openAppButton)
+        controlRow.addView(cancelButton)
+        finishButton = Button(ui).apply {
+            text = s(R.string.ime_stop)
+            textSize = 15f
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1.2f)
+                .apply { marginStart = dp(8) }
+            AvaTheme.stylePillButton(
+                this, filled = true, fillColor = AvaTheme.recording,
+            )
+            setOnClickListener { toggleRecording() }
+        }
+        controlRow.addView(finishButton)
+        voicePanel = LinearLayout(ui).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            visibility = View.GONE
+            addView(recordingBar)
+            addView(controlRow)
+        }
+        root.addView(voicePanel)
 
         val keyboard = KeyboardView(
             context = ui,
@@ -245,13 +238,18 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             initialLayout = policy.initialLayout
                 ?: KeyboardStore.lastLayout(this),
             heightScale = KeyboardStore.height(this).scale,
+            toolbarConfig = KeyboardStore.toolbarConfig(this),
+            hapticsEnabled = KeyboardStore.hapticsEnabled(this),
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(4) }
+            )
         }
         keyboardView = keyboard
+        if (policy.initialLayout == null) {
+            keyboard.setLayoutCode(KeyboardStore.lastLayoutCode(this))
+        }
         root.addView(keyboard)
         keyboard.setStripVisible(policy.suggestionsAllowed)
 
@@ -264,16 +262,12 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             // Input view recreated mid-dictation (e.g. rotation):
             // keep showing the true state on the new views.
             keyboard.visibility = View.GONE
-            langButton.isEnabled = false
+            voicePanel.visibility = View.VISIBLE
             if (recorder.isRecording) {
                 recordingBar.showRecording()
                 recordingBar.setPreview(editorAdapter.bestPartial)
-                micButton.text = s(R.string.ime_stop)
-                AvaTheme.stylePillButton(
-                    micButton, filled = true,
-                    fillColor = AvaTheme.recording,
-                )
-                pauseButton.visibility = View.VISIBLE
+                finishButton.text = s(R.string.ime_stop)
+                finishButton.isEnabled = true
                 pauseButton.text = s(
                     if (recorder.isPaused) {
                         R.string.ime_resume
@@ -281,14 +275,13 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                         R.string.ime_pause
                     },
                 )
-                cancelButton.visibility = View.VISIBLE
                 updateListeningStatus()
             } else {
                 recordingBar.showTranscribing()
                 recordingBar.setPreview(editorAdapter.bestPartial)
-                micButton.text = s(R.string.ime_transcribing)
-                micButton.isEnabled = false
-                status.text = s(R.string.ime_transcribing)
+                finishButton.text = s(R.string.ime_transcribing)
+                finishButton.isEnabled = false
+                showNotice(s(R.string.ime_transcribing))
             }
         } else {
             updateSuggestions()
@@ -307,8 +300,9 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             lang = next.code
             refreshState()
         } catch (e: AvaTypeException) {
-            status.text = ui.getString(R.string.status_error, e.toString())
+            showNotice(ui.getString(R.string.status_error, e.toString()))
         }
+        keyboardView?.refreshVoice()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -356,14 +350,13 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
      * showing "open the app first" after setup completed there.
      */
     private fun refreshState() {
-        if (!::status.isInitialized || !::micButton.isInitialized ||
+        if (!::status.isInitialized ||
             recorder.isRecording || finishingRecording
         ) {
             return
         }
         AvaTheme.apply(this)
         lang = EngineHolder.selectionOrNull(this)?.language
-        val packLanguages = EngineHolder.packLanguages(this)
         val modelReady = try {
             lang != null && EngineHolder.isModelInstalled(this)
         } catch (_: Throwable) {
@@ -372,47 +365,54 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         val micReady = ContextCompat.checkSelfPermission(
             this, Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
-        val language = lang?.let { Languages.byCode(it) }
-        langButton.text = language?.native ?: "—"
-        langButton.contentDescription = language?.let {
-            ui.getString(R.string.lang_cycle, it.native)
-        }
-        langButton.isEnabled = packLanguages.size > 1
+        voiceReady = modelReady && micReady && policy.voiceAllowed
         keyboardView?.visibility = View.VISIBLE
-        pauseButton.visibility = View.GONE
-        cancelButton.visibility = View.GONE
-        micButton.text = s(R.string.ime_speak)
-        micButton.contentDescription = s(R.string.ime_speak)
-        AvaTheme.stylePillButton(micButton, filled = true)
-        micButton.isEnabled = modelReady && micReady && policy.voiceAllowed
+        voicePanel.visibility = View.GONE
+        keyboardView?.refreshVoice()
         // An error bar stays until the next dictation; other
         // states clear when idle.
         if (recordingBar.state != VoiceUxState.ERROR) {
             recordingBar.hideBar()
         }
-        status.text = when {
-            !policy.voiceAllowed -> s(R.string.ime_password_voice_off)
-            lang == null -> s(R.string.ime_open_app_choose)
-            !modelReady -> s(R.string.ime_open_app_download)
-            !micReady -> s(R.string.ime_mic_permission)
-            else -> s(R.string.ime_ready)
+        when {
+            !policy.voiceAllowed ->
+                showNotice(s(R.string.ime_password_voice_off))
+            lang == null -> showNotice(
+                s(R.string.ime_open_app_choose), openApp = true,
+            )
+            !modelReady -> showNotice(
+                s(R.string.ime_open_app_download), openApp = true,
+            )
+            !micReady -> showNotice(
+                s(R.string.ime_mic_permission), openApp = true,
+            )
+            else -> hideNotice()
         }
-        openAppButton.visibility =
-            if (policy.voiceAllowed &&
-                (lang == null || !modelReady || !micReady)
-            ) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
     }
+
+    /** One slim banner row; [openApp] adds the setup action. */
+    private fun showNotice(message: String, openApp: Boolean = false) {
+        if (!::noticeBar.isInitialized) return
+        status.text = message
+        noticeAction.visibility = if (openApp) View.VISIBLE else View.GONE
+        noticeBar.visibility = View.VISIBLE
+    }
+
+    private fun hideNotice() {
+        if (::noticeBar.isInitialized) {
+            noticeBar.visibility = View.GONE
+        }
+    }
+
+    /** Voice availability for the toolbar mic. */
+    private var voiceReady = false
 
     private fun openContainingApp() {
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { startActivity(intent) }
-            .onFailure { status.text = s(R.string.ime_open_app_choose) }
+            .onFailure { showNotice(s(R.string.ime_open_app_choose), openApp = true) }
     }
 
     /** Stable-enough identity of the currently focused editor. */
@@ -456,7 +456,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             newSelStart, newSelEnd, candidatesStart, candidatesEnd,
         )
         if (detachedNow && ::status.isInitialized) {
-            status.text = s(R.string.ime_user_edited)
+            showNotice(s(R.string.ime_user_edited))
         }
     }
 
@@ -516,6 +516,18 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         updateSuggestions()
     }
 
+    override fun onLayoutCodeChanged(code: String) {
+        KeyboardStore.setLastLayoutCode(this, code)
+        updateSuggestions()
+    }
+
+    override fun enabledLayoutCodes(): List<String> =
+        KeyboardStore.enabledLayoutCodes(this)
+
+    override fun onEnabledLayoutCodesChanged(codes: List<String>) {
+        KeyboardStore.setEnabledLayoutCodes(this, codes)
+    }
+
     override fun onSuggestionPicked(word: String) {
         if (!policy.suggestionsAllowed) return
         val connection = currentInputConnection ?: return
@@ -536,7 +548,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
 
     override fun onAddPersonalWord(word: String) {
         if (KeyboardStore.addPersonalWord(this, word)) {
-            status.text = ui.getString(R.string.kb_personal_added, word)
+            showNotice(ui.getString(R.string.kb_personal_added, word))
         }
         updateSuggestions()
     }
@@ -563,6 +575,15 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     }
 
     override fun onOpenApp() = openContainingApp()
+
+    override fun onVoiceToggle() = toggleRecording()
+
+    override fun voiceEnabled(): Boolean = voiceReady
+
+    override fun voiceLanguageLabel(): String? =
+        lang?.let { Languages.byCode(it)?.native }
+
+    override fun onVoiceLanguageCycle() = cycleDictationLanguage()
 
     override fun clipboardEntries(): List<ClipboardEntry> =
         KeyboardStore.clipboardEntries(this)
@@ -648,22 +669,22 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         }
         if (finishingRecording) return
         if (!policy.voiceAllowed) {
-            status.text = s(R.string.ime_password_voice_off)
+            showNotice(s(R.string.ime_password_voice_off))
             return
         }
         val chosen = lang
         if (chosen == null) {
-            status.text = s(R.string.ime_open_app_choose)
+            showNotice(s(R.string.ime_open_app_choose), openApp = true)
             return
         }
         val modelReady = try {
             EngineHolder.isModelInstalled(this)
         } catch (e: Throwable) {
-            status.text = ui.getString(R.string.status_error, e.toString())
+            showNotice(ui.getString(R.string.status_error, e.toString()))
             return
         }
         if (!modelReady) {
-            status.text = s(R.string.ime_open_app_download)
+            showNotice(s(R.string.ime_open_app_download), openApp = true)
             return
         }
         if (ContextCompat.checkSelfPermission(
@@ -671,15 +692,14 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             // An IME cannot request runtime permissions itself.
-            status.text = s(R.string.ime_mic_permission)
-            openAppButton.visibility = View.VISIBLE
+            showNotice(s(R.string.ime_mic_permission), openApp = true)
             return
         }
         val generation = ++dictationGeneration
         editorAdapter.begin()
         segmentProgress = null
         val session = LongDictation(this, chosen) { done, total ->
-            micButton.post {
+            recordingBar.post {
                 if (generation == dictationGeneration &&
                     recorder.isRecording
                 ) {
@@ -692,11 +712,11 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         val guard = AudioFocusGuard(this) {
             // A call / another recorder took the mic: stop
             // cleanly and keep the transcript so far.
-            micButton.post {
+            recordingBar.post {
                 if (generation == dictationGeneration &&
                     recorder.isRecording
                 ) {
-                    status.text = s(R.string.ime_interrupted)
+                    showNotice(s(R.string.ime_interrupted))
                     finishRecording()
                 }
             }
@@ -706,7 +726,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         live.start(
             lang = chosen,
             onPartial = { partial ->
-                micButton.post {
+                recordingBar.post {
                     if (generation != dictationGeneration ||
                         !recorder.isRecording
                     ) {
@@ -719,17 +739,17 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                     if (result ==
                         TextEditorAdapter.PartialResult.DETACHED
                     ) {
-                        status.text = s(R.string.ime_user_edited)
+                        showNotice(s(R.string.ime_user_edited))
                     }
                 }
             },
             onFallback = {
                 session.enableFallback()
-                micButton.post {
+                recordingBar.post {
                     if (generation == dictationGeneration &&
                         recorder.isRecording
                     ) {
-                        status.text = s(R.string.ime_live_unavailable)
+                        showNotice(s(R.string.ime_live_unavailable))
                     }
                 }
             },
@@ -737,9 +757,9 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         val started = recorder.start(
             maxDurationSeconds = KeyboardStore.maxDurationSeconds(this),
             onLimit = { reason ->
-                micButton.post {
+                recordingBar.post {
                     if (generation != dictationGeneration) return@post
-                    status.text = s(
+                    showNotice(s(
                         if (reason == RecordingLimitReason.STORAGE_GUARD) {
                             R.string.ime_storage_limit
                         } else {
@@ -754,7 +774,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                 }
             },
             onError = { message ->
-                micButton.post {
+                recordingBar.post {
                     if (generation != dictationGeneration ||
                         finishingRecording
                     ) {
@@ -766,7 +786,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                         // Mid-recording failure (mic taken): keep
                         // what was captured instead of discarding.
                         session.enableFallback()
-                        status.text = s(R.string.ime_interrupted)
+                        showNotice(s(R.string.ime_interrupted))
                         finishRecording()
                     } else {
                         // Capture never really started: keep any
@@ -782,9 +802,9 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                             editorAdapter.keepProvisionalAndReset(),
                             chosen,
                         )
-                        status.text = ui.getString(
+                        showNotice(ui.getString(
                             R.string.status_mic_error, message,
-                        )
+                        ))
                         recordingBar.showError(
                             ui.getString(
                                 R.string.status_mic_error, message,
@@ -804,19 +824,15 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         )
         if (started) {
             keyboardView?.visibility = View.GONE
-            langButton.isEnabled = false
+            voicePanel.visibility = View.VISIBLE
+            hideNotice()
             recordingBar.showRecording()
             recordingBar.setPreview("")
-            micButton.text = s(R.string.ime_stop)
-            micButton.contentDescription = s(R.string.ime_stop_desc)
+            finishButton.text = s(R.string.ime_stop)
+            finishButton.contentDescription = s(R.string.ime_stop_desc)
+            finishButton.isEnabled = true
             cancelButton.contentDescription = s(R.string.ime_cancel_desc)
-            AvaTheme.stylePillButton(
-                micButton, filled = true, fillColor = AvaTheme.recording,
-            )
-            pauseButton.visibility = View.VISIBLE
             pauseButton.text = s(R.string.ime_pause)
-            cancelButton.visibility = View.VISIBLE
-            openAppButton.visibility = View.GONE
             updateListeningStatus()
             startElapsedTicker(generation)
         } else {
@@ -853,7 +869,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             RecordingGuard.formatDuration(recorder.elapsedSeconds),
         )
         val progress = segmentProgress
-        status.text = if (progress != null && progress.second > 0) {
+        val text = if (progress != null && progress.second > 0) {
             base + " · " + ui.getString(
                 R.string.ime_segment_progress,
                 progress.first, progress.second,
@@ -861,6 +877,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         } else {
             base
         }
+        showNotice(text)
     }
 
     private fun startElapsedTicker(generation: Int) {
@@ -893,12 +910,12 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         stopElapsedTicker()
         focusGuard?.abandon()
         focusGuard = null
-        micButton.text = s(R.string.ime_transcribing)
-        micButton.isEnabled = false
-        pauseButton.visibility = View.GONE
-        cancelButton.visibility = View.GONE
+        finishButton.text = s(R.string.ime_transcribing)
+        finishButton.isEnabled = false
+        pauseButton.isEnabled = false
+        cancelButton.isEnabled = false
         recordingBar.showTranscribing()
-        status.text = s(R.string.ime_transcribing)
+        showNotice(s(R.string.ime_transcribing))
         val session = longDictation
         thread {
             val audio = recorder.stop()
@@ -935,7 +952,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         error: AvaTypeException?,
         usedFallback: Boolean,
     ) {
-        micButton.post {
+        recordingBar.post {
             if (generation != dictationGeneration) return@post
             finishingRecording = false
             longDictation = null
@@ -950,10 +967,11 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             )
             var barMessage: String? = null
             var barIsError = false
+            var terminalMessage: CharSequence = ""
             when (result) {
                 is TextEditorAdapter.CommitOutcome.Inserted -> {
                     saveToHistory(result.text, chosen)
-                    status.text = when {
+                    terminalMessage = when {
                         result.recovered -> s(R.string.ime_kept_preview)
                         usedFallback ->
                             s(R.string.ime_live_unavailable_done)
@@ -964,7 +982,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                 }
                 is TextEditorAdapter.CommitOutcome.SaveOnly -> {
                     saveToHistory(result.text, chosen)
-                    status.text = when {
+                    terminalMessage = when {
                         error != null && isModelError(error) ->
                             s(R.string.ime_model_unavailable)
                         result.reason == DetachReason.EDITOR_CHANGED ->
@@ -972,11 +990,11 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                         else -> s(R.string.ime_saved_history)
                     }
                     recordingBar.setPreview(result.text)
-                    barMessage = status.text.toString()
+                    barMessage = terminalMessage
                     barIsError = true
                 }
                 is TextEditorAdapter.CommitOutcome.NothingHeard -> {
-                    status.text = if (error != null) {
+                    terminalMessage = if (error != null) {
                         if (isModelError(error)) {
                             s(R.string.ime_model_unavailable)
                         } else {
@@ -987,16 +1005,19 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                     } else {
                         s(R.string.ime_nothing_heard)
                     }
-                    barMessage = status.text.toString()
+                    barMessage = terminalMessage
                     barIsError = error != null
                 }
             }
             editorAdapter.abandonAndReset()
-            val terminalStatus = status.text
             refreshState()
-            // refreshState recomputes the idle status; the
+            // refreshState recomputes the idle notice; the
             // terminal dictation message wins.
-            status.text = terminalStatus
+            if (terminalMessage.isNotEmpty()) {
+                showNotice(terminalMessage.toString())
+            }
+            pauseButton.isEnabled = true
+            cancelButton.isEnabled = true
             updateSuggestions()
             // refreshState keeps an error bar but clears others;
             // show the terminal state after it so it is visible.
@@ -1058,10 +1079,12 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         } else {
             editorAdapter.cancel()
         }
-        if (::micButton.isInitialized) {
+        if (::finishButton.isInitialized) {
+            pauseButton.isEnabled = true
+            cancelButton.isEnabled = true
             refreshState()
             updateSuggestions()
-            if (userInitiated) status.text = s(R.string.ime_cancelled)
+            if (userInitiated) showNotice(s(R.string.ime_cancelled))
         }
     }
 

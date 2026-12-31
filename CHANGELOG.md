@@ -3,6 +3,37 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
+## [0.5.7] - 2027-01-01
+
+Android keyboard redesign release. Android versionCode 14 /
+iOS build 14.
+
+### Changed (Android keyboard UI/UX redesign)
+- The oversized Speak/open-app bars are gone. Voice is a
+  first-class mic button in the keyboard toolbar (visible
+  beside suggestions too), with a dictation-language chip;
+  setup problems show as one slim notice banner with an
+  open-app action. While recording, a compact voice panel
+  (state, live preview, pause/cancel/finish) replaces the
+  key rows at keyboard height.
+- Persian layout rebuilt: eleven keys per letter row (چ on
+  the third row), balanced widths, optically centred
+  glyphs, responsive geometry from width/orientation/height
+  scale (about 262 dp total on a typical phone).
+- Every one of the 73 voice-supported languages is now
+  typeable: standard arrangements for Latin/Cyrillic/
+  Arabic-script/Hebrew/Greek/Armenian/Georgian, alphabet
+  grids for Indic/Ethiopic/SE-Asian scripts, kana, jamo,
+  and Latin for Chinese/Cantonese (no candidate engine;
+  documented). Globe tap cycles enabled languages,
+  long-press opens the full 73-language picker. RTL
+  mirroring for fa/ar/ur/ku/he.
+- Toolbar is configurable (clipboard/emoji/cursor/settings
+  toggles in Settings; voice always stays) and keys have
+  optional haptic feedback. App UI strings remain complete
+  in English/Persian/Arabic with documented English fallback
+  for the other 70 languages.
+
 ## [0.5.6] - 2026-12-31
 
 In-app updater release. Android versionCode 13 / iOS build 13.

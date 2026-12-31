@@ -33,7 +33,7 @@ class KeyboardCoreTest {
     @Test
     fun persianLayoutIsStandardWithZwnjAndShiftedForms() {
         val rows = KeyboardLayouts.rows(KeyboardLayoutId.PERSIAN)
-        assertEquals("ضصثقفغعهخحجچ", rows[0].joinToString("") { it.label })
+        assertEquals("ضصثقفغعهخحج", rows[0].joinToString("") { it.label })
         assertEquals("شسیبلاتنمکگ", rows[1].joinToString("") { it.label })
         assertTrue(KeyboardLayouts.isRtl(KeyboardLayoutId.PERSIAN))
         val all = rows.flatten()
@@ -176,5 +176,51 @@ class KeyboardCoreTest {
         assertEquals("سلام", WordContext.currentWord("گفت: سلام"))
         assertTrue(WordContext.isPersianScript("سلام"))
         assertFalse(WordContext.isPersianScript("hello"))
+    }
+
+    @Test
+    fun everyVoiceLanguageIsTypeable() {
+        // 73 voice languages in the manifest; each must have a
+        // keyboard layout (fa/en hand-tuned, the rest generated).
+        assertEquals(73, Languages.all.size)
+        for (language in Languages.all) {
+            assertTrue(
+                "no keyboard layout for ${language.code}",
+                KeyboardLayouts73.supports(language.code),
+            )
+            if (language.code != "fa" && language.code != "en") {
+                val rows = KeyboardLayouts73.letterRows(language.code)
+                assertTrue(
+                    "empty layout for ${language.code}",
+                    !rows.isNullOrEmpty() &&
+                        rows.all { it.isNotEmpty() },
+                )
+            }
+        }
+        // RTL scripts mirror; Latin/Cyrillic do not.
+        for (code in listOf("fa", "ar", "ur", "ku", "he")) {
+            assertTrue(code, KeyboardLayouts73.isRtl(code))
+        }
+        for (code in listOf("en", "ru", "hi", "ja", "zh")) {
+            assertFalse(code, KeyboardLayouts73.isRtl(code))
+        }
+        // Long-press diacritics exist where the language needs them.
+        val german = KeyboardLayouts73.letterRows("de")!!.flatten()
+        assertTrue(german.any { it.longPressOutput == "ä" })
+    }
+
+    @Test
+    fun keyboardGeometryIsResponsive() {
+        val phone = KeyboardGeometry.metrics(392f, 1.0f, false)
+        // Compact total height, in line with mature keyboards.
+        assertTrue(phone.totalHeightDp in 240..290)
+        val small = KeyboardGeometry.metrics(320f, 1.0f, false)
+        val large = KeyboardGeometry.metrics(480f, 1.0f, false)
+        assertTrue(small.rowHeightDp <= phone.rowHeightDp)
+        assertTrue(large.rowHeightDp >= phone.rowHeightDp)
+        val landscape = KeyboardGeometry.metrics(800f, 1.0f, true)
+        assertTrue(landscape.rowHeightDp < phone.rowHeightDp)
+        val tall = KeyboardGeometry.metrics(392f, 1.2f, false)
+        assertTrue(tall.rowHeightDp > phone.rowHeightDp)
     }
 }

@@ -300,4 +300,12 @@
     <string name="update_dismiss">Dismiss</string>
     <string name="update_install_success">AvaType updated.</string>
     <string name="update_install_failed">The update was not installed.</string>
+    <string name="settings_toolbar">Keyboard toolbar</string>
+    <string name="settings_toolbar_clipboard">Show clipboard</string>
+    <string name="settings_toolbar_emoji">Show emoji</string>
+    <string name="settings_toolbar_cursor">Show cursor keys</string>
+    <string name="settings_toolbar_settings">Show settings</string>
+    <string name="settings_haptics">Key haptic feedback</string>
+    <string name="kb_choose_language">Keyboard language</string>
+    <string name="kb_language_fallback">Latin layout with long-press letters</string>
 </resources>
