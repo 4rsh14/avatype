@@ -126,7 +126,7 @@ pub fn normalize_spacing_with(text: &str, persian_letters: bool) -> String {
         if c == ' ' {
             match next {
                 // No space before punctuation or closing quote.
-                Some(n) if ".,!?;:،؟؛»".contains(n) => continue,
+                Some(n) if ".,!?;:،؟؛»…".contains(n) => continue,
                 Some(' ') => continue,
                 // No space just after an opening quote.
                 _ if out.ends_with('«') => continue,
