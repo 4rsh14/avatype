@@ -127,12 +127,12 @@ enum DictationPerfMode: String, CaseIterable {
     /// is 2, max is 6; never above the processor count, and a
     /// single-core device gets 1. A 6-core iPhone: 3/2/3/6.
     func engineThreads(processors: Int) -> Int {
-        let procs = max(1, processors)
+        let procs = Swift.max(1, processors)
         switch self {
         case .low:
             return min(2, procs)
         case .auto, .balanced:
-            return min(max(procs / 2, 2), 4, procs)
+            return min(Swift.max(procs / 2, 2), 4, procs)
         case .max:
             return min(6, procs)
         }
