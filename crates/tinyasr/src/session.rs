@@ -537,7 +537,7 @@ impl<'m> Session<'m> {
             }
         }
         // Silero, 32 ms chunks; speech from p > vad_on until p <= vad_off
-        let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
+        let (vad_on, vad_off) = self.m.resolve_vad_thresholds(self.opt.vad_thresholds);
         self.vbuf.extend_from_slice(&f);
         while self.vbuf.len() >= CHUNK {
             let p = self.m.vad.chunk(&mut self.vst, &self.vbuf[..CHUNK]);
@@ -625,7 +625,22 @@ impl<'m> Session<'m> {
 /// 1.6 s to 0.8 + 0.8 s (Silero can mark speech ~0.5 s late; ~2 s of leading silence made the model write nothing for a
 /// whole sentence), and 0.8 s of silence after. Returns the audio and the original frame of each kept frame.
 pub(crate) fn compress(fr: &[f32], v: &[bool], a: i64) -> (Vec<f32>, Vec<i64>) {
+    compress_with(fr, v, a, false)
+}
+
+/// `keep_all`: decode every frame (offline media path, where an outer
+/// segmenter already skipped silence). Pause compression deletes the
+/// middle of long "unvoiced" runs, which is exactly where quiet
+/// speech over music hides; keeping all audio costs decode time on
+/// silence but cannot delete dialogue.
+pub(crate) fn compress_with(fr: &[f32], v: &[bool], a: i64, keep_all: bool) -> (Vec<f32>, Vec<i64>) {
     let n = fr.len() / FR as usize;
+    if keep_all {
+        let mut x = Vec::with_capacity(n * FR as usize + TAIL);
+        x.extend_from_slice(&fr[..n * FR as usize]);
+        x.resize(x.len() + TAIL, 0.0);
+        return (x, (0..n).map(|k| a + k as i64).collect());
+    }
     let voiced = |i: usize| v.get(i).copied().unwrap_or(false);
     let first = (0..n).find(|&i| voiced(i));
     let mut keep = Vec::new();
@@ -705,5 +720,33 @@ mod tests {
         for w in ["ទៅ", "ទៅ។"] {
             assert!(!open_end(w, &km), "{w}");
         }
+    }
+
+    /// Pause compression deletes the middle of a long unvoiced run;
+    /// keep_all (offline media) must retain every frame with an
+    /// identity frame map, so quiet speech the VAD missed still
+    /// reaches the decoder at its true timestamp.
+    #[test]
+    fn compress_keep_all_retains_unvoiced_middle() {
+        // 10 voiced, 100 unvoiced (4 s), 10 voiced frames.
+        let frames = 120usize;
+        let audio = vec![0.1f32; frames * FR as usize];
+        let mut vf = vec![false; frames];
+        vf[..10].fill(true);
+        vf[110..].fill(true);
+        let (_, map) = compress(&audio, &vf, 0);
+        assert!(map.len() < frames, "compression should cut: {}", map.len());
+        let (x, map) = compress_with(&audio, &vf, 40, true);
+        assert_eq!(map.len(), frames);
+        assert_eq!(map[0], 40);
+        assert_eq!(map[frames - 1], 40 + frames as i64 - 1);
+        assert_eq!(x.len(), frames * FR as usize + TAIL);
+        // No voiced frame at all: compression keeps only the head
+        // and tail of the run, keep_all keeps everything.
+        let vf = vec![false; frames];
+        let (_, map) = compress(&audio, &vf, 0);
+        assert!(map.len() < frames / 2, "{}", map.len());
+        let (_, map) = compress_with(&audio, &vf, 0, true);
+        assert_eq!(map.len(), frames);
     }
 }

@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use avatype_core::model_manager::{FileStatus, ModelManager, ProgressAggregator};
-use avatype_core::{audio, languages, words_to_text, AsrEngine};
+use avatype_core::{audio, languages, words_to_text};
 
 use crate::error::{MediaError, Result};
 use crate::jobs::{now_ms, Job, JobKind, JobManager};
@@ -98,6 +98,49 @@ pub struct PipelineRequest {
     /// Disable to transcribe every sample (fixed 55 s segments).
     #[serde(default = "default_true")]
     pub vad_skip_silence: bool,
+    /// Outer VAD threshold factor: speech when probability exceeds
+    /// factor * pack vad_off (default 0.4). Lower = keep quieter
+    /// speech, decode more silence/music.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vad_threshold_factor: Option<f32>,
+    /// Silence padding kept on each side of a speech span, ms
+    /// (default 1000).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vad_pad_ms: Option<u32>,
+    /// Speech spans separated by less silence than this merge, ms
+    /// (default 1200).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vad_merge_gap_ms: Option<u32>,
+    /// Longest segment handed to one worker, seconds (default 55).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_segment_s: Option<u32>,
+    /// Left-context overlap re-heard after a segment split, ms
+    /// (default 2500).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_ms: Option<u32>,
+    /// Inner (TinyASR) VAD threshold override. Default: match the
+    /// outer threshold, so speech the segmenter kept is not
+    /// re-filtered inside the engine (double filtering).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inner_vad_threshold: Option<f32>,
+    /// Use the model's own inner VAD thresholds instead of matching
+    /// the outer threshold (pre-recall-fix behaviour).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inner_vad_model: bool,
+    /// Decode all segment audio instead of pause-compressing long
+    /// unvoiced runs, which can delete quiet speech (default true).
+    #[serde(default = "default_true")]
+    pub keep_pauses: bool,
+    /// Second pass over suspicious gaps: loud/uncertain audio the
+    /// segmenter did not emit, re-decoded with a lower inner
+    /// threshold and gain normalization (default true, cost-capped).
+    #[serde(default = "default_true")]
+    pub recovery: bool,
+    /// RMS-normalize each segment before decoding (default true;
+    /// measured to recover quiet-dialogue words on the synthetic
+    /// eval set, no insertions on silence/music negatives).
+    #[serde(default = "default_true")]
+    pub normalize_gain: bool,
 }
 
 /// Matches the serde defaults, so `..Default::default()` in Rust
@@ -122,7 +165,36 @@ impl Default for PipelineRequest {
             workers: None,
             engine_threads: None,
             vad_skip_silence: true,
+            vad_threshold_factor: None,
+            vad_pad_ms: None,
+            vad_merge_gap_ms: None,
+            max_segment_s: None,
+            context_ms: None,
+            inner_vad_threshold: None,
+            inner_vad_model: false,
+            keep_pauses: true,
+            recovery: true,
+            normalize_gain: true,
         }
+    }
+}
+
+impl PipelineRequest {
+    pub fn segmenter_config(&self) -> crate::pipeline::SegmenterConfig {
+        let d = crate::pipeline::SegmenterConfig::default();
+        let ms = |v: Option<u32>, default: usize| v.map(|v| v as usize * 16).unwrap_or(default);
+        crate::pipeline::SegmenterConfig {
+            threshold_factor: self.vad_threshold_factor.unwrap_or(d.threshold_factor),
+            pad_samples: ms(self.vad_pad_ms, d.pad_samples),
+            merge_gap_samples: ms(self.vad_merge_gap_ms, d.merge_gap_samples),
+            max_segment_samples: self
+                .max_segment_s
+                .map(|v| v as usize * crate::pipeline::SAMPLE_RATE)
+                .unwrap_or(d.max_segment_samples),
+            context_samples: ms(self.context_ms, d.context_samples),
+            uncertain_prob: d.uncertain_prob,
+        }
+        .sanitized()
     }
 }
 
@@ -556,6 +628,22 @@ impl AvaTypeService {
         let producer_error: Arc<Mutex<Option<MediaError>>> = Arc::new(Mutex::new(None));
         let stats: Arc<Mutex<crate::pipeline::SegmentStats>> =
             Arc::new(Mutex::new(Default::default()));
+        let gaps: Arc<Mutex<Vec<(u64, u64)>>> = Arc::new(Mutex::new(Vec::new()));
+        let seg_cfg = request.segmenter_config();
+        // Inner VAD policy: by default match the outer threshold so
+        // kept quiet speech is not re-filtered inside TinyASR.
+        let (_, vad_off) = engine.vad_thresholds();
+        let outer_threshold = vad_off.clamp(0.0, 1.0) * seg_cfg.threshold_factor;
+        let inner_threshold: Option<(f32, f32)> = if request.inner_vad_model {
+            None
+        } else {
+            let t = request
+                .inner_vad_threshold
+                .unwrap_or(outer_threshold)
+                .clamp(0.0, 1.0);
+            Some((t, t))
+        };
+        let empty_retries = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let wav_duration_ms: Arc<Mutex<Option<u64>>> = Arc::new(Mutex::new(None));
 
         let outcome = std::thread::scope(|scope| {
@@ -565,16 +653,19 @@ impl AvaTypeService {
                 let stop = stop.clone();
                 let producer_error = producer_error.clone();
                 let stats = stats.clone();
+                let gaps = gaps.clone();
                 let wav_duration_ms = wav_duration_ms.clone();
                 let canonical = canonical.clone();
                 let vad_enabled = request.vad_skip_silence;
                 let timeout = Duration::from_secs(600 + duration_ms / 1000);
+                let source = &source;
                 scope.spawn(move || {
                     let result = produce_segments(
-                        &source,
+                        source,
                         &canonical,
                         &engine,
                         vad_enabled,
+                        seg_cfg,
                         timeout,
                         &cancel,
                         &stop,
@@ -582,8 +673,9 @@ impl AvaTypeService {
                         &wav_duration_ms,
                     );
                     match result {
-                        Ok(segment_stats) => {
+                        Ok((segment_stats, found_gaps)) => {
                             *stats.lock().unwrap_or_else(|e| e.into_inner()) = segment_stats;
+                            *gaps.lock().unwrap_or_else(|e| e.into_inner()) = found_gaps;
                         }
                         Err(error) => {
                             stop.store(true, Ordering::Relaxed);
@@ -670,16 +762,44 @@ impl AvaTypeService {
                     }
                 },
                 |segment| {
-                    engine
-                        .transcribe(&segment.audio, &language)
+                    let decode = avatype_core::session_config::DecodeConfig::default();
+                    let audio = if request.normalize_gain {
+                        crate::pipeline::normalize_gain(&segment.audio, 0.08)
+                    } else {
+                        segment.audio.clone()
+                    };
+                    let words = engine
+                        .transcribe_with(
+                            &audio,
+                            &language,
+                            &decode,
+                            inner_threshold,
+                            request.keep_pauses,
+                        )
                         .map_err(avatype_core::Error::Transcription)
-                        .map_err(MediaError::from)
+                        .map_err(MediaError::from)?;
+                    // Empty output for audible audio is suspicious:
+                    // retry once with gain normalization and a much
+                    // lower inner threshold before accepting silence.
+                    if words.is_empty() && avatype_core::audio::rms_level(&segment.audio) > 0.005 {
+                        empty_retries.fetch_add(1, Ordering::Relaxed);
+                        let boosted = crate::pipeline::normalize_gain(&segment.audio, 0.1);
+                        let low = inner_threshold.map(|(on, _)| {
+                            let t = on.min(0.08);
+                            (t, t)
+                        });
+                        return engine
+                            .transcribe_with(&boosted, &language, &decode, low, true)
+                            .map_err(avatype_core::Error::Transcription)
+                            .map_err(MediaError::from);
+                    }
+                    Ok(words)
                 },
             );
             let _ = producer.join();
             words.map(|words| (language, words))
         });
-        let (language, words) = outcome?;
+        let (language, mut words) = outcome?;
         if let Some(error) = producer_error
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -703,6 +823,98 @@ impl AvaTypeService {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .unwrap_or(segment_stats.total_samples / 16);
+        }
+        // Recovery pass: re-decode suspicious gaps (loud/uncertain
+        // audio the segmenter never emitted — partial misses) with
+        // gain normalization and a low inner threshold, then merge.
+        // Cost-capped at min(25% of the file, 10 minutes) of audio,
+        // longest gaps first.
+        let mut recovery_words = 0usize;
+        let mut recovery_gap_s = 0.0f64;
+        let found_gaps = gaps.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if request.recovery
+            && request.vad_skip_silence
+            && !found_gaps.is_empty()
+            && !cancel.load(Ordering::Relaxed)
+        {
+            let cap = (segment_stats.total_samples / 4).min(600 * 16_000);
+            let mut by_len = found_gaps.clone();
+            by_len.sort_by_key(|&(a, b)| std::cmp::Reverse(b - a));
+            let mut chosen: Vec<(u64, u64)> = Vec::new();
+            let mut total = 0u64;
+            for gap in by_len {
+                if total + (gap.1 - gap.0) <= cap {
+                    total += gap.1 - gap.0;
+                    chosen.push(gap);
+                }
+            }
+            chosen.sort();
+            if !chosen.is_empty() {
+                ctx.report("recovery", None);
+                let timeout = Duration::from_secs(600 + duration_ms / 1000);
+                if let Ok(segments) = extract_ranges(
+                    &source,
+                    &canonical,
+                    &chosen,
+                    seg_cfg.max_segment_samples,
+                    timeout,
+                    &cancel,
+                ) {
+                    recovery_gap_s = total as f64 / 16_000.0;
+                    let (tx2, rx2) = crate::pipeline::segment_channel(budget.workers);
+                    drop(tx2);
+                    let decode = avatype_core::session_config::DecodeConfig::default();
+                    let low = inner_threshold.map(|(on, _)| {
+                        let t = on.min(0.08);
+                        (t, t)
+                    });
+                    let recovered = crate::pipeline::run_parallel(
+                        segments,
+                        rx2,
+                        budget.workers,
+                        &cancel,
+                        &stop,
+                        &|_| {},
+                        |segment| {
+                            let boosted = crate::pipeline::normalize_gain(&segment.audio, 0.1);
+                            let words = engine
+                                .transcribe_with(&boosted, &language, &decode, low, true)
+                                .map_err(avatype_core::Error::Transcription)
+                                .map_err(MediaError::from)?;
+                            Ok(crate::pipeline::filter_recovery_words(
+                                words,
+                                0.0,
+                                segment.audio.len() as f32 / 16_000.0,
+                            ))
+                        },
+                    );
+                    if let Ok(recovered) = recovered {
+                        for word in recovered {
+                            // Drop duplicates of words already found.
+                            let norm = word
+                                .text
+                                .trim_matches(|c: char| !c.is_alphanumeric())
+                                .to_lowercase();
+                            let dup = words.iter().any(|w| {
+                                (w.start - word.start).abs() < 0.6
+                                    && w.text
+                                        .trim_matches(|c: char| !c.is_alphanumeric())
+                                        .to_lowercase()
+                                        == norm
+                            });
+                            if !dup && !norm.is_empty() {
+                                recovery_words += 1;
+                                words.push(word);
+                            }
+                        }
+                        words.sort_by(|a, b| {
+                            a.start
+                                .partial_cmp(&b.start)
+                                .unwrap_or(std::cmp::Ordering::Equal)
+                        });
+                    }
+                }
+            }
         }
         ctx.report("transcribing", Some(1.0));
 
@@ -752,6 +964,18 @@ impl AvaTypeService {
                 "decoded_ratio": segment_stats.decoded_ratio(),
                 "speech_ratio": if segment_stats.total_samples > 0 {
                     segment_stats.speech_samples as f64 / segment_stats.total_samples as f64
+                } else { 0.0 },
+                "outer_vad_threshold": outer_threshold,
+                "inner_vad_threshold": inner_threshold.map(|(on, _)| on),
+                "keep_pauses": request.keep_pauses,
+                "normalize_gain": request.normalize_gain,
+                "empty_segment_retries": empty_retries.load(Ordering::Relaxed),
+                "suspicious_gaps": found_gaps.len(),
+                "recovery_gap_s": recovery_gap_s,
+                "recovery_words": recovery_words,
+                "words_per_speech_s": if segment_stats.speech_samples > 0 {
+                    transcript.words.len() as f64
+                        / (segment_stats.speech_samples as f64 / 16_000.0)
                 } else { 0.0 },
             },
         });
@@ -893,11 +1117,26 @@ impl AvaTypeService {
         let words: Vec<TimedWord> = transcript
             .words
             .iter()
-            .map(|w| TimedWord {
-                text: w.text.clone(),
-                start_ms: w.start_ms,
-                end_ms: w.end_ms.max(w.start_ms + 1),
-                join: w.join,
+            .map(|w| {
+                // Clamp to media duration: recognizer times can
+                // spill past the end (context/tail effects).
+                let start_ms = if transcript.duration_ms > 0 {
+                    w.start_ms.min(transcript.duration_ms.saturating_sub(1))
+                } else {
+                    w.start_ms
+                };
+                let end_ms = w.end_ms.max(start_ms + 1);
+                let end_ms = if transcript.duration_ms > 0 {
+                    end_ms.min(transcript.duration_ms).max(start_ms + 1)
+                } else {
+                    end_ms
+                };
+                TimedWord {
+                    text: w.text.clone(),
+                    start_ms,
+                    end_ms,
+                    join: w.join,
+                }
             })
             .collect();
         let cues = subtitles::segment(&words, &profile.config());
@@ -1381,14 +1620,15 @@ fn produce_segments(
     canonical: &Path,
     engine: &avatype_core::engine::TinyAsrEngine,
     vad_enabled: bool,
+    seg_cfg: crate::pipeline::SegmenterConfig,
     timeout: Duration,
     cancel: &AtomicBool,
     stop: &AtomicBool,
     tx: &std::sync::mpsc::SyncSender<crate::pipeline::Segment>,
     wav_duration_ms: &Mutex<Option<u64>>,
-) -> Result<crate::pipeline::SegmentStats> {
+) -> Result<(crate::pipeline::SegmentStats, Vec<(u64, u64)>)> {
     let (_, vad_off) = engine.vad_thresholds();
-    let mut segmenter = crate::pipeline::Segmenter::new(vad_enabled, vad_off);
+    let mut segmenter = crate::pipeline::Segmenter::with_config(vad_enabled, vad_off, seg_cfg);
     let mut vad = engine.speech_vad();
     let send = |segments: Vec<crate::pipeline::Segment>| -> Result<()> {
         for segment in segments {
@@ -1453,7 +1693,85 @@ fn produce_segments(
         send(segmenter.push(&[], &probs))?;
     }
     send(segmenter.finish())?;
-    Ok(segmenter.stats())
+    Ok((segmenter.stats(), segmenter.suspicious_gaps()))
+}
+
+/// Re-decode the source and collect only the given sample ranges
+/// (recovery pass). Ranges are split to at most `max_segment`
+/// samples each. Memory is bounded by the ranges' total length,
+/// which the caller caps.
+fn extract_ranges(
+    source: &DecodeSource,
+    canonical: &Path,
+    ranges: &[(u64, u64)],
+    max_segment: usize,
+    timeout: Duration,
+    cancel: &AtomicBool,
+) -> Result<Vec<crate::pipeline::Segment>> {
+    let mut pieces: Vec<(u64, u64)> = Vec::new();
+    for &(a, b) in ranges {
+        let mut start = a;
+        while start < b {
+            let end = (start + max_segment as u64).min(b);
+            pieces.push((start, end));
+            start = end;
+        }
+    }
+    let mut segments: Vec<crate::pipeline::Segment> = pieces
+        .iter()
+        .enumerate()
+        .map(|(i, &(a, _))| crate::pipeline::Segment {
+            seq: i as u64,
+            start_sample: a,
+            context_samples: 0,
+            audio: Vec::new(),
+        })
+        .collect();
+    let mut pos: u64 = 0;
+    let mut feed = |chunk: &[f32], segments: &mut Vec<crate::pipeline::Segment>| {
+        let chunk_start = pos;
+        let chunk_end = pos + chunk.len() as u64;
+        pos = chunk_end;
+        for (seg, &(a, b)) in segments.iter_mut().zip(&pieces) {
+            let lo = a.max(chunk_start);
+            let hi = b.min(chunk_end);
+            if lo < hi {
+                seg.audio.extend_from_slice(
+                    &chunk[(lo - chunk_start) as usize..(hi - chunk_start) as usize],
+                );
+            }
+        }
+    };
+    match source {
+        DecodeSource::Ffmpeg { tools, track } => {
+            media::stream_audio_16k(tools, canonical, *track, timeout, cancel, &mut |chunk| {
+                feed(chunk, &mut segments);
+                Ok(())
+            })?;
+        }
+        DecodeSource::Wav => {
+            let file = std::fs::File::open(canonical)?;
+            let mut reader = audio::WavStreamReader::new(std::io::BufReader::new(file))?;
+            let mut resampler =
+                audio::StreamingResampler::new(reader.sample_rate(), audio::TARGET_RATE);
+            loop {
+                let mono = reader.next_mono(audio::TARGET_RATE as usize)?;
+                if mono.is_empty() {
+                    break;
+                }
+                let chunk = resampler.push(&mono);
+                if !chunk.is_empty() {
+                    feed(&chunk, &mut segments);
+                }
+            }
+            let tail = resampler.finish();
+            if !tail.is_empty() {
+                feed(&tail, &mut segments);
+            }
+        }
+    }
+    segments.retain(|seg| !seg.audio.is_empty());
+    Ok(segments)
 }
 
 #[cfg(all(test, unix))]

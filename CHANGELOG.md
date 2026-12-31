@@ -3,6 +3,22 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
+## [Unreleased]
+
+### Fixed (ASR speech recall, media/subtitles)
+- Double VAD filtering: TinyASR's inner VAD now matches the media
+  segmenter's threshold instead of re-filtering quiet dialogue at
+  the model's stricter hysteresis; pause compression no longer
+  deletes long "unvoiced" middles in the media path.
+- Suspicious-gap recovery pass (loud/uncertain unsegmented audio
+  re-decoded with gain + low threshold, cost-capped, hallucination
+  gated) and empty-segment retry.
+- Defaults from the synthetic labelled eval set: threshold factor
+  0.4, pad 1.0 s, split context 2.5 s, per-segment gain
+  normalization. All tunable via CLI/agent/MCP; unknown CLI flags
+  are errors. See docs/en/asr-recall.md for the audit, benchmark
+  table and honest limits.
+
 ## [0.5.7] - 2027-01-01
 
 Android keyboard redesign release. Android versionCode 14 /

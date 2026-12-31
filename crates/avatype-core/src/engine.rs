@@ -320,12 +320,33 @@ impl TinyAsrEngine {
         lang: &str,
         decode: &DecodeConfig,
     ) -> std::result::Result<Vec<Word>, String> {
+        self.transcribe_with(audio_16k_mono, lang, decode, None, false)
+    }
+
+    /// Batch transcription with explicit inner-VAD policy.
+    /// `vad_thresholds`: override TinyASR's hysteresis `(on, off)`;
+    /// a caller that segmented with a lower outer threshold must pass
+    /// matching values or quiet speech is re-filtered inside the
+    /// engine. `keep_pauses`: decode all audio instead of
+    /// pause-compressing long unvoiced runs (offline media).
+    pub fn transcribe_with(
+        &self,
+        audio_16k_mono: &[f32],
+        lang: &str,
+        decode: &DecodeConfig,
+        vad_thresholds: Option<(f32, f32)>,
+        keep_pauses: bool,
+    ) -> std::result::Result<Vec<Word>, String> {
         let decode = decode.clone().sanitized();
         crate::validate_audio(audio_16k_mono).map_err(|e| e.to_string())?;
         let langs = self.languages();
         crate::languages::resolve_language(&langs, Some(lang), None).map_err(|e| e.to_string())?;
         let mut tr =
             tinyasr::Transcription::new(&self.models, lang, decode.effective_final_beam())?;
+        if let Some((on, off)) = vad_thresholds {
+            tr.set_vad_thresholds(on, off);
+        }
+        tr.set_keep_pauses(keep_pauses);
         if !self.context_phrases.is_empty() {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();
             tr.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);

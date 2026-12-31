@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 
 use crate::model::Token;
 
-use crate::session::{CAP, FR, PAD, SR, close, compress, longest_pause, open_end};
+use crate::session::{CAP, FR, PAD, SR, close, compress_with, longest_pause, open_end};
 use crate::text::{W, balance_quotes, cap, end_mark, heard_until, is_end, show_quotes, spans, trim_trail, units, words};
 use crate::vad::{CHUNK, VadState};
 use crate::{Models, Word};
@@ -45,6 +45,8 @@ pub struct Transcription<'m> {
     para: crate::tinypar::ParaState,
     pending: alloc::collections::VecDeque<Vec<Word>>, // multi-piece lookahead (~4 pieces) when tinypar is bound
     ctx_graph: Option<crate::context::ContextGraph>, // context biasing
+    vad_thresholds: Option<(f32, f32)>, // override of the model's VAD hysteresis
+    keep_pauses: bool, // decode all audio instead of pause-compressing
     eof: bool,
 }
 
@@ -61,8 +63,24 @@ impl<'m> Transcription<'m> {
             vad: VadState::new(), vad_in: false, vad_done: 0,
             lang, beam: beam.max(1), open0: 0, ctx: 0, eou_tried_to: 0, ended: true, last_end: 0.0,
             para: crate::tinypar::ParaState::new(), pending: alloc::collections::VecDeque::new(),
-            ctx_graph: None, eof: false,
+            ctx_graph: None, vad_thresholds: None, keep_pauses: false, eof: false,
         })
+    }
+
+    /// Override the model's VAD hysteresis thresholds `(on, off)` for
+    /// this transcription. A host that segmented with a lower outer
+    /// threshold must pass matching values, or the quiet speech it
+    /// kept never starts a piece here (double filtering).
+    pub fn set_vad_thresholds(&mut self, on: f32, off: f32) {
+        self.vad_thresholds = Some((on, off));
+    }
+
+    /// Keep all audio in the decoder input instead of compressing
+    /// long unvoiced runs. For offline/media use where silence was
+    /// already skipped upstream: compression can delete quiet speech
+    /// the VAD called unvoiced.
+    pub fn set_keep_pauses(&mut self, keep: bool) {
+        self.keep_pauses = keep;
     }
 
     /// Bias beam search toward rare / OOV words automatically extracted from prioritized raw text sources
@@ -151,7 +169,7 @@ impl<'m> Transcription<'m> {
     /// piece doesn't wait for all of it to be heard.
     fn heard_to(&mut self, to: usize) {
         let to = to.min(self.total_frames());
-        let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
+        let (vad_on, vad_off) = self.m.resolve_vad_thresholds(self.vad_thresholds);
         let base_samp = self.base_frame * FR as usize;
         for f in self.base_frame + self.vf.len()..to {
             let end = (f + 1) * FR as usize;
@@ -299,7 +317,7 @@ impl Transcription<'_> {
                         self.eou_tried_to = b;
                         let p = if share && self.ctx == 0 {
                             // the turn as a decoding hears it (long silences cut), up to this point of the pause
-                            let (mut x, map) = compress(self.audio_slice(self.open0, b), self.vf_slice(self.open0, b), self.open0 as i64);
+                            let (mut x, map) = compress_with(self.audio_slice(self.open0, b), self.vf_slice(self.open0, b), self.open0 as i64, self.keep_pauses);
                             x.truncate(map.len() * FR as usize);
                             let e = self.m.asr.encode_audio(&x, self.lang);
                             let p = e.as_ref().and_then(|(enc, te)| self.m.asr.head_on(enc, *te, self.lang).1);
@@ -335,7 +353,7 @@ impl Transcription<'_> {
             let (tk, map) = match pre {
                 Some((map, (enc, te))) => (self.m.asr.search(&enc, te, self.lang, self.beam, false, cg), map),
                 None => {
-                    let (x, map) = compress(self.audio_slice(a, b), self.vf_slice(a, b), a as i64);
+                    let (x, map) = compress_with(self.audio_slice(a, b), self.vf_slice(a, b), a as i64, self.keep_pauses);
                     (self.m.asr.full(&x, self.lang, self.beam, false, cg), map)
                 }
             };

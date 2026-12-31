@@ -104,3 +104,14 @@ docs/en/model-management.md.
 python3 benchmarks/run_codeswitch_benchmark.py --self-test
 python3 benchmarks/run_codeswitch_benchmark.py --out-json results.json
 ```
+
+
+## Media/subtitle recall eval (synthetic, labelled)
+
+`make_synthetic_eval.py` (Piper TTS, exact references and sentence
+spans; quiet/music/noise/fast/edges/long-form/negatives),
+`run_media_eval.py` (real `transcribe-media` pipeline) and
+`score_subtitles.py` (WER/CER, word recall, insertions, speech
+coverage, cue fragmentation) measure the subtitle path that
+`run_benchmark.py` bypasses. Synthetic only — see
+`docs/en/asr-recall.md` for results and limits.

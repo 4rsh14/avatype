@@ -69,8 +69,40 @@ pub fn inspect(args: &[String]) -> BoxResult {
 pub fn transcribe_media(args: &[String]) -> BoxResult {
     let path = args
         .get(2)
-        .ok_or("usage: avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--workers N] [--engine-threads N] [--no-vad] [--target-lang code --provider mock|openai_compatible]")?
+        .ok_or("usage: avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--workers N] [--engine-threads N] [--no-vad] [--vad-threshold-factor F] [--vad-pad-ms N] [--vad-merge-gap-ms N] [--max-segment-s N] [--context-ms N] [--inner-vad-threshold F] [--inner-vad-model] [--no-keep-pauses] [--no-recovery] [--no-normalize-gain] [--target-lang code --provider mock|openai_compatible]")?
         .clone();
+    const KNOWN: &[&str] = &[
+        "--track",
+        "--lang",
+        "--pack",
+        "--profile",
+        "--no-subtitles",
+        "--target-lang",
+        "--provider",
+        "--translation-endpoint",
+        "--translation-model",
+        "--translation-api-key-env",
+        "--confirm-external-translation",
+        "--workers",
+        "--engine-threads",
+        "--no-vad",
+        "--vad-threshold-factor",
+        "--vad-pad-ms",
+        "--vad-merge-gap-ms",
+        "--max-segment-s",
+        "--context-ms",
+        "--inner-vad-threshold",
+        "--inner-vad-model",
+        "--no-keep-pauses",
+        "--no-recovery",
+        "--normalize-gain",
+        "--no-normalize-gain",
+    ];
+    for arg in &args[3..] {
+        if arg.starts_with("--") && !KNOWN.contains(&arg.as_str()) {
+            return Err(format!("unknown flag {arg} (see usage)").into());
+        }
+    }
     let request = PipelineRequest {
         path,
         audio_track: flag(args, "--track").and_then(|v| v.parse().ok()),
@@ -88,6 +120,16 @@ pub fn transcribe_media(args: &[String]) -> BoxResult {
         workers: flag(args, "--workers").and_then(|v| v.parse().ok()),
         engine_threads: flag(args, "--engine-threads").and_then(|v| v.parse().ok()),
         vad_skip_silence: !has(args, "--no-vad"),
+        vad_threshold_factor: flag(args, "--vad-threshold-factor").and_then(|v| v.parse().ok()),
+        vad_pad_ms: flag(args, "--vad-pad-ms").and_then(|v| v.parse().ok()),
+        vad_merge_gap_ms: flag(args, "--vad-merge-gap-ms").and_then(|v| v.parse().ok()),
+        max_segment_s: flag(args, "--max-segment-s").and_then(|v| v.parse().ok()),
+        context_ms: flag(args, "--context-ms").and_then(|v| v.parse().ok()),
+        inner_vad_threshold: flag(args, "--inner-vad-threshold").and_then(|v| v.parse().ok()),
+        inner_vad_model: has(args, "--inner-vad-model"),
+        keep_pauses: !has(args, "--no-keep-pauses"),
+        recovery: !has(args, "--no-recovery"),
+        normalize_gain: !has(args, "--no-normalize-gain"),
     };
     let service = service()?;
     let job = service.submit_pipeline(request)?;
