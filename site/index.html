@@ -478,6 +478,27 @@ sh install.sh</pre>
     </div>
   </section>
 
+  <section class="agent" id="benchmarks">
+    <h2 data-en="Benchmarks — with the tradeoffs" data-fa="بنچمارک‌ها — با بده‌بستان‌ها"></h2>
+    <p data-en="Real machine, real file: Intel i7-11700 (8 cores/16 threads), 46 GB RAM, NVMe, GTX 1050 Ti (GPU not used — CPU-only today). Same 2h6m video, en-fa pack already installed (model download excluded), subtitle generation end to end, 0.5.2 → 0.5.3."
+       data-fa="ماشین واقعی، فایل واقعی: Intel i7-11700 (۸ هسته/۱۶ ترد)، ۴۶ گیگ رم، NVMe، کارت GTX 1050 Ti (GPU استفاده نشده — امروز فقط CPU). همان ویدیوی ۲ ساعت و ۶ دقیقه‌ای، بستهٔ en-fa از قبل نصب (دانلود مدل حساب نشده)، تولید زیرنویس سرتاسری، 0.5.2 ← 0.5.3."></p>
+    <div class="cols">
+      <div class="col">
+        <h3 data-en="Faster" data-fa="سریع‌تر"></h3>
+        <p data-en="44.78 s → 23.49 s (1.91x, ~322x realtime). Peak RAM 680.7 → 437.6 MB (−35.7%). Logical writes 457.1 → 2.4 MB (−99.5%). Average CPU temp 70.1 → 62.2 °C."
+           data-fa="44.78s ← 23.49s (۱.۹۱ برابر، حدود 322x ریل‌تایم). پیک رم 680.7 ← 437.6MB (‏−35.7٪). نوشتن منطقی 457.1 ← 2.4MB (‏−99.5٪). دمای میانگین CPU ‏70.1 ← 62.2°C."></p>
+      </div>
+      <div class="col">
+        <h3 data-en="The trade" data-fa="بده‌بستان"></h3>
+        <p data-en="Total CPU time 119.4 → 184.2 CPU-s (+54%): parallelism buys wall time with CPU work. Peak temp 80 → 85 °C. Output differs (1,802 → 1,833 cues) and accuracy is ungraded — no reference subtitles, no accuracy claim."
+           data-fa="مجموع زمان CPU ‏119.4 ← 184.2 CPU-s (‏+54٪): موازی‌سازی زمان دیواری را با کار CPU می‌خرد. دمای پیک 80 ← 85°C. خروجی فرق دارد (1,802 ← 1,833 کیو) و دقت نمره نگرفته — زیرنویس مرجع نیست، ادعای دقت هم نیست."></p>
+      </div>
+    </div>
+    <div class="links">
+      <a href="https://github.com/4rsh14/avatype/blob/main/docs/en/benchmarks.md" data-en="Full benchmark table + reproduce it" data-fa="جدول کامل بنچمارک + تکرار کنید"></a>
+    </div>
+  </section>
+
   <p class="fine" data-en="Requirements: 64-bit Linux/Windows/macOS or Android; ~100 MB for the app plus 36.6–46.3 MB per speech model pack (one-time, SHA-256 verified); microphone. No account or API key. Stable = latest published release (v0.5.3); prerelease/development builds are labelled and never presented as stable."
      data-fa="نیازمندی‌ها: لینوکس/ویندوز/مک ۶۴بیتی یا اندروید؛ حدود ۱۰۰ مگابایت برای برنامه + 36.6 تا 46.3 مگابایت برای هر بستهٔ مدل (یک‌بار، با راستی‌آزمایی SHA-256)؛ میکروفون. بدون حساب و کلید API. پایدار یعنی آخرین انتشار منتشرشده (v0.5.3)؛ بیلدهای پیش‌انتشار/توسعه برچسب دارند و هرگز پایدار جا زده نمی‌شوند."></p>
 

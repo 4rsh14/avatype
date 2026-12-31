@@ -170,46 +170,42 @@ _Ovo je početni/strojni prijevod; poboljšanja su dobrodošla._
 
 
 
+
 ---
 
-> **AvaType 0.5.3 status note (English; this translation is
+> **AvaType 0.5.4 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.2 is the current published release**
+> and Persian docs):** **v0.5.3 is the current published release**
 > (2026-12-31, Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.3 is in
-> development** (not yet published): a faster media pipeline —
-> parallel speech-segment transcription with a smart thread
-> budget, Silero VAD silence skipping, streaming bounded-memory
-> decode — plus honest GPU work: a feasibility study, runtime
-> GPU detection and backend selection in `avatype-agent`
-> (`gpu` CLI, MCP `gpu_status`, 32 tools) with explicit CPU
-> fallback until a GPU kernel is measured on real hardware.
-> 0.5.2 features: pure-black premium theme system
-> (pure-black/soft-dark/light/system modes, Android Material
-> You dynamic colour, curated and custom accents) replacing
-> the purple-gradient default, and themes as data — a versioned
-> JSON theme format with contrast and recording-state
-> validation, import/export in the apps, a `avatype-agent
-> theme` CLI and MCP theme tools. 0.5.1: Apache-2.0 licensing
-> after upstream TinyASR relicensed, Android debug builds as a
-> separate testing app (`app.avatype.debug`) so signed updates
-> install in place, Gboard-grade keyboard. Earlier:
-> multilingual model packs registered once for all their
-> languages (73 language codes across 38 packs), mixed
-> Persian/English code-switching preserved, intent-aware local
-> formatting (no cloud LLM), a full Android keyboard with voice
-> dictation primary, long/streaming recording, and
-> `avatype-agent`, a standalone no-GUI binary exposing AvaType
-> over MCP (stdio) and a CLI for AI agents. Honest limits:
-> recognition quality is not claimed equal for all 73 languages;
-> GPU execution does not exist yet (detection/reporting only);
-> iOS ships as a labelled simulator build only and its keyboard
-> extension cannot access the microphone (Apple restriction) or
-> import custom themes; Android's signed APK is self-signed and
-> hosted on the project page; macOS is ad-hoc signed/not
-> notarized and Windows is unsigned; nothing is published to
-> Google Play or the App Store; physical-device testing is
-> still pending (Galaxy A52s + Linux).
+> page <https://4rsh14.github.io/avatype/>. **0.5.4 is in
+> development** (not yet published): dictation performance —
+> a smart thread budget on desktop/Android/iOS (auto/low/
+> balanced/max modes replacing hardcoded 4 engine threads;
+> big-core aware on Android) and a parallel long-dictation
+> final pass on Android, with a repeatable latency benchmark
+> script. 0.5.3: faster media pipeline — parallel
+> speech-segment transcription, Silero VAD silence skipping,
+> streaming bounded-memory decode — plus honest GPU work
+> (feasibility study, detection, explicit CPU fallback; no
+> GPU kernel yet) and Android backup/migration. 0.5.2:
+> pure-black premium theme system and themes as data with
+> agent guideline. 0.5.1: Apache-2.0 licensing, Android debug
+> builds as a separate testing app (`app.avatype.debug`),
+> Gboard-grade keyboard. Earlier: multilingual model packs
+> (73 language codes across 38 packs), mixed Persian/English
+> code-switching preserved, intent-aware local formatting,
+> full Android keyboard, long/streaming recording, and
+> `avatype-agent` (MCP stdio + CLI). Honest limits:
+> recognition quality is not claimed equal for all 73
+> languages; GPU execution does not exist yet
+> (detection/reporting only); iOS ships as a labelled
+> simulator build only and its keyboard extension cannot
+> access the microphone (Apple restriction) or import custom
+> themes; Android's signed APK is self-signed and hosted on
+> the project page; macOS is ad-hoc signed/not notarized and
+> Windows is unsigned; nothing is published to Google Play
+> or the App Store; physical-device testing is still pending
+> (Galaxy A52s + Linux).
 > Maintained docs: [English](../../README.md) ·
 > [Persian](../fa/README.md).

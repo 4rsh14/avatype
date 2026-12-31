@@ -109,7 +109,7 @@ pub fn mobile_threads(processors: usize, big_cores: Option<usize>, mode: Dictati
         DictationPerf::Low => 2,
         DictationPerf::Max => match big {
             Some(big) => big + 2,
-            None => processors.saturating_sub(1),
+            None => processors.saturating_sub(1).max(2),
         }
         .clamp(1, 6),
     };
@@ -261,7 +261,7 @@ mod tests {
         assert_eq!(mobile_threads(1, Some(1), Max), 1);
         assert_eq!(mobile_threads(1, None, Low), 1);
         assert_eq!(mobile_threads(2, None, Auto), 2);
-        assert_eq!(mobile_threads(2, None, Max), 1);
+        assert_eq!(mobile_threads(2, None, Max), 2);
         assert_eq!(mobile_threads(4, Some(4), Auto), 4);
         assert_eq!(mobile_threads(4, Some(4), Max), 4);
         assert_eq!(mobile_threads(4, Some(2), Auto), 2);

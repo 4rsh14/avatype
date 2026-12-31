@@ -49,6 +49,8 @@ class DictationPerfTest {
         assertEquals(6, threads(DictationPerfMode.MAX, 8, null))
         assertEquals(5, threads(DictationPerfMode.MAX, 6, null))
         assertEquals(3, threads(DictationPerfMode.MAX, 4, null))
+        // Max never drops below the 2-thread floor on tiny devices.
+        assertEquals(2, threads(DictationPerfMode.MAX, 2, null))
         assertEquals(2, threads(DictationPerfMode.LOW, 8, null))
     }
 

@@ -45,7 +45,7 @@ enum class DictationPerfMode(val id: String) {
  *   (8 processors, 4 big) that is 4: the fast cores work, the
  *   little cores stay free for the UI and the rest of the phone,
  *   and sustained dictation does not pin every core.
- * - max: (big + 2) when detected, else processors - 1, clamped
+ * - max: (big + 2) when detected, else max(processors - 1, 2), clamped
  *   to at most 6 and never above processors (A52s: 6). Faster
  *   final passes, more heat on long dictation.
  *
@@ -77,7 +77,7 @@ object DictationPerf {
                 base.coerceIn(2, 4).coerceAtMost(procs)
             }
             DictationPerfMode.MAX -> {
-                val base = big?.plus(2) ?: (procs - 1)
+                val base = big?.plus(2) ?: maxOf(procs - 1, 2)
                 base.coerceIn(1, 6).coerceAtMost(procs)
             }
         }
