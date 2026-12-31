@@ -278,6 +278,7 @@ impl Segmenter {
         }
         self.buf.extend_from_slice(audio);
         self.total_samples += audio.len() as u64;
+        let mut out = Vec::new();
         if self.vad_enabled && !self.fallback {
             for &p in probs {
                 if !p.is_finite() {
@@ -297,6 +298,12 @@ impl Segmenter {
                 }
                 self.probs.push(p);
                 self.scored_chunks += 1;
+                // Emit per probability, not per push: a push that
+                // contains a whole silence gap plus the next speech
+                // must close the previous span at the gap, or
+                // segmentation would depend on decoder chunk sizes
+                // (pipe reads vary with scheduling).
+                self.emit_ready(&mut out, false);
             }
             // Loud audio, a full segment's worth, and VAD has never
             // heard speech: VAD is wrong for this content (music,
@@ -311,7 +318,6 @@ impl Segmenter {
                 self.enter_fallback();
             }
         }
-        let mut out = Vec::new();
         self.emit_ready(&mut out, false);
         self.prune();
         out
@@ -378,7 +384,7 @@ impl Segmenter {
                 && (finishing || scored_to >= seg_start + MAX_SEGMENT_SAMPLES as u64)
             {
                 let cap = seg_start + MAX_SEGMENT_SAMPLES as u64;
-                let split = self.quietest_split(cap);
+                let split = self.quietest_split(cap).min(self.total_samples);
                 let context = if span_start == self.emitted_end && span_start > 0 {
                     CONTEXT_SAMPLES.min((span_start - self.buf_start) as usize)
                 } else {
@@ -880,5 +886,44 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(err.kind(), "cancelled");
+    }
+    #[test]
+    fn segmentation_is_chunking_invariant() {
+        // Same audio + probabilities fed in different chunk sizes
+        // must yield identical segments: decoder pipe reads vary
+        // with scheduling, and the transcript must not.
+        let chunks = 4000usize; // ~128 s
+        let probs: Vec<f32> = (0..chunks)
+            .map(|c| {
+                // Speech-ish pattern with long spans and gaps.
+                let t = c as f32 * 0.032;
+                if (t % 17.0) < 11.0 || t > 100.0 {
+                    0.9
+                } else {
+                    0.01
+                }
+            })
+            .collect();
+        let audio = vec![0.1f32; chunks * CHUNK];
+        let run = |feed_samples: usize| -> Vec<(u64, usize, usize)> {
+            let mut seg = Segmenter::new(true, 0.35);
+            let mut out = Vec::new();
+            let mut done = 0usize;
+            while done < audio.len() {
+                let n = feed_samples.min(audio.len() - done);
+                let p_from = done / CHUNK;
+                let p_to = (done + n) / CHUNK;
+                out.extend(seg.push(&audio[done..done + n], &probs[p_from..p_to]));
+                done += n;
+            }
+            out.extend(seg.finish());
+            out.iter()
+                .map(|s| (s.start_sample, s.audio.len(), s.context_samples))
+                .collect()
+        };
+        let reference = run(CHUNK);
+        for feed in [1000usize, 16_384, 100_000, 999_983] {
+            assert_eq!(run(feed), reference, "feed size {feed}");
+        }
     }
 }

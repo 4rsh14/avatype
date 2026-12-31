@@ -90,14 +90,35 @@ def probe_duration_s(path: str) -> float:
     return float(out.stdout.strip())
 
 
-def run_once(binary: str, media: str, lang: str, extra: list[str]) -> dict:
-    cmd = [binary, "transcribe", media, "--lang", lang, "--json", *extra]
+def run_once(binary: str, media: str, lang: str, extra: list[str],
+             data_dir: str | None, model_dir: str | None) -> dict:
+    cmd = [binary, "--json"]
+    if data_dir:
+        cmd += ["--data-dir", data_dir]
+    if model_dir:
+        cmd += ["--model-dir", model_dir]
+    cmd += ["transcribe", media, "--lang", lang, *extra]
     use_gnu_time = os.path.exists("/usr/bin/time")
     if use_gnu_time:
         cmd = ["/usr/bin/time", "-v", *cmd]
     start = time.monotonic()
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    # wait4 gives THIS child's rusage; RUSAGE_CHILDREN would report
+    # the max over every earlier benchmark run in this process.
+    with tempfile.TemporaryFile(mode="w+") as out_f, \
+            tempfile.TemporaryFile(mode="w+") as err_f:
+        proc = subprocess.Popen(cmd, stdout=out_f, stderr=err_f, text=True)
+        _, status, usage = os.wait4(proc.pid, 0)
+        returncode = os.waitstatus_to_exitcode(status)
+        out_f.seek(0)
+        err_f.seek(0)
+        stdout, stderr = out_f.read(), err_f.read()
     wall = time.monotonic() - start
+
+    class Proc:
+        pass
+
+    proc = Proc()
+    proc.stdout, proc.stderr, proc.returncode = stdout, stderr, returncode
     if proc.returncode != 0:
         sys.stderr.write(proc.stdout[-2000:] + proc.stderr[-2000:])
         raise SystemExit(f"benchmark run failed ({binary}): exit {proc.returncode}")
@@ -111,7 +132,6 @@ def run_once(binary: str, media: str, lang: str, extra: list[str]) -> dict:
         if m:
             cpu_pct = float(m.group(1))
     if peak_rss_mb is None:
-        usage = resource.getrusage(resource.RUSAGE_CHILDREN)
         peak_rss_mb = usage.ru_maxrss / 1024  # KiB on Linux
         cpu_pct = 100.0 * (usage.ru_utime + usage.ru_stime) / max(wall, 1e-9)
     # The agent prints job JSON; surface pipeline stats when present.
@@ -119,7 +139,8 @@ def run_once(binary: str, media: str, lang: str, extra: list[str]) -> dict:
     words = None
     try:
         payload = json.loads(proc.stdout[proc.stdout.index("{"):])
-        result = payload.get("job", {}).get("result") or {}
+        data = payload.get("data", payload)
+        result = data.get("job", {}).get("result") or {}
         pipeline = result.get("pipeline")
         words = result.get("word_count")
     except (ValueError, AttributeError):
@@ -144,6 +165,8 @@ def main() -> int:
                         help="synthetic duration in minutes (default 30)")
     parser.add_argument("--lang", default="en")
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--data-dir", help="agent data dir (default: agent default)")
+    parser.add_argument("--model-dir", help="model dir (default: agent default)")
     parser.add_argument("--extra-args", default="",
                         help='extra transcribe flags, e.g. "--workers 6 --no-vad"')
     args = parser.parse_args()
@@ -164,7 +187,7 @@ def main() -> int:
     print(f"{'label':<24} {'wall s':>8} {'xRT':>7} {'peak RSS MB':>12} {'CPU %':>7}  pipeline")
     for binary, label in zip(args.binary, labels):
         for run in range(args.runs):
-            result = run_once(binary, media, args.lang, extra)
+            result = run_once(binary, media, args.lang, extra, args.data_dir, args.model_dir)
             suffix = f"#{run + 1}" if args.runs > 1 else ""
             print(
                 f"{label + suffix:<24} {result['wall_s']:>8.2f} "
