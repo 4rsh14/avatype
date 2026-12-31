@@ -62,13 +62,24 @@ jobs:
           ls apps/android/app/build/reports/ 2>/dev/null || true
           # Surface the actual failure as annotations: job logs
           # need admin rights, annotations do not.
-          for f in apps/android/app/build/test-results/testDebugUnitTest/*.xml; do
-            [ -f "$f" ] || continue
-            grep -o '<failure[^>]*message="[^"]*"' "$f" | head -5 | \
-              while IFS= read -r line; do echo "::error::unit-test: $line"; done
-            grep -o '<error[^>]*message="[^"]*"' "$f" | head -5 | \
-              while IFS= read -r line; do echo "::error::unit-test: $line"; done
-          done
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for f in glob.glob(
+              'apps/android/app/build/test-results/'
+              'testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for tag in ('failure', 'error'):
+                      for node in case.findall(tag):
+                          text = ' '.join((node.text or '').split())[:600]
+                          print(
+                              '::error::unit-test: '
+                              f"{case.get('classname')}.{case.get('name')} "
+                              f"{node.get('message')} {text}")
+          PY
           grep -E 'Error:|error:' \
             apps/android/app/build/reports/lint-results-debug.txt \
             2>/dev/null | head -10 | \
