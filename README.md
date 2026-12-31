@@ -84,10 +84,12 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   binary (other languages/packs not yet benchmarked).
 - **System-wide dictation** — global hotkey and text insertion on
   desktop, a keyboard (IME) on Android, and a compliant app +
-  keyboard-extension flow on iOS. Since 0.5.0 the Android
-  keyboard is a full keyboard — English QWERTY + Persian layout
-  (with ZWNJ), clipboard, emoji, suggestions — with voice still
-  primary (in 0.4.0 it was voice-first only).
+  keyboard-extension flow on iOS. The Android keyboard is a
+  full keyboard for **all 73 voice languages** (0.5.7 redesign:
+  mic in the toolbar, Persian layout with ZWNJ, clipboard,
+  emoji, suggestions) — AvaType is not Persian-specific;
+  Persian is a strength, not the boundary. See
+  docs/en/keyboard-design.md for the coverage table.
 - **Live text on desktop** — streaming partial results with
   punctuation, capitalization, word timestamps and end-of-turn
   detection. Android dictation also streams live partials in the
@@ -193,7 +195,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.6, in-app updater, on top of 0.5.5 (voice-typing experience). Test evidence is
+Version 0.5.7, in-app updater, on top of 0.5.5 (voice-typing experience). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |

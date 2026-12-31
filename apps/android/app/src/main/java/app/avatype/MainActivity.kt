@@ -1314,6 +1314,38 @@ class MainActivity : AppCompatActivity() {
             R.string.settings_suggestions,
             KeyboardStore.suggestionsEnabled(this),
         ) { KeyboardStore.setSuggestionsEnabled(this, it) })
+        val toolbar = KeyboardStore.toolbarConfig(this)
+        keyboard.addView(body(
+            getString(R.string.settings_toolbar), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_toolbar_clipboard, toolbar.clipboard,
+        ) {
+            KeyboardStore.setToolbarAction(
+                this, ToolbarAction.CLIPBOARD, it,
+            )
+        })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_toolbar_emoji, toolbar.emoji,
+        ) {
+            KeyboardStore.setToolbarAction(this, ToolbarAction.EMOJI, it)
+        })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_toolbar_cursor, toolbar.cursor,
+        ) {
+            KeyboardStore.setToolbarAction(this, ToolbarAction.CURSOR, it)
+        })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_toolbar_settings, toolbar.settings,
+        ) {
+            KeyboardStore.setToolbarAction(
+                this, ToolbarAction.SETTINGS, it,
+            )
+        })
+        keyboard.addView(settingsSwitch(
+            R.string.settings_haptics,
+            KeyboardStore.hapticsEnabled(this),
+        ) { KeyboardStore.setHapticsEnabled(this, it) })
         keyboard.addView(settingsSwitch(
             R.string.settings_clipboard_history,
             KeyboardStore.clipboardHistoryEnabled(this),

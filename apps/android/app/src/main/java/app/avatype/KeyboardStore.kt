@@ -27,6 +27,13 @@ object KeyboardStore {
     private const val KEY_RECENT_EMOJI = "keyboard_recent_emoji"
     private const val KEY_CLIPBOARD_ENTRIES = "keyboard_clipboard_entries"
     private const val KEY_MAX_DURATION = "recording_max_duration_seconds"
+    private const val KEY_TOOLBAR_CLIPBOARD = "toolbar_clipboard"
+    private const val KEY_TOOLBAR_EMOJI = "toolbar_emoji"
+    private const val KEY_TOOLBAR_CURSOR = "toolbar_cursor"
+    private const val KEY_TOOLBAR_SETTINGS = "toolbar_settings"
+    private const val KEY_HAPTICS = "keyboard_haptics"
+    private const val KEY_LAYOUT_CODE = "keyboard_layout_code"
+    private const val KEY_ENABLED_CODES = "keyboard_enabled_codes"
 
     /** Personal dictionary cap: a word list, not an archive. */
     const val MAX_PERSONAL_WORDS = 500
@@ -86,6 +93,71 @@ object KeyboardStore {
             KeyboardLayoutId.SYMBOLS -> return
         }
         prefs(context).edit().putString(KEY_LAYOUT, value).apply()
+    }
+
+    /** Which toolbar actions show; voice always stays. */
+    fun toolbarConfig(context: Context): ToolbarConfig {
+        val p = prefs(context)
+        return ToolbarConfig(
+            clipboard = p.getBoolean(KEY_TOOLBAR_CLIPBOARD, true),
+            emoji = p.getBoolean(KEY_TOOLBAR_EMOJI, true),
+            cursor = p.getBoolean(KEY_TOOLBAR_CURSOR, true),
+            settings = p.getBoolean(KEY_TOOLBAR_SETTINGS, true),
+        )
+    }
+
+    fun setToolbarAction(
+        context: Context,
+        action: ToolbarAction,
+        visible: Boolean,
+    ) {
+        val key = when (action) {
+            ToolbarAction.CLIPBOARD -> KEY_TOOLBAR_CLIPBOARD
+            ToolbarAction.EMOJI -> KEY_TOOLBAR_EMOJI
+            ToolbarAction.CURSOR -> KEY_TOOLBAR_CURSOR
+            ToolbarAction.SETTINGS -> KEY_TOOLBAR_SETTINGS
+        }
+        prefs(context).edit().putBoolean(key, visible).apply()
+    }
+
+    fun hapticsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_HAPTICS, true)
+
+    fun setHapticsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HAPTICS, enabled).apply()
+    }
+
+    /** Last keyboard language code (any of the 73). */
+    fun lastLayoutCode(context: Context): String =
+        prefs(context).getString(KEY_LAYOUT_CODE, null)
+            ?: when (lastLayout(context)) {
+                KeyboardLayoutId.PERSIAN -> "fa"
+                else -> "en"
+            }
+
+    fun setLastLayoutCode(context: Context, code: String) {
+        prefs(context).edit().putString(KEY_LAYOUT_CODE, code).apply()
+        when (code) {
+            "fa" -> setLastLayout(context, KeyboardLayoutId.PERSIAN)
+            "en" -> setLastLayout(context, KeyboardLayoutId.ENGLISH)
+        }
+    }
+
+    /** Languages the globe key cycles through; fa/en by default. */
+    fun enabledLayoutCodes(context: Context): List<String> {
+        val stored = prefs(context).getString(KEY_ENABLED_CODES, null)
+            ?.split(",")?.filter { it.isNotBlank() }
+        return if (stored.isNullOrEmpty()) {
+            listOf("fa", "en")
+        } else {
+            stored
+        }
+    }
+
+    fun setEnabledLayoutCodes(context: Context, codes: List<String>) {
+        prefs(context).edit()
+            .putString(KEY_ENABLED_CODES, codes.joinToString(","))
+            .apply()
     }
 
     // -- Personal dictionary -------------------------------------------
