@@ -141,12 +141,19 @@ fun parseBackupJson(text: String): BackupParseResult {
         errors += "kind must be \"avatype-backup\""
     }
 
-    fun optionalString(field: String, maxChars: Int): String? {
+    fun optionalString(
+        field: String,
+        maxChars: Int,
+        allowWhitespaceControls: Boolean = false,
+    ): String? {
         val raw = obj.entries[field] ?: return null
         if (raw is JsonValue.Null) return null
         val value = (raw as? JsonValue.Str)?.value
         if (value == null || value.length > maxChars ||
-            value.any { it.isISOControl() }
+            value.any {
+                it.isISOControl() &&
+                    !(allowWhitespaceControls && it in "\n\r\t")
+            }
         ) {
             errors += "$field must be a string up to $maxChars chars"
             return null
@@ -215,8 +222,11 @@ fun parseBackupJson(text: String): BackupParseResult {
     if (accentRaw == null || accent != accentRaw) {
         errors += "accent must be a curated accent id or custom:#RRGGBB"
     }
+    // The embedded theme is pretty-printed JSON: newlines are
+    // part of the document, not control-character smuggling.
     val customThemeJson = optionalString(
         "customThemeJson", THEME_JSON_MAX_BYTES,
+        allowWhitespaceControls = true,
     )
     if (customThemeJson != null &&
         parseThemeJson(customThemeJson) !is ThemeParseResult.Ok
