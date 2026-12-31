@@ -9,6 +9,8 @@ pub mod audio;
 pub mod codeswitch;
 pub mod dictation;
 pub mod format;
+#[cfg(feature = "gpu-probe")]
+pub mod gpu;
 pub mod manifest;
 pub mod model_manager;
 pub mod registry;

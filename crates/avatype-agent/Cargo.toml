@@ -19,7 +19,7 @@ name = "avatype-mcp"
 path = "src/bin/avatype-mcp.rs"
 
 [dependencies]
-avatype-core = { path = "../avatype-core" }
+avatype-core = { path = "../avatype-core", features = ["gpu-probe"] }
 avatype-media = { path = "../avatype-media" }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt", "macros", "io-std", "time", "signal"] }

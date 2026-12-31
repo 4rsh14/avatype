@@ -10,6 +10,9 @@ default = ["tinyasr"]
 tinyasr = ["dep:tinyasr"]
 # Desktop builds: system TLS (proxy/CA friendly). Mobile keeps rustls.
 native-tls = ["dep:native-tls", "ureq/native-tls"]
+# GPU detection/backend selection (docs/en/gpu.md). Off by default:
+# only avatype-agent enables it, so core/mobile/APK carry no GPU code.
+gpu-probe = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
