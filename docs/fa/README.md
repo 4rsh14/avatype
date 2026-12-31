@@ -317,5 +317,6 @@ physical).
 - [تست](testing.md)
 - [پشتیبانی سکوها](platform-support.md)
 - [ممیزی فاز صفر](phase-zero-audit.md)
+- [ممیزی تایپ صوتی (مرحلهٔ A نسخهٔ 0.5.5)](voice-typing-audit.md)
 - [بررسی WASM](wasm-investigation.md)
 - [رژیم وابستگی و بودجهٔ حجم](dependency-diet.md)

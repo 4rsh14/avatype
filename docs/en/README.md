@@ -31,5 +31,6 @@ The main English README lives at the repository root:
 - [Testing](testing.md)
 - [Platform support](platform-support.md)
 - [Phase-zero audit](phase-zero-audit.md)
+- [Voice-typing audit (0.5.5 stage A)](voice-typing-audit.md)
 - [WASM investigation](wasm-investigation.md)
 - [Dependency diet and size budget](dependency-diet.md)
