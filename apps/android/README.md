@@ -40,8 +40,10 @@ an ordinary in-window view — and no
 `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MICROPHONE` permission is
 declared. Recording only happens while the activity or the IME is
 visible. Pausing the activity, finishing input in the IME, or
-hiding the IME window discards the partial recording (clearing
-any composing text) instead of continuing to record unseen.
+hiding the IME window stops capture instead of continuing to
+record unseen, but recognized text is kept: the provisional
+text stays in the field and the best partial is saved to
+history (0.5.5; explicit user cancel still discards).
 The app, IME keyboard and recording bar use the 0.5.2 theme
 system (`ThemeSpec.kt`): pure black by default (background
 `#000000`, surfaces `#0A0A0A`/`#141414`, white text, violet
@@ -229,3 +231,79 @@ clipboard capture; sensitive clips are refused. Keyboard
 height, suggestion/clipboard toggles, personal dictionary and
 max dictation length live in Settings. Evidence is
 compiled/unit only until physical-device testing runs.
+
+## 0.5.5: editor-safe provisional sync, voice states, model UX
+
+Live partials no longer rewrite the whole composing text on
+every poll. `TextSync.kt` (pure, JVM-tested) plans a
+prefix/suffix diff between the provisional span and each new
+partial — and between the last partial and the final — so only
+the changed range is replaced. `TextEditorAdapter.kt` applies
+the plan over `InputConnection` (batch edit: select the changed
+range, commit the replacement, re-mark the span composing).
+Editors that refuse a composing region degrade to a managed
+committed baseline (same range edits, no underline); editors
+that report no candidates range fall back to whole-composing
+updates. Provisional text is visually composing where the
+editor supports it; committed text is final.
+
+User-edit safety: `onUpdateSelection` reports that cannot be
+our own edit (cursor moved into/away from the span, span length
+changed by typing) detach sync — the field text becomes the
+user's and is never overwritten again; dictation continues into
+the live preview and the result is saved to history with an
+explanatory status. Content verification (field still ends
+with our provisional text) is enabled only after an editor
+proves it returns composing text, so editors that hide it do
+not false-detach. Editor identity is re-checked on every
+partial and on commit: text never lands in a different field.
+
+Fallback/recovery: a failed or empty final decode keeps the
+best partial the user already saw (labelled as kept preview);
+capture interruption and lifecycle stops preserve committed /
+provisional text and save the best partial to history; a
+rejected final commit gets at most one whole-commit retry
+(only where duplication is impossible) and otherwise saves to
+history. No recognized text is silently discarded and there
+are no retry loops. The recording bar distinguishes
+listening / paused / processing / completed / error in text
+(not colour alone), shows a two-line live preview and a
+speech/silence indicator, respects reduced motion, and keeps
+errors visible with their recovery message. Evidence is
+unit-level (pure logic) until emulator/physical runs exist;
+Gradle could not run in the authoring sandbox, so CI unit
+tests are the first compiled evidence.
+
+Model first-run/management: downloads still never start
+without explicit consent (confirm dialog with pack, size,
+coverage; onboarding button; Home/Models actions). Progress is
+indeterminate (the JNI call reports no percentage and none is
+invented) with a working cancel. An interrupted download is
+its own visible state — partial files are kept by the core and
+Home/Models/onboarding offer Resume; each tap is one bounded
+attempt, never an auto-retry loop. Models shows actual on-disk
+model storage (shared VAD/LID/TinyPar files counted once),
+installed-pack count and free space; rows show
+installed-verified / partial / not-downloaded with size and
+coverage, and an integrity note (pinned-manifest SHA-256
+verification in the core; corrupt/incompatible packs are
+rejected, never silently used).
+
+### Persian model bundling: evaluated, not bundled
+
+Bundling the default Persian+English pack in the APK was
+evaluated and rejected for now. Numbers from the pinned
+manifest (`models/manifest.json`, mirrored in `ModelPacks`):
+the `en-fa` pack totals 36,641,314 bytes (36.6 MB:
+`en-fa.tzf.gz` 30,111,631 + `silero_vad.onnx.gz` 1,936,861 +
+`tinylid.bin.gz` 3,877,996 + `tinypar.tpar.gz` 714,826); the
+Persian-only `fa` pack is larger at 42,345,373 bytes (42.3 MB).
+The signed 0.5.3 APK is 12.8 MB, so bundling `en-fa` as assets
+would grow every install and every update to roughly 49 MB
+(about 3.9x) — including for users of the other 71 languages —
+and the extracted model would then duplicate that storage on
+disk. The consented one-time download (36.6 MB, resumable,
+SHA-256 verified, then fully offline) is the better trade for a
+lightweight app. Revisit only with on-demand delivery (e.g.
+Play asset packs / split installs) that keeps the base APK
+small; do not bundle into the universal APK.
