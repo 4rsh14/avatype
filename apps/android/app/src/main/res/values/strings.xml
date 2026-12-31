@@ -250,4 +250,24 @@
         <item quantity="one">%1$d character</item>
         <item quantity="other">%1$d characters</item>
     </plurals>
+    <string name="voice_speaking">Speaking</string>
+    <string name="voice_silence">Silence</string>
+    <string name="recording_paused_label">Paused</string>
+    <string name="ime_user_edited">You edited the text — dictation will be saved to AvaType history, not inserted</string>
+    <string name="ime_saved_history">Saved to AvaType history — not inserted into this field</string>
+    <string name="ime_kept_preview">Transcription failed — kept the live preview text</string>
+    <string name="ime_model_unavailable">Model could not load — open AvaType to check the download</string>
+    <string name="ime_stop_desc">Finish dictation and insert text</string>
+    <string name="ime_cancel_desc">Cancel dictation and discard the preview</string>
+    <string name="status_kept_preview">Transcription failed — kept the live preview text below</string>
+    <string name="status_model_load_failed">Model could not load: %1$s — check the download in Models, then try again</string>
+    <string name="models_storage">Models on this phone: %1$s (%2$d packs) · Free space: %3$s</string>
+    <string name="models_storage_no_free">Models on this phone: %1$s (%2$d packs)</string>
+    <string name="models_integrity_note">Every pack is verified against the pinned manifest (SHA-256) before use. A corrupt or incompatible pack is rejected, never silently used. Nothing downloads until you tap Download or Resume.</string>
+    <string name="value_partial_download">Partial download</string>
+    <string name="value_installed_verified">Installed · verified</string>
+    <string name="action_resume_download">Resume download</string>
+    <string name="status_download_partial">Interrupted download found — partial files are kept. Tap Resume when ready; nothing downloads until you tap.</string>
+    <string name="status_download_cancelled_partial">Download cancelled — partial files are kept; tap Resume to continue</string>
+    <string name="status_download_failed_resume">Download failed: %1$s — partial files are kept; tap Resume to continue</string>
 </resources>

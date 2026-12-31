@@ -42,13 +42,20 @@ import kotlin.concurrent.thread
  * refuses clips marked sensitive by the source app.
  *
  * Lifecycle (no foreground service): recording only happens
- * while this IME is visible. Finishing input, hiding the
- * window, or switching editor discards the partial recording
- * and clears composing text — text never commits into a
+ * while this IME is visible. Finishing input or hiding the
+ * window stops capture but keeps the provisional text in the
+ * field and saves the best partial to history; switching editor
+ * saves it to history only — text never commits into a
  * different field (editor identity is checked on every partial
- * and on commit). Rotating recreates the input view but not
- * the service, so dictation continues and the new view
- * re-renders the recording/transcribing state.
+ * and on commit by [TextEditorAdapter]). Rotating recreates the
+ * input view but not the service, so dictation continues and
+ * the new view re-renders the recording/transcribing state.
+ *
+ * Provisional sync (0.5.5): partials update only the changed
+ * range of the composing span ([TextEditorAdapter]); if the
+ * user moves the cursor or edits the span, sync detaches and
+ * later text goes to the preview/history instead of overwriting
+ * their edit. A failed final decode keeps the best partial.
  */
 class AvaTypeImeService : InputMethodService(), KeyboardActions {
     private val recorder = Recorder()
@@ -91,11 +98,14 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     private var dictationGeneration = 0
 
     /**
-     * Identity of the editor dictation started in. Partials and
-     * the final commit only land while this is still the focused
-     * editor, so text never leaks into a different field/app.
+     * Provisional-text sync for the current dictation: minimal
+     * range updates, editor-identity checks, user-edit detach,
+     * and best-partial recovery (see [TextEditorAdapter]).
      */
-    private var dictationEditor: String? = null
+    private val editorAdapter = TextEditorAdapter(
+        connection = { currentInputConnection },
+        editorKey = { editorKey() },
+    )
 
     override fun onCreate() {
         super.onCreate()
@@ -257,6 +267,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             langButton.isEnabled = false
             if (recorder.isRecording) {
                 recordingBar.showRecording()
+                recordingBar.setPreview(editorAdapter.bestPartial)
                 micButton.text = s(R.string.ime_stop)
                 AvaTheme.stylePillButton(
                     micButton, filled = true,
@@ -274,6 +285,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                 updateListeningStatus()
             } else {
                 recordingBar.showTranscribing()
+                recordingBar.setPreview(editorAdapter.bestPartial)
                 micButton.text = s(R.string.ime_transcribing)
                 micButton.isEnabled = false
                 status.text = s(R.string.ime_transcribing)
@@ -307,12 +319,17 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             suggestionsEnabledByUser =
                 KeyboardStore.suggestionsEnabled(this),
         )
-        // Editor changed under an active dictation: discard rather
-        // than risk composing/committing into the wrong field.
+        // Editor changed under an active dictation: stop capture
+        // and save the best partial to history rather than risk
+        // composing/committing into the wrong field.
         if ((recorder.isRecording || finishingRecording) &&
-            dictationEditor != null && editorKey(info) != dictationEditor
+            editorAdapter.sync.editorKey != null &&
+            editorKey(info) != editorAdapter.sync.editorKey
         ) {
-            cancelDictation(userInitiated = false)
+            cancelDictation(
+                userInitiated = false, keepText = true,
+                editorGone = true,
+            )
         }
         keyboardView?.let { keyboard ->
             keyboard.setStripVisible(policy.suggestionsAllowed)
@@ -365,9 +382,14 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         pauseButton.visibility = View.GONE
         cancelButton.visibility = View.GONE
         micButton.text = s(R.string.ime_speak)
+        micButton.contentDescription = s(R.string.ime_speak)
         AvaTheme.stylePillButton(micButton, filled = true)
         micButton.isEnabled = modelReady && micReady && policy.voiceAllowed
-        recordingBar.hideBar()
+        // An error bar stays until the next dictation; other
+        // states clear when idle.
+        if (recordingBar.state != VoiceUxState.ERROR) {
+            recordingBar.hideBar()
+        }
         status.text = when {
             !policy.voiceAllowed -> s(R.string.ime_password_voice_off)
             lang == null -> s(R.string.ime_open_app_choose)
@@ -397,18 +419,44 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     private fun editorKey(info: EditorInfo? = currentInputEditorInfo): String? =
         info?.let { "${it.packageName}|${it.fieldId}|${it.fieldName}" }
 
-    /** True while the editor dictation started in is still focused. */
-    private fun sameEditor(): Boolean {
-        val started = dictationEditor ?: return true
-        return editorKey() == started
+    /** Save recovered dictation text so it is never silently lost. */
+    private fun saveToHistory(text: String, language: String?) {
+        if (text.isEmpty()) return
+        HistoryStore.add(
+            this,
+            HistoryEntry(
+                text = text,
+                language = language,
+                timestampMillis = System.currentTimeMillis(),
+                source = HistorySource.KEYBOARD,
+            ),
+        )
     }
 
-    /** Remove composing text without committing it. UI thread only. */
-    private fun clearComposing() {
-        val connection = currentInputConnection ?: return
-        runCatching {
-            connection.setComposingText("", 1)
-            connection.finishComposingText()
+    /**
+     * Editor selection reports feed user-edit detection: moving
+     * the cursor or editing the provisional span detaches sync so
+     * dictation stops overwriting the user's text (recording
+     * continues; the result is saved to history instead).
+     */
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(
+            oldSelStart, oldSelEnd, newSelStart, newSelEnd,
+            candidatesStart, candidatesEnd,
+        )
+        if (!recorder.isRecording && !finishingRecording) return
+        val detachedNow = editorAdapter.onSelectionReport(
+            newSelStart, newSelEnd, candidatesStart, candidatesEnd,
+        )
+        if (detachedNow && ::status.isInitialized) {
+            status.text = s(R.string.ime_user_edited)
         }
     }
 
@@ -628,7 +676,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             return
         }
         val generation = ++dictationGeneration
-        dictationEditor = editorKey()
+        editorAdapter.begin()
         segmentProgress = null
         val session = LongDictation(this, chosen) { done, total ->
             micButton.post {
@@ -660,12 +708,18 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             onPartial = { partial ->
                 micButton.post {
                     if (generation != dictationGeneration ||
-                        !recorder.isRecording || !sameEditor()
+                        !recorder.isRecording
                     ) {
                         return@post
                     }
-                    runCatching {
-                        currentInputConnection?.setComposingText(partial, 1)
+                    // Minimal range update into the field, or
+                    // preview-only after a user-edit detach.
+                    val result = editorAdapter.onPartial(partial)
+                    recordingBar.setPreview(partial)
+                    if (result ==
+                        TextEditorAdapter.PartialResult.DETACHED
+                    ) {
+                        status.text = s(R.string.ime_user_edited)
                     }
                 }
             },
@@ -715,15 +769,26 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                         status.text = s(R.string.ime_interrupted)
                         finishRecording()
                     } else {
+                        // Capture never really started: keep any
+                        // preview text in the field + history,
+                        // show the error state, never discard.
                         dictationGeneration++
                         live.cancel()
                         session.cancel()
                         longDictation = null
                         focusGuard?.abandon()
                         focusGuard = null
-                        clearComposing()
+                        saveToHistory(
+                            editorAdapter.keepProvisionalAndReset(),
+                            chosen,
+                        )
                         status.text = ui.getString(
                             R.string.status_mic_error, message,
+                        )
+                        recordingBar.showError(
+                            ui.getString(
+                                R.string.status_mic_error, message,
+                            ),
                         )
                         refreshState()
                     }
@@ -741,7 +806,10 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             keyboardView?.visibility = View.GONE
             langButton.isEnabled = false
             recordingBar.showRecording()
+            recordingBar.setPreview("")
             micButton.text = s(R.string.ime_stop)
+            micButton.contentDescription = s(R.string.ime_stop_desc)
+            cancelButton.contentDescription = s(R.string.ime_cancel_desc)
             AvaTheme.stylePillButton(
                 micButton, filled = true, fillColor = AvaTheme.recording,
             )
@@ -757,6 +825,7 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             longDictation = null
             guard.abandon()
             focusGuard = null
+            editorAdapter.abandonAndReset()
         }
     }
 
@@ -765,9 +834,11 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         if (recorder.isPaused) {
             recorder.resume()
             pauseButton.text = s(R.string.ime_pause)
+            recordingBar.showResumed()
         } else {
             recorder.pause()
             pauseButton.text = s(R.string.ime_resume)
+            recordingBar.showPaused()
         }
         updateListeningStatus()
     }
@@ -868,77 +939,105 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
             if (generation != dictationGeneration) return@post
             finishingRecording = false
             longDictation = null
-            val editorSame = sameEditor()
-            when {
-                !editorSame -> {
-                    status.text = s(R.string.ime_field_changed)
-                    recordingBar.hideBar()
-                }
-                error != null -> {
-                    clearComposing()
-                    status.text = ui.getString(
-                        R.string.status_error, error.toString(),
-                    )
-                    recordingBar.hideBar()
-                }
-                outcome.isNotEmpty() -> {
-                    val committed = runCatching {
-                        currentInputConnection?.commitText(outcome, 1)
-                    }.getOrNull() == true
-                    if (committed) {
-                        HistoryStore.add(
-                            this,
-                            HistoryEntry(
-                                text = outcome,
-                                language = chosen,
-                                timestampMillis =
-                                    System.currentTimeMillis(),
-                                source = HistorySource.KEYBOARD,
-                            ),
-                        )
-                        status.text = if (usedFallback) {
+            // The adapter lands the final (or the recovered best
+            // partial on decode failure) as a minimal range edit,
+            // or reports SaveOnly when the user edited / the field
+            // changed / the editor rejected it. Either way the
+            // text is kept: inserted, or saved to history.
+            val result = editorAdapter.commitFinal(
+                finalText = if (error == null) outcome else null,
+                hadError = error != null,
+            )
+            var barMessage: String? = null
+            var barIsError = false
+            when (result) {
+                is TextEditorAdapter.CommitOutcome.Inserted -> {
+                    saveToHistory(result.text, chosen)
+                    status.text = when {
+                        result.recovered -> s(R.string.ime_kept_preview)
+                        usedFallback ->
                             s(R.string.ime_live_unavailable_done)
-                        } else {
-                            s(R.string.ime_ready)
-                        }
-                        recordingBar.showInserted(s(R.string.ime_inserted))
-                        recordingBar.postDelayed(
-                            {
-                                if (generation == dictationGeneration) {
-                                    recordingBar.hideBar()
-                                }
-                            },
-                            INSERTED_VISIBLE_MS,
-                        )
-                    } else {
-                        status.text = s(R.string.ime_no_field)
-                        recordingBar.hideBar()
+                        else -> s(R.string.ime_ready)
                     }
+                    barMessage = s(R.string.ime_inserted)
+                    barIsError = result.recovered
                 }
-                else -> {
-                    clearComposing()
-                    status.text = s(R.string.ime_nothing_heard)
-                    recordingBar.hideBar()
+                is TextEditorAdapter.CommitOutcome.SaveOnly -> {
+                    saveToHistory(result.text, chosen)
+                    status.text = when {
+                        error != null && isModelError(error) ->
+                            s(R.string.ime_model_unavailable)
+                        result.reason == DetachReason.EDITOR_CHANGED ->
+                            s(R.string.ime_field_changed)
+                        else -> s(R.string.ime_saved_history)
+                    }
+                    recordingBar.setPreview(result.text)
+                    barMessage = status.text.toString()
+                    barIsError = true
+                }
+                is TextEditorAdapter.CommitOutcome.NothingHeard -> {
+                    status.text = if (error != null) {
+                        if (isModelError(error)) {
+                            s(R.string.ime_model_unavailable)
+                        } else {
+                            ui.getString(
+                                R.string.status_error, error.toString(),
+                            )
+                        }
+                    } else {
+                        s(R.string.ime_nothing_heard)
+                    }
+                    barMessage = status.text.toString()
+                    barIsError = error != null
                 }
             }
-            dictationEditor = null
-            val inserted = outcome.isNotEmpty() && error == null &&
-                editorSame
+            editorAdapter.abandonAndReset()
+            val terminalStatus = status.text
             refreshState()
+            // refreshState recomputes the idle status; the
+            // terminal dictation message wins.
+            status.text = terminalStatus
             updateSuggestions()
-            // refreshState hides the bar; restore the brief
-            // inserted confirmation when it just committed.
-            if (inserted) {
-                recordingBar.showInserted(s(R.string.ime_inserted))
-                recordingBar.postDelayed(
-                    { recordingBar.hideBar() }, INSERTED_VISIBLE_MS,
-                )
+            // refreshState keeps an error bar but clears others;
+            // show the terminal state after it so it is visible.
+            val message = barMessage
+            if (message != null) {
+                if (barIsError) {
+                    recordingBar.showError(message)
+                } else {
+                    recordingBar.showInserted(message)
+                    recordingBar.postDelayed(
+                        {
+                            if (generation == dictationGeneration) {
+                                recordingBar.hideBar()
+                            }
+                        },
+                        INSERTED_VISIBLE_MS,
+                    )
+                }
             }
         }
     }
 
-    /** Cancel dictation and clear composing text. */
-    private fun cancelDictation(userInitiated: Boolean) {
+    /** Model load/missing/corrupt errors get a recovery message. */
+    private fun isModelError(error: AvaTypeException): Boolean =
+        error.code == AvaTypeException.MODEL_MISSING ||
+            error.code == AvaTypeException.MODEL_CORRUPT ||
+            error.code == AvaTypeException.ENGINE_INIT_FAILURE ||
+            error.code == AvaTypeException.UNKNOWN_PACK
+
+    /**
+     * Stop dictation. Explicit user cancel discards the preview
+     * (and only our provisional span). Lifecycle stops
+     * ([keepText]) keep recognized text: in the field when the
+     * same editor is still connected, otherwise history only —
+     * never into a different field, never silently discarded.
+     */
+    private fun cancelDictation(
+        userInitiated: Boolean,
+        keepText: Boolean = false,
+        editorGone: Boolean = false,
+    ) {
         if (!recorder.isRecording && !finishingRecording) return
         dictationGeneration++
         stopElapsedTicker()
@@ -949,9 +1048,17 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         longDictation = null
         recorder.cancel()
         finishingRecording = false
-        dictationEditor = null
+        if (keepText) {
+            val best = if (editorGone) {
+                editorAdapter.abandonAndReset()
+            } else {
+                editorAdapter.keepProvisionalAndReset()
+            }
+            saveToHistory(best, lang)
+        } else {
+            editorAdapter.cancel()
+        }
         if (::micButton.isInitialized) {
-            clearComposing()
             refreshState()
             updateSuggestions()
             if (userInitiated) status.text = s(R.string.ime_cancelled)
@@ -959,19 +1066,20 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
     }
 
     override fun onFinishInput() {
-        // No foreground service: leaving the field discards capture
-        // and clears any composing partial from that field.
-        cancelDictation(userInitiated = false)
+        // No foreground service: leaving the field stops capture.
+        // The provisional text stays in that field and the best
+        // partial is saved to history instead of being discarded.
+        cancelDictation(userInitiated = false, keepText = true)
         super.onFinishInput()
     }
 
     override fun onWindowHidden() {
-        cancelDictation(userInitiated = false)
+        cancelDictation(userInitiated = false, keepText = true)
         super.onWindowHidden()
     }
 
     override fun onDestroy() {
-        cancelDictation(userInitiated = false)
+        cancelDictation(userInitiated = false, keepText = true)
         runCatching {
             clipboardManager?.removePrimaryClipChangedListener(
                 clipboardListener,

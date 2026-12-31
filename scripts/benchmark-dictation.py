@@ -1,37 +1,45 @@
 #!/usr/bin/env python3
-"""Benchmark AvaType dictation final-pass latency vs thread budget.
+"""Dictation benchmarks that need no physical device (0.5.4 + 0.5.5).
 
-Measures the batch/final recognition pass (`avatype transcribe
---threads ...`) — the same engine load + decode the desktop
-dictation finish and the mobile long-dictation final pass run —
-for thread counts 1/2/4/auto (auto = the 0.5.4 desktop budget for
-this machine; 4 = the pre-0.5.4 hardcoded budget, i.e. the
-"before" number on any machine).
+Two families of measurement, merged from the 0.5.4 dictation-
+performance work and the 0.5.5 voice-typing work. Nothing here
+invents device numbers.
 
-Examples:
-  # Synthetic 30 s speech-like WAV, release binary:
+Thread-budget final-pass latency (0.5.4, default mode):
   python3 scripts/benchmark-dictation.py --binary target/release/avatype
-
-  # A real recording (the honest test), Persian, more repeats:
   python3 scripts/benchmark-dictation.py --file ~/dictation.wav \
       --lang fa --repeats 5
+  Measures the batch/final recognition pass (`avatype transcribe
+  --threads ...`) for thread counts 1/2/4/auto (auto = the desktop
+  budget for this machine; 4 = the pre-0.5.4 hardcoded budget).
+  Reports median final-pass time (CLI stderr timing line, model
+  load excluded), median wall time including load, and peak RSS.
+  Transcripts must be identical across thread counts. The default
+  synthetic file is harmonic bursts in silence: it exercises VAD +
+  decode cost but is NOT speech. A model pack must already be
+  installed; never downloads.
 
-Notes:
-- Reports median final-pass time (parsed from the CLI's stderr
-  timing line, so model load is excluded), median wall time
-  including load, and peak RSS (/usr/bin/time -v when available,
-  else ru_maxrss of children).
-- Transcripts must be identical across thread counts; a mismatch
-  is reported as a failure (thread count must never change text).
-- The synthetic file is harmonic bursts in silence: it exercises
-  VAD + decode cost but is NOT speech — do not read transcript
-  quality into it. Numbers are labelled with the machine; a VM
-  number is not an i7-11700 or Galaxy A52s number.
-- A model pack must already be installed; never downloads.
+Voice-typing helpers (0.5.5):
+  --manifest models/manifest.json [--pack ID ...]
+      Real pack download sizes (required vs optional files), for
+      the Persian-model bundling tradeoff.
+  --partials FILE
+      Editor-sync cost of a recorded hypothesis stream (JSONL,
+      one {"t_ms": <int>, "text": "..."} per line): update count/
+      frequency, time-to-first-partial, characters rewritten under
+      full replacement vs common-prefix/suffix minimal-range.
+  --cli PATH --wav FILE [--lang fa] [--runs N]
+      Wall time and peak child RSS of `avatype transcribe`
+      (process start + model load + batch decode) plus RTF.
+      Batch only: time-to-first-partial and final-pass latency on
+      Android still need an instrumented device run.
+
+Stdlib only. ``--self-test`` checks the diff/statistics math.
 """
 
 import argparse
 import hashlib
+import json
 import math
 import os
 import platform
@@ -48,6 +56,148 @@ import wave
 
 SAMPLE_RATE = 16_000
 
+
+def common_prefix(a: str, b: str) -> int:
+    n = min(len(a), len(b))
+    i = 0
+    while i < n and a[i] == b[i]:
+        i += 1
+    return i
+
+
+def common_suffix(a: str, b: str, limit: int) -> int:
+    n = min(len(a), len(b)) - limit
+    i = 0
+    while i < n and a[len(a) - 1 - i] == b[len(b) - 1 - i]:
+        i += 1
+    return i
+
+
+def minimal_range_chars(old: str, new: str) -> int:
+    """Chars an editor must delete+insert to turn old into new when
+    only the differing middle range is touched."""
+    p = common_prefix(old, new)
+    s = common_suffix(old, new, p)
+    return (len(old) - p - s) + (len(new) - p - s)
+
+
+def analyze_partials(rows):
+    texts = [r["text"] for r in rows]
+    times = [r["t_ms"] for r in rows if r.get("t_ms") is not None]
+    full = sum(len(t) for t in texts)
+    minimal = 0
+    prev = ""
+    revisions = 0
+    for t in texts:
+        minimal += minimal_range_chars(prev, t)
+        if prev and not t.startswith(prev):
+            revisions += 1
+        prev = t
+    out = {
+        "updates": len(texts),
+        "final_chars": len(texts[-1]) if texts else 0,
+        "revisions_not_pure_appends": revisions,
+        "chars_sent_full_replace": full,
+        "chars_touched_minimal_range": minimal,
+        "rewrite_ratio_minimal_over_full": (minimal / full) if full else None,
+    }
+    if len(times) == len(rows) and times:
+        out["time_to_first_partial_ms"] = times[0]
+        out["stream_span_ms"] = times[-1] - times[0]
+        if len(times) > 1:
+            gaps = [b - a for a, b in zip(times, times[1:])]
+            out["update_interval_ms"] = {
+                "median": statistics.median(gaps),
+                "min": min(gaps),
+                "max": max(gaps),
+            }
+            span_s = (times[-1] - times[0]) / 1000.0
+            out["updates_per_second"] = (
+                (len(times) - 1) / span_s if span_s > 0 else None
+            )
+    return out
+
+
+def manifest_sizes(path):
+    with open(path, encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    packs = {}
+    for pack in manifest["packs"]:
+        required = sum(f["bytes"] for f in pack["files"] if not f.get("optional"))
+        optional = sum(f["bytes"] for f in pack["files"] if f.get("optional"))
+        packs[pack["id"]] = {
+            "languages": pack["languages"],
+            "required_bytes": required,
+            "optional_bytes": optional,
+            "required_mib": round(required / 1048576, 2),
+            "files": [
+                {"path": f["path"], "bytes": f["bytes"],
+                 "optional": bool(f.get("optional"))}
+                for f in pack["files"]
+            ],
+        }
+    return packs
+
+
+def wav_seconds(path):
+    with wave.open(path, "rb") as w:
+        return w.getnframes() / w.getframerate()
+
+
+def run_cli(cli, wav, lang, runs):
+    audio_s = wav_seconds(wav)
+    walls, rss_kib, transcript = [], [], ""
+    for _ in range(runs):
+        start = time.perf_counter()
+        proc = subprocess.run(
+            [cli, "transcribe", wav, lang],
+            capture_output=True, text=True,
+        )
+        walls.append(time.perf_counter() - start)
+        if proc.returncode != 0:
+            raise SystemExit(
+                f"avatype transcribe failed ({proc.returncode}): "
+                f"{proc.stderr.strip()}"
+            )
+        transcript = proc.stdout.strip()
+        try:
+            import resource
+            rss_kib.append(
+                resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+            )
+        except (ImportError, OSError):
+            pass
+    median = statistics.median(walls)
+    return {
+        "note": "batch CLI: process start + model load + decode; "
+                "not streaming latency, not a phone",
+        "audio_seconds": round(audio_s, 3),
+        "runs": runs,
+        "wall_seconds_median": round(median, 3),
+        "wall_seconds_all": [round(w, 3) for w in walls],
+        "rtf_median": round(median / audio_s, 4) if audio_s else None,
+        "peak_child_rss_kib_max": max(rss_kib) if rss_kib else None,
+        "transcript_chars": len(transcript),
+    }
+
+
+def self_test():
+    assert common_prefix("سلام دنیا", "سلام جهان") == 5
+    assert minimal_range_chars("", "سلام") == 4
+    assert minimal_range_chars("سلام", "سلام دنیا") == 5
+    assert minimal_range_chars("abc", "axc") == 2
+    assert minimal_range_chars("same", "same") == 0
+    rows = [
+        {"t_ms": 400, "text": "سلام"},
+        {"t_ms": 700, "text": "سلام دنیا"},
+        {"t_ms": 1000, "text": "سلام جهان"},
+    ]
+    stats = analyze_partials(rows)
+    assert stats["updates"] == 3
+    assert stats["time_to_first_partial_ms"] == 400
+    assert stats["revisions_not_pure_appends"] == 1
+    assert stats["chars_touched_minimal_range"] < stats["chars_sent_full_replace"]
+    print("self-test ok")
 
 def make_synthetic(path: str, seconds: float) -> None:
     """Speech-like bursts: 2.5 s harmonic sweep, 0.7 s silence.
@@ -82,7 +232,7 @@ def make_synthetic(path: str, seconds: float) -> None:
         wav.writeframes(bytes(frames))
 
 
-def run_once(binary: str, wav_path: str, lang: str, pack: str | None,
+def run_thread_once(binary: str, wav_path: str, lang: str, pack: str | None,
              threads: str) -> dict:
     cmd = [binary, "transcribe", wav_path, lang]
     if pack:
@@ -122,23 +272,13 @@ def run_once(binary: str, wav_path: str, lang: str, pack: str | None,
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--binary", default="target/release/avatype")
-    parser.add_argument("--file", help="WAV file (default: synthetic)")
-    parser.add_argument("--lang", default="en")
-    parser.add_argument("--pack", help="model pack id (default: CLI choice)")
-    parser.add_argument("--seconds", type=float, default=30.0,
-                        help="synthetic audio length")
-    parser.add_argument("--threads", default="1,2,4,auto",
-                        help="comma list of counts/modes")
-    parser.add_argument("--repeats", type=int, default=3)
-    args = parser.parse_args()
-
-    if not os.path.isfile(args.binary) or not os.access(args.binary, os.X_OK):
-        sys.exit(f"binary not found/executable: {args.binary} "
+def run_thread_benchmark(args):
+    binary = args.binary or "target/release/avatype"
+    lang = args.lang or "en"
+    pack = args.pack[0] if args.pack else None
+    if not os.path.isfile(binary) or not os.access(binary, os.X_OK):
+        sys.exit(f"binary not found/executable: {binary} "
                  "(build: cargo build --release -p avatype-cli)")
-
     tmp = None
     wav_path = args.file
     if wav_path is None:
@@ -151,12 +291,11 @@ def main() -> None:
     else:
         print(f"audio file: {wav_path}")
     print(f"machine: {platform.machine()} {platform.system()} "
-          f"{os.cpu_count()} cpus, lang={args.lang}, repeats={args.repeats}")
-
+          f"{os.cpu_count()} cpus, lang={lang}, repeats={args.repeats}")
     try:
         rows = []
         for threads in [t.strip() for t in args.threads.split(",") if t.strip()]:
-            runs = [run_once(args.binary, wav_path, args.lang, args.pack, threads)
+            runs = [run_thread_once(binary, wav_path, lang, pack, threads)
                     for _ in range(args.repeats)]
             rows.append((threads, runs))
             med = statistics.median(r["transcribe_ms"] for r in runs)
@@ -176,7 +315,61 @@ def main() -> None:
     finally:
         if tmp is not None:
             os.unlink(tmp.name)
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--self-test", action="store_true")
+    # 0.5.5 voice-typing helpers
+    ap.add_argument("--manifest", metavar="PATH",
+                    help="models/manifest.json to size packs from")
+    ap.add_argument("--partials", metavar="FILE",
+                    help="JSONL hypothesis stream to analyze")
+    ap.add_argument("--cli", metavar="PATH", help="avatype CLI binary (batch wall/RSS mode)")
+    ap.add_argument("--wav", metavar="FILE")
+    ap.add_argument("--runs", type=int, default=3)
+    # 0.5.4 thread-budget benchmark (default mode)
+    ap.add_argument("--binary", help="avatype CLI binary (thread-budget mode; "
+                    "default target/release/avatype)")
+    ap.add_argument("--file", help="WAV file (default: synthetic)")
+    ap.add_argument("--seconds", type=float, default=30.0,
+                    help="synthetic audio length")
+    ap.add_argument("--threads", default="1,2,4,auto",
+                    help="comma list of counts/modes")
+    ap.add_argument("--repeats", type=int, default=3)
+    # shared
+    ap.add_argument("--lang", default=None,
+                    help="language (default fa for --cli, en for thread mode)")
+    ap.add_argument("--pack", action="append", default=[],
+                    help="pack id: limit --manifest output (repeatable) / "
+                         "model pack for thread mode (first value)")
+    args = ap.parse_args(argv)
+
+    if args.self_test:
+        self_test()
+        return 0
+    result = {}
+    if args.manifest:
+        packs = manifest_sizes(args.manifest)
+        if args.pack:
+            packs = {k: packs[k] for k in args.pack if k in packs}
+        result["packs"] = packs
+    if args.partials:
+        with open(args.partials, encoding="utf-8") as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        result["partials"] = analyze_partials(rows)
+    if args.cli:
+        if not args.wav:
+            ap.error("--cli needs --wav")
+        result["cli_batch"] = run_cli(args.cli, args.wav,
+                                      args.lang or "fa", args.runs)
+    if result:
+        json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
+        print()
+        return 0
+    return run_thread_benchmark(args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -17,21 +18,27 @@ import android.widget.TextView
 import kotlin.math.sqrt
 
 /**
- * Animated recording bar shown in the app and in the IME while
- * dictating: pulsing dot, level bars reacting to the microphone,
- * elapsed timer, and recording / transcribing / inserted states.
- * It is an ordinary in-window view — no overlay permission
- * (SYSTEM_ALERT_WINDOW) is used or needed. Hidden when idle.
+ * Voice-state bar shown in the app and in the IME while dictating
+ * (0.5.5 states): listening (pulsing dot, level bars, elapsed
+ * timer, speech/silence indicator, live preview), paused,
+ * processing, completed, and error — each labelled in text, never
+ * by colour alone. It is an ordinary in-window view — no overlay
+ * permission (SYSTEM_ALERT_WINDOW) is used or needed. Hidden when
+ * idle. Layout is a single column that wraps at any keyboard
+ * height/orientation; the preview caps at two lines.
  *
  * Reduced motion: when the system animator duration scale is 0 the
  * dot does not pulse and the bars stay at a fixed height; only the
- * timer (information, not motion) keeps updating.
+ * timer and text state (information, not motion) keep updating.
+ * No other animation is added: state changes are instant.
  *
  * All methods must be called on the UI thread.
  */
 class RecordingBar(context: Context) : LinearLayout(context) {
 
-    enum class State { RECORDING, TRANSCRIBING, INSERTED }
+    /** Current voice UX state; IDLE while hidden. */
+    var state: VoiceUxState = VoiceUxState.IDLE
+        private set
 
     private val reducedMotion: Boolean = runCatching {
         Settings.Global.getFloat(
@@ -41,11 +48,13 @@ class RecordingBar(context: Context) : LinearLayout(context) {
         ) == 0f
     }.getOrDefault(false)
 
+    private val dotDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(AvaTheme.recording)
+    }
+
     private val dot = View(context).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(AvaTheme.recording)
-        }
+        background = dotDrawable
         layoutParams = LinearLayout.LayoutParams(context.dp(10), context.dp(10)).apply {
             marginEnd = context.dp(10)
         }
@@ -64,6 +73,17 @@ class RecordingBar(context: Context) : LinearLayout(context) {
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
 
+    /** Speech vs silence while listening; hidden in other states. */
+    private val speechLabel = TextView(context).apply {
+        textSize = 12f
+        setTextColor(AvaTheme.muted)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { marginEnd = context.dp(10) }
+        visibility = View.GONE
+    }
+
     private val timer = TextView(context).apply {
         textSize = 15f
         typeface = Typeface.MONOSPACE
@@ -71,6 +91,25 @@ class RecordingBar(context: Context) : LinearLayout(context) {
         text = "00:00"
     }
 
+    /**
+     * Live partial preview. In the IME this mirrors the composing
+     * text (and becomes the only place new text appears after a
+     * user-edit detach); in the app it is the partial transcript.
+     */
+    private val preview = TextView(context).apply {
+        textSize = 15f
+        setTextColor(AvaTheme.text)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.START
+        textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = context.dp(6) }
+        visibility = View.GONE
+    }
+
+    private val speechActivity = SpeechActivity()
     private val handler = Handler(Looper.getMainLooper())
     private var startedAtElapsed = 0L
     private var pulse: android.animation.ValueAnimator? = null
@@ -85,22 +124,32 @@ class RecordingBar(context: Context) : LinearLayout(context) {
     }
 
     init {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+        orientation = VERTICAL
         background = AvaTheme.card(context, radiusDp = 20)
         setPadding(context.dp(16), context.dp(10), context.dp(16), context.dp(10))
         visibility = View.GONE
-        addView(dot)
-        addView(bars)
-        addView(label)
-        addView(timer)
+        addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(dot)
+            addView(bars)
+            addView(label)
+            addView(speechLabel)
+            addView(timer)
+        })
+        addView(preview)
     }
 
-    /** Show the bar in the recording state and (re)start the timer. */
+    /** Show the listening state and (re)start the timer. */
     fun showRecording() {
+        state = VoiceUxState.LISTENING
         visibility = View.VISIBLE
         label.text = context.getString(R.string.recording_label)
         contentDescription = context.getString(R.string.recording_label)
+        dotDrawable.setColor(AvaTheme.recording)
+        speechActivity.reset()
+        speechLabel.visibility = View.VISIBLE
+        speechLabel.text = context.getString(R.string.voice_silence)
         startedAtElapsed = SystemClock.elapsedRealtime()
         timer.text = "00:00"
         handler.removeCallbacks(tick)
@@ -108,11 +157,42 @@ class RecordingBar(context: Context) : LinearLayout(context) {
         startPulse()
     }
 
+    /** Paused: capture held, preview kept, timer keeps the total. */
+    fun showPaused() {
+        state = VoiceUxState.PAUSED
+        visibility = View.VISIBLE
+        label.text = context.getString(R.string.recording_paused_label)
+        contentDescription = context.getString(R.string.recording_paused_label)
+        dotDrawable.setColor(AvaTheme.warning)
+        speechLabel.visibility = View.GONE
+        handler.removeCallbacks(tick)
+        stopPulse()
+        bars.setLevel(0f)
+    }
+
+    /** Resume from pause without resetting timer or preview. */
+    fun showResumed() {
+        state = VoiceUxState.LISTENING
+        visibility = View.VISIBLE
+        label.text = context.getString(R.string.recording_label)
+        contentDescription = context.getString(R.string.recording_label)
+        dotDrawable.setColor(AvaTheme.recording)
+        speechActivity.reset()
+        speechLabel.visibility = View.VISIBLE
+        speechLabel.text = context.getString(R.string.voice_silence)
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+        startPulse()
+    }
+
     /** Recording stopped; recognition is finishing. Timer freezes. */
     fun showTranscribing() {
+        state = VoiceUxState.PROCESSING
         visibility = View.VISIBLE
         label.text = context.getString(R.string.transcribing_label)
         contentDescription = context.getString(R.string.transcribing_label)
+        dotDrawable.setColor(AvaTheme.accent)
+        speechLabel.visibility = View.GONE
         handler.removeCallbacks(tick)
         stopPulse()
         bars.setLevel(0f)
@@ -120,18 +200,52 @@ class RecordingBar(context: Context) : LinearLayout(context) {
 
     /** Final text landed; caller hides the bar after a short delay. */
     fun showInserted(text: String = context.getString(R.string.inserted_label)) {
+        state = VoiceUxState.COMPLETED
         visibility = View.VISIBLE
         label.text = text
         contentDescription = context.getString(R.string.inserted_label)
+        dotDrawable.setColor(AvaTheme.success)
+        speechLabel.visibility = View.GONE
         handler.removeCallbacks(tick)
         stopPulse()
         bars.setLevel(0f)
     }
 
-    /** Hide and stop every animation/timer (stop, cancel, error). */
-    fun hideBar() {
+    /**
+     * Error state with a recovery message (what was kept and where).
+     * Stays visible until the caller hides it or the next dictation
+     * starts — errors are never flashed and hidden silently.
+     */
+    fun showError(message: String) {
+        state = VoiceUxState.ERROR
+        visibility = View.VISIBLE
+        label.text = message
+        contentDescription = message
+        dotDrawable.setColor(AvaTheme.error)
+        speechLabel.visibility = View.GONE
         handler.removeCallbacks(tick)
         stopPulse()
+        bars.setLevel(0f)
+    }
+
+    /** Update the live preview; empty text hides the preview row. */
+    fun setPreview(text: String) {
+        if (text.isEmpty()) {
+            preview.visibility = View.GONE
+            preview.text = ""
+        } else {
+            preview.text = text
+            preview.visibility = View.VISIBLE
+        }
+    }
+
+    /** Hide and stop every animation/timer (idle, cancel). */
+    fun hideBar() {
+        state = VoiceUxState.IDLE
+        handler.removeCallbacks(tick)
+        stopPulse()
+        speechActivity.reset()
+        setPreview("")
         visibility = View.GONE
     }
 
@@ -140,6 +254,17 @@ class RecordingBar(context: Context) : LinearLayout(context) {
         if (visibility != View.VISIBLE) return
         // Speech RMS is small; sqrt lifts quiet speech into view.
         bars.setLevel((sqrt(rms.coerceIn(0f, 1f)) * 1.6f).coerceIn(0f, 1f))
+        if (state == VoiceUxState.LISTENING &&
+            speechActivity.update(rms, SystemClock.elapsedRealtime())
+        ) {
+            speechLabel.text = context.getString(
+                if (speechActivity.isSpeaking) {
+                    R.string.voice_speaking
+                } else {
+                    R.string.voice_silence
+                },
+            )
+        }
     }
 
     private fun startPulse() {

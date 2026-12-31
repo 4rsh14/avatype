@@ -13,10 +13,13 @@ pub mod format;
 pub mod gpu;
 pub mod manifest;
 pub mod model_manager;
+pub mod paragraph;
 pub mod perf;
 pub mod registry;
+pub mod session_config;
 pub mod storage;
 pub mod text;
+pub mod text_sync;
 pub mod theme;
 
 #[cfg(feature = "tinyasr")]
