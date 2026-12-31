@@ -2685,8 +2685,8 @@ class MainActivity : AppCompatActivity() {
                     barError = message
                 }
                 else -> {
+                    // Nothing heard is not an error state.
                     setStatus(getString(R.string.status_nothing_heard))
-                    barError = getString(R.string.status_nothing_heard)
                 }
             }
             val previewText = resolved.text
