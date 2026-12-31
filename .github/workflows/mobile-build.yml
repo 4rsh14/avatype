@@ -91,6 +91,13 @@ jobs:
                 echo "::error::test-output: $line"
               done
             done
+          # Compile errors leave no test/lint report; surface
+          # the Kotlin compiler messages from the daemon log.
+          grep -rh '^e: ' ~/.gradle/daemon/*/daemon-*.out.log \
+            2>/dev/null | head -20 | while IFS= read -r line; do
+              echo "::error::kotlin: $line"
+            done
+          true
       - name: Build APK and AAB
         working-directory: apps/android
         run: ./gradlew assembleDebug assembleRelease bundleRelease
