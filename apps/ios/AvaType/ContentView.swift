@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 /// AvaType 0.5.2 design tokens: pure black by default
 /// (#000000 / #0A0A0A, violet #A78BFA as a small accent,
@@ -119,7 +120,7 @@ struct ContentView: View {
 
     private let recorder = AudioRecorder()
 
-''    private var resolvedTheme: (colors: AvaThemeColors, dark: Bool) {
+    private var resolvedTheme: (colors: AvaThemeColors, dark: Bool) {
         AvaThemeResolver.resolve(
             mode: themeMode, accentId: accentId,
             systemDark: colorScheme == .dark)
@@ -745,7 +746,7 @@ struct ContentView: View {
                                                 ? 3 : 1))
                                     .frame(width: 48, height: 48)
                             }
-                            .accessibilityLabel(t("accent_\(accent.id)"))
+                            .accessibilityLabel(Text(t("accent_\(accent.id)")))
                         }
                     }
                 }
