@@ -3,6 +3,8 @@ package app.avatype
 import android.content.Context
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONArray
+import org.json.JSONException
 
 /** A validated language + model-pack selection. */
 data class Selection(val language: String, val pack: String)
@@ -34,6 +36,10 @@ object EngineHolder {
 
     @Volatile
     private var loadedPack: String = ""
+
+    /** Thread budget the loaded engine was created with. */
+    @Volatile
+    private var loadedThreads: Int = 0
 
     /** Serialises model downloads so concurrent callers share one. */
     private val downloadLock = Any()
@@ -269,28 +275,61 @@ object EngineHolder {
         }
     }
 
+    /**
+     * The loaded engine, (re)created when the selected pack or
+     * the dictation-perf thread budget changed since load
+     * (0.5.4: [DictationPerf.currentEngineThreads] instead of a
+     * hardcoded 4). A pack switch under a live streaming
+     * session still throws, as before. A thread-budget change
+     * under a live session is deferred: the current engine
+     * keeps serving until the last stream closes, and the next
+     * use after that reloads with the new budget — changing
+     * the perf setting never kills a dictation in progress.
+     */
     @Synchronized
     private fun engine(context: Context): Long {
         val pack = selection(context).pack
-        if (handle != 0L && loadedPack != pack) {
+        val threads = DictationPerf.currentEngineThreads(
+            AppPrefs.dictationPerfMode(context),
+        )
+        if (handle != 0L &&
+            (loadedPack != pack || loadedThreads != threads)
+        ) {
             if (activeStreams > 0) {
-                throw AvaTypeException(
-                    AvaTypeException.CANCELLED,
-                    "cannot switch model pack while a live session is open",
-                )
+                if (loadedPack != pack) {
+                    throw AvaTypeException(
+                        AvaTypeException.CANCELLED,
+                        "cannot switch model pack while a live session is open",
+                    )
+                }
+                return handle
             }
             Native.freeEngine(handle)
             handle = 0
             loadedPack = ""
+            loadedThreads = 0
         }
         if (handle == 0L) {
-            handle = Native.createEngine(modelDir(context), pack, 4)
+            handle = Native.createEngine(modelDir(context), pack, threads)
             if (handle == 0L) {
                 throw Native.lastError(AvaTypeException.ENGINE_INIT_FAILURE)
             }
             loadedPack = pack
+            loadedThreads = threads
         }
         return handle
+    }
+
+    /** [lang] must belong to the selected pack, or be "auto". */
+    private fun validateLang(selection: Selection, lang: String) {
+        if (lang == "auto") return
+        val entry = Languages.byCode(lang)
+        if (entry == null || selection.pack !in entry.packs) {
+            throw AvaTypeException(
+                AvaTypeException.UNSUPPORTED_LANGUAGE,
+                "language $lang is not in pack ${selection.pack}",
+            )
+        }
     }
 
     /**
@@ -345,16 +384,7 @@ object EngineHolder {
         if (audio.isEmpty()) {
             throw AvaTypeException(AvaTypeException.INVALID_AUDIO, "empty recording")
         }
-        val selection = selection(context)
-        if (lang != "auto") {
-            val entry = Languages.byCode(lang)
-            if (entry == null || selection.pack !in entry.packs) {
-                throw AvaTypeException(
-                    AvaTypeException.UNSUPPORTED_LANGUAGE,
-                    "language $lang is not in pack ${selection.pack}",
-                )
-            }
-        }
+        validateLang(selection(context), lang)
         val h = engine(context)
         val text = Native.transcribe(h, audio, lang)
         if (text.isEmpty()) {
@@ -364,5 +394,97 @@ object EngineHolder {
             }
         }
         return text
+    }
+
+    /**
+     * Batch-transcribe several segments in parallel inside the
+     * core (0.5.4 long-dictation final pass), returning one
+     * transcript per segment in input order ("" where nothing
+     * was heard in that segment). Worker count comes from the
+     * dictation-perf mode ([DictationPerf.longFinalWorkers]).
+     * Serialised at holder level like [transcribe]; the
+     * parallelism is inside the native call, over shared
+     * weights. Callers bound memory by batching segments
+     * (LongDictation caps a batch at 8 segments / 240 s).
+     *
+     * @throws AvaTypeException code 7 when every segment is
+     * empty, 5 for a language outside the pack, otherwise the
+     * core's last error (empty native result) or code 12 when
+     * the native result is not a JSON string array of the
+     * expected length.
+     */
+    @Synchronized
+    fun transcribeSegments(
+        context: Context,
+        segments: List<FloatArray>,
+        lang: String,
+    ): List<String> {
+        if (segments.isEmpty()) return emptyList()
+        val totalSamples = segments.sumOf { it.size.toLong() }
+        if (totalSamples == 0L) {
+            throw AvaTypeException(AvaTypeException.INVALID_AUDIO, "empty recording")
+        }
+        if (totalSamples > Int.MAX_VALUE) {
+            throw AvaTypeException(
+                AvaTypeException.INVALID_AUDIO,
+                "segment batch too large: $totalSamples samples",
+            )
+        }
+        validateLang(selection(context), lang)
+        val h = engine(context)
+        val audio = FloatArray(totalSamples.toInt())
+        val segmentLens = IntArray(segments.size)
+        var offset = 0
+        segments.forEachIndexed { index, segment ->
+            segment.copyInto(audio, offset)
+            segmentLens[index] = segment.size
+            offset += segment.size
+        }
+        val workers = DictationPerf.longFinalWorkers(
+            AppPrefs.dictationPerfMode(context), segments.size,
+        )
+        val json = try {
+            Native.transcribeSegments(h, audio, segmentLens, lang, workers)
+        } catch (_: UnsatisfiedLinkError) {
+            // Core build without the segments symbol (must not
+            // ship that way; the symbol lands in the same
+            // release). Degrade to sequential per-segment
+            // transcription instead of breaking long dictation.
+            return segments.map { segment ->
+                if (segment.isEmpty()) {
+                    ""
+                } else {
+                    transcribe(context, segment, lang)
+                }
+            }
+        }
+        if (json.isEmpty()) {
+            throw Native.lastError(AvaTypeException.TRANSCRIPTION_FAILURE)
+        }
+        val array = try {
+            JSONArray(json)
+        } catch (e: JSONException) {
+            throw AvaTypeException(
+                AvaTypeException.INTERNAL,
+                "segment transcription returned invalid JSON: ${e.message}",
+            )
+        }
+        if (array.length() != segments.size) {
+            throw AvaTypeException(
+                AvaTypeException.INTERNAL,
+                "segment transcription returned ${array.length()} " +
+                    "transcripts for ${segments.size} segments",
+            )
+        }
+        return List(segments.size) { index ->
+            try {
+                array.getString(index)
+            } catch (e: JSONException) {
+                throw AvaTypeException(
+                    AvaTypeException.INTERNAL,
+                    "segment transcript $index is not a string: ${e.message}",
+                )
+            }
+        }
     }
 }

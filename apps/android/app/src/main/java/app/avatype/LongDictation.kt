@@ -7,9 +7,13 @@ import android.media.AudioManager
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
- * Segment bookkeeping for one long dictation (0.5.0).
+ * Segment bookkeeping for one long dictation (0.5.0, parallel
+ * final pass 0.5.4).
  *
  * Live streaming stays the primary path. In parallel, the
  * [Recorder] emits 30 s segments; each is written to a temp
@@ -17,19 +21,42 @@ import java.util.concurrent.RejectedExecutionException
  * stale leftovers from a crash are swept on the next start).
  * If streaming is unavailable or fails — at the start or an
  * hour in — [enableFallback] switches this session to batch
- * mode: queued segments transcribe chunk-wise on a background
- * thread while recording continues, and [finish] merges the
- * per-segment transcripts with [TranscriptMerge] so overlap
- * words are neither duplicated nor lost. If streaming succeeds,
- * the temp files are deleted untranscribed: no wasted compute,
- * no audio kept.
+ * mode: queued segments transcribe while recording continues,
+ * and [finish] merges the per-segment transcripts with
+ * [TranscriptMerge] so overlap words are neither duplicated
+ * nor lost. If streaming succeeds, the temp files are deleted
+ * untranscribed: no wasted compute, no audio kept.
  *
- * Memory stays bounded (one segment in RAM at a time); disk use
+ * Parallelism (0.5.4): segment transcription runs as batches
+ * through [EngineHolder.transcribeSegments], which decodes
+ * segments concurrently inside the core (workers from the
+ * dictation-perf mode: low 1, auto/balanced 2, max 3). A
+ * single drainer claims batches of pending segments — at most
+ * [MAX_BATCH_SEGMENTS] segments or [MAX_BATCH_SECONDS] of
+ * audio per native call, bounding RAM for very long dictation
+ * (240 s of float audio is ~15 MB, plus the holder's
+ * concatenated copy) — so during recording a lone 30 s segment
+ * still transcribes immediately, while a late fallback with
+ * many queued segments, and the final pass at [finish],
+ * parallelise. Transcripts stay indexed by segment, so the
+ * merge order is deterministic regardless of completion order.
+ * The recorder's tail joins the final batch as a pseudo-segment
+ * instead of transcribing alone after everything else.
+ *
+ * Races: [finish] waits for in-flight batches rather than
+ * racing them; segments arriving after [finish] are ignored
+ * (the recorder has stopped by contract); [cancel] during
+ * [finish] deletes the temp files and the result is delivered
+ * at most once — if cancel lands before the finish task
+ * starts, it may not be delivered at all, which callers
+ * already tolerate via their generation guard.
+ *
+ * Memory stays bounded (one batch in RAM at a time); disk use
  * is bounded by [RecordingGuard]'s storage guard, enforced by
  * the recorder. Transcribed text accumulates as plain strings.
  *
- * All callbacks run on the session thread; post to the UI thread
- * before touching views or the InputConnection.
+ * All callbacks run on a session pool thread; post to the UI
+ * thread before touching views or the InputConnection.
  */
 class LongDictation(
     context: Context,
@@ -41,13 +68,44 @@ class LongDictation(
         appContext.cacheDir,
         "avatype-segments/${System.nanoTime()}",
     )
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "avatype-long-dictation")
-    }
-    private val lock = Any()
+
+    /**
+     * Bounded pool sized by the perf mode's final-pass workers.
+     * At most two tasks do real work at once (the drainer and
+     * the finish task, which also claims batches); the pool
+     * bound keeps thread count honest if that ever changes.
+     */
+    private val executor = Executors.newFixedThreadPool(
+        DictationPerf.longFinalWorkers(
+            AppPrefs.dictationPerfMode(appContext), Int.MAX_VALUE,
+        ),
+    ) { runnable -> Thread(runnable, "avatype-long-dictation") }
+
+    /** Guards all mutable state below. */
+    private val lock = ReentrantLock()
+
+    /** Signalled whenever transcripts/pending/drainer state moves. */
+    private val stateChanged = lock.newCondition()
     private val segmentFiles = mutableListOf<File?>()
     private val transcripts = mutableListOf<String?>()
-    private val queued = mutableSetOf<Int>()
+
+    /** Segment indexes waiting for transcription (guarded by [lock]). */
+    private val pending = mutableSetOf<Int>()
+
+    /** A drain task is claiming/transcribing batches (guarded). */
+    private var drainRunning = false
+
+    /** [finish] was called; no new segments are accepted (guarded). */
+    private var finishing = false
+
+    /** The finish result was delivered; exactly once (guarded). */
+    private var resultDelivered = false
+
+    /** Tail pseudo-segment index, or -1 (guarded by [lock]). */
+    private var tailIndex = -1
+
+    /** Tail samples until transcribed, then freed (guarded). */
+    private var tailSamples: FloatArray? = null
 
     @Volatile
     private var fallbackMode = false
@@ -66,11 +124,15 @@ class LongDictation(
     val isFallbackMode: Boolean get() = fallbackMode
 
     /** Number of full segments captured so far. */
-    val segmentCount: Int get() = synchronized(lock) { segmentFiles.size }
+    val segmentCount: Int get() = lock.withLock { segmentFiles.size }
 
     /** Recorder callback (worker thread): persist one segment. */
     fun onSegment(samples: FloatArray, index: Int) {
-        if (cancelled) return
+        lock.withLock {
+            // After finish/cancel the session is sealed; a late
+            // emission (recorder race) must not resurrect it.
+            if (cancelled || finishing) return
+        }
         val file = File(dir, "seg-$index.pcm")
         val written = runCatching {
             file.outputStream().use { out ->
@@ -84,7 +146,8 @@ class LongDictation(
                 out.write(bytes)
             }
         }.isSuccess
-        synchronized(lock) {
+        lock.withLock {
+            if (cancelled || finishing) return
             while (segmentFiles.size <= index) {
                 segmentFiles.add(null)
                 transcripts.add(null)
@@ -104,60 +167,169 @@ class LongDictation(
 
     /**
      * Streaming failed: transcribe everything captured so far
-     * and every later segment as it arrives. Idempotent.
+     * and every later segment as it arrives. Idempotent. Must
+     * be called before [finish] (the stop path does exactly
+     * that); after [finish] it is a no-op.
      */
     fun enableFallback() {
-        val indexes: List<Int>
-        synchronized(lock) {
-            if (fallbackMode) return
+        lock.withLock {
+            if (fallbackMode || finishing) return
             fallbackMode = true
-            indexes = segmentFiles.indices.toList()
+            for (index in segmentFiles.indices) {
+                if (transcripts[index] == null) pending.add(index)
+            }
         }
-        indexes.forEach { queueTranscription(it) }
+        ensureDrainer()
     }
 
     private fun queueTranscription(index: Int) {
-        synchronized(lock) {
-            if (cancelled || index in queued ||
+        lock.withLock {
+            if (cancelled || finishing ||
                 transcripts.getOrNull(index) != null
             ) {
                 return
             }
-            queued.add(index)
+            pending.add(index)
+        }
+        ensureDrainer()
+    }
+
+    /** Start the single drainer if work is waiting and none runs. */
+    private fun ensureDrainer() {
+        lock.withLock {
+            if (drainRunning || pending.isEmpty() || cancelled) return
+            drainRunning = true
         }
         try {
-            executor.execute {
-                val file = synchronized(lock) {
-                    segmentFiles.getOrNull(index)
-                }
-                val text = if (file == null) {
-                    ""
-                } else {
-                    transcribeFile(file)
-                }
-                val progress = synchronized(lock) {
-                    if (index < transcripts.size) transcripts[index] = text
-                    transcripts.count { it != null } to transcripts.size
-                }
-                if (!cancelled) {
-                    runCatching { onProgress(progress.first, progress.second) }
-                }
-            }
+            executor.execute { drainLoop() }
         } catch (_: RejectedExecutionException) {
-            // Cancelled/finished already; nothing to queue.
+            // Cancelled/finished already; nothing to drain.
+            lock.withLock {
+                drainRunning = false
+                stateChanged.signalAll()
+            }
         }
     }
 
-    private fun transcribeFile(file: File): String {
-        val samples = runCatching {
+    private fun drainLoop() {
+        while (true) {
+            val batch = claimBatch()
+            if (batch == null) {
+                lock.withLock {
+                    drainRunning = false
+                    stateChanged.signalAll()
+                }
+                return
+            }
+            transcribeBatch(batch)
+        }
+    }
+
+    /**
+     * Claim the next batch of pending segment indexes (lowest
+     * first), bounded by [MAX_BATCH_SEGMENTS] and
+     * [MAX_BATCH_SECONDS] of audio; always at least one segment
+     * so an oversized single segment still progresses. Null
+     * when nothing is pending or the session was cancelled.
+     */
+    private fun claimBatch(): List<Int>? = lock.withLock {
+        if (cancelled || pending.isEmpty()) return null
+        val batch = mutableListOf<Int>()
+        var batchSeconds = 0.0
+        for (index in pending.sorted()) {
+            val seconds = segmentSecondsLocked(index)
+            if (batch.isNotEmpty() &&
+                (batch.size >= MAX_BATCH_SEGMENTS ||
+                    batchSeconds + seconds > MAX_BATCH_SECONDS)
+            ) {
+                break
+            }
+            batch.add(index)
+            batchSeconds += seconds
+        }
+        pending.removeAll(batch.toSet())
+        batch
+    }
+
+    /** Audio length of a segment; caller holds [lock]. */
+    private fun segmentSecondsLocked(index: Int): Double {
+        if (index == tailIndex) {
+            return (tailSamples?.size ?: 0).toDouble() /
+                Recorder.SAMPLE_RATE
+        }
+        val bytes = segmentFiles.getOrNull(index)?.length() ?: 0L
+        return bytes / 2.0 / Recorder.SAMPLE_RATE
+    }
+
+    /**
+     * Transcribe one claimed batch and store the indexed
+     * results. Missing/unreadable segment files read as ""
+     * (existing behaviour); the rest go through one parallel
+     * native call. If that call fails, segments retry
+     * individually so one bad segment cannot blank the batch.
+     */
+    private fun transcribeBatch(batch: List<Int>) {
+        val results = HashMap<Int, String>()
+        val toTranscribe = mutableListOf<Pair<Int, FloatArray>>()
+        for (index in batch) {
+            val samples = readSegment(index)
+            if (samples == null || samples.isEmpty()) {
+                results[index] = ""
+            } else {
+                toTranscribe.add(index to samples)
+            }
+        }
+        if (toTranscribe.isNotEmpty() && !cancelled) {
+            val texts = try {
+                EngineHolder.transcribeSegments(
+                    appContext,
+                    toTranscribe.map { it.second },
+                    lang,
+                )
+            } catch (e: AvaTypeException) {
+                // Isolate the failure per segment; the batch
+                // error is only reported if a segment also
+                // fails on its own (transcribeSamples records
+                // firstError then).
+                toTranscribe.map { (_, samples) ->
+                    transcribeSamples(samples)
+                }
+            }
+            toTranscribe.forEachIndexed { position, (index, _) ->
+                results[index] = texts[position]
+            }
+        } else {
+            for ((index, _) in toTranscribe) results[index] = ""
+        }
+        val progress = lock.withLock {
+            for ((index, text) in results) {
+                if (index < transcripts.size) transcripts[index] = text
+                if (index == tailIndex) tailSamples = null
+            }
+            stateChanged.signalAll()
+            transcripts.count { it != null } to transcripts.size
+        }
+        if (!cancelled) {
+            runCatching { onProgress(progress.first, progress.second) }
+        }
+    }
+
+    /** Segment samples from its temp file (or the tail), else null. */
+    private fun readSegment(index: Int): FloatArray? {
+        val tail = lock.withLock {
+            if (index == tailIndex) tailSamples else null
+        }
+        if (tail != null) return tail
+        val file = lock.withLock { segmentFiles.getOrNull(index) }
+            ?: return null
+        return runCatching {
             val bytes = file.readBytes()
             FloatArray(bytes.size / 2) { i ->
                 val lo = bytes[i * 2].toInt() and 0xFF
                 val hi = bytes[i * 2 + 1].toInt()
                 ((hi shl 8) or lo).toShort() / 32768f
             }
-        }.getOrNull() ?: return ""
-        return transcribeSamples(samples)
+        }.getOrNull()
     }
 
     private fun transcribeSamples(samples: FloatArray): String =
@@ -175,81 +347,121 @@ class LongDictation(
      * uses the streaming transcript; temp files are deleted.
      * In fallback mode the result is the merged transcript of
      * all segments plus the tail, or an error when nothing could
-     * be transcribed at all.
+     * be transcribed at all. Waits for in-flight batches; the
+     * tail transcribes in parallel with any remaining segments.
+     * At most one [onResult] call, on a pool thread (or the
+     * caller thread if the pool is already shut down); none if
+     * [cancel] lands before the finish task starts.
      */
     fun finish(
         finalPartial: FloatArray,
         onResult: (String?, AvaTypeException?) -> Unit,
     ) {
-        try {
-            executor.execute {
-                try {
-                    if (cancelled || !fallbackMode) {
-                        onResult(null, null)
-                        return@execute
-                    }
-                    // Any segment not yet queued (race with the
-                    // recorder's last emission) transcribes now,
-                    // in order, on this thread.
-                    val pending = synchronized(lock) {
-                        segmentFiles.indices.filter {
-                            transcripts.getOrNull(it) == null
-                        }
-                    }
-                    for (index in pending) {
-                        val file = synchronized(lock) {
-                            segmentFiles.getOrNull(index)
-                        }
-                        val text = if (file == null) {
-                            ""
-                        } else {
-                            transcribeFile(file)
-                        }
-                        synchronized(lock) {
-                            if (index < transcripts.size) {
-                                transcripts[index] = text
-                            }
-                        }
-                    }
-                    val parts = synchronized(lock) {
-                        transcripts.map { it ?: "" }.toMutableList()
-                    }
-                    // Tail: skip a pure-overlap tail with almost
-                    // no new audio (stopped right at a boundary);
-                    // merge would dedupe it, but transcribing 2 s
-                    // of already-covered audio wastes time.
-                    val overlapSamples =
-                        SegmentPlanner.OVERLAP_SECONDS * Recorder.SAMPLE_RATE
-                    val hasSegments = parts.isNotEmpty()
-                    if (finalPartial.size > overlapSamples / 2 ||
-                        !hasSegments
-                    ) {
-                        if (finalPartial.isNotEmpty()) {
-                            parts.add(transcribeSamples(finalPartial))
-                        }
-                    }
-                    val merged = TranscriptMerge.mergeAll(parts)
-                    if (merged.isEmpty() && firstError != null) {
-                        onResult(null, firstError)
-                    } else {
-                        onResult(merged, null)
-                    }
-                } finally {
-                    cleanup()
+        lock.withLock {
+            if (finishing) {
+                // Second finish: the first call owns the result.
+                return
+            }
+            finishing = true
+            if (!cancelled && fallbackMode) {
+                // Tail as a pseudo-segment so it joins the final
+                // parallel batch. Skip a pure-overlap tail with
+                // almost no new audio (stopped right at a
+                // boundary); merge would dedupe it, but
+                // transcribing 2 s of already-covered audio
+                // wastes time.
+                val overlapSamples =
+                    SegmentPlanner.OVERLAP_SECONDS * Recorder.SAMPLE_RATE
+                val hasSegments = segmentFiles.isNotEmpty()
+                if (finalPartial.isNotEmpty() &&
+                    (finalPartial.size > overlapSamples / 2 ||
+                        !hasSegments)
+                ) {
+                    tailIndex = segmentFiles.size
+                    segmentFiles.add(null)
+                    transcripts.add(null)
+                    tailSamples = finalPartial
+                    pending.add(tailIndex)
                 }
             }
+        }
+        try {
+            executor.execute { finishTask(onResult) }
         } catch (_: RejectedExecutionException) {
+            // Pool shut down by cancel(): deliver on this thread.
+            deliver(onResult, null, null)
             cleanup()
-            onResult(null, firstError)
+        }
+    }
+
+    private fun finishTask(
+        onResult: (String?, AvaTypeException?) -> Unit,
+    ) {
+        try {
+            if (cancelled || !fallbackMode) {
+                deliver(onResult, null, null)
+                return
+            }
+            // Claim batches alongside the drainer until nothing
+            // is pending and no batch is in flight.
+            while (true) {
+                if (cancelled) {
+                    deliver(onResult, null, null)
+                    return
+                }
+                val batch = claimBatch()
+                if (batch != null) {
+                    transcribeBatch(batch)
+                    continue
+                }
+                val waiting = lock.withLock {
+                    if (pending.isEmpty() && !drainRunning) {
+                        false
+                    } else {
+                        try {
+                            stateChanged.await(WAIT_POLL_MS, TimeUnit.MILLISECONDS)
+                        } catch (_: InterruptedException) {
+                            // cancel() interrupts via shutdownNow;
+                            // the cancelled check above decides.
+                        }
+                        true
+                    }
+                }
+                if (!waiting) break
+            }
+            val parts = lock.withLock {
+                transcripts.map { it ?: "" }
+            }
+            val merged = TranscriptMerge.mergeAll(parts)
+            if (merged.isEmpty() && firstError != null) {
+                deliver(onResult, null, null)
+            } else {
+                deliver(onResult, merged, null)
+            }
         } finally {
+            cleanup()
             executor.shutdown()
         }
+    }
+
+    /** Deliver the finish result exactly once. */
+    private fun deliver(
+        onResult: (String?, AvaTypeException?) -> Unit,
+        text: String?,
+        error: AvaTypeException?,
+    ) {
+        lock.withLock {
+            if (resultDelivered) return
+            resultDelivered = true
+        }
+        runCatching { onResult(text, error) }
     }
 
     /** Discard everything: no transcription, temp files deleted. */
     fun cancel() {
         cancelled = true
         executor.shutdownNow()
+        lock.withLock { stateChanged.signalAll() }
         cleanup()
     }
 
@@ -268,6 +480,15 @@ class LongDictation(
                 }
             }
         }
+    }
+
+    companion object {
+        /** Batch bounds for one native segments call (RAM cap). */
+        const val MAX_BATCH_SEGMENTS = 8
+        const val MAX_BATCH_SECONDS = 240.0
+
+        /** Finish wait poll; notifyAll normally wakes it sooner. */
+        private const val WAIT_POLL_MS = 250L
     }
 }
 

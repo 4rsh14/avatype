@@ -99,6 +99,12 @@
     <string name="settings_about">درباره</string>
     <string name="settings_appearance">ظاهر</string>
     <string name="settings_dictation">دیکته</string>
+    <string name="settings_dictation_perf">کارایی دیکته</string>
+    <string name="settings_dictation_perf_note">مشخص می‌کند دیکته از چند هستهٔ پردازنده استفاده کند. حالت خودکار هسته‌های سریع را به‌کار می‌گیرد و بقیه را آزاد می‌گذارد؛ حالت حداکثر در دیکتهٔ طولانی ممکن است گوشی را گرم کند. از دیکتهٔ بعدی اعمال می‌شود.</string>
+    <string name="perf_auto">خودکار (پیشنهادی)</string>
+    <string name="perf_low">کم‌مصرف — صرفه‌جویی در باتری</string>
+    <string name="perf_balanced">متعادل</string>
+    <string name="perf_max">حداکثر — سریع‌ترین، گرمای بیشتر</string>
     <string name="settings_history_privacy">تاریخچه و حریم خصوصی</string>
     <string name="settings_interface_language">زبان برنامه</string>
     <string name="settings_keyboard_note">اول صدا، با کیبورد کامل تایپ فارسی/انگلیسی زیر آن.</string>
