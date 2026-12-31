@@ -120,7 +120,16 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   import/export, `avatype-agent theme` CLI and MCP theme tools so
   an AI agent can design and apply a theme for you. See
   [docs/en/theming.md](docs/en/theming.md).
-- **Voice-typing experience (0.5.5, in development)** — core
+- **In-app updater (0.5.6)** — Android checks `version.json`
+  on launch (6h throttle, opt-out), downloads the signed APK
+  in-app, verifies SHA-256 + signing certificate, and hands
+  off to Android's native update prompt; desktop AppImage/
+  Windows/macOS update via the minisign-verified Tauri
+  updater (deb/rpm get verified-download guidance, never
+  overwritten); iOS shows an honest notice + link. See
+  [docs/en/updates.md](docs/en/updates.md) and
+  [0.5.6 release notes](docs/en/release-notes-0.5.6.md).
+- **Voice-typing experience (0.5.5)** — core
   prefix-diff text synchronization (minimal range updates,
   user-edit freeze/protection, never silently discard recognized
   text) wired into the Android IME with a pure-Kotlin fallback,
@@ -184,7 +193,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.5, in development, on top of 0.5.4 (dictation performance). Test evidence is
+Version 0.5.6 (in-app updater), on top of 0.5.5 (voice-typing experience). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |

@@ -133,15 +133,23 @@ _Bu dastlabki/mashina tarjimasi; uni yaxshilash boʻyicha takliflar mamnuniyat b
 
 
 
+
 ---
 
-> **AvaType 0.5.5 status note (English; this translation is
+> **AvaType 0.5.6 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.3 is the current published release**
+> and Persian docs):** **v0.5.5 is the current published release**
 > (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.5 is in
-> development** (not yet published): a voice-typing experience
+> page <https://4rsh14.github.io/avatype/>. **0.5.6 is in
+> development** (not yet published): an in-app updater release
+> — Android checks version.json on launch (6h throttle,
+> opt-out), downloads the signed APK in-app, verifies SHA-256
+> and the signing certificate, and hands off to Android's
+> native update prompt; desktop AppImage/Windows/macOS update
+> via the minisign-verified Tauri updater (deb/rpm get
+> verified-download guidance); iOS shows an honest notice.
+> 0.5.5: a voice-typing experience
 > release — core prefix-diff text synchronization (minimal range
 > updates, user-edit freeze/protection, recognized text never
 > silently discarded) wired into the Android IME with a
