@@ -1,6 +1,7 @@
 package app.avatype
 
 import android.content.Context
+import android.os.StatFs
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
@@ -223,6 +224,39 @@ object EngineHolder {
 
     fun isDownloading(): Boolean = downloadingPack != null
 
+    /** Pack currently inside the native download call, if any. */
+    fun downloadingPack(): String? = downloadingPack
+
+    /**
+     * File names in the models directory (for partial-download
+     * detection; see [ModelManagement.packState]). Names only —
+     * contents are the core's, verified by SHA-256 at install.
+     */
+    fun modelFileNames(context: Context): List<String> =
+        File(modelDir(context)).listFiles()
+            ?.filter { it.isFile }
+            ?.map { it.name }
+            ?: emptyList()
+
+    /**
+     * Actual on-disk model storage (shared VAD/LID/TinyPar files
+     * counted once, as stored), installed-pack count, and free
+     * space on the app volume (-1 when unknown).
+     */
+    fun storageSummary(
+        context: Context,
+        installed: Set<String>,
+    ): ModelManagement.StorageSummary {
+        val sizes = File(modelDir(context)).listFiles()
+            ?.filter { it.isFile }
+            ?.map { it.length() }
+            ?: emptyList()
+        val free = runCatching {
+            StatFs(context.filesDir.absolutePath).availableBytes
+        }.getOrDefault(-1L)
+        return ModelManagement.storageSummary(sizes, installed, free)
+    }
+
     /**
      * Cancel the in-flight download (cooperative native cancel:
      * stops between chunks/retries, partial files stay for resume,
@@ -359,10 +393,22 @@ object EngineHolder {
         }
         val h = engine(context)
         val stream = try {
-            Native.streamCreate(h, lang)
+            // 0.5.5: configured create with the default final beam
+            // (finalBeam <= 0 = upstream default 4) so the decode
+            // config is explicit at the call site and benchmarkable
+            // per device later; behaviour matches streamCreate.
+            Native.streamCreateConfigured(h, lang, 0, false)
         } catch (_: Throwable) {
-            // UnsatisfiedLinkError: core build without streaming.
-            0L
+            // UnsatisfiedLinkError: core build without the configured
+            // symbol (or without streaming at all). The original
+            // streamCreate keeps working on such builds; if that
+            // symbol is missing too, streaming is unavailable and
+            // the caller falls back to batch.
+            try {
+                Native.streamCreate(h, lang)
+            } catch (_: Throwable) {
+                0L
+            }
         }
         if (stream == 0L) return null
         activeStreams++

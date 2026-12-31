@@ -262,4 +262,24 @@
         <item quantity="many">%1$d حرفًا</item>
         <item quantity="other">%1$d حرف</item>
     </plurals>
+    <string name="voice_speaking">يتحدث</string>
+    <string name="voice_silence">صمت</string>
+    <string name="recording_paused_label">متوقف مؤقتًا</string>
+    <string name="ime_user_edited">لقد حرّرت النص — سيُحفظ الإملاء في سجل أفاتايب ولن يُدرج</string>
+    <string name="ime_saved_history">حُفظ في سجل أفاتايب — لم يُدرج في هذا الحقل</string>
+    <string name="ime_kept_preview">فشل التفريغ — تم الاحتفاظ بنص المعاينة المباشرة</string>
+    <string name="ime_model_unavailable">تعذّر تحميل النموذج — افتح أفاتايب للتحقق من التنزيل</string>
+    <string name="ime_stop_desc">إنهاء الإملاء وإدراج النص</string>
+    <string name="ime_cancel_desc">إلغاء الإملاء وحذف المعاينة</string>
+    <string name="status_kept_preview">فشل التفريغ — تم الاحتفاظ بنص المعاينة المباشرة أدناه</string>
+    <string name="status_model_load_failed">تعذّر تحميل النموذج: %1$s — تحقق من التنزيل في النماذج ثم حاول مجددًا</string>
+    <string name="models_storage">النماذج على هذا الهاتف: %1$s (%2$d حزم) · المساحة الحرة: %3$s</string>
+    <string name="models_storage_no_free">النماذج على هذا الهاتف: %1$s (%2$d حزم)</string>
+    <string name="models_integrity_note">تتم مراجعة كل حزمة مقابل البيان المثبّت (SHA-256) قبل الاستخدام. تُرفض الحزمة التالفة أو غير المتوافقة ولا تُستخدم بصمت أبدًا. لا يُنزَّل شيء حتى تضغط تنزيل أو استئناف.</string>
+    <string name="value_partial_download">تنزيل جزئي</string>
+    <string name="value_installed_verified">مثبّت · تم التحقق</string>
+    <string name="action_resume_download">استئناف التنزيل</string>
+    <string name="status_download_partial">وُجد تنزيل منقطع — الملفات الجزئية محفوظة. اضغط استئناف عندما تكون جاهزًا؛ لن يُنزَّل شيء حتى تضغط.</string>
+    <string name="status_download_cancelled_partial">أُلغي التنزيل — الملفات الجزئية محفوظة؛ اضغط استئناف للمتابعة</string>
+    <string name="status_download_failed_resume">فشل التنزيل: %1$s — الملفات الجزئية محفوظة؛ اضغط استئناف للمتابعة</string>
 </resources>

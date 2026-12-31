@@ -250,4 +250,24 @@
         <item quantity="one">%1$d نویسه</item>
         <item quantity="other">%1$d نویسه</item>
     </plurals>
+    <string name="voice_speaking">در حال صحبت</string>
+    <string name="voice_silence">سکوت</string>
+    <string name="recording_paused_label">متوقف</string>
+    <string name="ime_user_edited">متن را ویرایش کردید — گفتار در تاریخچهٔ آواتایپ ذخیره می‌شود، درج نمی‌شود</string>
+    <string name="ime_saved_history">در تاریخچهٔ آواتایپ ذخیره شد — در این کادر درج نشد</string>
+    <string name="ime_kept_preview">رونویسی ناموفق بود — متن پیش‌نمایش زنده نگه داشته شد</string>
+    <string name="ime_model_unavailable">مدل بارگذاری نشد — آواتایپ را باز کنید و دانلود را بررسی کنید</string>
+    <string name="ime_stop_desc">پایان گفتار و درج متن</string>
+    <string name="ime_cancel_desc">لغو گفتار و حذف پیش‌نمایش</string>
+    <string name="status_kept_preview">رونویسی ناموفق بود — متن پیش‌نمایش زنده در زیر نگه داشته شد</string>
+    <string name="status_model_load_failed">مدل بارگذاری نشد: %1$s — دانلود را در بخش مدل‌ها بررسی کنید و دوباره تلاش کنید</string>
+    <string name="models_storage">مدل‌ها در این گوشی: %1$s (%2$d بسته) · فضای آزاد: %3$s</string>
+    <string name="models_storage_no_free">مدل‌ها در این گوشی: %1$s (%2$d بسته)</string>
+    <string name="models_integrity_note">هر بسته پیش از استفاده با مانیفست ثابت (SHA-256) بررسی می‌شود. بستهٔ خراب یا ناسازگار رد می‌شود و هرگز بی‌صدا استفاده نمی‌شود. تا وقتی دانلود یا ادامه را نزنید، چیزی دانلود نمی‌شود.</string>
+    <string name="value_partial_download">دانلود ناتمام</string>
+    <string name="value_installed_verified">نصب‌شده · بررسی‌شده</string>
+    <string name="action_resume_download">ادامهٔ دانلود</string>
+    <string name="status_download_partial">دانلود قطع‌شده پیدا شد — فایل‌های ناتمام نگه داشته شده‌اند. هر وقت آماده بودید ادامه را بزنید؛ تا نزنید چیزی دانلود نمی‌شود.</string>
+    <string name="status_download_cancelled_partial">دانلود لغو شد — فایل‌های ناتمام نگه داشته شده‌اند؛ برای ادامه، ادامه را بزنید</string>
+    <string name="status_download_failed_resume">دانلود ناموفق بود: %1$s — فایل‌های ناتمام نگه داشته شده‌اند؛ برای ادامه، ادامه را بزنید</string>
 </resources>

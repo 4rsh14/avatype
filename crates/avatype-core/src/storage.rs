@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::session_config::SessionConfig;
 use crate::text::Dictionary;
 use crate::Result;
 
@@ -43,6 +44,10 @@ pub struct Settings {
     pub start_on_login: bool,
     pub keep_history: bool,
     pub dictionary: Dictionary,
+    /// Voice-session config (VAD timings, beam, paragraphs; 0.5.5).
+    /// Added with a serde default: pre-0.5.5 settings files load
+    /// unchanged, so the schema version does not move.
+    pub voice: SessionConfig,
 }
 
 impl Default for Settings {
@@ -59,6 +64,7 @@ impl Default for Settings {
             start_on_login: false,
             keep_history: true,
             dictionary: Dictionary::default(),
+            voice: SessionConfig::default(),
         }
     }
 }
@@ -69,6 +75,7 @@ impl Settings {
     /// forward read; unknown fields are dropped by serde, known ones
     /// keep their meaning) rather than reset to defaults.
     fn migrated(mut self) -> Self {
+        self.voice = self.voice.sanitized();
         if self.schema_version == 0 {
             // v0 -> v1: versioning introduced, no field changes.
             self.schema_version = SETTINGS_SCHEMA_VERSION;
@@ -379,6 +386,8 @@ mod tests {
         assert_eq!(s.model_pack, "fa");
         assert_eq!(s.schema_version, SETTINGS_SCHEMA_VERSION);
         assert_eq!(s.dictation_language, "auto", "missing fields default");
+        // Pre-0.5.5 file has no voice config: defaults, sanitized.
+        assert_eq!(s.voice, crate::session_config::SessionConfig::default());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -6,6 +6,7 @@ use std::path::Path;
 
 use crate::manifest::Pack;
 use crate::model_manager::ModelManager;
+use crate::session_config::DecodeConfig;
 use crate::{AsrEngine, Error, Event, Result, Word};
 
 pub struct TinyAsrEngine {
@@ -182,12 +183,34 @@ impl TinyAsrEngine {
         })
     }
 
-    /// Start a streaming session in one language.
+    /// Start a streaming session in one language (default decode
+    /// config apart from `low_cpu`; see [`Self::session_configured`]).
     pub fn session(&self, lang: &str, low_cpu: bool) -> Result<StreamingSession<'_>> {
+        self.session_configured(
+            lang,
+            &DecodeConfig {
+                low_cpu,
+                ..DecodeConfig::default()
+            },
+        )
+    }
+
+    /// Start a streaming session with an explicit two-stage decode
+    /// config: streaming partials are greedy inside tinyasr, the
+    /// config's beam drives full-context re-decodes and the final
+    /// pass. Beam is clamped to 1..=16 by sanitization.
+    pub fn session_configured(
+        &self,
+        lang: &str,
+        decode: &DecodeConfig,
+    ) -> Result<StreamingSession<'_>> {
+        let decode = decode.clone().sanitized();
         let langs = self.languages();
         crate::languages::resolve_language(&langs, Some(lang), None)?;
         let opt = tinyasr::Options {
-            low_cpu,
+            low_cpu: decode.low_cpu,
+            beam: decode.effective_final_beam(),
+            decode_rtf: decode.decode_rtf,
             ..Default::default()
         };
         let mut inner =
@@ -283,10 +306,26 @@ impl AsrEngine for TinyAsrEngine {
         audio_16k_mono: &[f32],
         lang: &str,
     ) -> std::result::Result<Vec<Word>, String> {
+        self.transcribe_configured(audio_16k_mono, lang, &DecodeConfig::default())
+    }
+}
+
+impl TinyAsrEngine {
+    /// Batch/final-pass transcription with an explicit decode config
+    /// (beam from `decode.effective_final_beam()`, clamped 1..=16)
+    /// instead of the hardcoded upstream default.
+    pub fn transcribe_configured(
+        &self,
+        audio_16k_mono: &[f32],
+        lang: &str,
+        decode: &DecodeConfig,
+    ) -> std::result::Result<Vec<Word>, String> {
+        let decode = decode.clone().sanitized();
         crate::validate_audio(audio_16k_mono).map_err(|e| e.to_string())?;
         let langs = self.languages();
         crate::languages::resolve_language(&langs, Some(lang), None).map_err(|e| e.to_string())?;
-        let mut tr = tinyasr::Transcription::new(&self.models, lang, tinyasr::DEFAULT_BEAM)?;
+        let mut tr =
+            tinyasr::Transcription::new(&self.models, lang, decode.effective_final_beam())?;
         if !self.context_phrases.is_empty() {
             let refs: Vec<&str> = self.context_phrases.iter().map(|s| s.as_str()).collect();
             tr.set_context_phrases(&refs, tinyasr::DEFAULT_CONTEXT_SCORE);

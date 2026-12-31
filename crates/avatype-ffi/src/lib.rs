@@ -17,6 +17,16 @@
 //! returns the full current hypothesis text (committed words plus the
 //! not-yet-final tail) when it changed since the last poll, and
 //! `avatype_stream_finish` flushes and returns the final text.
+//! `avatype_stream_create_configured` additionally takes the final
+//! beam width (<= 0 = upstream default 4, clamped 1..=16) and the
+//! low-CPU flag, so shells benchmark named decode configs instead of
+//! inheriting a hardcoded beam. For writing hypotheses into an
+//! editor, `avatype_text_sync_*` wraps the core prefix-diff
+//! synchronizer: feed each partial/final hypothesis plus the
+//! editor's actual region text and get a JSON decision (minimal
+//! range update in UTF-16 offsets, no-change, or a fallback that
+//! still carries the text to deliver) instead of rewriting the
+//! whole region on every partial.
 //! `avatype_stream_cancel` discards the session; `avatype_stream_free`
 //! releases the handle (finish/cancel do not free it). The language is
 //! fixed at create time and validated against the loaded pack:
@@ -102,6 +112,8 @@ use std::sync::{Arc, Mutex, TryLockError};
 
 use avatype_core::engine::{StreamingSession, TinyAsrEngine};
 use avatype_core::model_manager::{ModelManager, ProgressAggregator};
+use avatype_core::session_config::DecodeConfig;
+use avatype_core::text_sync::{HypothesisKind, TextSynchronizer};
 use avatype_core::{words_to_text, AsrEngine, Error, Event, Word};
 
 pub struct Engine {
@@ -856,6 +868,45 @@ impl Drop for Stream {
 /// the engine's models alive, so the engine may be freed first.
 #[no_mangle]
 pub extern "C" fn avatype_stream_create(engine: *mut Engine, lang: *const c_char) -> *mut Stream {
+    // Historical defaults: low_cpu on (mobile shells), upstream beam.
+    stream_create_inner(
+        engine,
+        lang,
+        DecodeConfig {
+            low_cpu: true,
+            ..DecodeConfig::default()
+        },
+    )
+}
+
+/// [`avatype_stream_create`] with an explicit two-stage decode
+/// config: `final_beam` is the beam width of full-context re-decodes
+/// and the final pass (<= 0 = upstream default 4; clamped 1..=16;
+/// 1 = greedy), `low_cpu` nonzero cheapens mid-sentence refreshes.
+/// Streaming partials are greedy regardless; the beam is a benchmark
+/// knob per device class, not a quality guarantee.
+#[no_mangle]
+pub extern "C" fn avatype_stream_create_configured(
+    engine: *mut Engine,
+    lang: *const c_char,
+    final_beam: i32,
+    low_cpu: i32,
+) -> *mut Stream {
+    let mut decode = DecodeConfig {
+        low_cpu: low_cpu != 0,
+        ..DecodeConfig::default()
+    };
+    if final_beam > 0 {
+        decode.final_beam = final_beam as usize;
+    }
+    stream_create_inner(engine, lang, decode)
+}
+
+fn stream_create_inner(
+    engine: *mut Engine,
+    lang: *const c_char,
+    decode: DecodeConfig,
+) -> *mut Stream {
     clear_error();
     if engine.is_null() {
         set_error(1, "engine handle is null");
@@ -888,10 +939,8 @@ pub extern "C" fn avatype_stream_create(engine: *mut Engine, lang: *const c_char
                     return std::ptr::null_mut();
                 }
             };
-        // low_cpu: mobile shells run on low/mid-range SoCs; it only
-        // cheapens mid-sentence refreshes, finish uses the full beam.
         let session = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            inner.session(&resolved, true)
+            inner.session_configured(&resolved, &decode)
         })) {
             Ok(Ok(session)) => session,
             Ok(Err(e)) => {
@@ -1121,6 +1170,128 @@ pub extern "C" fn avatype_stream_free(stream: *mut Stream) {
     }
 }
 
+/// Opaque prefix-diff text synchronizer for one dictation region in
+/// one editor (core `text_sync`). Create one per dictation session;
+/// free exactly once with `avatype_text_sync_free`. Calls are
+/// serialized by an internal mutex.
+pub struct TextSync {
+    inner: Mutex<TextSynchronizer>,
+}
+
+/// Create a text synchronizer with an empty region. Never null.
+#[no_mangle]
+pub extern "C" fn avatype_text_sync_create() -> *mut TextSync {
+    clear_error();
+    Box::into_raw(Box::new(TextSync {
+        inner: Mutex::new(TextSynchronizer::new()),
+    }))
+}
+
+/// Feed one hypothesis and get the synchronization decision as a
+/// JSON string (caller frees with `avatype_string_free`):
+///
+/// - `kind`: 0 = partial, 1 = commit, 2 = final, 3 = replace.
+/// - `text`: full region hypothesis so far (committed + provisional),
+///   e.g. the string from `avatype_stream_poll_partial`/`finish`.
+/// - `editor_text`: what the editor region actually contains now, or
+///   null if the shell cannot read it back. When given, user edits
+///   are detected: appends/prepends are protected, an inside edit
+///   freezes the region, a cleared editor restarts it.
+///
+/// Decision JSON (`action` discriminates):
+/// `{"action":"update","revision":N,"update":{"char_start":..,
+/// "delete_chars":..,"byte_start":..,"delete_bytes":..,
+/// "utf16_start":..,"delete_utf16":..,"insert":".."}}` — apply the
+/// single range replacement at the region start + `utf16_start`
+/// (Android `Editable.replace`). `{"action":"no_change",...}` —
+/// duplicate hypothesis, do nothing. `{"action":"fallback",
+/// "reason":"user_edit|editor_lost|committed_diverged","text":..}` —
+/// deliver `text` as documented in core `SyncDecision`; recognized
+/// text is never silently dropped. `frozen_preview` /
+/// `append_new` cover the post-user-edit flow. Null on failure with
+/// last error set (1 null handle / invalid kind / invalid UTF-8,
+/// 12 internal).
+#[no_mangle]
+pub extern "C" fn avatype_text_sync_apply(
+    sync: *mut TextSync,
+    kind: i32,
+    text: *const c_char,
+    editor_text: *const c_char,
+) -> *mut c_char {
+    clear_error();
+    if sync.is_null() {
+        set_error(1, "text sync handle is null");
+        return std::ptr::null_mut();
+    }
+    let kind = match kind {
+        0 => HypothesisKind::Partial,
+        1 => HypothesisKind::Commit,
+        2 => HypothesisKind::Final,
+        3 => HypothesisKind::Replace,
+        _ => {
+            set_error(1, format!("invalid hypothesis kind {kind} (0..=3)"));
+            return std::ptr::null_mut();
+        }
+    };
+    let Some(text) = cstr_to_string(text) else {
+        set_error(1, "hypothesis text is null or not valid UTF-8");
+        return std::ptr::null_mut();
+    };
+    let editor = if editor_text.is_null() {
+        None
+    } else {
+        match cstr_to_string(editor_text) {
+            Some(e) => Some(e),
+            None => {
+                set_error(1, "editor text is not valid UTF-8");
+                return std::ptr::null_mut();
+            }
+        }
+    };
+    let sync = unsafe { &*sync };
+    let Some(mut inner) = lock(&sync.inner) else {
+        return std::ptr::null_mut();
+    };
+    guard("text_sync_apply", std::ptr::null_mut(), || {
+        let decision = inner.apply(kind, &text, editor.as_deref());
+        match serde_json::to_string(&decision) {
+            Ok(json) => string_to_c(json),
+            Err(e) => {
+                set_error(12, format!("decision serialization failed: {e}"));
+                std::ptr::null_mut()
+            }
+        }
+    })
+}
+
+/// Forget the managed region (new editor / new dictation) while
+/// keeping revisions monotonic. Returns 0, or 1 on a null handle.
+#[no_mangle]
+pub extern "C" fn avatype_text_sync_reset(sync: *mut TextSync) -> i32 {
+    clear_error();
+    if sync.is_null() {
+        set_error(1, "text sync handle is null");
+        return 1;
+    }
+    let sync = unsafe { &*sync };
+    match lock(&sync.inner) {
+        Some(mut inner) => {
+            inner.reset();
+            0
+        }
+        None => 12,
+    }
+}
+
+/// Free a text synchronizer. Null is a no-op; does not touch the
+/// last error.
+#[no_mangle]
+pub extern "C" fn avatype_text_sync_free(sync: *mut TextSync) {
+    if !sync.is_null() {
+        unsafe { drop(Box::from_raw(sync)) };
+    }
+}
+
 /// Free a string returned by this library. Null is a no-op.
 /// Does not touch last error.
 #[no_mangle]
@@ -1135,7 +1306,7 @@ mod jni_bindings {
     use super::*;
     use jni::errors::{Result as JniResult, ThrowRuntimeExAndDefault};
     use jni::objects::{JClass, JFloatArray, JIntArray, JString};
-    use jni::sys::{jint, jlong, jstring};
+    use jni::sys::{jboolean, jint, jlong, jstring};
     use jni::{Env, EnvUnowned};
 
     fn jstring_to_string(env: &mut Env, s: &JString) -> String {
@@ -1513,6 +1684,99 @@ mod jni_bindings {
     ) {
         avatype_stream_free(stream as *mut Stream);
     }
+
+    /// Kotlin: `external fun streamCreateConfigured(engine: Long,
+    /// lang: String, finalBeam: Int, lowCpu: Boolean): Long`.
+    /// `finalBeam <= 0` = upstream default 4 (clamped 1..=16);
+    /// 0 on failure, see `avatype_stream_create_configured`.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_streamCreateConfigured<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        engine: jlong,
+        lang: JString<'caller>,
+        final_beam: jint,
+        low_cpu: jboolean,
+    ) -> jlong {
+        env.with_env(|env| -> JniResult<jlong> {
+            let lang = jstring_to_string(env, &lang);
+            let c = CString::new(lang).unwrap_or_default();
+            Ok(avatype_stream_create_configured(
+                engine as *mut Engine,
+                c.as_ptr(),
+                final_beam,
+                i32::from(low_cpu),
+            ) as jlong)
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun textSyncCreate(): Long`.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_textSyncCreate<'caller>(
+        _env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+    ) -> jlong {
+        avatype_text_sync_create() as jlong
+    }
+
+    /// Kotlin: `external fun textSyncApply(sync: Long, kind: Int,
+    /// text: String, editorText: String?): String?` — JSON decision,
+    /// see `avatype_text_sync_apply`. Null on failure (last error set).
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_textSyncApply<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        sync: jlong,
+        kind: jint,
+        text: JString<'caller>,
+        editor_text: JString<'caller>,
+    ) -> jstring {
+        env.with_env(|env| -> JniResult<jstring> {
+            let text = jstring_to_string(env, &text);
+            let text_c = CString::new(text).unwrap_or_default();
+            // A null editorText means "cannot read the editor back";
+            // an empty string is a real (cleared) editor. JNI gives
+            // us a null reference for Kotlin null.
+            let editor_c;
+            let editor_ptr = if editor_text.is_null() {
+                std::ptr::null()
+            } else {
+                editor_c = CString::new(jstring_to_string(env, &editor_text)).unwrap_or_default();
+                editor_c.as_ptr()
+            };
+            match take_stream_string(avatype_text_sync_apply(
+                sync as *mut TextSync,
+                kind,
+                text_c.as_ptr(),
+                editor_ptr,
+            )) {
+                Some(json) => Ok(to_jstring(env, json)),
+                None => Ok(std::ptr::null_mut()),
+            }
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun textSyncReset(sync: Long): Int`.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_textSyncReset<'caller>(
+        _env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        sync: jlong,
+    ) -> jint {
+        avatype_text_sync_reset(sync as *mut TextSync)
+    }
+
+    /// Kotlin: `external fun textSyncFree(sync: Long)`.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_textSyncFree<'caller>(
+        _env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        sync: jlong,
+    ) {
+        avatype_text_sync_free(sync as *mut TextSync);
+    }
 }
 
 #[cfg(test)]
@@ -1531,6 +1795,59 @@ mod tests {
 
     fn last_message() -> String {
         take_c_string(avatype_last_error_message())
+    }
+
+    #[test]
+    fn text_sync_json_decision_flow() {
+        let sync = avatype_text_sync_create();
+        assert!(!sync.is_null());
+        let apply = |kind: i32, text: &str, editor: Option<&str>| -> String {
+            let text_c = CString::new(text).unwrap();
+            let editor_c = editor.map(|e| CString::new(e).unwrap());
+            let ptr = avatype_text_sync_apply(
+                sync,
+                kind,
+                text_c.as_ptr(),
+                editor_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
+            );
+            take_c_string(ptr)
+        };
+        // Partial -> minimal update JSON with UTF-16 offsets.
+        let json = apply(0, "سلام دنیا", Some(""));
+        assert!(json.contains(r#""action":"update""#), "{json}");
+        assert!(json.contains(r#""insert":"سلام دنیا""#), "{json}");
+        // Duplicate partial -> no_change.
+        let json = apply(0, "سلام دنیا", Some("سلام دنیا"));
+        assert!(json.contains(r#""action":"no_change""#), "{json}");
+        // User edited inside -> frozen preview, final appends remainder.
+        let json = apply(0, "سلام دنیا خوب", Some("سلام رفیق"));
+        assert!(json.contains(r#""action":"frozen_preview""#), "{json}");
+        let json = apply(2, "سلام دنیا خوب.", None);
+        assert!(json.contains(r#""action":"append_new""#), "{json}");
+        // Reset + invalid kind / null handle are typed errors.
+        assert_eq!(avatype_text_sync_reset(sync), 0);
+        let text_c = CString::new("سلام").unwrap();
+        assert!(avatype_text_sync_apply(sync, 9, text_c.as_ptr(), std::ptr::null()).is_null());
+        assert_eq!(avatype_last_error_code(), 1);
+        assert!(avatype_text_sync_apply(
+            std::ptr::null_mut(),
+            0,
+            text_c.as_ptr(),
+            std::ptr::null()
+        )
+        .is_null());
+        assert_eq!(avatype_last_error_code(), 1);
+        avatype_text_sync_free(sync);
+        avatype_text_sync_free(std::ptr::null_mut()); // no-op
+    }
+
+    #[test]
+    fn stream_create_configured_validates_engine() {
+        let lang = CString::new("fa").unwrap();
+        assert!(
+            avatype_stream_create_configured(std::ptr::null_mut(), lang.as_ptr(), 1, 1).is_null()
+        );
+        assert_eq!(avatype_last_error_code(), 1);
     }
 
     #[test]
