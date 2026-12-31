@@ -781,7 +781,11 @@ mod tests {
         let probs: Vec<f32> = (0..chunks)
             .map(|c| {
                 let t = c as f64 * CHUNK as f64 / SAMPLE_RATE as f64;
-                if (2.0..5.0).contains(&t) { 0.28 } else { 0.01 }
+                if (2.0..5.0).contains(&t) {
+                    0.28
+                } else {
+                    0.01
+                }
             })
             .collect();
         let mut segments = seg.push(&vec![0.05; chunks * CHUNK], &probs);
