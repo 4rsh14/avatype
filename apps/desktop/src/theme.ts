@@ -62,6 +62,8 @@ export interface ThemeFile {
   colors: ThemeColors;
   radius?: ThemeRadius;
   spacing?: { unit: number };
+  author?: string;
+  description?: string;
 }
 
 export type AccentChoice =
@@ -271,7 +273,10 @@ export interface ThemeError {
     | "contrast"
     | "recordingDistinct"
     | "radius"
-    | "spacing";
+    | "spacing"
+    | "unknownField"
+    | "author"
+    | "description";
   /** Role / pair / value the error is about, for the UI message. */
   detail: string;
 }
@@ -296,11 +301,41 @@ export function validateThemeFile(value: unknown): ThemeValidation {
   }
   const raw = value as Record<string, unknown>;
 
+  // Same field allowlist as avatype-core: unknown keys are
+  // rejected so a typo cannot silently drop a role, and the
+  // optional author/description metadata is accepted.
+  const ALLOWED_FIELDS = [
+    "schemaVersion", "id", "name", "mode", "colors",
+    "radius", "spacing", "author", "description",
+  ];
+  for (const key of Object.keys(raw)) {
+    if (!ALLOWED_FIELDS.includes(key)) {
+      errors.push({ code: "unknownField", detail: key });
+    }
+  }
+  const optionalText = (
+    field: "author" | "description",
+    maxChars: number,
+  ): string | undefined => {
+    const v = raw[field];
+    if (v === undefined) return undefined;
+    if (
+      typeof v !== "string" || v.trim().length === 0 ||
+      v.length > maxChars || /[\u0000-\u001f\u007f]/.test(v)
+    ) {
+      errors.push({ code: field, detail: "" });
+      return undefined;
+    }
+    return v;
+  };
+  const author = optionalText("author", 80);
+  const description = optionalText("description", 500);
+
   if (raw.schemaVersion !== 1) {
     errors.push({ code: "schemaVersion", detail: String(raw.schemaVersion ?? "") });
   }
   const id = raw.id;
-  if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) {
+  if (typeof id !== "string" || !/^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/.test(id) || id.includes("--")) {
     errors.push({ code: "id", detail: typeof id === "string" ? id : "" });
   }
   const name = raw.name;
@@ -316,6 +351,11 @@ export function validateThemeFile(value: unknown): ThemeValidation {
     typeof raw.colors === "object" && raw.colors !== null && !Array.isArray(raw.colors)
       ? (raw.colors as Record<string, unknown>)
       : {};
+  for (const key of Object.keys(rawColors)) {
+    if (!(COLOR_ROLES as readonly string[]).includes(key)) {
+      errors.push({ code: "unknownField", detail: `colors.${key}` });
+    }
+  }
   const colors = {} as ThemeColors;
   let colorsComplete = true;
   for (const role of COLOR_ROLES) {
@@ -336,9 +376,14 @@ export function validateThemeFile(value: unknown): ThemeValidation {
     const r = raw.radius as Record<string, unknown> | null;
     const okRadius =
       typeof r === "object" && r !== null &&
+      Object.keys(r).every((k) =>
+        ["small", "medium", "large"].includes(k),
+      ) &&
       (["small", "medium", "large"] as const).every(
         (k) => typeof r[k] === "number" && Number.isFinite(r[k]) && r[k] >= 0 && r[k] <= 64,
-      );
+      ) &&
+      (r.small as number) <= (r.medium as number) &&
+      (r.medium as number) <= (r.large as number);
     if (!okRadius) {
       errors.push({ code: "radius", detail: "" });
     } else {
@@ -354,6 +399,12 @@ export function validateThemeFile(value: unknown): ThemeValidation {
   if (raw.spacing !== undefined) {
     const s = raw.spacing as Record<string, unknown> | null;
     const unit = typeof s === "object" && s !== null ? s.unit : undefined;
+    if (
+      typeof s === "object" && s !== null &&
+      Object.keys(s).some((k) => k !== "unit")
+    ) {
+      errors.push({ code: "unknownField", detail: "spacing" });
+    }
     if (typeof unit !== "number" || !Number.isFinite(unit) || unit < 2 || unit > 16) {
       errors.push({ code: "spacing", detail: "" });
     } else {
@@ -389,6 +440,8 @@ export function validateThemeFile(value: unknown): ThemeValidation {
   };
   if (radius) theme.radius = radius;
   if (spacing) theme.spacing = spacing;
+  if (author) theme.author = author;
+  if (description) theme.description = description;
   return { ok: true, theme };
 }
 

@@ -427,6 +427,8 @@ data class CustomTheme(
     val colors: ThemeColors,
     val radius: ThemeRadius = ThemeRadius(),
     val spacingUnit: Int = 4,
+    val author: String? = null,
+    val description: String? = null,
 )
 
 const val THEME_JSON_MAX_BYTES = 64 * 1024
@@ -440,7 +442,9 @@ sealed interface ThemeParseResult {
  * Parse + validate theme JSON v1:
  * `{schemaVersion:1, id, name, mode:"dark"|"light",
  *   colors:{15 roles, #RRGGBB}, radius:{small,medium,large}?,
- *   spacing:{unit}?}`.
+ *   spacing:{unit}?, author?, description?}` — the same field
+ * set the core validator accepts, so example/core-exported
+ * themes import here unchanged.
  * Data only: no code, no URLs, 64KiB cap, unknown keys rejected
  * so a typo cannot silently drop a role. An invalid theme is
  * rejected whole; the caller keeps the current theme untouched.
@@ -463,7 +467,7 @@ fun parseThemeJson(text: String): ThemeParseResult {
         )
     val allowedKeys = setOf(
         "schemaVersion", "id", "name", "mode", "colors",
-        "radius", "spacing",
+        "radius", "spacing", "author", "description",
     )
     for (key in obj.entries.keys) {
         if (key !in allowedKeys) errors += "unknown key \"$key\""
@@ -473,13 +477,36 @@ fun parseThemeJson(text: String): ThemeParseResult {
         errors += "schemaVersion must be 1"
     }
     val id = (obj.entries["id"] as? JsonValue.Str)?.value
-    if (id == null || !Regex("^[a-z0-9][a-z0-9-]{0,63}$").matches(id)) {
-        errors += "id must be 1-64 chars of a-z, 0-9, -"
+    if (id == null ||
+        !Regex("^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$").matches(id) ||
+        "--" in id
+    ) {
+        errors += "id must be a slug: 1-64 chars of a-z, 0-9, -, " +
+            "starting/ending alphanumeric, no double hyphen"
     }
     val name = (obj.entries["name"] as? JsonValue.Str)?.value
-    if (name.isNullOrBlank() || name.length > 64) {
-        errors += "name must be 1-64 characters"
+    if (name.isNullOrBlank() || name.length > 80 ||
+        name.any { it.isISOControl() }
+    ) {
+        errors += "name must be 1-80 characters, no control chars"
     }
+    // Optional metadata, validated exactly as in avatype-core:
+    // author <= 80 chars, description <= 500, non-blank, no
+    // control characters. Preserved on export.
+    fun optionalText(field: String, maxChars: Int): String? {
+        val raw = obj.entries[field] ?: return null
+        val value = (raw as? JsonValue.Str)?.value
+        if (value.isNullOrBlank() || value.length > maxChars ||
+            value.any { it.isISOControl() }
+        ) {
+            errors += "$field must be 1-$maxChars characters, " +
+                "no control chars"
+            return null
+        }
+        return value
+    }
+    val author = optionalText("author", 80)
+    val description = optionalText("description", 500)
     val mode = (obj.entries["mode"] as? JsonValue.Str)?.value
     if (mode != "dark" && mode != "light") {
         errors += "mode must be \"dark\" or \"light\""
@@ -530,6 +557,11 @@ fun parseThemeJson(text: String): ThemeParseResult {
                 medium = radiusValue("medium", radius.medium),
                 large = radiusValue("large", radius.large),
             )
+            if (!(radius.small <= radius.medium &&
+                    radius.medium <= radius.large)
+            ) {
+                errors += "radius must satisfy small <= medium <= large"
+            }
         }
     }
     var spacingUnit = 4
@@ -538,9 +570,9 @@ fun parseThemeJson(text: String): ThemeParseResult {
         val spacingMap = (spacingObj as? JsonValue.Obj)?.entries
         val unit = (spacingMap?.get("unit") as? JsonValue.Num)?.value
         if (spacingMap == null || unit == null ||
-            unit < 1 || unit > 16 || unit % 1.0 != 0.0
+            unit < 2 || unit > 16 || unit % 1.0 != 0.0
         ) {
-            errors += "spacing.unit must be an integer 1-16"
+            errors += "spacing.unit must be an integer 2-16"
         } else {
             spacingUnit = unit.toInt()
         }
@@ -561,8 +593,38 @@ fun parseThemeJson(text: String): ThemeParseResult {
             id = id!!, name = name!!.trim(), dark = mode == "dark",
             colors = colors, radius = radius,
             spacingUnit = spacingUnit,
+            author = author, description = description,
         ),
     )
+}
+
+private fun authorJson(theme: CustomTheme): String {
+    fun esc(value: String): String = buildString {
+        append('"')
+        for (ch in value) {
+            when (ch) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch < ' ') {
+                    append("\\u%04x".format(ch.code))
+                } else {
+                    append(ch)
+                }
+            }
+        }
+        append('"')
+    }
+    val parts = mutableListOf<String>()
+    theme.author?.let { parts += "\"author\": ${esc(it)}" }
+    theme.description?.let { parts += "\"description\": ${esc(it)}" }
+    return if (parts.isEmpty()) {
+        ""
+    } else {
+        ",\n          " + parts.joinToString(",\n          ")
+    }
 }
 
 /** Serialize a theme as format-v1 JSON (pretty, stable order). */
@@ -602,7 +664,7 @@ fun themeToJson(theme: CustomTheme): String {
             "medium": ${theme.radius.medium},
             "large": ${theme.radius.large}
           },
-          "spacing": { "unit": ${theme.spacingUnit} }
+          "spacing": { "unit": ${theme.spacingUnit} }${authorJson(theme)}
         }
     """.trimIndent() + "\n"
 }

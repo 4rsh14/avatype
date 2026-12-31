@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * JVM unit tests for the 0.5.2 theme system: shipped presets,
@@ -258,6 +259,57 @@ class ThemeSpecTest {
         assertTrue(
             (result as ThemeParseResult.Invalid).errors
                 .any { it.contains("recording") },
+        )
+    }
+
+    @Test
+    fun shippedExampleThemesImportThroughAndroidPath() {
+        // Regression (Codex review on PR #26): brand/themes/*.json
+        // carry optional author/description, which the core
+        // validator accepts; Android must import them unchanged
+        // and preserve the metadata on export.
+        var dir: File? = File(System.getProperty("user.dir"))
+        var themesDir: File? = null
+        while (dir != null && themesDir == null) {
+            val candidate = File(dir, "brand/themes")
+            if (candidate.isDirectory) themesDir = candidate
+            dir = dir.parentFile
+        }
+        val files = themesDir!!.listFiles { f ->
+            f.name.endsWith(".json")
+        }!!.sortedBy { it.name }
+        assertEquals(
+            listOf("deep-ocean.json", "graphite.json", "warm-paper.json"),
+            files.map { it.name },
+        )
+        for (file in files) {
+            val result = parseThemeJson(file.readText())
+            assertTrue(
+                "${file.name}: $result",
+                result is ThemeParseResult.Ok,
+            )
+            val theme = (result as ThemeParseResult.Ok).theme
+            assertEquals("AvaType", theme.author)
+            assertTrue(!theme.description.isNullOrBlank())
+            val reparsed = parseThemeJson(themeToJson(theme))
+            assertTrue(
+                "${file.name} export re-import: $reparsed",
+                reparsed is ThemeParseResult.Ok,
+            )
+            assertEquals(
+                theme,
+                (reparsed as ThemeParseResult.Ok).theme,
+            )
+        }
+        // Metadata limits match avatype-core.
+        val base = files.first().readText()
+        assertTrue(
+            parseThemeJson(
+                base.replace(
+                    "\"author\": \"AvaType\"",
+                    "\"author\": \"" + "x".repeat(81) + "\"",
+                ),
+            ) is ThemeParseResult.Invalid,
         )
     }
 

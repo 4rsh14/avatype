@@ -54,6 +54,9 @@ function errorText(t: Strings, error: ThemeError): string {
     recordingDistinct: "themeErrRecording",
     radius: "themeErrRadius",
     spacing: "themeErrSpacing",
+    unknownField: "themeErrUnknownField",
+    author: "themeErrAuthor",
+    description: "themeErrDescription",
   }[error.code] as keyof Strings;
   return fill(t[key], { detail: error.detail });
 }
