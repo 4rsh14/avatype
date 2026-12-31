@@ -113,13 +113,23 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   Persian/English/Arabic (auto-detected, RTL-aware) separate from the
   spoken language. See [docs/en/design-system.md](docs/en/design-system.md)
   and [docs/en/localization.md](docs/en/localization.md).
-- **Pure-black themes + agent theming (0.5.2, in development)** —
+- **Pure-black themes + agent theming (0.5.2)** —
   pure-black premium default (no purple gradients), soft-dark /
   light / system / Android dynamic modes, curated and custom
   accents, and themes as data: a validated JSON theme format with
   import/export, `avatype-agent theme` CLI and MCP theme tools so
   an AI agent can design and apply a theme for you. See
   [docs/en/theming.md](docs/en/theming.md).
+- **Faster media pipeline + GPU investigation (0.5.3, in
+  development)** — parallel speech-segment transcription with a
+  smart thread budget, Silero VAD silence skipping, streaming
+  bounded-memory decode (60-min synthetic peak RSS 554 -> 90 MB
+  on a 4-core VM), and honest GPU work: feasibility study,
+  runtime GPU detection and backend selection in the agent
+  (`avatype-agent gpu`, MCP `gpu_status`, 32 tools), CPU
+  fallback always explicit until a GPU kernel is measured on
+  real hardware. See [docs/en/gpu.md](docs/en/gpu.md) and
+  [0.5.3 release notes](docs/en/release-notes-0.5.3.md).
 - **Opt-in update checks (0.4.0)** — manual check against update
   metadata you configure; no telemetry, no background checks in this
   build, nothing downloads or installs from a check, and signatures
@@ -158,7 +168,7 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.2, in development (v0.5.1 is the current published release). Test evidence is
+Version 0.5.3, in development (v0.5.2 is the current published release). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |
