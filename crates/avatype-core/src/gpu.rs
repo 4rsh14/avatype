@@ -347,6 +347,7 @@ fn split_csv_line(line: &str) -> Vec<String> {
 }
 
 /// Linux DRM sysfs: `/sys/class/drm/card<N>/device/vendor`.
+#[cfg(target_os = "linux")]
 fn probe_drm_sysfs(report: &mut GpuReport) {
     let root = Path::new("/sys/class/drm");
     let entries = match std::fs::read_dir(root) {
