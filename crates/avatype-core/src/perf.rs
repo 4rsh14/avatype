@@ -105,9 +105,7 @@ pub fn mobile_threads(processors: usize, big_cores: Option<usize>, mode: Dictati
     let processors = processors.max(1);
     let big = big_cores.map(|b| b.clamp(1, processors));
     let threads = match mode {
-        DictationPerf::Auto | DictationPerf::Balanced => {
-            big.unwrap_or(processors / 2).clamp(2, 4)
-        }
+        DictationPerf::Auto | DictationPerf::Balanced => big.unwrap_or(processors / 2).clamp(2, 4),
         DictationPerf::Low => 2,
         DictationPerf::Max => match big {
             Some(big) => big + 2,

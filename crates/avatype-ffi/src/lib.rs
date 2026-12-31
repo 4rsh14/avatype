@@ -709,17 +709,12 @@ pub extern "C" fn avatype_transcribe_segments(
                 segments.push(&samples[offset..offset + len]);
                 offset += len;
             }
-            match inner.transcribe_segments_parallel(
-                &segments,
-                &resolved,
-                workers.max(1) as usize,
-            ) {
+            match inner.transcribe_segments_parallel(&segments, &resolved, workers.max(1) as usize)
+            {
                 Ok(per_segment) => {
                     let texts: Vec<String> = per_segment
                         .iter()
-                        .map(|words| {
-                            avatype_core::text::normalize_spacing(&words_to_text(words))
-                        })
+                        .map(|words| avatype_core::text::normalize_spacing(&words_to_text(words)))
                         .collect();
                     string_to_c(json_string_array(&texts))
                 }
@@ -1944,7 +1939,10 @@ mod tests {
 
     #[test]
     fn segment_lens_validation_bounds() {
-        assert_eq!(validate_segment_lens(10, &[4, 0, 6]).unwrap(), vec![4, 0, 6]);
+        assert_eq!(
+            validate_segment_lens(10, &[4, 0, 6]).unwrap(),
+            vec![4, 0, 6]
+        );
         assert_eq!(validate_segment_lens(0, &[0, 0]).unwrap(), vec![0, 0]);
         // Count bounds.
         assert!(validate_segment_lens(0, &[]).is_err());
@@ -1952,11 +1950,10 @@ mod tests {
         assert!(validate_segment_lens(0, &vec![0i64; MAX_SEGMENTS]).is_ok());
         // Negative, oversized segment, sum mismatch, oversized total.
         assert!(validate_segment_lens(3, &[4, -1]).is_err());
-        assert!(validate_segment_lens(
-            MAX_BATCH_SAMPLES + 1,
-            &[(MAX_BATCH_SAMPLES + 1) as i64]
-        )
-        .is_err());
+        assert!(
+            validate_segment_lens(MAX_BATCH_SAMPLES + 1, &[(MAX_BATCH_SAMPLES + 1) as i64])
+                .is_err()
+        );
         assert!(validate_segment_lens(10, &[4, 5]).is_err());
         assert!(validate_segment_lens(10, &[4, 7]).is_err());
         let over_total = MAX_SEGMENTS_TOTAL_SAMPLES + 1;
