@@ -3,7 +3,33 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
-## [0.5.5] - Unreleased
+## [0.5.6] - 2026-12-31
+
+In-app updater release. Android versionCode 13 / iOS build 13.
+
+### Added (in-app updater client, all shells)
+- Android: throttled (6h) opt-out launch check of
+  `version.json`, non-blocking banner with Later/Skip, in-app
+  APK download with progress, SHA-256 + signing-certificate
+  verification (installed app and pinned fingerprint,
+  fail-closed), then the PackageInstaller session so Android
+  shows its native update/cancel prompt. Debug package is
+  never offered the signed release.
+- Desktop: Tauri updater plugin (minisign-verified
+  download+install with progress and relaunch prompt) for
+  AppImage/Windows/macOS; deb/rpm and other non-AppImage
+  Linux installs fall back to the `version.json` check with
+  verified-download guidance and are never overwritten.
+  Throttled opt-out launch check, Later/Skip banner fa/en/ar.
+  Updater artifacts ship unsigned from CI and are signed in
+  the local release step; `latest.json` is published on the
+  project page.
+- iOS main app: throttled opt-out `version.json` notice +
+  project-page link; the keyboard extension does no network
+  checks. iOS cannot self-update outside the App Store, and
+  the app says so.
+
+## [0.5.5] - 2026-12-31
 
 Voice-typing experience release (Android IME first), built on
 0.5.4's dictation-performance work. Android versionCode 12 /

@@ -3,6 +3,14 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updater (0.5.6): lets AvaType hand a downloaded,
+         hash- and certificate-verified signed APK to the system
+         PackageInstaller, which shows Android's own update/cancel
+         prompt. The user still grants "install unknown apps" for
+         AvaType in system settings; without that grant nothing
+         installs, and nothing ever installs silently. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- No new permissions in 0.5.0 either. No foreground service
          and no overlay: dictation (live streaming with segmented
          batch fallback, long-form with a user max duration and a
@@ -61,6 +69,17 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+
+        <!-- PackageInstaller result for the in-app updater; only
+             reachable through AvaType's own PendingIntent. -->
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action
+                    android:name="app.avatype.action.UPDATE_INSTALL_RESULT" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".AvaTypeImeService"

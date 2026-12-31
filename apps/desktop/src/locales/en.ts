@@ -197,16 +197,16 @@ export const en: LocaleStrings = {
   updateOff: "Off",
   checkNow: "Check now",
   updateNote:
-    "Checks run only when you press Check now — automatic checks are not scheduled in this build yet, whatever this choice says. A check contacts only the metadata address below (HTTPS) and never downloads or installs anything. With no address set, nothing is checked and no network request is made.",
+    "Automatic checks run at most once every 6 hours on launch and only fetch a small static metadata file over HTTPS — no telemetry, account or identifier is sent. Nothing downloads or installs without your approval; package-manager installs (deb/rpm) get download guidance instead of an in-place update. Choose Manual only or Off to opt out.",
   updateMetadataUrl: "Update metadata address (HTTPS)",
   updateMetadataUrlHint:
-    "Leave empty unless your distributor gave you one. An AVATYPE_UPDATE_METADATA_URL environment variable, when set, takes precedence.",
+    "Leave empty for the official version.json on the project page. An AVATYPE_UPDATE_METADATA_URL environment variable, when set, takes precedence.",
   updateChecking: "Checking…",
   updateNotConfigured:
     "No update address is configured, so nothing was checked. This does not mean the app is up to date.",
   updateUpToDate: "You are up to date ({version}).",
   updateAvailable:
-    "Version {version} is available. Nothing was downloaded; install it from your usual source.",
+    "Version {version} is available. Nothing was downloaded yet.",
   updateRollback:
     "Version {version} is a rollback from a withdrawn release. Nothing was downloaded.",
   updateNotOffered: "Version {version} exists but is not offered to this install yet.",
@@ -214,7 +214,21 @@ export const en: LocaleStrings = {
   updateError: "The update check failed: {detail}",
   updateSigNone: "No signature is published for that download.",
   updateSigUnverified:
-    "A signature is published but this build has no key to verify it, so it is not verified.",
+    "A signature is published but the version.json check cannot verify it; only the in-app updater verifies signatures, before installing.",
+  updateBannerTitle: "Version {version} is available",
+  updateInstall: "Download and install",
+  updateLater: "Later",
+  updateSkipVersion: "Skip this version",
+  updateDownloading: "Downloading update…",
+  updateSignatureNote:
+    "The download is verified against AvaType's update signing key before anything is installed.",
+  updateRestartPrompt: "Update installed. Restart AvaType to finish.",
+  updateRestartNow: "Restart now",
+  updateGuidance:
+    "This install is managed by your system package manager, so AvaType cannot update it in place. Download the new package from the project page, verify its SHA-256 against the value below, then install it with your package manager.",
+  updateOpenProjectPage: "Open project page",
+  updateSha256: "SHA-256: {sha}",
+  updateInstallFailed: "The update could not be installed: {detail}",
   privacyBody:
     "Speech recognition runs on this device. Audio and text are never sent anywhere; there is no account, cloud or tracking. Downloading a model is the app's only routine network use, and it starts only with your confirmation.",
   resetOnboarding: "Show first-run setup again",

@@ -11,10 +11,10 @@ through the verified model manager in `avatype-core`
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Automatic update check | **off** (opt-in) | No update network requests at all until the user enables this or presses "check now" |
-| Check interval | 24 h | Only applies once automatic checks are enabled |
+| Automatic update check | **on** (opt-out, from 0.5.6) | Launch check at most once per 6 h; Settings → Updates can switch to manual-only or off. One plain HTTPS GET of a static metadata file; no telemetry, account or identifier |
+| Check interval | 6 h | Persisted throttle on launch checks; manual "check now" is never throttled |
 | Automatic download | **off** | An offered update waits for approval; even when enabled it is bounded by a size cap and never installs silently |
-| Notify on update | on | Can only fire after a check the user enabled or requested; once per version |
+| Notify on update | on | Non-blocking in-app banner after a launch or manual check; Later / Skip-this-version are always offered |
 | Notify when up to date | **off** | No nagging after automatic checks |
 | Model auto-download | **off** | 36–46 MB packs are never fetched silently |
 | Channel | stable | Beta/nightly are explicit choices |
@@ -134,33 +134,52 @@ Formats: `tauri_bundle`, `app_image`, `deb`, `rpm`, `msi`, `nsis`,
 
 ### Desktop (Tauri 2)
 
-Assessment: the desktop shell does **not** yet include the Tauri
-updater plugin (checked `apps/desktop/src-tauri/Cargo.toml`), so
-in-app desktop install is **architecture-ready, not wired**. This
-crate is compatible with it:
+Wired from 0.5.6 (`tauri-plugin-updater` + `tauri-plugin-process`,
+JS `@tauri-apps/plugin-updater` / `plugin-process`, main-window
+capability `updater:default` + `process:allow-restart`):
 
-- `to_tauri_updater_json()` renders a release as the Tauri v2
-  static-endpoint document (`latest.json` with `version`, `notes`,
-  `pub_date`, `platforms: {"linux-x86_64": {signature, url}}`),
-  refusing unsigned bundles exactly like Tauri does. Release
-  tooling publishes that file per channel; the plugin endpoint can
-  also be the dynamic `{{target}}/{{arch}}/{{current_version}}`
-  form if a server ever exists.
-- The handoff plan for `tauri_bundle` artifacts carries the
-  verified bundle path, signature and Tauri target
-  (`linux-x86_64`, `darwin-aarch64`, `windows-x86_64`, …) for the
-  shell to pass to the plugin, which re-verifies the minisign
-  signature against the public key in `tauri.conf.json` before
-  installing.
-- Package formats (AppImage/deb/rpm/msi/nsis/dmg) hand off to the
-  OS/package manager with its own confirmation UI.
-
-Release-side setup the maintainer must do (see checklist below):
-generate the updater keypair, put only the **public** key in
-`tauri.conf.json`, keep the private key + password in CI secrets,
-enable updater artifacts in the bundler, add the plugin +
-capability permission in the desktop shell phase, and publish
-`latest.json` per channel after the artifacts exist.
+- On launch (throttled to once per 6 h, persisted; opt-out in
+  Settings → Updates) and on manual "Check now", installs the
+  plugin can replace in place — Linux **AppImage**, Windows
+  (NSIS setup), macOS (.app bundle) — check
+  <https://4rsh14.github.io/avatype/latest.json>. An offer shows
+  a non-blocking banner (fa/en/ar) with notes, Later and
+  Skip-this-version. Download + install happen only on the
+  user's button press, with progress; the plugin verifies the
+  artifact's minisign signature against `plugins.updater.pubkey`
+  in `tauri.conf.json` before installing, and a mismatch
+  installs nothing. After install, macOS/Linux prompt to
+  relaunch; on Windows the NSIS installer exits and restarts
+  the app itself.
+- **Package-manager installs (Linux deb/rpm, and any non-AppImage
+  Linux install) are never overwritten in place.** They run the
+  `version.json` check instead and get verified-download
+  guidance: download the new package from the project page,
+  verify its SHA-256 against the published value shown in the
+  banner, then install it with the system package manager. The
+  same guidance is the fallback if the plugin check itself
+  fails (e.g. `latest.json` not yet published). MSI and DMG
+  remain manual downloads; the updater manifest carries the
+  NSIS and `.app.tar.gz` artifacts.
+- `bundle.createUpdaterArtifacts` is `true`, but CI has no
+  updater private key by design — and `tauri build` with that
+  flag demands the key — so CI builds override it off
+  (`--config '{"bundle":{"createUpdaterArtifacts":false}}'`).
+  The updater artifacts are still produced and shipped in the
+  release: the AppImage and NSIS exe are themselves the
+  artifacts, and `scripts/collect-desktop-artifacts.py`
+  packages the macOS `.app.tar.gz` (`.app` at the archive root)
+  for both architectures; the publish job requires all of them.
+- Signing is a local release step, like Android: after the
+  release exists, the maintainer downloads the four updater
+  artifacts, signs each with `tauri signer sign` using the
+  private key that lives only in the maintainer's private
+  signing directory (never in CI, never in this repo), runs
+  `scripts/generate-latest-json.py` (fail-closed on any missing
+  artifact or `.sig`) and publishes `latest.json` to gh-pages
+  next to `version.json`. Until that step runs for a release,
+  plugin checks for it fail and clients fall back to the
+  `version.json` guidance — they never install unverified.
 
 ### Android
 
@@ -183,10 +202,18 @@ capability permission in the desktop shell phase, and publish
 
 ### iOS
 
-Version, notes and the App Store destination only. No download,
-no checksum, no install attempt: the shell shows the notes and,
-with user approval, opens the store page. Metadata validation
-enforces `apps.apple.com` URLs for iOS artifacts.
+Notice + link only, stated honestly in-app: iOS does not allow
+an app to update itself outside the App Store, and AvaType is
+not on the App Store, so no download or install is attempted.
+From 0.5.6 the **main app only** (`UpdateChecker.swift`, not in
+the Shared sources) runs the throttled (6 h), opt-out
+`version.json` check on launch and shows a banner with the new
+version, notes, Later / Skip-this-version and a button opening
+the project page. The **keyboard extension does no network
+checks** and contains no update code; preferences live in the
+main app's defaults, not the App Group. Metadata validation in
+`crates/avatype-update` still enforces `apps.apple.com` URLs
+for iOS store artifacts if a store listing ever exists.
 
 ## Model updates
 
@@ -272,15 +299,15 @@ to the voice-typing core path.
 
 ## Limitations / deferred
 
-- Desktop manual check is wired (Settings → Updates →
-  `check_for_updates`, metadata URL from Settings or
-  `AVATYPE_UPDATE_METADATA_URL`; no URL = no network request),
-  but desktop in-app install is not wired (no updater plugin/
-  public key yet), automatic checks are not scheduled, and no
-  install flow is verified end-to-end until the signing checklist
-  above is done and tested with a real signed release on each
-  platform. Label: unit-tested logic + wired manual check,
-  architecture-only install.
+- Desktop and iOS in-app update clients are wired from 0.5.6
+  (above), but no install flow is verified end-to-end until a
+  real signed release is published (local signing step +
+  `latest.json` on gh-pages) and tested on each platform.
+  Evidence until then: compiled + unit-tested logic and CI
+  bundles, not physical-device update installs. The first
+  release carrying the client cannot update itself from the
+  previous release (which has no client); it is the first
+  version future releases can update *from*.
 - No built-in signature verification crypto; unverified status is
   explicit and blocks automatic handoff by default.
 - Play In-App Updates: investigated and documented, not
@@ -308,10 +335,11 @@ fingerprint + versionCode included, `min_supported_version`
 the document cannot drift from the release it describes. The
 in-app updater client that checks it on launch (throttled,
 opt-out, no telemetry; Android PackageInstaller prompt after
-hash + certificate verification; desktop verified installer
-download; iOS notice + link only) ships in the following
-release — 0.5.5 itself does not yet check it, and no shell
-performs network update checks by default.
+hash + certificate verification; desktop Tauri updater +
+package-manager guidance; iOS notice + link only) ships in
+0.5.6 — 0.5.5 itself does not check it. From 0.5.6 the desktop
+and iOS shells perform the throttled launch check by default
+(opt-out in Settings).
 
 Tauri updater signing keypair was generated by the release
 tooling itself (2026-12-31): the public key is in
@@ -323,5 +351,6 @@ handling as the Android keystore, never committed or logged).
 CI has no authenticated route to receive it as a secret, so
 updater artifacts are signed locally in the release step, like
 Android signing, and `latest.json` is published to gh-pages
-alongside `version.json` starting with the release that wires
-the desktop updater plugin (the release after 0.5.5).
+alongside `version.json` starting with 0.5.6, which wires the
+desktop updater plugin (see the Desktop section above for the
+exact local signing step).

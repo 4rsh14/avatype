@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Update every translated README's status note to AvaType 0.5.5.
+"""Update every translated README's status note to AvaType 0.5.6.
 
 The 71 preliminary/machine-translated READMEs under docs/<lang>/
 carry a translated body that may lag, plus an English status note
 at the end that is kept current per release. This script replaces
-that note (whatever version it currently names) with the 0.5.5
+that note (whatever version it currently names) with the 0.5.6
 note below, in every docs/<lang>/README.md except en/ (index page)
 and fa/ (fully maintained). Idempotent: running it again replaces
-the 0.5.5 note with itself.
+the 0.5.6 note with itself.
 
 The root README.md (English) and docs/fa/README.md (Persian) are
 maintained by hand and are not touched here.
@@ -28,13 +28,20 @@ NOTE_RE = re.compile(
 NOTE = """
 ---
 
-> **AvaType 0.5.5 status note (English; this translation is
+> **AvaType 0.5.6 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.3 is the current published release**
+> and Persian docs):** **v0.5.5 is the current published release**
 > (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.5 is in
-> development** (not yet published): a voice-typing experience
+> page <https://4rsh14.github.io/avatype/>. **0.5.6 is in
+> development** (not yet published): an in-app updater release
+> — Android checks version.json on launch (6h throttle,
+> opt-out), downloads the signed APK in-app, verifies SHA-256
+> and the signing certificate, and hands off to Android's
+> native update prompt; desktop AppImage/Windows/macOS update
+> via the minisign-verified Tauri updater (deb/rpm get
+> verified-download guidance); iOS shows an honest notice.
+> 0.5.5: a voice-typing experience
 > release — core prefix-diff text synchronization (minimal range
 > updates, user-edit freeze/protection, recognized text never
 > silently discarded) wired into the Android IME with a
@@ -102,7 +109,7 @@ def main(argv):
                 NOTE_RE.sub("\n" + NOTE, text), encoding="utf-8"
             )
         changed.append(str(readme.relative_to(ROOT)))
-    print(f"readmes with current 0.5.5 note: "
+    print(f"readmes with current 0.5.6 note: "
           f"{len(list(targets())) - len(changed) - len(missing)}"
           f"/{len(list(targets()))}")
     if changed:
