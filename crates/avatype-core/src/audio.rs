@@ -8,6 +8,8 @@
 //! or neutralised here, never turned into a panic, an unbounded
 //! allocation or silently wrong audio for the engine.
 
+use std::io::Read;
+
 pub const TARGET_RATE: u32 = 16_000;
 
 /// Plausible capture/file sample-rate window. Outside it the input is
@@ -331,6 +333,350 @@ pub fn read_wav(bytes: &[u8]) -> crate::Result<(Vec<f32>, u32)> {
     Err(err("no data chunk"))
 }
 
+/// Streaming WAV reader: same accepted formats and validation as
+/// [`read_wav`], but samples are pulled in bounded chunks from any
+/// [`Read`] so a multi-hour WAV never sits in RAM whole. Header
+/// chunks before `data` are skipped by reading through them (no
+/// seek needed); the data chunk is then decoded frame by frame and
+/// mixed down to mono. Pair with [`StreamingResampler`] for the
+/// 16 kHz engine format.
+pub struct WavStreamReader<R: Read> {
+    reader: R,
+    format: u16,
+    channels: usize,
+    rate: u32,
+    bits: u16,
+    /// Bytes left in the data chunk; `None` = streaming size
+    /// 0xFFFF_FFFF, read to EOF (as [`read_wav`] treats it).
+    remaining: Option<u64>,
+    data_total: Option<u64>,
+    /// Bytes of a partial frame carried between reads.
+    carry: Vec<u8>,
+    eof: bool,
+}
+
+fn wav_err(m: &str) -> crate::Error {
+    crate::Error::InvalidAudio(format!("invalid WAV: {m}"))
+}
+
+impl<R: Read> WavStreamReader<R> {
+    pub fn new(mut reader: R) -> crate::Result<Self> {
+        let mut header = [0u8; 12];
+        reader
+            .read_exact(&mut header)
+            .map_err(|_| wav_err("missing RIFF/WAVE header"))?;
+        if &header[0..4] != b"RIFF" || &header[8..12] != b"WAVE" {
+            return Err(wav_err("missing RIFF/WAVE header"));
+        }
+        let mut fmt: Option<(u16, usize, u32, u16)> = None;
+        loop {
+            let mut chunk_header = [0u8; 8];
+            reader
+                .read_exact(&mut chunk_header)
+                .map_err(|_| wav_err("no data chunk"))?;
+            let id = &chunk_header[0..4];
+            let size = u32::from_le_bytes(chunk_header[4..8].try_into().unwrap()) as u64;
+            if id == b"data" {
+                let (format, channels, rate, bits) =
+                    fmt.ok_or_else(|| wav_err("data chunk before fmt chunk"))?;
+                if size == 0 {
+                    return Err(wav_err("data chunk is empty"));
+                }
+                return Ok(Self {
+                    reader,
+                    format,
+                    channels,
+                    rate,
+                    bits,
+                    remaining: (size != u32::MAX as u64).then_some(size),
+                    data_total: (size != u32::MAX as u64).then_some(size),
+                    carry: Vec::new(),
+                    eof: false,
+                });
+            }
+            // Read this chunk's body (fmt is parsed; others skipped).
+            // A hostile declared size cannot force a huge allocation:
+            // bodies are consumed in bounded blocks, and fmt bodies
+            // beyond a sane cap are rejected rather than buffered.
+            let padded = size + (size % 2);
+            if id == b"fmt " {
+                if size < 16 {
+                    return Err(wav_err("fmt chunk too short"));
+                }
+                if size > 4096 {
+                    return Err(wav_err("fmt chunk implausibly large"));
+                }
+                let mut body = vec![0u8; padded as usize];
+                reader
+                    .read_exact(&mut body)
+                    .map_err(|_| wav_err("chunk extends past end of file (truncated)"))?;
+                let mut format = u16::from_le_bytes(body[0..2].try_into().unwrap());
+                let channels = u16::from_le_bytes(body[2..4].try_into().unwrap()) as usize;
+                let rate = u32::from_le_bytes(body[4..8].try_into().unwrap());
+                let bits = u16::from_le_bytes(body[14..16].try_into().unwrap());
+                if format == 0xFFFE {
+                    if body.len() < 40 {
+                        return Err(wav_err("extensible fmt chunk too short"));
+                    }
+                    format = u16::from_le_bytes(body[24..26].try_into().unwrap());
+                }
+                if channels == 0 || channels > 32 {
+                    return Err(wav_err("implausible channel count"));
+                }
+                if !valid_sample_rate(rate) {
+                    return Err(wav_err("implausible sample rate"));
+                }
+                let supported = match format {
+                    1 => matches!(bits, 8 | 16 | 24 | 32),
+                    3 => bits == 32,
+                    _ => false,
+                };
+                if !supported {
+                    return Err(wav_err(
+                        "unsupported WAV encoding (need PCM 8/16/24/32 or float32)",
+                    ));
+                }
+                fmt = Some((format, channels, rate, bits));
+            } else {
+                let mut left = padded;
+                let mut sink = [0u8; 8192];
+                while left > 0 {
+                    let want = left.min(sink.len() as u64) as usize;
+                    reader
+                        .read_exact(&mut sink[..want])
+                        .map_err(|_| wav_err("chunk extends past end of file (truncated)"))?;
+                    left -= want as u64;
+                }
+            }
+        }
+    }
+
+    pub fn sample_rate(&self) -> u32 {
+        self.rate
+    }
+
+    pub fn channels(&self) -> usize {
+        self.channels
+    }
+
+    /// Duration from the declared data-chunk size, when known
+    /// (streaming-size WAVs report `None`).
+    pub fn duration_ms(&self) -> Option<u64> {
+        let frame = (self.bits / 8) as u64 * self.channels as u64;
+        self.data_total
+            .map(|bytes| bytes / frame * 1000 / self.rate as u64)
+    }
+
+    /// Next up-to-`max_frames` mono samples at the file's native
+    /// rate; empty at end of the data chunk. A trailing partial
+    /// frame or a data chunk shorter than declared is a typed
+    /// error, matching [`read_wav`].
+    pub fn next_mono(&mut self, max_frames: usize) -> crate::Result<Vec<f32>> {
+        if self.eof || max_frames == 0 {
+            return Ok(Vec::new());
+        }
+        let bytes_per_sample = (self.bits / 8) as usize;
+        let frame = bytes_per_sample * self.channels;
+        let want_bytes = max_frames.saturating_mul(frame);
+        let mut buf = std::mem::take(&mut self.carry);
+        while buf.len() < want_bytes {
+            let room = want_bytes - buf.len();
+            let allowed = match self.remaining {
+                Some(left) => room.min(left as usize),
+                None => room,
+            };
+            if allowed == 0 {
+                break;
+            }
+            let start = buf.len();
+            buf.resize(start + allowed, 0);
+            match self.reader.read(&mut buf[start..]) {
+                Ok(0) => {
+                    buf.truncate(start);
+                    break;
+                }
+                Ok(n) => {
+                    buf.truncate(start + n);
+                    if let Some(left) = &mut self.remaining {
+                        *left -= n as u64;
+                    }
+                }
+                Err(e) => return Err(crate::Error::Io(e)),
+            }
+        }
+        let whole = buf.len() / frame * frame;
+        if whole < buf.len() {
+            // Partial frame: keep it for the next call unless the
+            // data is truly over, in which case it is malformed.
+            let data_over = self.remaining == Some(0);
+            if data_over {
+                return Err(wav_err("data chunk is not a whole number of frames"));
+            }
+            self.carry = buf.split_off(whole);
+            if whole == 0 {
+                // The underlying reader hit EOF mid-frame.
+                if self.remaining.is_some_and(|left| left > 0) {
+                    return Err(wav_err("chunk extends past end of file (truncated)"));
+                }
+                return Err(wav_err("data chunk is not a whole number of frames"));
+            }
+        }
+        if whole == 0 {
+            self.eof = true;
+            if self.remaining.is_some_and(|left| left > 0) {
+                return Err(wav_err("chunk extends past end of file (truncated)"));
+            }
+            return Ok(Vec::new());
+        }
+        if self.remaining == Some(0) && self.carry.is_empty() {
+            self.eof = true;
+        }
+        let mut samples = Vec::with_capacity(whole / bytes_per_sample);
+        for chunk in buf[..whole].chunks_exact(bytes_per_sample) {
+            let v = match (self.format, self.bits) {
+                (1, 8) => (chunk[0] as f32 - 128.0) / 128.0,
+                (1, 16) => i16::from_le_bytes(chunk.try_into().unwrap()) as f32 / 32768.0,
+                (1, 24) => {
+                    let raw = i32::from_le_bytes([0, chunk[0], chunk[1], chunk[2]]);
+                    (raw >> 8) as f32 / 8_388_608.0
+                }
+                (1, 32) => i32::from_le_bytes(chunk.try_into().unwrap()) as f32 / 2_147_483_648.0,
+                (3, 32) => f32::from_le_bytes(chunk.try_into().unwrap()),
+                _ => unreachable!("validated in new"),
+            };
+            if !v.is_finite() {
+                return Err(wav_err("non-finite float sample"));
+            }
+            samples.push(v.clamp(-1.0, 1.0));
+        }
+        Ok(to_mono(&samples, self.channels))
+    }
+}
+
+/// Streaming counterpart of [`resample`]: same windowed-sinc
+/// decimation / linear interpolation math and output length, fed in
+/// chunks. Only the kernel lookahead (a few dozen samples) is
+/// buffered, so memory is independent of stream duration. Invalid
+/// rates produce no output, mirroring [`resample`].
+pub struct StreamingResampler {
+    from_rate: u32,
+    to_rate: u32,
+    /// Buffered input; `buf[0]` is global input index `buf_start`.
+    buf: Vec<f32>,
+    buf_start: u64,
+    total_in: u64,
+    next_out: u64,
+    finished: bool,
+}
+
+impl StreamingResampler {
+    pub fn new(from_rate: u32, to_rate: u32) -> Self {
+        Self {
+            from_rate,
+            to_rate,
+            buf: Vec::new(),
+            buf_start: 0,
+            total_in: 0,
+            next_out: 0,
+            finished: false,
+        }
+    }
+
+    fn valid(&self) -> bool {
+        valid_sample_rate(self.from_rate) && valid_sample_rate(self.to_rate)
+    }
+
+    pub fn push(&mut self, input: &[f32]) -> Vec<f32> {
+        if !self.valid() || self.finished {
+            return Vec::new();
+        }
+        if self.from_rate == self.to_rate {
+            self.total_in += input.len() as u64;
+            self.next_out += input.len() as u64;
+            return input.to_vec();
+        }
+        self.buf.extend_from_slice(input);
+        self.total_in += input.len() as u64;
+        self.emit(false)
+    }
+
+    /// Flush the tail (edge-renormalised like [`resample`]).
+    pub fn finish(&mut self) -> Vec<f32> {
+        if !self.valid() || self.finished {
+            return Vec::new();
+        }
+        self.finished = true;
+        if self.from_rate == self.to_rate {
+            return Vec::new();
+        }
+        self.emit(true)
+    }
+
+    fn emit(&mut self, flush: bool) -> Vec<f32> {
+        let ratio = self.from_rate as f64 / self.to_rate as f64;
+        // Batch output length: floor(total_in / ratio).
+        let out_total = (self.total_in as f64 / ratio) as u64;
+        let mut out = Vec::new();
+        while self.next_out < out_total {
+            let i = self.next_out;
+            if ratio > 1.0 {
+                let center = i as f64 * ratio;
+                let half = 6.0 * ratio;
+                let last = (center + half).floor() as i64;
+                if !flush && last >= self.total_in as i64 {
+                    break; // kernel window not fully arrived yet
+                }
+                let first = (center - half).ceil().max(0.0) as u64;
+                let last = (last.max(0) as u64).min(self.total_in.saturating_sub(1));
+                let mut sum = 0.0f64;
+                let mut weight = 0.0f64;
+                for j in first..=last {
+                    let sample = self.buf[(j - self.buf_start) as usize];
+                    let x = (j as f64 - center) / ratio;
+                    let sinc = if x.abs() < 1e-9 {
+                        1.0
+                    } else {
+                        (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x)
+                    };
+                    let hann = 0.5 + 0.5 * (std::f64::consts::PI * x / 6.0).cos();
+                    let w = sinc * hann;
+                    sum += sample as f64 * w;
+                    weight += w;
+                }
+                out.push(if weight.abs() > 1e-9 {
+                    (sum / weight) as f32
+                } else {
+                    0.0
+                });
+            } else {
+                let pos = i as f64 * ratio;
+                let idx = pos.floor() as u64;
+                if !flush && idx + 1 >= self.total_in {
+                    break;
+                }
+                let frac = (pos - idx as f64) as f32;
+                let a = self.buf[(idx.min(self.total_in - 1) - self.buf_start) as usize];
+                let b = self.buf[((idx + 1).min(self.total_in - 1) - self.buf_start) as usize];
+                out.push(a + (b - a) * frac);
+            }
+            self.next_out += 1;
+        }
+        // Drop input no future output can touch.
+        let keep_from = if ratio > 1.0 {
+            let center = self.next_out as f64 * ratio;
+            ((center - 6.0 * ratio).ceil().max(0.0) as u64).min(self.total_in)
+        } else {
+            ((self.next_out as f64 * ratio).floor() as u64).min(self.total_in)
+        };
+        if keep_from > self.buf_start {
+            let drop = (keep_from - self.buf_start) as usize;
+            self.buf.drain(..drop.min(self.buf.len()));
+            self.buf_start = keep_from;
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,5 +845,72 @@ mod tests {
         assert!(read_wav(&wav(3, 1, 16000, 32, &data)).is_err());
         // Error is typed invalid-audio (code 7), not a generic message.
         assert_eq!(read_wav(b"junk").unwrap_err().code(), 7);
+    }
+    #[test]
+    fn streaming_wav_matches_batch_reader() {
+        // 16-bit stereo, odd frame count, pulled 3 frames at a time.
+        let frames: Vec<i16> = (0..101).flat_map(|i| [i * 100, -i * 50]).collect();
+        let data: Vec<u8> = frames.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let bytes = wav(1, 2, 44100, 16, &data);
+        let (batch, rate) = read_wav(&bytes).unwrap();
+        let mut reader = WavStreamReader::new(std::io::Cursor::new(bytes)).unwrap();
+        assert_eq!(reader.sample_rate(), rate);
+        assert_eq!(reader.channels(), 2);
+        let mut streamed = Vec::new();
+        loop {
+            let chunk = reader.next_mono(3).unwrap();
+            if chunk.is_empty() {
+                break;
+            }
+            assert!(chunk.len() <= 3);
+            streamed.extend(chunk);
+        }
+        assert_eq!(streamed, batch);
+        // Truncated data (declared longer than the stream) errors.
+        let mut trunc = wav(1, 1, 16000, 16, &[0, 0, 0, 0]);
+        trunc.truncate(trunc.len() - 3);
+        let mut reader = WavStreamReader::new(std::io::Cursor::new(trunc)).unwrap();
+        assert!(reader.next_mono(16).is_err() || reader.next_mono(16).is_err());
+        // Malformed headers are rejected up front, typed as before.
+        assert_eq!(
+            WavStreamReader::new(std::io::Cursor::new(b"junk".to_vec()))
+                .err()
+                .unwrap()
+                .code(),
+            7
+        );
+    }
+
+    #[test]
+    fn streaming_resampler_matches_batch() {
+        let input: Vec<f32> = (0..48_000)
+            .map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / 48_000.0).sin() * 0.5)
+            .collect();
+        for (from, to, src) in [
+            (48_000u32, 16_000u32, &input[..]),
+            (8_000, 16_000, &input[..8_000]),
+        ] {
+            let batch = resample(src, from, to);
+            let mut rs = StreamingResampler::new(from, to);
+            let mut streamed = Vec::new();
+            for chunk in src.chunks(997) {
+                streamed.extend(rs.push(chunk));
+            }
+            streamed.extend(rs.finish());
+            assert_eq!(streamed.len(), batch.len(), "{from}->{to} length");
+            let max_diff = streamed
+                .iter()
+                .zip(&batch)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
+            assert!(max_diff < 1e-6, "{from}->{to} max diff {max_diff}");
+        }
+        // Same-rate passthrough and invalid rates mirror `resample`.
+        let mut rs = StreamingResampler::new(16_000, 16_000);
+        assert_eq!(rs.push(&[0.1, 0.2]), vec![0.1, 0.2]);
+        assert!(rs.finish().is_empty());
+        let mut rs = StreamingResampler::new(0, 16_000);
+        assert!(rs.push(&[0.1; 10]).is_empty());
+        assert!(rs.finish().is_empty());
     }
 }

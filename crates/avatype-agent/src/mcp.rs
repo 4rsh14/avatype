@@ -116,6 +116,9 @@ fn pipeline_props() -> Value {
         "translation_api_key_env": prop("string", "Env var name holding the API key"),
         "confirm_external_translation": prop("boolean", "User authorized external translation"),
         "terminology": {"type": "object", "description": "Terminology dictionary"},
+        "workers": prop("integer", "Parallel transcription workers 1-32; omit for the thermal-friendly CPU default"),
+        "engine_threads": prop("integer", "Threads per worker engine 1-32 (workers x engine_threads <= 64); omit for default"),
+        "vad_skip_silence": prop("boolean", "Skip silence with Silero VAD before decoding (default true)"),
     })
 }
 
@@ -193,6 +196,9 @@ fn arg_spec(name: &str) -> Option<&'static [(&'static str, ArgType)]> {
         ("translation_api_key_env", Str),
         ("confirm_external_translation", Bool),
         ("terminology", Object),
+        ("workers", Int(32)),
+        ("engine_threads", Int(32)),
+        ("vad_skip_silence", Bool),
     ];
     Some(match name {
         "list_supported_languages" | "list_models" | "list_jobs" | "list_theme_presets" => &[],

@@ -30,7 +30,7 @@ fn main() {
         "model-status" => model_status(&args),
         "model-cleanup" => model_cleanup(&args),
         _ => {
-            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype inspect <media-file>\n  avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form]\n  avatype export-subtitles <subtitle-id> [--format srt|vtt|txt|json] [--out path] [--bilingual]\n  avatype jobs [list|status|cancel|retry] [job-id]\n  avatype mcp-info\n  avatype update-check --metadata <path|https-url> [--channel stable|beta|nightly] [--platform linux|windows|macos|android|ios] [--arch x86_64|aarch64|armv7] [--current x.y.z] [--os-version x.y]\n  avatype model-status [--available-manifest <path>]\n  avatype model-cleanup <pack> [--confirm]\n  avatype doctor");
+            println!("AvaType — offline voice typing\n\nUSAGE:\n  avatype download-model [pack] [--with-optional]\n  avatype languages\n  avatype transcribe <file.wav> [lang|auto] [pack]\n  avatype inspect <media-file>\n  avatype transcribe-media <file> [--lang fa|en|auto] [--pack id] [--track N] [--profile general|movie|education|short_form] [--workers N] [--engine-threads N] [--no-vad]\n  avatype export-subtitles <subtitle-id> [--format srt|vtt|txt|json] [--out path] [--bilingual]\n  avatype jobs [list|status|cancel|retry] [job-id]\n  avatype mcp-info\n  avatype update-check --metadata <path|https-url> [--channel stable|beta|nightly] [--platform linux|windows|macos|android|ios] [--arch x86_64|aarch64|armv7] [--current x.y.z] [--os-version x.y]\n  avatype model-status [--available-manifest <path>]\n  avatype model-cleanup <pack> [--confirm]\n  avatype doctor");
             Ok(())
         }
     };
@@ -139,7 +139,7 @@ fn transcribe(args: &[String]) -> avatype_core::Result<()> {
             pack.id, pack.id
         )));
     }
-    let mut engine = avatype_core::engine::TinyAsrEngine::load(&mm, &pack, 4)?;
+    let engine = avatype_core::engine::TinyAsrEngine::load(&mm, &pack, 4)?;
     // Pack-aware resolution, no hardcoded fallback: explicit language is
     // validated against the pack, single-language packs need no
     // detection, failed detection on a multilingual pack is an error.

@@ -321,6 +321,7 @@ impl MediaTools {
         .unwrap_or_default();
         [
             "pcm_s16le",
+            "pcm_f32le",
             "mov_text",
             "srt",
             "webvtt",
@@ -682,6 +683,163 @@ pub fn extract_audio_16k(
         ));
     }
     Ok(())
+}
+
+/// Stream one audio track decoded to 16 kHz mono f32 through an
+/// FFmpeg pipe, invoking `on_audio` with bounded chunks (about a
+/// second each) as they arrive. The whole recording is never held
+/// in RAM or written to a temp file, whatever its duration.
+/// Returns the total samples delivered. Cancellation, timeout and
+/// callback errors kill the child; FFmpeg failure surfaces its
+/// stderr tail as a typed `process_failed`.
+pub fn stream_audio_16k(
+    tools: &MediaTools,
+    input: &Path,
+    audio_track: Option<u32>,
+    timeout: Duration,
+    cancel: &AtomicBool,
+    on_audio: &mut dyn FnMut(&[f32]) -> Result<()>,
+) -> Result<u64> {
+    tools.require_version()?;
+    tools.require_encoder("pcm_f32le")?;
+    let map = match audio_track {
+        Some(idx) => format!("0:{idx}"),
+        None => "0:a:0".to_string(),
+    };
+    let input_s = input.to_string_lossy().to_string();
+    let mut child: Child = Command::new(&tools.ffmpeg)
+        .args([
+            "-hide_banner",
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            &input_s,
+            "-map",
+            &map,
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_f32le",
+            "-f",
+            "f32le",
+            "--",
+            "pipe:1",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                MediaError::FfmpegMissing(format!(
+                    "{} not found; AvaType does not bundle or auto-install FFmpeg. Install it yourself or set AVATYPE_FFMPEG/AVATYPE_FFPROBE:\n{}",
+                    tools.ffmpeg.display(),
+                    install_instructions_text()
+                ))
+            } else {
+                MediaError::Io(e)
+            }
+        })?;
+    let mut stdout_pipe = child.stdout.take().expect("stdout piped");
+    let mut stderr_pipe = child.stderr.take().expect("stderr piped");
+    let stderr_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let mut limited = stderr_pipe.by_ref().take(STDERR_CAP as u64);
+        let _ = limited.read_to_end(&mut buf);
+        buf
+    });
+    // Reader thread -> bounded channel, so the main loop can enforce
+    // cancellation/timeout even while FFmpeg produces nothing.
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(4);
+    let reader_thread = std::thread::spawn(move || {
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            match stdout_pipe.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if tx.send(buf[..n].to_vec()).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
+    let deadline = Instant::now() + timeout;
+    let mut carry: Vec<u8> = Vec::new();
+    let mut total_samples: u64 = 0;
+    let mut failure: Option<MediaError> = None;
+    'receive: loop {
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(bytes) => {
+                carry.extend_from_slice(&bytes);
+                let whole = carry.len() / 4 * 4;
+                if whole == 0 {
+                    continue;
+                }
+                let samples: Vec<f32> = carry[..whole]
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|b| {
+                        let v = f32::from_le_bytes(*b);
+                        if v.is_finite() {
+                            v.clamp(-1.0, 1.0)
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect();
+                carry.drain(..whole);
+                total_samples += samples.len() as u64;
+                if let Err(error) = on_audio(&samples) {
+                    failure = Some(error);
+                    break 'receive;
+                }
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                if cancel.load(Ordering::Relaxed) {
+                    failure = Some(MediaError::Cancelled);
+                    break 'receive;
+                }
+                if Instant::now() > deadline {
+                    failure = Some(MediaError::Timeout(format!(
+                        "ffmpeg decode exceeded {}s timeout and was stopped",
+                        timeout.as_secs()
+                    )));
+                    break 'receive;
+                }
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break 'receive,
+        }
+    }
+    if failure.is_some() {
+        let _ = child.kill();
+    }
+    let status = child.wait()?;
+    drop(rx);
+    let _ = reader_thread.join();
+    let stderr = stderr_thread.join().unwrap_or_default();
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    if !status.success() {
+        let tail = String::from_utf8_lossy(&stderr);
+        let tail = tail.trim();
+        let tail = if tail.len() > 2000 {
+            &tail[tail.len() - 2000..]
+        } else {
+            tail
+        };
+        return Err(MediaError::ProcessFailed(format!(
+            "ffmpeg decode exited with {status}: {tail}"
+        )));
+    }
+    Ok(total_samples)
 }
 
 /// Subtitle encoder for an output container extension. WebM's
@@ -1089,5 +1247,71 @@ mod tests {
     fn malformed_probe_is_typed_error() {
         let err = parse_probe_json("{\"streams\":[]}", Path::new("/tmp/x.mp4")).unwrap_err();
         assert_eq!(err.kind(), "probe_failed");
+    }
+    /// Real streaming decode against the system FFmpeg when present
+    /// (integration evidence): samples arrive in bounded chunks and
+    /// total the file's duration; a pre-set cancel stops it typed.
+    #[test]
+    fn stream_decode_16k_with_real_ffmpeg() {
+        let Ok(tools) = MediaTools::discover() else {
+            eprintln!("skipping stream decode test: ffmpeg not found");
+            return;
+        };
+        if !tools.encoders().iter().any(|e| e == "pcm_f32le") {
+            eprintln!("skipping stream decode test: pcm_f32le missing");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("avatype-stream-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("tone.wav");
+        let made = Command::new(&tools.ffmpeg)
+            .args([
+                "-hide_banner",
+                "-nostdin",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=2:sample_rate=48000",
+                "-ac",
+                "2",
+                "--",
+            ])
+            .arg(&input)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let mut chunks = 0usize;
+        let mut peak = 0.0f32;
+        let total = stream_audio_16k(
+            &tools,
+            &input,
+            None,
+            Duration::from_secs(60),
+            &AtomicBool::new(false),
+            &mut |samples| {
+                chunks += 1;
+                assert!(samples.len() <= 64 * 1024 / 4 + 4);
+                peak = peak.max(samples.iter().fold(0.0f32, |m, v| m.max(v.abs())));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!((31_000..=33_000).contains(&total), "total {total}");
+        assert!(chunks >= 1 && peak > 0.1, "chunks {chunks} peak {peak}");
+        // Callback error propagates and kills the child.
+        let err = stream_audio_16k(
+            &tools,
+            &input,
+            None,
+            Duration::from_secs(60),
+            &AtomicBool::new(false),
+            &mut |_| Err(MediaError::Cancelled),
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), "cancelled");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

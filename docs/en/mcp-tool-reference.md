@@ -41,7 +41,7 @@ that apply to every tool:
 | Tool | Behaviour |
 |---|---|
 | `transcribe_audio` | **Job.** Transcribe an audio file with an installed model pack |
-| `transcribe_media` | **Job.** Extract + transcribe a media file in one job |
+| `transcribe_media` | **Job.** Extract + transcribe a media file in one job. Optional `workers` / `engine_threads` (1–32, product ≤ 64) and `vad_skip_silence` (default true) tune the parallel pipeline; see media-processing.md |
 | `get_transcript` | Fetch a finished job's transcript, with word timestamps |
 | `export_transcript` | **Confirmation required.** Write transcript to a file (TXT/JSON) |
 
