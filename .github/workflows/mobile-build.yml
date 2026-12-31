@@ -60,6 +60,26 @@ jobs:
           cat apps/android/app/build/reports/lint-results-debug.txt 2>/dev/null \
             || echo "no lint text report"
           ls apps/android/app/build/reports/ 2>/dev/null || true
+          # Surface the actual failure as annotations: job logs
+          # need admin rights, annotations do not.
+          for f in apps/android/app/build/test-results/testDebugUnitTest/*.xml; do
+            [ -f "$f" ] || continue
+            grep -o '<failure[^>]*message="[^"]*"' "$f" | head -5 | \
+              while IFS= read -r line; do echo "::error::unit-test: $line"; done
+            grep -o '<error[^>]*message="[^"]*"' "$f" | head -5 | \
+              while IFS= read -r line; do echo "::error::unit-test: $line"; done
+          done
+          grep -E 'Error:|error:' \
+            apps/android/app/build/reports/lint-results-debug.txt \
+            2>/dev/null | head -10 | \
+            while IFS= read -r line; do echo "::error::lint: $line"; done
+          find apps/android/app/build -name '*.txt' -path '*test*' \
+            -exec grep -l 'FAILED\|Exception' {} \; 2>/dev/null | head -3 | \
+            while IFS= read -r f; do
+              tail -20 "$f" | while IFS= read -r line; do
+                echo "::error::test-output: $line"
+              done
+            done
       - name: Build APK and AAB
         working-directory: apps/android
         run: ./gradlew assembleDebug assembleRelease bundleRelease

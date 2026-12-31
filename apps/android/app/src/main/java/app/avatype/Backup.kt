@@ -1,5 +1,6 @@
 package app.avatype
 
+import android.annotation.SuppressLint
 import android.content.Context
 
 /**
@@ -341,6 +342,9 @@ object BackupStore {
      * they were. Returns the packs from the backup that are not
      * installed here yet (the re-download list).
      */
+    // commit(), not apply(): the whole backup must land or
+    // none of it, and the caller reports failure synchronously.
+    @SuppressLint("ApplySharedPref")
     fun apply(context: Context, backup: BackupData): List<String>? {
         val prefs = context.getSharedPreferences(
             PREFS, Context.MODE_PRIVATE,
