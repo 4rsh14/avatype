@@ -1320,27 +1320,39 @@ fn app_version() -> &'static str {
 
 // ------------------------------------------------------- update check
 //
-// Real wiring to crates/avatype-update, manual/opt-in only: this
-// command runs solely when the user presses "Check now" in
-// Settings → Updates. There is no background scheduler in this
-// build (the stored auto/manual/off preference does not start one),
-// and with no metadata URL configured it makes no network request
-// at all and says so (`not_configured`) instead of claiming the app
-// is up to date. A check never downloads or installs anything.
+// Two update paths, one UX (frontend src/updater.ts):
 //
-// Metadata URL resolution: `AVATYPE_UPDATE_METADATA_URL` (env, for
-// managed/test installs) wins over the URL the user typed in
-// Settings (persisted in frontend prefs). The fetcher enforces
-// HTTPS (loopback HTTP is not enabled here) and the crate validates
-// the metadata document before any decision is derived from it.
+// 1. Tauri updater plugin (registered in run()): checks
+//    https://4rsh14.github.io/avatype/latest.json, downloads the
+//    platform updater artifact and verifies its minisign signature
+//    against plugins.updater.pubkey in tauri.conf.json before
+//    installing. This is the in-place path for AppImage, Windows
+//    (NSIS/MSI) and macOS (.app.tar.gz) installs.
+// 2. crates/avatype-update version.json check (this section): the
+//    fallback for installs the plugin cannot replace in place —
+//    Linux deb/rpm (package-manager owned) and any other
+//    non-AppImage Linux install — plus the manual "Check now"
+//    cross-check. It never downloads or installs; it reports the
+//    offered artifact's URL + SHA-256 so the user can fetch the
+//    package from the project page and verify it before handing
+//    it to their package manager.
 //
-// Signature honesty: this build configures no update signing key,
-// so a check can never report a verified signature. An offered
-// artifact is reported as `unverified_no_signature` or
-// `unverified_no_key` (signature published but unchecked), exactly
-// as `avatype_update::NoKeyVerifier` classifies it. Download/install
-// handoff stays deferred until keys + per-platform consent flows
-// exist (docs/en/updates.md).
+// Launch checks are throttled (max once per 6 h) and opt-out in
+// the frontend; nothing here runs on a timer. With no metadata
+// URL configured this command makes no network request at all
+// and says so (`not_configured`) instead of claiming the app is
+// up to date. The frontend passes the official version.json URL
+// by default; `AVATYPE_UPDATE_METADATA_URL` (env, for managed/
+// test installs) wins over the Settings field. The fetcher
+// enforces HTTPS and the crate validates the document before
+// any decision is derived from it.
+//
+// Signature honesty: the version.json path has no signature key
+// of its own, so it never reports a verified signature — an
+// offered artifact is `unverified_no_signature` or
+// `unverified_no_key`, exactly as `avatype_update::NoKeyVerifier`
+// classifies it; its integrity anchor is the published SHA-256.
+// Only the Tauri plugin path verifies a signature (minisign).
 
 #[derive(Clone, Serialize)]
 struct UpdateCheckStatus {
@@ -1350,8 +1362,14 @@ struct UpdateCheckStatus {
     current_version: String,
     latest_version: Option<String>,
     notes: Option<String>,
+    notes_url: Option<String>,
     artifact_format: Option<String>,
     artifact_size_bytes: Option<u64>,
+    /// Offered artifact download URL + published SHA-256, so the
+    /// package-manager fallback can show verified-download
+    /// guidance. `None` unless an update/rollback is offered.
+    artifact_url: Option<String>,
+    artifact_sha256: Option<String>,
     /// unverified_no_signature | unverified_no_key | not_applicable.
     /// Never "verified" from this command (no key configured).
     signature_status: String,
@@ -1371,8 +1389,11 @@ fn update_status_base(
         current_version: env!("CARGO_PKG_VERSION").to_string(),
         latest_version: None,
         notes: None,
+        notes_url: None,
         artifact_format: None,
         artifact_size_bytes: None,
+        artifact_url: None,
+        artifact_sha256: None,
         signature_status: "not_applicable".to_string(),
         signature_detail: String::new(),
         message,
@@ -1427,8 +1448,11 @@ fn status_from_decision(decision: avatype_update::Decision) -> UpdateCheckStatus
             );
             s.latest_version = Some(release.version.to_string());
             s.notes = (!release.notes.is_empty()).then(|| release.notes.clone());
+            s.notes_url = release.notes_url.clone();
             s.artifact_format = Some(format!("{:?}", artifact.format));
             s.artifact_size_bytes = artifact.size_bytes;
+            s.artifact_url = Some(artifact.url.clone());
+            s.artifact_sha256 = artifact.sha256.clone();
             s.signature_status = sig_status;
             s.signature_detail = sig_detail;
             s
@@ -1451,8 +1475,11 @@ fn status_from_decision(decision: avatype_update::Decision) -> UpdateCheckStatus
             );
             s.latest_version = Some(to.version.to_string());
             s.notes = (!to.notes.is_empty()).then(|| to.notes.clone());
+            s.notes_url = to.notes_url.clone();
             s.artifact_format = Some(format!("{:?}", artifact.format));
             s.artifact_size_bytes = artifact.size_bytes;
+            s.artifact_url = Some(artifact.url.clone());
+            s.artifact_sha256 = artifact.sha256.clone();
             s.signature_status = sig_status;
             s.signature_detail = sig_detail;
             s
@@ -1535,6 +1562,68 @@ async fn check_for_updates(metadata_url: Option<String>) -> UpdateCheckStatus {
         .unwrap_or_else(|e| {
             update_status_base("error", format!("update check task failed: {e}"), true)
         })
+}
+
+/// How this install may be updated in place:
+/// - `plugin`: Tauri updater can download, verify and install
+///   (Linux AppImage, Windows NSIS/MSI, macOS .app bundle).
+/// - `package_manager`: Linux install owned by the system package
+///   manager (deb/rpm) or otherwise not an AppImage — the plugin
+///   must not try to replace it; the frontend falls back to the
+///   version.json check + verified-download guidance instead.
+///
+/// Pure classification, split out for tests: `os` is
+/// `std::env::consts::OS`, `appimage_env` is whether the AppImage
+/// runtime set `$APPIMAGE` (it always does for a running
+/// AppImage).
+fn classify_install_kind(os: &str, appimage_env: bool) -> &'static str {
+    match os {
+        "windows" | "macos" => "plugin",
+        "linux" if appimage_env => "plugin",
+        // A Linux binary that is not a running AppImage is either
+        // package-manager installed (/usr/bin, /opt, …) or a bare
+        // developer build; neither may be overwritten in place.
+        _ => "package_manager",
+    }
+}
+
+#[tauri::command]
+fn updater_install_kind() -> &'static str {
+    classify_install_kind(std::env::consts::OS, std::env::var_os("APPIMAGE").is_some())
+}
+
+/// Open the project page in the system browser. The URL is a
+/// fixed constant — never frontend-supplied — so this command
+/// cannot be turned into an arbitrary-URL opener.
+#[tauri::command]
+fn open_project_page() -> Result<(), String> {
+    const URL: &str = "https://4rsh14.github.io/avatype/";
+    #[cfg(target_os = "linux")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(URL);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg(URL);
+        c
+    };
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", "", URL]);
+        c
+    };
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    return Err("opening a browser is not supported on this platform".to_string());
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    {
+        cmd.spawn()
+            .map(|_| ())
+            .map_err(|e| format!("could not open the project page: {e}"))
+    }
 }
 
 #[tauri::command]
@@ -2837,6 +2926,13 @@ pub fn run() {
             },
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // In-app updater (0.5.6): endpoint + minisign public key live
+        // in tauri.conf.json (plugins.updater); the frontend drives
+        // check/download/install and the relaunch prompt. Process
+        // plugin is registered only so the frontend can relaunch
+        // after an install (capability: process:allow-restart).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(AppState {
             dictating: Arc::new(AtomicBool::new(false)),
             stop_flag: Arc::new(AtomicBool::new(false)),
@@ -2869,6 +2965,8 @@ pub fn run() {
             get_overlay_state,
             app_version,
             check_for_updates,
+            updater_install_kind,
+            open_project_page,
             get_mini_state,
             set_mini_window,
             set_mini_pinned,
@@ -3802,6 +3900,29 @@ mod tests {
         // reported unverified, never verified.
         assert_eq!(signed.signature_status, "unverified_no_key");
         assert!(signed.signature_detail.contains("not verified"));
+    }
+
+    #[test]
+    fn updater_install_kind_classification() {
+        assert_eq!(classify_install_kind("linux", true), "plugin");
+        // deb/rpm and bare Linux binaries: never overwritten.
+        assert_eq!(classify_install_kind("linux", false), "package_manager");
+        assert_eq!(classify_install_kind("windows", false), "plugin");
+        assert_eq!(classify_install_kind("macos", false), "plugin");
+        assert_eq!(classify_install_kind("freebsd", false), "package_manager");
+    }
+
+    #[test]
+    fn update_available_carries_verified_download_fields() {
+        let s = status_from_decision(avatype_update::Decision::UpdateAvailable {
+            release: offered_release(),
+            artifact: offered_artifact(None),
+        });
+        assert_eq!(
+            s.artifact_url.as_deref(),
+            Some("https://example.invalid/avatype.AppImage")
+        );
+        assert_eq!(s.artifact_sha256.as_deref(), Some(&"0".repeat(64)[..]));
     }
 
     #[test]

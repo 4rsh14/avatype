@@ -15,11 +15,16 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 avatype-core = { path = "../../../crates/avatype-core", features = ["native-tls"] }
 avatype-media = { path = "../../../crates/avatype-media" }
-# Manual update check only (check_for_updates); native-tls matches
-# avatype-core's desktop TLS choice. No background scheduler.
+# version.json check (check_for_updates): manual check plus the
+# package-manager fallback for installs the Tauri updater cannot
+# replace in place; native-tls matches avatype-core's desktop TLS.
 avatype-update = { path = "../../../crates/avatype-update", features = ["native-tls"] }
 tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
+# In-app updater (0.5.6): minisign-verified download+install via
+# latest.json; process plugin only for the post-install relaunch.
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

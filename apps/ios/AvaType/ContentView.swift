@@ -118,6 +118,12 @@ struct ContentView: View {
     @State private var search = ""
     @State private var pendingDownload: DictationLanguage?
     @State private var installedPacks: Set<String> = []
+    // Update notice (0.5.6): main-app only, notice + link.
+    // The keyboard extension does no network checks.
+    @State private var updateNotice: UpdateChecker.AvailableUpdate?
+    @State private var updateCheckEnabled = UpdateChecker.isEnabled
+    @State private var updateCheckStatus = ""
+    @Environment(\.openURL) private var openURL
 
     private let recorder = AudioRecorder()
 
@@ -193,6 +199,17 @@ struct ContentView: View {
             refreshInstalledPacks()
             checkModelReady()
             status = homeStatusText()
+            // Throttled, opt-out, silent on failure; never blocks
+            // dictation. Notice + project-page link only (iOS
+            // cannot self-update outside the App Store).
+            updateNotice = await UpdateChecker.checkOnLaunch()
+        }
+        .overlay(alignment: .top) {
+            if let update = updateNotice {
+                updateBanner(update)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
         }
         .onDisappear {
             if recording {
@@ -695,6 +712,56 @@ struct ContentView: View {
         }
     }
 
+    // -- Update notice ---------------------------------------------------------
+
+    private func updateBanner(
+        _ update: UpdateChecker.AvailableUpdate
+    ) -> some View {
+        card {
+            Text(tf("update_available_title", [update.version]))
+                .font(.headline)
+            if !update.notes.isEmpty {
+                Text(update.notes)
+                    .font(.caption)
+                    .foregroundStyle(palette.muted)
+                    .lineLimit(4)
+            }
+            Text(t("update_ios_note"))
+                .font(.caption)
+                .foregroundStyle(palette.muted)
+            pillButton(t("update_open_project_page"), filled: true) {
+                openURL(UpdateChecker.projectPageURL)
+            }
+            HStack(spacing: 10) {
+                pillButton(t("update_later"), filled: false) {
+                    updateNotice = nil
+                }
+                pillButton(t("update_skip_version"), filled: false) {
+                    UpdateChecker.skippedVersion = update.version
+                    updateNotice = nil
+                }
+            }
+        }
+        .shadow(radius: 12)
+    }
+
+    private func checkForUpdatesNow() {
+        updateCheckStatus = t("update_checking")
+        Task {
+            switch await UpdateChecker.checkNow() {
+            case .upToDate:
+                updateCheckStatus = tf(
+                    "update_up_to_date", [UpdateChecker.currentVersion])
+            case .available(let update):
+                updateNotice = update
+                updateCheckStatus = tf(
+                    "update_available_title", [update.version])
+            case .failed:
+                updateCheckStatus = t("update_check_failed")
+            }
+        }
+    }
+
     // -- Settings --------------------------------------------------------------
     // Sections mirror desktop where they apply; only working
     // options are shown.
@@ -813,6 +880,32 @@ struct ContentView: View {
                         HistoryStore.clear()
                         history = []
                         text = ""
+                    }
+                }
+
+                card {
+                    Text(t("update_section")).font(.headline)
+                    Toggle(
+                        t("update_check_toggle"),
+                        isOn: $updateCheckEnabled
+                    )
+                    .frame(minHeight: 48)
+                    .onChange(of: updateCheckEnabled) { _, value in
+                        UpdateChecker.isEnabled = value
+                    }
+                    Text(t("update_check_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                    Text(t("update_ios_note"))
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                    pillButton(t("update_check_now"), filled: false) {
+                        checkForUpdatesNow()
+                    }
+                    if !updateCheckStatus.isEmpty {
+                        Text(updateCheckStatus)
+                            .font(.caption)
+                            .foregroundStyle(palette.muted)
                     }
                 }
 
