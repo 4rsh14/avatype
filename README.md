@@ -80,7 +80,7 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
 - **Truly offline** — recognition, voice activity detection, language
   identification and paragraphing all run on-device on CPU.
 - **Fast and small** — measured ~25× real time for fa/en synthetic
-  speech on a laptop CPU, 80–95 MB RAM, 4 MB CLI, 21 MB desktop
+  speech on a laptop CPU, 80–95 MB RAM, 5 MB CLI, 21 MB desktop
   binary (other languages/packs not yet benchmarked).
 - **System-wide dictation** — global hotkey and text insertion on
   desktop, a keyboard (IME) on Android, and a compliant app +
