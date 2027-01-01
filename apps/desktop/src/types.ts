@@ -39,6 +39,26 @@ export interface SettingsDto {
   mic_device: string | null;
   /** Dictation performance preference: "auto" | "low" | "balanced" | "max". */
   dictation_perf: string;
+  /** Offline speech translation (0.5.9): speak source, type target. */
+  translation_enabled: boolean;
+  translation_source: string;
+  translation_target: string;
+}
+
+export interface TranslationPairStatus {
+  id: string;
+  source: string;
+  target: string;
+  download_bytes: number;
+  installed_bytes: number;
+  installed: boolean;
+  on_disk_bytes: number;
+}
+
+export interface TranslationStatus {
+  pairs: TranslationPairStatus[];
+  upstream_directions: number;
+  upstream_languages: number;
 }
 
 export interface ProgressPayload {

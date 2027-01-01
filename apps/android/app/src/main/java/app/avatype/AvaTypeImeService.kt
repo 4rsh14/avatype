@@ -926,14 +926,14 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                     // Streaming won: segment temps are deleted
                     // untranscribed inside cancel().
                     session?.cancel()
-                    postDictationResult(
+                    translateThenPost(
                         generation, chosen, finalText, null,
                         usedFallback = false,
                     )
                 } else if (session != null) {
                     session.enableFallback()
                     session.finish(audio) { merged, error ->
-                        postDictationResult(
+                        translateThenPost(
                             generation, chosen, merged ?: "", error,
                             usedFallback = true,
                         )
@@ -947,12 +947,50 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
         }
     }
 
+    /**
+     * Offline speech translation (0.5.9), on the finishing
+     * background thread: only the finalized segment is translated,
+     * exactly once, before commit. Partials stayed provisional
+     * source-language composing text. On any failure the original
+     * text is committed and the fallback is surfaced, never silent.
+     */
+    private fun translateThenPost(
+        generation: Int,
+        chosen: String,
+        outcome: String,
+        error: AvaTypeException?,
+        usedFallback: Boolean,
+    ) {
+        if (error != null || outcome.isBlank()) {
+            postDictationResult(generation, chosen, outcome, error, usedFallback)
+            return
+        }
+        when (val result = Translation.maybeTranslateFinal(this, chosen, outcome)) {
+            is Translation.Outcome.Commit -> postDictationResult(
+                generation,
+                if (result.translated) TranslationPrefs.target(this) else chosen,
+                result.text,
+                null,
+                usedFallback,
+            )
+            is Translation.Outcome.Fallback -> postDictationResult(
+                generation,
+                chosen,
+                result.original,
+                null,
+                usedFallback,
+                translationFallback = true,
+            )
+        }
+    }
+
     private fun postDictationResult(
         generation: Int,
         chosen: String,
         outcome: String,
         error: AvaTypeException?,
         usedFallback: Boolean,
+        translationFallback: Boolean = false,
     ) {
         recordingBar.post {
             if (generation != dictationGeneration) return@post
@@ -974,6 +1012,8 @@ class AvaTypeImeService : InputMethodService(), KeyboardActions {
                 is TextEditorAdapter.CommitOutcome.Inserted -> {
                     saveToHistory(result.text, chosen)
                     terminalMessage = when {
+                        translationFallback ->
+                            s(R.string.ime_translation_fallback)
                         result.recovered -> s(R.string.ime_kept_preview)
                         usedFallback ->
                             s(R.string.ime_live_unavailable_done)

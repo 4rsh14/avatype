@@ -263,9 +263,10 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "avatype-core"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "flate2",
+ "fxtranslate",
  "native-tls",
  "serde",
  "serde_json",
@@ -276,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-desktop"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "arboard",
  "avatype-core",
@@ -296,7 +297,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-media"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "serde",
@@ -306,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-update"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "native-tls",
@@ -1358,6 +1359,16 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "slab",
+]
+
+[[package]]
+name = "fxtranslate"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6685923b31c98917c0033e92a0a8f37bda5a7dfb8b55a6bf75e43f9bca044da8"
+dependencies = [
+ "cc",
+ "memmap2",
 ]
 
 [[package]]

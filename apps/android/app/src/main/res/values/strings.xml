@@ -308,4 +308,17 @@
     <string name="settings_haptics">Key haptic feedback</string>
     <string name="kb_choose_language">Keyboard language</string>
     <string name="kb_language_fallback">Latin layout with long-press letters</string>
+    <string name="ime_translation_fallback">Translation unavailable — original text inserted</string>
+    <string name="translation_section">Speech translation (offline)</string>
+    <string name="translation_enable">Translate dictation automatically</string>
+    <string name="translation_hint">Speak the source language and the finalized text is typed in the target language. The live preview stays in the source language; only finalized text is translated, and if translation is unavailable the original text is inserted instead. Models download separately with your consent (about 15 MB per direction); after that everything is offline.</string>
+    <string name="translation_source">Spoken language (source)</string>
+    <string name="translation_target">Typed language (target)</string>
+    <string name="translation_download">Download</string>
+    <string name="translation_delete">Delete</string>
+    <string name="translation_installed">Installed (%1$s on disk)</string>
+    <string name="translation_not_downloaded">Not downloaded (%1$s)</string>
+    <string name="translation_coverage">Current coverage: Persian ↔ English. Mozilla Bergamot models publish %1$d English-axis directions for %2$d languages in total; other directions are not pinned in AvaType yet. Translation coverage is not speech coverage (73 languages).</string>
+    <string name="translation_downloading">Downloading translation model…</string>
+    <string name="translation_download_failed">Translation model download failed. Check your connection and try again.</string>
 </resources>

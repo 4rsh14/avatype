@@ -105,6 +105,25 @@ void avatype_stream_free(AvaTypeStream *stream);
  * 10 language detection failed, 11 unknown pack, 12 internal.
  * The message is heap-allocated; free it with avatype_string_free.
  */
+/*
+ * Offline Bergamot speech translation (0.5.9). Pinned pairs
+ * (fa->en, en->fa in this release) install under
+ * <dir>/translation/ after explicit user consent; status is a
+ * JSON string. Translate returns NULL on failure (including
+ * model-not-downloaded, code 2) so the shell commits the original
+ * finalized text instead. Returned strings are freed with
+ * avatype_string_free.
+ */
+char *avatype_translation_status(const char *dir);
+int32_t avatype_translation_ensure(const char *dir, const char *source,
+                                   const char *target,
+                                   void (*progress)(uint64_t, uint64_t, void *),
+                                   void *ctx);
+int64_t avatype_translation_delete(const char *dir, const char *source,
+                                   const char *target);
+char *avatype_translate_text(const char *dir, const char *text,
+                             const char *source, const char *target);
+
 int32_t avatype_last_error_code(void);
 char *avatype_last_error_message(void);
 

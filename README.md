@@ -80,7 +80,7 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
 - **Truly offline** — recognition, voice activity detection, language
   identification and paragraphing all run on-device on CPU.
 - **Fast and small** — measured ~25× real time for fa/en synthetic
-  speech on a laptop CPU, 80–95 MB RAM, 4 MB CLI, 21 MB desktop
+  speech on a laptop CPU, 80–95 MB RAM, 5 MB CLI, 21 MB desktop
   binary (other languages/packs not yet benchmarked).
 - **System-wide dictation** — global hotkey and text insertion on
   desktop, a keyboard (IME) on Android, and a compliant app +
@@ -96,6 +96,13 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   app and IME (batch fallback); iOS is batch mode.
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
+- **Offline speech translation (0.5.9)** — speak Persian, type
+  English (or the reverse) with Mozilla Bergamot paired models
+  running on-device; optional ~15 MB download per direction,
+  pinned SHA-256, finalized segments only, original text as
+  fallback. Translation coverage (fa↔en pinned; 118 English-axis
+  directions upstream) is narrower than speech coverage — see
+  [docs/en/translation.md](docs/en/translation.md).
 - **Media + subtitles (0.3.0, desktop/CLI)** — transcribe audio/video
   files, generate/edit/export SRT/WebVTT subtitles, optional
   translation via a provider *you* configure (disabled by default).
@@ -195,9 +202,11 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.8, in development: ASR speech-recall fixes and the
-cased-script keyboard uppercase fix, on top of 0.5.7 (keyboard
-redesign) and 0.5.6 (in-app updater). Test evidence is
+Version 0.5.9, in development: offline speech translation
+(speak Persian, type English — and the reverse — with Mozilla
+Bergamot models, optional ~15 MB download per direction), on
+top of 0.5.8 (ASR speech-recall fixes, keyboard uppercase fix),
+0.5.7 (keyboard redesign) and 0.5.6 (in-app updater). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |
@@ -329,6 +338,7 @@ translations are preliminary/machine translations and may lag.
 - [Install guide](docs/en/install.md)
 - [Agent integration (avatype-agent / MCP)](docs/en/agent-integration/README.md)
 - [Android keyboard](docs/en/android-keyboard.md)
+- [Offline speech translation](docs/en/translation.md)
 - [0.5.0 release notes](docs/en/release-notes-0.5.0.md)
 - [Physical-device testing checklists](DEVICE_TESTING.md)
 

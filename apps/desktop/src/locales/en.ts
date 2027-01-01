@@ -177,6 +177,18 @@ export const en: LocaleStrings = {
   secLanguage: "Language",
   secVoice: "Voice & insertion",
   secModels: "Models",
+  secTranslation: "Speech translation (offline)",
+  translationEnable: "Translate dictation automatically",
+  translationHint:
+    "Speak the source language and the finalized text is typed in the target language. The live preview stays in the source language; only finalized text is translated, and if translation is unavailable the original text is inserted with the reason shown. Models download separately with your consent (about 15 MB per direction); after that everything is offline.",
+  translationSource: "Spoken language (source)",
+  translationTarget: "Typed language (target)",
+  translationDownload: "Download translation model",
+  translationDelete: "Delete model",
+  translationInstalled: "Installed ({mb} MB on disk)",
+  translationNotDownloaded: "Not downloaded ({mb} MB)",
+  translationCoverage:
+    "Current coverage: Persian <-> English. Mozilla's Bergamot models publish {n} English-axis directions for {langs} languages in total; other directions are not pinned in AvaType yet. Translation coverage is not speech coverage (73 languages).",
   secDictionary: "Dictionary",
   secHistory: "History",
   secUpdates: "Updates",

@@ -136,19 +136,26 @@ _Αυτή είναι μια αρχική/μηχανική μετάφραση κ�
 
 
 
+
 ---
 
-> **AvaType 0.5.8 status note (English; this translation is
+> **AvaType 0.5.9 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
 > and Persian docs):** **v0.5.7 is the current published release**
 > (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.8 is in
-> development** (not yet published): shift types uppercase
-> again in the Cyrillic/Greek/Armenian/Georgian keyboards
-> (effectively lowercase-only in 0.5.7), and media/subtitle
-> transcription misses less speech (inner/outer VAD match,
-> gain normalization, suspicious-gap recovery). AvaType is
+> page <https://4rsh14.github.io/avatype/>. **0.5.9 is in
+> development** (not yet published): offline speech translation
+> — speak Persian, type English (or the reverse) with Mozilla
+> Bergamot paired models running on-device, optional ~15 MB
+> download per direction with pinned SHA-256, finalized
+> segments only, original text as fallback (docs/en/translation.md;
+> translation coverage fa<->en is narrower than the 73-language
+> speech coverage). 0.5.8: shift types uppercase again in the
+> Cyrillic/Greek/Armenian/Georgian keyboards (effectively
+> lowercase-only in 0.5.7), and media/subtitle transcription
+> misses less speech (inner/outer VAD match, gain
+> normalization, suspicious-gap recovery). AvaType is
 > not Persian-specific; Persian is a strength, not the
 > boundary. 0.5.7: Android keyboard redesign — mic in the
 > toolbar instead of oversized voice bars, rebuilt Persian

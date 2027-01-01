@@ -65,6 +65,7 @@ import type {
   PackInfo,
   ProgressPayload,
   SettingsDto,
+  TranslationStatus,
   Status,
 } from "./types";
 
@@ -190,6 +191,8 @@ function MainApp() {
     demo ? DEMO_SETTINGS.dictionary : [],
   );
   const [packQuery, setPackQuery] = useState("");
+  const [translationStatus, setTranslationStatus] = useState<TranslationStatus | null>(null);
+  const [translationBusy, setTranslationBusy] = useState(false);
   const [appVersion, setAppVersion] = useState<string>(demo ? "0.4.0" : "…");
   const [updateResult, setUpdateResult] = useState<string | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -292,6 +295,46 @@ function MainApp() {
     }
   }, [demo]);
 
+  const loadTranslationStatus = useCallback(async () => {
+    if (demo) return;
+    try {
+      setTranslationStatus(await invoke<TranslationStatus>("get_translation_status"));
+    } catch {
+      setTranslationStatus(null);
+    }
+  }, [demo]);
+
+  const downloadTranslation = useCallback(
+    async (source: string, target: string) => {
+      setTranslationBusy(true);
+      setError(null);
+      try {
+        await invoke("download_translation", { source, target });
+        await loadTranslationStatus();
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setTranslationBusy(false);
+      }
+    },
+    [loadTranslationStatus],
+  );
+
+  const deleteTranslation = useCallback(
+    async (source: string, target: string) => {
+      setTranslationBusy(true);
+      try {
+        await invoke("delete_translation", { source, target });
+        await loadTranslationStatus();
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setTranslationBusy(false);
+      }
+    },
+    [loadTranslationStatus],
+  );
+
   const loadSettings = useCallback(async () => {
     if (demo) return;
     try {
@@ -334,6 +377,7 @@ function MainApp() {
   useEffect(() => {
     if (demo) return;
     loadSettings();
+    loadTranslationStatus();
     refresh();
     invoke<string>("app_version").then(setAppVersion).catch(() => setAppVersion("—"));
     const unlisteners = [
@@ -1452,6 +1496,81 @@ function MainApp() {
               <button type="button" className="btn ghost" onClick={() => setView("models")}>
                 {t.openModels}
               </button>
+            </div>
+
+            <div className="panel settings-section">
+              <h3>{t.secTranslation}</h3>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.translation_enabled}
+                  onChange={(e) => patch({ translation_enabled: e.target.checked })}
+                />
+                {t.translationEnable}
+              </label>
+              <label className="field">
+                {t.translationSource}
+                <select
+                  value={settings.translation_source}
+                  onChange={(e) => patch({ translation_source: e.target.value })}
+                >
+                  <option value="fa">فارسی (Persian)</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <label className="field">
+                {t.translationTarget}
+                <select
+                  value={settings.translation_target}
+                  onChange={(e) => patch({ translation_target: e.target.value })}
+                >
+                  <option value="en">English</option>
+                  <option value="fa">فارسی (Persian)</option>
+                </select>
+              </label>
+              <p className="hint">{t.translationHint}</p>
+              {translationStatus?.pairs.map((pair) => (
+                <p key={pair.id} className="hint" dir="auto">
+                  <span dir="ltr">
+                    {pair.source} → {pair.target}
+                  </span>{" "}
+                  ·{" "}
+                  {pair.installed
+                    ? fill(t.translationInstalled, {
+                        mb: (pair.on_disk_bytes / 1e6).toFixed(1),
+                      })
+                    : fill(t.translationNotDownloaded, {
+                        mb: (pair.download_bytes / 1e6).toFixed(1),
+                      })}{" "}
+                  {pair.installed ? (
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      disabled={translationBusy}
+                      onClick={() => deleteTranslation(pair.source, pair.target)}
+                    >
+                      {t.translationDelete}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      disabled={translationBusy}
+                      onClick={() => downloadTranslation(pair.source, pair.target)}
+                    >
+                      {t.translationDownload}
+                    </button>
+                  )}
+                </p>
+              ))}
+              {translationStatus && (
+                <p className="hint">
+                  {fill(t.translationCoverage, {
+                    n: translationStatus.upstream_directions,
+                    langs: translationStatus.upstream_languages,
+                  })}
+                </p>
+              )}
             </div>
 
             <div className="panel settings-section">
