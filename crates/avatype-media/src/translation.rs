@@ -68,6 +68,48 @@ impl TranslationProvider for MockProvider {
     }
 }
 
+/// Local offline Bergamot provider (0.5.9): the same pinned
+/// Mozilla paired models and engine as dictation speech
+/// translation (`avatype_core::translation`), adapted to the
+/// subtitle provider trait. No text leaves the device; the pair's
+/// model must already be downloaded (explicit user consent in the
+/// shells / `avatype-agent translate download`), otherwise every
+/// cue fails with the model-missing reason instead of silently
+/// passing source text through as a "translation".
+pub struct BergamotProvider {
+    translator: avatype_core::translation::BergamotTranslator,
+}
+
+impl BergamotProvider {
+    pub fn new(model_dir: &std::path::Path) -> Result<Self> {
+        Ok(Self {
+            translator: avatype_core::translation::BergamotTranslator::new(model_dir)
+                .map_err(|e| MediaError::Translation(e.to_string()))?,
+        })
+    }
+}
+
+impl TranslationProvider for BergamotProvider {
+    fn name(&self) -> &str {
+        "bergamot"
+    }
+    fn is_external(&self) -> bool {
+        false
+    }
+    fn translate_batch(&self, request: &TranslationRequest) -> Result<TranslationResponse> {
+        use avatype_core::translation::TextTranslator;
+        let mut cues = Vec::with_capacity(request.cues.len());
+        for (id, text) in &request.cues {
+            let translated = self
+                .translator
+                .translate(text, &request.source_language, &request.target_language)
+                .map_err(|e| MediaError::Translation(e.to_string()))?;
+            cues.push((*id, translated));
+        }
+        Ok(TranslationResponse { cues })
+    }
+}
+
 /// User-configured OpenAI-compatible chat-completions provider.
 /// Constructed only from explicit user configuration; the API key is
 /// read from the named environment variable at call time and is never

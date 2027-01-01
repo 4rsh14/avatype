@@ -20,8 +20,8 @@ use crate::subtitles::{
     self, Cue, ExportOptions, Profile, SubtitleDocument, SubtitleFormat, TimedWord,
 };
 use crate::translation::{
-    translate_document, MockProvider, OpenAiCompatibleProvider, TranslateOptions,
-    TranslationProvider,
+    translate_document, BergamotProvider, MockProvider, OpenAiCompatibleProvider,
+    TranslateOptions, TranslationProvider,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -528,6 +528,16 @@ impl AvaTypeService {
                 Ok(None)
             }
             "mock" => Ok(Some(Box::new(MockProvider))),
+            // Local offline Bergamot (0.5.9): pinned Mozilla paired
+            // models, downloaded only with explicit user consent.
+            "bergamot" => {
+                let model_dir = self
+                    .config
+                    .model_dir
+                    .clone()
+                    .unwrap_or_else(avatype_core::model_manager::default_model_dir);
+                Ok(Some(Box::new(BergamotProvider::new(&model_dir)?)))
+            }
             "openai_compatible" => {
                 let endpoint = request.translation_endpoint.as_deref().ok_or_else(|| {
                     MediaError::InvalidArgument(
@@ -552,7 +562,7 @@ impl AvaTypeService {
                 Ok(Some(Box::new(provider)))
             }
             other => Err(MediaError::InvalidArgument(format!(
-                "unknown translation provider {other:?} (none|mock|openai_compatible)"
+                "unknown translation provider {other:?} (none|bergamot|mock|openai_compatible)"
             ))),
         }
     }

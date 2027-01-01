@@ -86,6 +86,17 @@ COMMANDS:
   models download <pack>   Download a pack (pinned manifest, SHA-256 verified)
   models delete <pack> --confirm
                            Remove an installed pack (shared assets kept)
+  translate [--from fa] [--to en] [--stdin | <text...>]
+                           Offline Bergamot translation of text
+                           (pinned Mozilla paired models; P0 fa<->en).
+                           --stdin translates one segment per line.
+  translate status         Pinned pairs, install state, storage,
+                           upstream coverage (118 directions)
+  translate download [--from fa] [--to en]
+                           Download+verify one pair (~15 MB, consent
+                           is this command; SHA-256 pinned)
+  translate delete [--from fa] [--to en] --confirm
+                           Remove one installed pair
   status | doctor          Version, config paths, FFmpeg preflight, models
   gpu [--backend auto|cpu|gpu]
                            Detected GPUs, Vulkan loader, chosen ASR backend
@@ -332,6 +343,7 @@ fn run_inner(mode: Mode, args: &[String]) -> AgentResult<i32> {
         Some("format") => cmd_format(&parsed),
         Some("registry") => cmd_registry(mode, &parsed),
         Some("models") => cmd_models(mode, &parsed),
+        Some("translate") => cmd_translate(mode, &parsed),
         Some("status") | Some("doctor") => cmd_status(mode, &parsed),
         Some("gpu") => cmd_gpu(&parsed),
         Some("config") => cmd_config(mode, &parsed),
@@ -676,6 +688,177 @@ fn cmd_languages(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
     }
     .emit(data, human);
     Ok(0)
+}
+
+/// Offline Bergamot translation commands (0.5.9). The model dir is
+/// the resolved ASR model dir; pairs install under its
+/// `translation/` subdirectory. Downloading is the consent act —
+/// nothing here fetches a model implicitly during translation.
+fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
+    use avatype_core::translation::{
+        pinned_pairs, upstream_directions_count, BergamotTranslator, TextTranslator,
+    };
+    let args = &parsed.command[1..];
+    reject_unknown_flags(args, &["--from", "--to", "--stdin", "--confirm"])?;
+    let from = flag_value(args, "--from").unwrap_or("fa").to_string();
+    let to = flag_value(args, "--to").unwrap_or("en").to_string();
+    let resolved = resolve(mode, parsed, false)?;
+    let model_dir = resolved
+        .service
+        .model_dir
+        .clone()
+        .unwrap_or_else(avatype_core::model_manager::default_model_dir);
+    let translator = BergamotTranslator::new(&model_dir)
+        .map_err(|e| AgentError { code: "translation".into(), message: e.to_string(), exit: 1 })?;
+    let sub = positional(args, &["--from", "--to"]);
+    match sub {
+        Some("status") => {
+            let pairs: Vec<Value> = translator
+                .status()
+                .iter()
+                .map(|st| {
+                    json!({
+                        "id": st.pair.id,
+                        "source": st.pair.source,
+                        "target": st.pair.target,
+                        "download_bytes": st.pair.download_bytes,
+                        "installed_bytes": st.pair.installed_bytes,
+                        "installed": st.installed,
+                        "on_disk_bytes": st.on_disk_bytes,
+                    })
+                })
+                .collect();
+            let mut human = String::new();
+            for st in translator.status() {
+                human.push_str(&format!(
+                    "{} -> {}  {:>5.1} MB download  {}\n",
+                    st.pair.source,
+                    st.pair.target,
+                    st.pair.download_bytes as f64 / 1e6,
+                    if st.installed {
+                        format!("installed ({:.1} MB on disk)", st.on_disk_bytes as f64 / 1e6)
+                    } else {
+                        "not downloaded".to_string()
+                    }
+                ));
+            }
+            human.push_str(&format!(
+                "upstream Bergamot coverage: {} directions (English axis); pinned in this release: {}\n",
+                upstream_directions_count(),
+                pinned_pairs().map(|p| p.len()).unwrap_or(0)
+            ));
+            Output { json: parsed.json, command: "translate status" }.emit(
+                json!({
+                    "pairs": pairs,
+                    "upstream_directions": upstream_directions_count(),
+                    "engine": "bergamot (fxtranslate, portable scalar)",
+                }),
+                human,
+            );
+            Ok(0)
+        }
+        Some("download") => {
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let mut last_pct = u32::MAX;
+            translator
+                .ensure_downloaded(&from, &to, &cancel, &mut |progress| {
+                    if parsed.json {
+                        return;
+                    }
+                    if let avatype_core::model_manager::Progress::Downloading {
+                        file,
+                        done,
+                        total,
+                    } = progress
+                    {
+                        let pct = if total > 0 { (done * 100 / total) as u32 } else { 0 };
+                        if pct != last_pct {
+                            last_pct = pct;
+                            eprint!("\r{file}: {pct}%");
+                        }
+                    }
+                })
+                .map_err(|e| AgentError {
+                    code: "download".into(),
+                    message: e.to_string(),
+                    exit: 1,
+                })?;
+            if !parsed.json {
+                eprintln!();
+            }
+            Output { json: parsed.json, command: "translate download" }.emit(
+                json!({"source": from, "target": to, "installed": true}),
+                format!("translation model {from} -> {to} ready (offline from here on)\n"),
+            );
+            Ok(0)
+        }
+        Some("delete") | Some("remove") => {
+            if !has_flag(args, "--confirm") {
+                return Err(usage_err(format!(
+                    "refusing to delete translation model {from} -> {to} without --confirm (destructive)"
+                )));
+            }
+            let freed = translator.delete(&from, &to).map_err(|e| AgentError {
+                code: "translation".into(),
+                message: e.to_string(),
+                exit: 1,
+            })?;
+            Output { json: parsed.json, command: "translate delete" }.emit(
+                json!({"source": from, "target": to, "freed_bytes": freed}),
+                format!("removed translation model {from} -> {to} ({freed} bytes freed)\n"),
+            );
+            Ok(0)
+        }
+        _ => {
+            // Translate text: positional words joined, or one
+            // segment per stdin line with --stdin (benchmarks and
+            // pipelines). A leading subcommand-looking word that is
+            // not status/download/delete is treated as text.
+            let segments: Vec<String> = if has_flag(args, "--stdin") {
+                use std::io::BufRead;
+                std::io::stdin()
+                    .lock()
+                    .lines()
+                    .map(|l| l.unwrap_or_default())
+                    .collect()
+            } else {
+                let words = positionals(args, &["--from", "--to"]);
+                if words.is_empty() {
+                    return Err(usage_err(
+                        "usage: avatype-agent translate [--from fa] [--to en] [--stdin | <text...>]",
+                    ));
+                }
+                vec![words.join(" ")]
+            };
+            let started = std::time::Instant::now();
+            let mut outputs = Vec::with_capacity(segments.len());
+            for segment in &segments {
+                if segment.trim().is_empty() {
+                    outputs.push(String::new());
+                    continue;
+                }
+                outputs.push(
+                    translator.translate(segment, &from, &to).map_err(|e| AgentError {
+                        code: "translation".into(),
+                        message: e.to_string(),
+                        exit: 1,
+                    })?,
+                );
+            }
+            let elapsed_ms = started.elapsed().as_millis() as u64;
+            Output { json: parsed.json, command: "translate" }.emit(
+                json!({
+                    "source": from,
+                    "target": to,
+                    "segments": segments.len(),
+                    "translations": outputs,
+                    "elapsed_ms": elapsed_ms,
+                }),
+                format!("{}\n", outputs.join("\n")),
+            );
+            Ok(0)
+        }
+    }
 }
 
 fn cmd_models(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {

@@ -185,6 +185,11 @@ pub fn upstream_has_direction(source: &str, target: &str) -> bool {
     UPSTREAM_DIRECTIONS.contains(&key.as_str())
 }
 
+/// Number of upstream Bergamot directions (English axis).
+pub fn upstream_directions_count() -> usize {
+    UPSTREAM_DIRECTIONS.len()
+}
+
 /// Languages with at least one upstream Bergamot direction.
 pub fn upstream_languages() -> Vec<&'static str> {
     let mut langs: Vec<&str> = Vec::new();
