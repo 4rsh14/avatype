@@ -32,22 +32,136 @@ class KeyboardCoreTest {
 
     @Test
     fun persianLayoutIsStandardWithZwnjAndShiftedForms() {
+        // Visual left-to-right rows, ISIRI/Gboard Persian
+        // (Arshia's screenshots): ض leftmost, top row ends ج,
+        // third row ظ ط ژ ز ر ذ د پ و چ with ژ as its own key
+        // and no shift key. Rows must never be RTL-mirrored.
         val rows = KeyboardLayouts.rows(KeyboardLayoutId.PERSIAN)
         assertEquals("ضصثقفغعهخحج", rows[0].joinToString("") { it.label })
         assertEquals("شسیبلاتنمکگ", rows[1].joinToString("") { it.label })
+        assertEquals(
+            "ظطژزرذدپوچ",
+            rows[2].filter { it.type == KeyType.TEXT }
+                .joinToString("") { it.label },
+        )
+        assertEquals(KeyType.BACKSPACE, rows[2].last().type)
+        assertTrue(rows.flatten().none { it.type == KeyType.SHIFT })
         assertTrue(KeyboardLayouts.isRtl(KeyboardLayoutId.PERSIAN))
+        // All 32 Persian letters are base keys, exactly once.
+        val letters = rows.take(3).flatten()
+            .filter { it.type == KeyType.TEXT }.map { it.label }
+        assertEquals(32, letters.size)
+        assertEquals(32, letters.toSet().size)
         val all = rows.flatten()
         // ZWNJ key commits U+200C.
         val zwnj = all.first { it.type == KeyType.ZWNJ }
         assertEquals("‌", zwnj.output)
-        // Shifted forms: آ ژ ؤ.
+        // Long-press (shifted) forms: آ ؤ, and ژ is a base key.
         val byLabel = all.associateBy { it.label }
         assertEquals("آ", byLabel.getValue("ا").outputFor(true))
-        assertEquals("ژ", byLabel.getValue("ز").outputFor(true))
         assertEquals("ؤ", byLabel.getValue("و").outputFor(true))
+        assertEquals("ژ", byLabel.getValue("ژ").output)
         // Persian punctuation on the bottom row.
         assertTrue("،" in outputs(KeyboardLayoutId.PERSIAN))
         assertTrue("؟" in outputs(KeyboardLayoutId.PERSIAN))
+    }
+
+    @Test
+    fun standardNationalLayoutsSpotChecks() {
+        fun rowLabels(code: String, row: Int): String =
+            KeyboardLayouts73.letterRows(code)!![row]
+                .joinToString(" ") { it.label }
+        // German QWERTZ with ü/ö/ä base keys, ß long-press.
+        assertEquals("q w e r t z u i o p ü", rowLabels("de", 0))
+        assertEquals("a s d f g h j k l ö ä", rowLabels("de", 1))
+        assertEquals("y x c v b n m", rowLabels("de", 2))
+        // French AZERTY.
+        assertEquals("a z e r t y u i o p", rowLabels("fr", 0))
+        assertEquals("q s d f g h j k l m", rowLabels("fr", 1))
+        assertEquals("w x c v b n", rowLabels("fr", 2))
+        // Turkish Q: ı/ğ top, ş/i home, ö/ç bottom, İ shift.
+        assertEquals("q w e r t y u ı o p ğ", rowLabels("tr", 0))
+        assertEquals("a s d f g h j k l ş i", rowLabels("tr", 1))
+        assertEquals("z x c v b n m ö ç", rowLabels("tr", 2))
+        val turkish = KeyboardLayouts73.letterRows("tr")!!.flatten()
+        assertEquals(
+            "İ",
+            turkish.first { it.label == "i" }.outputFor(true),
+        )
+        assertEquals(
+            "I",
+            turkish.first { it.label == "ı" }.outputFor(true),
+        )
+        // Spanish ñ, Portuguese ç, Scandinavian å/æ/ø, ö/ä.
+        assertTrue(rowLabels("es", 1).endsWith("ñ"))
+        assertTrue(rowLabels("pt", 1).endsWith("ç"))
+        assertEquals("q w e r t y u i o p å", rowLabels("da", 0))
+        assertTrue(rowLabels("da", 1).endsWith("æ ø"))
+        assertTrue(rowLabels("sv", 1).endsWith("ö ä"))
+        assertTrue(rowLabels("no", 1).endsWith("æ ø"))
+        // Czech/Hungarian QWERTZ.
+        assertTrue(rowLabels("cs", 0).startsWith("q w e r t z"))
+        assertTrue(rowLabels("hu", 0).endsWith("ő"))
+        assertTrue(rowLabels("hu", 1).endsWith("é á"))
+        // Russian ЙЦУКЕН, Ukrainian, Arabic, Hebrew, Greek,
+        // Armenian, Georgian, Korean dubeolsik — visual
+        // left-to-right, RTL scripts not mirrored.
+        assertEquals("й ц у к е н г ш щ з х ъ", rowLabels("ru", 0))
+        assertEquals("ф ы в а п р о л д ж э", rowLabels("ru", 1))
+        assertEquals("я ч с м и т ь б ю", rowLabels("ru", 2))
+        assertTrue(rowLabels("uk", 0).endsWith("ї"))
+        assertTrue(rowLabels("uk", 1).contains("і"))
+        assertEquals("ض ص ث ق ف غ ع ه خ ح ج د", rowLabels("ar", 0))
+        assertEquals("ش س ي ب ل ا ت ن م ك ط", rowLabels("ar", 1))
+        assertEquals("ק ר א ט ו ן ם פ", rowLabels("he", 0))
+        assertEquals("ς ε ρ τ υ θ ι ο π", rowLabels("el", 0))
+        assertEquals("ქ წ ე რ ტ ყ უ ი ო პ", rowLabels("ka", 0))
+        assertEquals("ㅂ ㅈ ㄷ ㄱ ㅅ ㅛ ㅕ ㅑ ㅐ ㅔ", rowLabels("ko", 0))
+        assertEquals("ㅁ ㄴ ㅇ ㄹ ㅎ ㅗ ㅓ ㅏ ㅣ", rowLabels("ko", 1))
+        // Korean shifted tense consonants, Hindi InScript.
+        val korean = KeyboardLayouts73.letterRows("ko")!!.flatten()
+        assertEquals(
+            "ㅃ",
+            korean.first { it.label == "ㅂ" }.outputFor(true),
+        )
+        assertEquals("ौ ै ा ी ू ब ह ग द ज ड ़", rowLabels("hi", 0))
+        val hindi = KeyboardLayouts73.letterRows("hi")!!.flatten()
+        assertEquals(
+            "औ",
+            hindi.first { it.label == "ौ" }.outputFor(true),
+        )
+        assertEquals(
+            "अ",
+            hindi.first { it.label == "्" }.outputFor(true),
+        )
+        // Kazakh keeps the full ЙЦУКЕН rows plus its extra
+        // letters; Urdu/Kurdish have no duplicate keys and
+        // include the letters the old rows dropped.
+        assertEquals("й ц у к е н г ш щ з х", rowLabels("kk", 1))
+        for (code in listOf("ur", "ku", "kk", "ba", "tg", "bg")) {
+            val labels = KeyboardLayouts73.letterRows(code)!!
+                .flatten().map { it.label }
+            assertEquals(
+                "$code duplicate keys",
+                labels.size, labels.toSet().size,
+            )
+        }
+        val urdu = KeyboardLayouts73.letterRows("ur")!!.flatten()
+            .map { it.label }
+        for (letter in listOf("ا", "ب", "پ", "ت", "ج", "چ", "م", "ن")) {
+            assertTrue("ur missing $letter", letter in urdu)
+        }
+        // Georgian/Bulgarian/Macedonian/Serbian shift-layer
+        // letters are reachable by long-press.
+        fun variant(code: String, label: String): String? =
+            KeyboardLayouts73.letterRows(code)!!.flatten()
+                .first { it.label == label }.longPressOutput
+        assertEquals("თ", variant("ka", "ტ"))
+        assertEquals("щ", variant("bg", "ш"))
+        assertEquals("ѓ", variant("mk", "г"))
+        assertEquals("ђ", variant("sr", "д"))
+        assertEquals("غ", variant("ur", "ع"))
+        assertEquals("ß", variant("de", "s"))
     }
 
     @Test
@@ -197,16 +311,18 @@ class KeyboardCoreTest {
                 )
             }
         }
-        // RTL scripts mirror; Latin/Cyrillic do not.
+        // RTL scripts are flagged as such (script direction,
+        // not key order — rows never mirror).
         for (code in listOf("fa", "ar", "ur", "ku", "he")) {
             assertTrue(code, KeyboardLayouts73.isRtl(code))
         }
         for (code in listOf("en", "ru", "hi", "ja", "zh")) {
             assertFalse(code, KeyboardLayouts73.isRtl(code))
         }
-        // Long-press diacritics exist where the language needs them.
+        // German ä/ö/ü are base keys; ß is long-press on s.
         val german = KeyboardLayouts73.letterRows("de")!!.flatten()
-        assertTrue(german.any { it.longPressOutput == "ä" })
+        assertTrue(german.any { it.label == "ä" })
+        assertTrue(german.any { it.longPressOutput == "ß" })
     }
 
     @Test
@@ -264,21 +380,35 @@ class KeyboardCoreTest {
     fun shiftUppercasesEveryCasedKeyInAllLayouts() {
         // Invariant over all 71 generated layouts (Latin and
         // script): a key whose label has an uppercase form
-        // shifts to it; a caseless key (Arabic, Indic, Hebrew,
-        // kana, jamo, ...) is unchanged by shift.
+        // shifts to it. Exceptions with an explicit shifted
+        // form in the data: Turkish/Azerbaijani i -> İ,
+        // Hindi/Marathi InScript pairs, Korean tense jamo.
+        // Other caseless keys (Arabic, Hebrew, kana, ...)
+        // are unchanged by shift.
         for (language in Languages.all) {
             val rows = KeyboardLayouts73.letterRows(language.code)
                 ?: continue // fa/en are hand-tuned, tested above
             for (key in rows.flatten()) {
                 val upper = key.label.uppercase()
-                assertEquals(
-                    "${language.code}: '${key.label}' shifted label",
-                    upper, key.labelFor(shiftActive = true),
-                )
-                assertEquals(
-                    "${language.code}: '${key.label}' shifted output",
-                    upper, key.outputFor(shiftActive = true),
-                )
+                if (upper != key.label) {
+                    val expected = if (
+                        key.label == "i" &&
+                        language.code in listOf("tr", "az")
+                    ) {
+                        "İ"
+                    } else {
+                        upper
+                    }
+                    assertEquals(
+                        "${language.code}: '${key.label}' shifted",
+                        expected, key.outputFor(shiftActive = true),
+                    )
+                } else if (language.code !in listOf("hi", "mr", "ko")) {
+                    assertEquals(
+                        "${language.code}: '${key.label}' caseless",
+                        key.label, key.outputFor(shiftActive = true),
+                    )
+                }
             }
         }
     }

@@ -5,6 +5,19 @@ Android versionCode 15 / iOS build 15.
 
 ## What is fixed
 
+- **Keyboard layouts audited against national standards;
+  RTL rows no longer mirrored.** Persian/Arabic/Urdu/
+  Kurdish/Hebrew rows rendered right-to-left, so Persian
+  appeared to start چ ح خ ه ع from the left. Rows are
+  physical positions and now always render left-to-right:
+  Persian matches ISIRI/Gboard (ض leftmost, ژ its own key,
+  no shift key). German/Czech/etc. QWERTZ, French AZERTY,
+  Turkish Q, Scandinavian and other national Latin rows
+  replace generic QWERTY + long-press; Hindi/Marathi use
+  InScript; Indic/SE-Asian grids gained dependent-sign
+  rows; broken Kazakh/Urdu/Kurdish rows (missing and
+  duplicate letters) are fixed. Per-language basis:
+  docs/en/keyboard-design.md.
 - **Shift types uppercase again in cased-script keyboards.**
   In 0.5.7 the generated Cyrillic (Russian, Ukrainian,
   Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz, Tajik,

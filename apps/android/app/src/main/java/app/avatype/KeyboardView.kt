@@ -525,14 +525,14 @@ class KeyboardView(
             renderGenericKeys(generic)
             return
         }
-        val rtl = KeyboardLayouts.isRtl(layoutId)
+        // Key rows are physical positions and always render
+        // left-to-right, even for RTL scripts: ض is the
+        // leftmost Persian key (ISIRI/Gboard). Forcing RTL
+        // here mirrored every row (0.5.8 fix) — the IME root
+        // may be RTL for UI chrome, the keys must not be.
         val container = LinearLayout(context).apply {
             orientation = VERTICAL
-            layoutDirection = if (rtl) {
-                View.LAYOUT_DIRECTION_RTL
-            } else {
-                View.LAYOUT_DIRECTION_LTR
-            }
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             setPadding(dp(metrics.sidePaddingDp), dp(2), dp(metrics.sidePaddingDp), dp(8))
         }
         for (row in KeyboardLayouts.rows(layoutId)) {
@@ -552,28 +552,36 @@ class KeyboardView(
 
     /**
      * Letter rows for the other 71 languages: generated data
-     * ([KeyboardLayouts73]) plus the same shift/backspace/
-     * bottom-row chrome as fa/en, RTL where the script is.
+     * ([KeyboardLayouts73]) plus backspace/bottom-row chrome.
+     * Rows always render left-to-right (physical positions),
+     * including Arabic-script and Hebrew layouts — see
+     * [renderKeys]. A shift key is added only when some key
+     * actually has a shifted form (Latin, cased scripts,
+     * InScript, Korean tense jamo); caseless layouts such as
+     * Arabic/Hebrew/Thai get no dead shift key, as in Gboard.
      */
     private fun renderGenericKeys(letterRows: List<List<KeyDef>>) {
-        val rtl = KeyboardLayouts73.isRtl(layoutCode)
         val container = LinearLayout(context).apply {
             orientation = VERTICAL
-            layoutDirection = if (rtl) {
-                View.LAYOUT_DIRECTION_RTL
-            } else {
-                View.LAYOUT_DIRECTION_LTR
-            }
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             setPadding(
                 dp(metrics.sidePaddingDp), dp(2),
                 dp(metrics.sidePaddingDp), dp(8),
             )
         }
+        val needsShift = letterRows.flatten().any {
+            it.shiftedOutput != null && it.shiftedOutput != it.output
+        }
         val rows = letterRows.mapIndexed { index, row ->
             if (index == letterRows.lastIndex) {
-                listOf(
-                    KeyDef("⇧", type = KeyType.SHIFT, weight = 1.3f),
-                ) + row + KeyDef(
+                val shiftKey = if (needsShift) {
+                    listOf(
+                        KeyDef("⇧", type = KeyType.SHIFT, weight = 1.3f),
+                    )
+                } else {
+                    emptyList()
+                }
+                shiftKey + row + KeyDef(
                     "⌫", type = KeyType.BACKSPACE, weight = 1.3f,
                 )
             } else {
@@ -829,6 +837,14 @@ class KeyboardView(
             ) {
                 hintText = shifted
                 hintColor = AvaTheme.muted
+                // Hint corner follows the script (top-end):
+                // right for RTL scripts as in Gboard Persian,
+                // even though the rows render left-to-right.
+                if (KeyboardLayouts.isRtl(layoutId) ||
+                    KeyboardLayouts73.isRtl(layoutCode)
+                ) {
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                }
             }
             contentDescription = when (key.type) {
                 KeyType.BACKSPACE ->
