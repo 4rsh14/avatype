@@ -204,7 +204,11 @@ fn join_words(words: &[TimedWord]) -> String {
 /// extends short cues toward `min_duration_ms` without crossing the next
 /// cue's start.
 pub fn segment(words: &[TimedWord], cfg: &SegmentationConfig) -> Vec<Cue> {
-    let words: Vec<&TimedWord> = words.iter().filter(|w| !w.text.trim().is_empty()).collect();
+    // Recognizer word times are not guaranteed ordered (parallel
+    // segments, recovery merge); cue building must not depend on
+    // input order or fail validation on out-of-order words.
+    let mut words: Vec<&TimedWord> = words.iter().filter(|w| !w.text.trim().is_empty()).collect();
+    words.sort_by_key(|w| (w.start_ms, w.end_ms));
     if words.is_empty() {
         return Vec::new();
     }
@@ -217,7 +221,14 @@ pub fn segment(words: &[TimedWord], cfg: &SegmentationConfig) -> Vec<Cue> {
             return;
         }
         let start = cur.first().unwrap().start_ms;
-        let mut end = cur.last().unwrap().end_ms.max(start + 1);
+        // Cue end is the latest word end, not the last word's: a
+        // long word can outlast the words after it.
+        let mut end = cur
+            .iter()
+            .map(|w| w.end_ms)
+            .max()
+            .unwrap_or(start)
+            .max(start + 1);
         if end - start < cfg.min_duration_ms {
             end = start + cfg.min_duration_ms;
         }
@@ -262,11 +273,40 @@ pub fn segment(words: &[TimedWord], cfg: &SegmentationConfig) -> Vec<Cue> {
     }
     flush(&mut cur, &mut cues);
 
+    // Post-merge implausibly short cues into the next cue when the
+    // gap is small and the merged cue still fits the profile caps:
+    // a 200 ms flash cue is unreadable, and merging preserves all
+    // recognized content (nothing is deleted).
+    let mut merged: Vec<Cue> = Vec::with_capacity(cues.len());
+    for cue in cues {
+        if let Some(prev) = merged.last_mut() {
+            let prev: &mut Cue = prev;
+            let gap = cue.start_ms.saturating_sub(prev.end_ms);
+            let combined_chars = prev.original.chars().count() + 1 + cue.original.chars().count();
+            if prev.duration_ms() < cfg.min_duration_ms
+                && gap < cfg.silence_gap_ms
+                && combined_chars <= max_chars
+                && cue.end_ms.saturating_sub(prev.start_ms) <= cfg.max_duration_ms
+            {
+                if !prev.original.is_empty() {
+                    prev.original.push(' ');
+                }
+                prev.original.push_str(&cue.original);
+                prev.end_ms = cue.end_ms.max(prev.end_ms);
+                continue;
+            }
+        }
+        merged.push(cue);
+    }
+    let mut cues = merged;
     // Remove overlaps created by min-duration extension.
     for i in 0..cues.len().saturating_sub(1) {
         if cues[i].end_ms > cues[i + 1].start_ms {
             cues[i].end_ms = cues[i + 1].start_ms.max(cues[i].start_ms + 1);
         }
+    }
+    for (i, cue) in cues.iter_mut().enumerate() {
+        cue.id = i as u64 + 1;
     }
     cues
 }
@@ -630,6 +670,54 @@ mod tests {
             ],
         };
         assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn segment_sorts_words_and_merges_flash_cues() {
+        let cfg = Profile::General.config();
+        // Out-of-order words, one long word outlasting the next,
+        // and a flash cue that must merge instead of flashing.
+        let words = vec![
+            TimedWord {
+                text: "world.".into(),
+                start_ms: 900,
+                end_ms: 1400,
+                join: false,
+            },
+            TimedWord {
+                text: "hello".into(),
+                start_ms: 0,
+                end_ms: 2000,
+                join: false,
+            },
+            TimedWord {
+                text: "again".into(),
+                start_ms: 1600,
+                end_ms: 1900,
+                join: false,
+            },
+            TimedWord {
+                text: "now.".into(),
+                start_ms: 2100,
+                end_ms: 2400,
+                join: false,
+            },
+        ];
+        let cues = segment(&words, &cfg);
+        assert!(cues.iter().all(|c| c.end_ms > c.start_ms), "{cues:?}");
+        assert!(
+            cues.windows(2).all(|w| w[0].end_ms <= w[1].start_ms),
+            "{cues:?}"
+        );
+        let text: Vec<&str> = cues.iter().map(|c| c.original.as_str()).collect();
+        assert!(text.join(" ").contains("hello"), "{text:?}");
+        assert!(text.join(" ").contains("now."), "{text:?}");
+        // No cue is a sub-minimum flash when a merge was possible.
+        assert!(
+            cues.iter()
+                .all(|c| c.duration_ms() >= cfg.min_duration_ms || cues.len() == 1),
+            "{cues:?}"
+        );
     }
 
     #[test]

@@ -120,6 +120,16 @@ fn pipeline_props() -> Value {
         "workers": prop("integer", "Parallel transcription workers 1-32; omit for the thermal-friendly CPU default"),
         "engine_threads": prop("integer", "Threads per worker engine 1-32 (workers x engine_threads <= 64); omit for default"),
         "vad_skip_silence": prop("boolean", "Skip silence with Silero VAD before decoding (default true)"),
+        "vad_threshold_factor": prop("number", "Outer VAD threshold = factor x pack vad_off (default 0.4); lower keeps quieter speech"),
+        "vad_pad_ms": prop("integer", "Silence padding around speech spans, ms (default 1000)"),
+        "vad_merge_gap_ms": prop("integer", "Merge speech spans separated by less silence, ms (default 1200)"),
+        "max_segment_s": prop("integer", "Longest segment per worker, seconds (default 55)"),
+        "context_ms": prop("integer", "Left-context overlap after segment splits, ms (default 2500)"),
+        "inner_vad_threshold": prop("number", "Inner TinyASR VAD threshold; default matches the outer threshold"),
+        "inner_vad_model": prop("boolean", "Use model inner VAD thresholds instead of matching outer (default false)"),
+        "keep_pauses": prop("boolean", "Decode all segment audio instead of pause-compressing (default true)"),
+        "recovery": prop("boolean", "Second pass over suspicious loud/uncertain gaps (default true)"),
+        "normalize_gain": prop("boolean", "RMS-normalize segments before decoding (default true)"),
     })
 }
 
@@ -171,6 +181,8 @@ enum ArgType {
     /// Non-negative integer; `max` bounds u32 fields so a value
     /// like 2^32 can never silently truncate to track 0.
     Int(u64),
+    /// Finite number in [0, 2] (threshold factors).
+    Float,
     Object,
     /// Arbitrary JSON object, size-bounded; deserialized into a
     /// typed struct by the handler (e.g. FormatProfile).
@@ -200,6 +212,16 @@ fn arg_spec(name: &str) -> Option<&'static [(&'static str, ArgType)]> {
         ("workers", Int(32)),
         ("engine_threads", Int(32)),
         ("vad_skip_silence", Bool),
+        ("vad_threshold_factor", Float),
+        ("vad_pad_ms", Int(5000)),
+        ("vad_merge_gap_ms", Int(10000)),
+        ("max_segment_s", Int(300)),
+        ("context_ms", Int(10000)),
+        ("inner_vad_threshold", Float),
+        ("inner_vad_model", Bool),
+        ("keep_pauses", Bool),
+        ("recovery", Bool),
+        ("normalize_gain", Bool),
     ];
     Some(match name {
         "list_supported_languages" | "list_models" | "list_jobs" | "list_theme_presets" => &[],
@@ -287,6 +309,9 @@ fn validate_args(name: &str, args: &Map<String, Value>) -> Result<(), MediaError
             ArgType::Str => value.as_str().is_some_and(|s| s.len() <= 100_000),
             ArgType::Bool => value.is_boolean(),
             ArgType::Int(max) => value.as_u64().is_some_and(|v| v <= max),
+            ArgType::Float => value
+                .as_f64()
+                .is_some_and(|v| v.is_finite() && (0.0..=2.0).contains(&v)),
             ArgType::Object => value.as_object().is_some_and(|o| {
                 o.len() <= 1000
                     && o.values()

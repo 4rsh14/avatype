@@ -195,7 +195,9 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.7, in-app updater, on top of 0.5.5 (voice-typing experience). Test evidence is
+Version 0.5.8, in development: ASR speech-recall fixes and the
+cased-script keyboard uppercase fix, on top of 0.5.7 (keyboard
+redesign) and 0.5.6 (in-app updater). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 
 | Piece | State |
