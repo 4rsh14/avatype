@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Serialize};
 
 use crate::session_config::SessionConfig;
+use crate::translation::TranslationConfig;
 use crate::text::Dictionary;
 use crate::Result;
 
@@ -48,6 +49,10 @@ pub struct Settings {
     /// Added with a serde default: pre-0.5.5 settings files load
     /// unchanged, so the schema version does not move.
     pub voice: SessionConfig,
+    /// Offline speech translation (0.5.9): speak source, type
+    /// target. Added with a serde default (off, fa->en), so
+    /// pre-0.5.9 settings files load unchanged.
+    pub translation: TranslationConfig,
 }
 
 impl Default for Settings {
@@ -65,6 +70,7 @@ impl Default for Settings {
             keep_history: true,
             dictionary: Dictionary::default(),
             voice: SessionConfig::default(),
+            translation: TranslationConfig::default(),
         }
     }
 }
@@ -76,6 +82,7 @@ impl Settings {
     /// keep their meaning) rather than reset to defaults.
     fn migrated(mut self) -> Self {
         self.voice = self.voice.sanitized();
+        self.translation = self.translation.sanitized();
         if self.schema_version == 0 {
             // v0 -> v1: versioning introduced, no field changes.
             self.schema_version = SETTINGS_SCHEMA_VERSION;

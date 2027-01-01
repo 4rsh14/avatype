@@ -1,0 +1,77 @@
+{
+  "manifest_version": 1,
+  "source": {
+    "provider": "mozilla-translations",
+    "repo": "mozilla/translations",
+    "revision": "2027-01-01",
+    "note": "Bergamot/Marian paired models from Mozilla's public Firefox Translations model registry (storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data, db/models.json), pinned 2027-01-01. File paths are the registry's content-addressed export paths; SHA-256 of both the .gz download and the extracted file are pinned here and verified on install, same as ASR packs. Models are MPL-2.0 (see NOTICE / THIRD_PARTY_LICENSES.md). Optional downloads only: nothing here is bundled."
+  },
+  "packs": [
+    {
+      "id": "translate-fa-en",
+      "languages": [
+        "fa",
+        "en"
+      ],
+      "files": [
+        {
+          "path": "models/fa-en/h1-2025_dyvKzoMQToKWHx7bbP-TtQ/exported/model.faen.intgemm.alphas.bin.gz",
+          "bytes": 13071390,
+          "sha256": "b72e5c310d36cc5f92f143f44bd3d5ce645c1ba71668ec016f4a947e39880a2b",
+          "install_as": "bergamot-fa-en-model.bin",
+          "extracted_bytes": 17141051,
+          "extracted_sha256": "aa326306c177e11129de5bfeba518abc499c0b6005492766748a9c9ea6f4c712"
+        },
+        {
+          "path": "models/fa-en/h1-2025_dyvKzoMQToKWHx7bbP-TtQ/exported/vocab.faen.spm.gz",
+          "bytes": 416123,
+          "sha256": "23252b82bf5299f6e26925b0e40f0f3bf35d51c954e5d4402cc4072c62db6c24",
+          "install_as": "bergamot-fa-en-vocab.spm",
+          "extracted_bytes": 843153,
+          "extracted_sha256": "bf36943053883d6c0fc98c2985f676a0a37042e796bad0e3df0a813d9d5393f4"
+        },
+        {
+          "path": "models/fa-en/h1-2025_dyvKzoMQToKWHx7bbP-TtQ/exported/lex.50.50.faen.s2t.bin.gz",
+          "bytes": 1939291,
+          "sha256": "3ff28e45fbe6ef1742d65f525fda0c0be2255cb04cffdcfb0f9e1c21635dde90",
+          "install_as": "bergamot-fa-en-lex.bin",
+          "extracted_bytes": 3896420,
+          "extracted_sha256": "4828cb060bd4375f8aabb85fed39c18aca52b738838394546f2ddbf707a6f28e"
+        }
+      ]
+    },
+    {
+      "id": "translate-en-fa",
+      "languages": [
+        "en",
+        "fa"
+      ],
+      "files": [
+        {
+          "path": "models/en-fa/h1-2025_c_TYU1BOTByxOnnkAunO7g/exported/model.enfa.intgemm.alphas.bin.gz",
+          "bytes": 13058508,
+          "sha256": "9200d122bb62c7935f9c31a2d84c5503d22c0905d4f9e965743099b7c3748c8b",
+          "install_as": "bergamot-en-fa-model.bin",
+          "extracted_bytes": 17141051,
+          "extracted_sha256": "456ad3952bcc59d208c76baba4dcef340ee4239416bd760d6fec27f9a16228f8"
+        },
+        {
+          "path": "models/en-fa/h1-2025_c_TYU1BOTByxOnnkAunO7g/exported/vocab.enfa.spm.gz",
+          "bytes": 416223,
+          "sha256": "9a9961f08f3c015e8b0963d6537d931e0d3829736b9ab9766fcfaabf4f32cab4",
+          "install_as": "bergamot-en-fa-vocab.spm",
+          "extracted_bytes": 843133,
+          "extracted_sha256": "6435d3d9d766159fe192ab90892540b438ad7adb7ab4ea4049f68d0b4cdea3bd"
+        },
+        {
+          "path": "models/en-fa/h1-2025_c_TYU1BOTByxOnnkAunO7g/exported/lex.50.50.enfa.s2t.bin.gz",
+          "bytes": 1728367,
+          "sha256": "a5fc8b6d661f493767954c138c40b336e10aa8d2a1957ecb330face9e2fd36d2",
+          "install_as": "bergamot-en-fa-lex.bin",
+          "extracted_bytes": 3631332,
+          "extracted_sha256": "8542e7fb2bfa3a11b89f8392b8adb0dbbf863cd34569488b7c4535a91c3ae6b4"
+        }
+      ]
+    }
+  ]
+}

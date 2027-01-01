@@ -102,32 +102,66 @@ impl Manifest {
                 self.manifest_version
             )));
         }
-        if self.source.provider != "huggingface" {
-            return Err(bad(format!("unknown provider {:?}", self.source.provider)));
-        }
-        // Repo must look like "owner/name" with safe characters only.
-        let repo_parts: Vec<&str> = self.source.repo.split('/').collect();
-        if repo_parts.len() != 2
-            || repo_parts.iter().any(|p| {
-                p.is_empty()
-                    || !p
+        // Two pinned sources exist: TinyASR packs on Hugging Face and
+        // Bergamot translation packs in Mozilla's public Firefox
+        // Translations registry bucket. The download host is fixed in
+        // code per provider (see `file_url`); a manifest can never
+        // point downloads at an arbitrary host.
+        match self.source.provider.as_str() {
+            "huggingface" => {
+                // Repo must look like "owner/name" with safe characters only.
+                let repo_parts: Vec<&str> = self.source.repo.split('/').collect();
+                if repo_parts.len() != 2
+                    || repo_parts.iter().any(|p| {
+                        p.is_empty()
+                            || !p.bytes().all(|b| {
+                                b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')
+                            })
+                            || *p == "."
+                            || *p == ".."
+                    })
+                {
+                    return Err(bad(format!("unsafe repo {:?}", self.source.repo)));
+                }
+                // Pinned revision: a full 40-hex commit SHA, never a
+                // branch/tag that could move under us.
+                if self.source.revision.len() != 40
+                    || !self.source.revision.bytes().all(|b| b.is_ascii_hexdigit())
+                {
+                    return Err(bad(format!(
+                        "revision {:?} is not a pinned 40-hex commit",
+                        self.source.revision
+                    )));
+                }
+            }
+            "mozilla-translations" => {
+                // The registry bucket paths are content-addressed
+                // export directories and every file additionally
+                // carries pinned compressed+extracted SHA-256, so
+                // the "revision" is the pin date of the registry
+                // snapshot the hashes were taken from.
+                if self.source.repo != "mozilla/translations" {
+                    return Err(bad(format!(
+                        "unsafe mozilla-translations repo {:?}",
+                        self.source.repo
+                    )));
+                }
+                let rev = &self.source.revision;
+                if rev.len() != 10
+                    || !rev
                         .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-                    || *p == "."
-                    || *p == ".."
-            })
-        {
-            return Err(bad(format!("unsafe repo {:?}", self.source.repo)));
-        }
-        // Pinned revision: a full 40-hex commit SHA, never a branch/tag
-        // that could move under us.
-        if self.source.revision.len() != 40
-            || !self.source.revision.bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            return Err(bad(format!(
-                "revision {:?} is not a pinned 40-hex commit",
-                self.source.revision
-            )));
+                        .all(|b| b.is_ascii_digit() || b == b'-')
+                    || rev.as_bytes()[4] != b'-'
+                    || rev.as_bytes()[7] != b'-'
+                {
+                    return Err(bad(format!(
+                        "revision {rev:?} is not a pinned registry date (YYYY-MM-DD)"
+                    )));
+                }
+            }
+            other => {
+                return Err(bad(format!("unknown provider {other:?}")));
+            }
         }
         if self.packs.is_empty() {
             return Err(bad("no packs".into()));
@@ -263,16 +297,25 @@ impl Manifest {
             .or_else(|| self.packs.first())
     }
 
-    /// Download URL for a pack file. Only Hugging Face is supported;
-    /// the revision is pinned in the manifest.
+    /// Download URL for a pack file. The host is fixed per provider
+    /// in code; the manifest only supplies the pinned path (and, for
+    /// Hugging Face, the pinned revision).
     pub fn file_url(&self, file: &PackFile) -> Result<String> {
-        if self.source.provider != "huggingface" {
-            return Err(bad(format!("unknown provider {:?}", self.source.provider)));
+        match self.source.provider.as_str() {
+            "huggingface" => Ok(format!(
+                "https://huggingface.co/{}/resolve/{}/{}",
+                self.source.repo, self.source.revision, file.path
+            )),
+            // Mozilla's public Firefox Translations model registry
+            // bucket (mozilla/translations). Model files are
+            // MPL-2.0; see models/translation-manifest.json.
+            "mozilla-translations" => Ok(format!(
+                "https://storage.googleapis.com/\
+                 moz-fx-translations-data--303e-prod-translations-data/{}",
+                file.path
+            )),
+            other => Err(bad(format!("unknown provider {other:?}"))),
         }
-        Ok(format!(
-            "https://huggingface.co/{}/resolve/{}/{}",
-            self.source.repo, self.source.revision, file.path
-        ))
     }
 }
 
