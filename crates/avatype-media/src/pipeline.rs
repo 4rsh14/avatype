@@ -48,24 +48,101 @@ pub const SAMPLE_RATE: usize = 16_000;
 pub const VAD_CHUNK_SAMPLES: usize = 512;
 /// Longest segment handed to one worker (the pre-0.5.3 chunk size).
 pub const MAX_SEGMENT_SAMPLES: usize = 55 * SAMPLE_RATE;
-/// Silence kept on each side of a speech span (0.6 s, raised from
-/// 0.35 s in 0.5.4 after a real 2h6m run whose opening cue moved
-/// ~13 s versus the pre-VAD pipeline). Generous on purpose: Silero
-/// can mark quiet onsets late, and clipping a quiet first syllable
-/// costs accuracy while 0.6 s of silence costs almost no decode
-/// time (tinyasr compresses long pauses internally too).
-pub const PAD_SAMPLES: usize = 9_600;
+/// Silence kept on each side of a speech span (1.0 s; 0.35 s before
+/// 0.5.4, 0.6 s in 0.5.4 after a real 2h6m run whose opening cue
+/// moved ~13 s versus the pre-VAD pipeline). Generous on purpose:
+/// Silero can mark quiet onsets late, and clipping a quiet first
+/// syllable costs accuracy while 1 s of silence costs almost no
+/// decode time.
+pub const PAD_SAMPLES: usize = 16_000;
 /// Speech spans separated by less silence than this are one segment
 /// (1.2 s): sentence-internal pauses stay in context.
 pub const MERGE_GAP_SAMPLES: usize = 19_200;
 /// Left context prepended when a long speech span must be split:
 /// the next segment hears this much of the previous segment's tail
-/// (words ending inside it are dropped as duplicates).
-pub const CONTEXT_SAMPLES: usize = PAD_SAMPLES;
+/// (2.5 s; duplicate words inside it are dropped by text+time
+/// match). Wider overlap protects boundary words at a small decode
+/// cost on split segments only.
+pub const CONTEXT_SAMPLES: usize = 40_000;
 /// RMS above which audio with zero VAD speech is treated as "VAD is
 /// probably wrong" (loud music/noise) and falls back to transcribing
 /// everything, instead of silently returning an empty transcript.
 const LOUD_RMS: f32 = 0.02;
+/// VAD probability above which unsegmented audio is "uncertain"
+/// (possibly quiet speech) and eligible for the recovery pass.
+pub const UNCERTAIN_PROB: f32 = 0.08;
+
+/// Tunable segmentation/recall parameters. Defaults are the
+/// constants above; every field is reachable from the CLI/agent so
+/// thresholds can be swept without recompiling.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SegmenterConfig {
+    /// Outer speech threshold = factor * pack vad_off.
+    pub threshold_factor: f32,
+    pub pad_samples: usize,
+    pub merge_gap_samples: usize,
+    pub max_segment_samples: usize,
+    pub context_samples: usize,
+    /// Unsegmented audio with VAD probability above this (or loud
+    /// RMS) is reported as a suspicious gap for recovery.
+    pub uncertain_prob: f32,
+}
+
+impl Default for SegmenterConfig {
+    fn default() -> Self {
+        SegmenterConfig {
+            threshold_factor: 0.4,
+            pad_samples: PAD_SAMPLES,
+            merge_gap_samples: MERGE_GAP_SAMPLES,
+            max_segment_samples: MAX_SEGMENT_SAMPLES,
+            context_samples: CONTEXT_SAMPLES,
+            uncertain_prob: UNCERTAIN_PROB,
+        }
+    }
+}
+
+impl SegmenterConfig {
+    pub fn sanitized(mut self) -> Self {
+        if !self.threshold_factor.is_finite() {
+            self.threshold_factor = 0.4;
+        }
+        self.threshold_factor = self.threshold_factor.clamp(0.05, 2.0);
+        self.pad_samples = self.pad_samples.min(5 * SAMPLE_RATE);
+        self.merge_gap_samples = self.merge_gap_samples.min(10 * SAMPLE_RATE);
+        self.max_segment_samples = self
+            .max_segment_samples
+            .clamp(5 * SAMPLE_RATE, 300 * SAMPLE_RATE);
+        self.context_samples = self.context_samples.min(10 * SAMPLE_RATE);
+        if !self.uncertain_prob.is_finite() {
+            self.uncertain_prob = UNCERTAIN_PROB;
+        }
+        self.uncertain_prob = self.uncertain_prob.clamp(0.01, 0.9);
+        self
+    }
+}
+
+/// RMS-normalize audio toward `target_rms` with a peak limiter and a
+/// maximum gain, so quiet dialogue reaches the VAD/ASR at a level
+/// they were tuned for without amplifying silence into noise.
+/// Returns the input unchanged when it is already loud enough or
+/// effectively silent.
+pub fn normalize_gain(audio: &[f32], target_rms: f32) -> Vec<f32> {
+    let rms = avatype_core::audio::rms_level(audio);
+    if rms < 1e-5 || rms >= target_rms {
+        return audio.to_vec();
+    }
+    let peak = audio.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    let gain = (target_rms / rms).min(16.0); // at most +24 dB
+    let gain = if peak * gain > 0.95 {
+        0.95 / peak
+    } else {
+        gain
+    };
+    if gain <= 1.0 {
+        return audio.to_vec();
+    }
+    audio.iter().map(|v| (v * gain).clamp(-1.0, 1.0)).collect()
+}
 
 // ---- thread budget -----------------------------------------------------
 
@@ -214,16 +291,22 @@ impl SegmentStats {
 /// (the pre-0.5.3 behaviour, plus left context at the joins).
 ///
 /// Speech classification is deliberately conservative: a chunk is
-/// speech when its probability exceeds 70% of the model's
-/// `vad_off` (the lower hysteresis threshold, per-pack tuned —
-/// e.g. very low for soft-speech packs; the 0.7 factor, added in
-/// 0.5.4, keeps quiet dialogue that hovers just under `vad_off`),
-/// spans merge across gaps under 1.2 s, and 0.6 s of padding is
-/// kept on both sides. The failure mode this chooses is "decode
-/// some silence", never "drop quiet speech".
+/// speech when its probability exceeds the configured factor
+/// (default 0.4) of the model's `vad_off` (the lower hysteresis
+/// threshold, per-pack tuned — e.g. very low for soft-speech
+/// packs), spans merge across gaps under 1.2 s, and 1.0 s of
+/// padding is kept on both sides. The failure mode this chooses is
+/// "decode some silence", never "drop quiet speech". The inner
+/// TinyASR VAD is matched to this threshold by the service layer;
+/// otherwise kept quiet speech is re-filtered inside the engine.
 pub struct Segmenter {
     vad_enabled: bool,
     speech_threshold: f32,
+    cfg: SegmenterConfig,
+    /// Per-second (max VAD prob, max chunk RMS) for gap recovery.
+    sec_stats: Vec<(f32, f32)>,
+    /// Emitted speech ranges (excluding borrowed context).
+    emitted_ranges: Vec<(u64, u64)>,
     /// Buffered audio not yet emitted or pruned; `buf[0]` is global
     /// sample `buf_start`. Bounded by one segment + lookahead.
     buf: Vec<f32>,
@@ -247,9 +330,17 @@ impl Segmenter {
     /// `vad_off` is the pack's lower VAD threshold. Pass
     /// `vad_enabled = false` to transcribe everything.
     pub fn new(vad_enabled: bool, vad_off: f32) -> Segmenter {
+        Self::with_config(vad_enabled, vad_off, SegmenterConfig::default())
+    }
+
+    pub fn with_config(vad_enabled: bool, vad_off: f32, cfg: SegmenterConfig) -> Segmenter {
+        let cfg = cfg.sanitized();
         Segmenter {
             vad_enabled,
-            speech_threshold: (vad_off.clamp(0.0, 1.0) * 0.7),
+            speech_threshold: (vad_off.clamp(0.0, 1.0) * cfg.threshold_factor),
+            cfg,
+            sec_stats: Vec::new(),
+            emitted_ranges: Vec::new(),
             buf: Vec::new(),
             buf_start: 0,
             total_samples: 0,
@@ -276,13 +367,90 @@ impl Segmenter {
         }
     }
 
+    /// The outer speech threshold in use (probability).
+    pub fn speech_threshold(&self) -> f32 {
+        self.speech_threshold
+    }
+
+    pub fn config(&self) -> SegmenterConfig {
+        self.cfg
+    }
+
+    /// Ranges (samples) that were NOT emitted as segments but look
+    /// like possible speech: a second whose max VAD probability
+    /// exceeded the uncertain threshold, or that was loud, without
+    /// being covered by an emitted segment. These are the recovery
+    /// pass's targets — partial misses in an otherwise speechy file,
+    /// which the whole-file loud fallback cannot see. Adjacent
+    /// seconds merge; each range is padded by the segment pad.
+    pub fn suspicious_gaps(&self) -> Vec<(u64, u64)> {
+        if self.fallback {
+            return Vec::new(); // everything was transcribed
+        }
+        let mut gaps: Vec<(u64, u64)> = Vec::new();
+        for (sec, &(max_prob, max_rms)) in self.sec_stats.iter().enumerate() {
+            if max_prob <= self.cfg.uncertain_prob && max_rms <= LOUD_RMS {
+                continue;
+            }
+            let start = sec as u64 * SAMPLE_RATE as u64;
+            let end = (start + SAMPLE_RATE as u64).min(self.total_samples);
+            if end <= start {
+                continue;
+            }
+            // Covered if an emitted range covers most of the second.
+            let covered: u64 = self
+                .emitted_ranges
+                .iter()
+                .map(|&(a, b)| b.min(end).saturating_sub(a.max(start)))
+                .sum();
+            if covered * 2 >= end - start {
+                continue;
+            }
+            match gaps.last_mut() {
+                Some((_, last_end)) if start <= *last_end => {
+                    *last_end = (*last_end).max(end);
+                }
+                _ => gaps.push((start, end)),
+            }
+        }
+        gaps.into_iter()
+            .map(|(a, b)| {
+                (
+                    a.saturating_sub(self.cfg.pad_samples as u64),
+                    (b + self.cfg.pad_samples as u64).min(self.total_samples),
+                )
+            })
+            .collect()
+    }
+
     /// Feed audio and the VAD probabilities of its next complete
     /// 512-sample chunks. Returns segments that became final.
     pub fn push(&mut self, audio: &[f32], probs: &[f32]) -> Vec<Segment> {
-        for chunk in audio.chunks(VAD_CHUNK_SAMPLES) {
+        let base = self.total_samples;
+        for (i, chunk) in audio.chunks(VAD_CHUNK_SAMPLES).enumerate() {
             let rms = avatype_core::audio::rms_level(chunk);
             if rms > self.max_chunk_rms {
                 self.max_chunk_rms = rms;
+            }
+            let sec = ((base + (i * VAD_CHUNK_SAMPLES) as u64) / SAMPLE_RATE as u64) as usize;
+            if sec >= self.sec_stats.len() {
+                self.sec_stats.resize(sec + 1, (0.0, 0.0));
+            }
+            if rms > self.sec_stats[sec].1 {
+                self.sec_stats[sec].1 = rms;
+            }
+        }
+        for (i, &prob) in probs.iter().enumerate() {
+            if !prob.is_finite() {
+                continue;
+            }
+            let sec = (((self.scored_chunks + i as u64) * VAD_CHUNK_SAMPLES as u64)
+                / SAMPLE_RATE as u64) as usize;
+            if sec >= self.sec_stats.len() {
+                self.sec_stats.resize(sec + 1, (0.0, 0.0));
+            }
+            if prob > self.sec_stats[sec].0 {
+                self.sec_stats[sec].0 = prob;
             }
         }
         self.buf.extend_from_slice(audio);
@@ -322,7 +490,7 @@ impl Segmenter {
             if !self.fallback
                 && self.speech_chunks == 0
                 && self.max_chunk_rms > LOUD_RMS
-                && self.total_samples >= MAX_SEGMENT_SAMPLES as u64
+                && self.total_samples >= self.cfg.max_segment_samples as u64
             {
                 self.enter_fallback();
             }
@@ -365,14 +533,16 @@ impl Segmenter {
                 if available == 0 {
                     break;
                 }
-                if !finishing && available < MAX_SEGMENT_SAMPLES as u64 {
+                if !finishing && available < self.cfg.max_segment_samples as u64 {
                     break;
                 }
-                let len = available.min(MAX_SEGMENT_SAMPLES as u64) as usize;
+                let len = available.min(self.cfg.max_segment_samples as u64) as usize;
                 let context = if start == 0 {
                     0
                 } else {
-                    CONTEXT_SAMPLES.min((start - self.buf_start) as usize)
+                    self.cfg
+                        .context_samples
+                        .min((start - self.buf_start) as usize)
                 };
                 out.push(self.take_segment(start - context as u64, start + len as u64, context));
                 self.emitted_end = start + len as u64;
@@ -383,23 +553,34 @@ impl Segmenter {
             return;
         }
         while let Some((span_start, span_end)) = self.open_span {
-            let seg_start = span_start.saturating_sub(PAD_SAMPLES as u64);
+            let seg_start = span_start.saturating_sub(self.cfg.pad_samples as u64);
             let scored_to = self.scored_chunks * VAD_CHUNK_SAMPLES as u64;
             // Split an over-long span at its quietest chunk in the
             // last 10 s before the cap, so the cut lands in a pause
             // if there is one. The next segment re-hears CONTEXT
             // samples before the cut.
-            if span_end - seg_start > MAX_SEGMENT_SAMPLES as u64
-                && (finishing || scored_to >= seg_start + MAX_SEGMENT_SAMPLES as u64)
+            if span_end - seg_start > self.cfg.max_segment_samples as u64
+                && (finishing || scored_to >= seg_start + self.cfg.max_segment_samples as u64)
             {
-                let cap = seg_start + MAX_SEGMENT_SAMPLES as u64;
+                let cap = seg_start + self.cfg.max_segment_samples as u64;
                 let split = self.quietest_split(cap).min(self.total_samples);
                 let context = if span_start == self.emitted_end && span_start > 0 {
-                    CONTEXT_SAMPLES.min((span_start - self.buf_start) as usize)
+                    self.cfg
+                        .context_samples
+                        .min((span_start - self.buf_start) as usize)
                 } else {
                     0
                 };
-                out.push(self.take_segment(seg_start, split, context));
+                // With context, the segment starts context_samples
+                // before the span (not pad_samples): start+context
+                // must equal the previous segment's end exactly, or
+                // word timestamps shift by context-pad.
+                let start = if context > 0 {
+                    span_start - context as u64
+                } else {
+                    seg_start.max(self.emitted_end)
+                };
+                out.push(self.take_segment(start, split, context));
                 self.emitted_end = split;
                 // Speech continues after the split; the open span
                 // restarts there (its pad becomes left context).
@@ -408,13 +589,16 @@ impl Segmenter {
             }
             // Emit once the following gap is confirmed longer than
             // the merge window (plus padding), or at end of stream.
-            let gap_confirmed = scored_to >= span_end + (MERGE_GAP_SAMPLES + PAD_SAMPLES) as u64;
+            let gap_confirmed =
+                scored_to >= span_end + (self.cfg.merge_gap_samples + self.cfg.pad_samples) as u64;
             if finishing || gap_confirmed {
-                let seg_end = (span_end + PAD_SAMPLES as u64).min(self.total_samples);
+                let seg_end = (span_end + self.cfg.pad_samples as u64).min(self.total_samples);
                 // Context: only when this span was created by a
                 // split (its start is the previous segment's end).
                 let context = if span_start == self.emitted_end && span_start > 0 {
-                    CONTEXT_SAMPLES.min((span_start - self.buf_start) as usize)
+                    self.cfg
+                        .context_samples
+                        .min((span_start - self.buf_start) as usize)
                 } else {
                     0
                 };
@@ -460,6 +644,7 @@ impl Segmenter {
         let to = (end - self.buf_start) as usize;
         let audio = self.buf[from..to].to_vec();
         self.decoded_samples += audio.len() as u64;
+        self.emitted_ranges.push((start + context as u64, end));
         let segment = Segment {
             seq: self.next_seq,
             start_sample: start,
@@ -474,11 +659,15 @@ impl Segmenter {
     fn prune(&mut self) {
         let keep_from = if self.fallback {
             // Keep CONTEXT before the next fixed segment.
-            self.emitted_end.saturating_sub(CONTEXT_SAMPLES as u64)
+            self.emitted_end
+                .saturating_sub(self.cfg.context_samples as u64)
         } else if let Some((span_start, _)) = self.open_span {
             span_start
-                .saturating_sub((PAD_SAMPLES + CONTEXT_SAMPLES) as u64)
-                .max(self.emitted_end.saturating_sub(CONTEXT_SAMPLES as u64))
+                .saturating_sub((self.cfg.pad_samples + self.cfg.context_samples) as u64)
+                .max(
+                    self.emitted_end
+                        .saturating_sub(self.cfg.context_samples as u64),
+                )
         } else if self.speech_chunks == 0 && self.max_chunk_rms > LOUD_RMS {
             // Loud but no speech yet: retain (bounded by the
             // fallback trigger at one segment) so the fallback can
@@ -487,7 +676,7 @@ impl Segmenter {
         } else {
             // Silence: keep only enough for the next span's pad.
             let scored_to = self.scored_chunks * VAD_CHUNK_SAMPLES as u64;
-            scored_to.saturating_sub((PAD_SAMPLES + VAD_CHUNK_SAMPLES) as u64)
+            scored_to.saturating_sub((self.cfg.pad_samples + VAD_CHUNK_SAMPLES) as u64)
         };
         if keep_from > self.buf_start {
             let drop = (keep_from - self.buf_start) as usize;
@@ -589,21 +778,91 @@ where
     }
     let mut results = results.into_inner().unwrap_or_else(|e| e.into_inner());
     results.sort_by_key(|(seq, _, _, _)| *seq);
-    let mut all_words = Vec::new();
+    let mut all_words: Vec<Word> = Vec::new();
     for (_, start_sample, context_samples, words) in results {
         let offset_s = start_sample as f32 / SAMPLE_RATE as f32;
         let context_s = context_samples as f32 / SAMPLE_RATE as f32;
+        let boundary_s = offset_s + context_s;
         for mut word in words {
-            // Drop duplicates the left context re-heard.
-            if context_samples > 0 && word.end <= context_s + 0.05 {
-                continue;
-            }
             word.start += offset_s;
             word.end += offset_s;
+            if word.end < word.start {
+                word.end = word.start + 0.04;
+            }
+            // Drop duplicates the left context re-heard. A word
+            // ending well inside the context is a duplicate; a word
+            // straddling the boundary is dropped only when the same
+            // word was already emitted at that time (text+time
+            // match), so a legit boundary word the previous segment
+            // missed is kept instead of silently deleted.
+            if context_samples > 0 && word.end <= boundary_s + 0.05 {
+                let fully_inside = word.end <= boundary_s - 0.2;
+                let dup = all_words.iter().rev().take(12).any(|prev| {
+                    prev.end > boundary_s - context_s - 0.6
+                        && normalize_word(&prev.text) == normalize_word(&word.text)
+                        && (prev.end - word.end).abs() < 0.6
+                });
+                if fully_inside || dup {
+                    continue;
+                }
+            }
             all_words.push(word);
         }
     }
+    // Workers/segments are assembled in order, but word times inside
+    // a segment are the recognizer's; enforce a stable time order so
+    // cue building never sees out-of-order words.
+    all_words.sort_by(|a, b| {
+        a.start
+            .partial_cmp(&b.start)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     Ok(all_words)
+}
+
+/// Optional second-pass recognition backend for suspicious gaps /
+/// empty segments. The built-in implementation re-runs TinyASR with
+/// gain normalization and a low inner VAD threshold. A heavier
+/// backend (e.g. Whisper large-v3-turbo, Demucs+ASR for
+/// speech-over-music) can implement this trait behind a feature /
+/// external process without becoming a required dependency:
+/// installations without it keep the built-in recovery, and the
+/// primary recognizer is never replaced without measured evidence.
+pub trait RecoveryBackend: Sync {
+    fn recover(&self, segment: &Segment) -> Result<Vec<Word>>;
+}
+
+/// Hallucination gate for recovery output: words must lie inside
+/// the gap they were recovered from (with slack), be non-empty, and
+/// not be a repeated-token loop (a classic silence/music
+/// hallucination shape). Returns the words that pass.
+pub fn filter_recovery_words(words: Vec<Word>, gap_start_s: f32, gap_end_s: f32) -> Vec<Word> {
+    let mut out: Vec<Word> = Vec::new();
+    let mut run_text = String::new();
+    let mut run_len = 0usize;
+    for word in words {
+        let norm = normalize_word(&word.text);
+        if norm.is_empty() || word.start < gap_start_s - 0.5 || word.start > gap_end_s + 0.5 {
+            continue;
+        }
+        if norm == run_text {
+            run_len += 1;
+            if run_len > 4 {
+                continue; // repeated-token loop: drop the tail
+            }
+        } else {
+            run_text = norm;
+            run_len = 1;
+        }
+        out.push(word);
+    }
+    out
+}
+
+fn normalize_word(text: &str) -> String {
+    text.trim()
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase()
 }
 
 /// Channel capacity for segments in flight: enough to keep workers
@@ -704,9 +963,9 @@ mod tests {
         assert_eq!(segments[1].seq, 1);
         let stats = seg.stats();
         assert_eq!(stats.total_samples, 1875 * CHUNK as u64); // 60 s in whole VAD chunks
-                                                              // Decoded: 2 x 10.7 s of 60 s — over 60% skipped.
+                                                              // Decoded: 2 x 12 s of 60 s (1 s pad each side) — 60% skipped.
         assert!(
-            stats.decoded_ratio() < 0.4,
+            stats.decoded_ratio() <= 0.41,
             "ratio {}",
             stats.decoded_ratio()
         );
@@ -814,6 +1073,108 @@ mod tests {
         assert_eq!(segments[2].end_sample(), 120 * 16_000);
     }
 
+    #[test]
+    fn suspicious_gaps_find_partial_misses() {
+        // Speech 2-6 s (segmented), then loud uncertain audio at
+        // 10-14 s whose probability (0.10) is below the speech
+        // threshold (0.14) but above uncertain (0.08): the classic
+        // partial miss the whole-file fallback cannot see.
+        let mut seg = Segmenter::new(true, 0.35);
+        let chunks = 20 * SAMPLE_RATE / CHUNK;
+        let probs: Vec<f32> = (0..chunks)
+            .map(|c| {
+                let t = c as f64 * CHUNK as f64 / SAMPLE_RATE as f64;
+                if (2.0..6.0).contains(&t) {
+                    0.9
+                } else if (10.0..14.0).contains(&t) {
+                    0.10
+                } else {
+                    0.01
+                }
+            })
+            .collect();
+        let audio: Vec<f32> = (0..chunks * CHUNK)
+            .map(|i| {
+                let t = i as f64 / SAMPLE_RATE as f64;
+                if (2.0..6.0).contains(&t) || (10.0..14.0).contains(&t) {
+                    0.1
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let mut segments = seg.push(&audio, &probs);
+        segments.extend(seg.finish());
+        assert_eq!(segments.len(), 1);
+        let gaps = seg.suspicious_gaps();
+        assert_eq!(gaps.len(), 1, "{gaps:?}");
+        assert!(
+            gaps[0].0 <= 10 * 16_000 && gaps[0].1 >= 14 * 16_000,
+            "{gaps:?}"
+        );
+        // Quiet silence elsewhere is not a gap, and fallback
+        // (everything transcribed) reports none.
+        let mut seg = Segmenter::new(false, 0.35);
+        let _ = feed(&mut seg, 10.0, &[]);
+        let _ = seg.finish();
+        assert!(seg.suspicious_gaps().is_empty());
+    }
+
+    #[test]
+    fn segmenter_config_threshold_is_tunable() {
+        // p=0.15 speech: missed at the default factor (0.245),
+        // kept with factor 0.3 (threshold 0.105).
+        let run = |factor: f32| {
+            let cfg = SegmenterConfig {
+                threshold_factor: factor,
+                ..Default::default()
+            };
+            let mut seg = Segmenter::with_config(true, 0.35, cfg);
+            let chunks = 10 * SAMPLE_RATE / CHUNK;
+            let probs: Vec<f32> = (0..chunks)
+                .map(|c| {
+                    let t = c as f64 * CHUNK as f64 / SAMPLE_RATE as f64;
+                    if (2.0..5.0).contains(&t) {
+                        0.15
+                    } else {
+                        0.01
+                    }
+                })
+                .collect();
+            let mut segments = seg.push(&vec![0.01; chunks * CHUNK], &probs);
+            segments.extend(seg.finish());
+            segments.len()
+        };
+        assert_eq!(run(0.7), 0);
+        assert_eq!(run(0.3), 1);
+    }
+
+    #[test]
+    fn normalize_gain_lifts_quiet_and_limits_peak() {
+        let quiet: Vec<f32> = (0..16_000)
+            .map(|i| 0.01 * ((i as f32) * 0.1).sin())
+            .collect();
+        let out = normalize_gain(&quiet, 0.08);
+        let rms = avatype_core::audio::rms_level(&out);
+        assert!(rms > 0.05, "{rms}");
+        assert!(out.iter().all(|v| v.abs() <= 0.95));
+        // Silence and already-loud audio are unchanged.
+        assert_eq!(normalize_gain(&vec![0.0; 100], 0.08), vec![0.0; 100]);
+        let loud = vec![0.5f32; 100];
+        assert_eq!(normalize_gain(&loud, 0.08), loud);
+    }
+
+    #[test]
+    fn recovery_filter_drops_loops_and_outside_words() {
+        let words: Vec<Word> = (0..8)
+            .map(|i| word("hello", 10.0 + i as f32 * 0.3, 10.2 + i as f32 * 0.3))
+            .chain([word("real", 13.0, 13.4), word("outside", 99.0, 99.4)])
+            .collect();
+        let kept = filter_recovery_words(words, 10.0, 14.0);
+        assert_eq!(kept.len(), 5, "{kept:?}"); // 4 hello + real
+        assert_eq!(kept.last().unwrap().text, "real");
+    }
+
     fn word(text: &str, start: f32, end: f32) -> Word {
         Word {
             text: text.into(),
@@ -828,11 +1189,12 @@ mod tests {
         let (tx, rx) = segment_channel(4);
         // Segment 0 finishes last (sleeps), segment 1 has context
         // whose duplicate word must be dropped.
+        const CTX: usize = 9_600;
         for seq in 0..4u64 {
             tx.send(Segment {
                 seq,
-                start_sample: seq * 16_000 - if seq == 1 { CONTEXT_SAMPLES as u64 } else { 0 },
-                context_samples: if seq == 1 { CONTEXT_SAMPLES } else { 0 },
+                start_sample: seq * 16_000 - if seq == 1 { CTX as u64 } else { 0 },
+                context_samples: if seq == 1 { CTX } else { 0 },
                 audio: vec![0.0; 16_000],
             })
             .unwrap();
@@ -866,7 +1228,7 @@ mod tests {
         let texts: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
         assert_eq!(texts, ["w0", "w1", "w2", "w3"]);
         assert_eq!(words[0].start, 0.5);
-        // Segment 1 starts at 16000-PAD samples; its 1.5 s word
+        // Segment 1 starts at 16000-CTX samples; its 1.5 s word
         // lands at (6400/16000)+1.5 = 1.9 s exactly.
         assert!((words[1].start - 1.9).abs() < 1e-6, "{}", words[1].start);
         assert_eq!(words[3].start, 3.5);

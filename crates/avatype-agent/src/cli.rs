@@ -69,6 +69,9 @@ COMMANDS:
       [--lang fa|en|auto] [--pack <id>] [--track <n>]
       [--profile general|movie|education|short_form] [--subtitles] [--no-wait]
       [--workers <n>] [--engine-threads <n>] [--no-vad]
+      [--vad-threshold-factor <f>] [--vad-pad-ms <n>] [--context-ms <n>]
+      [--inner-vad-threshold <f>] [--inner-vad-model] [--no-keep-pauses]
+      [--no-recovery] [--no-normalize-gain]
   inspect <file>           Media format/duration/streams (needs system FFmpeg)
   languages                List supported languages and model packs
   format [--intent <i>] [--stdin | <text...>]
@@ -354,6 +357,16 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             "--workers",
             "--engine-threads",
             "--no-vad",
+            "--vad-threshold-factor",
+            "--vad-pad-ms",
+            "--vad-merge-gap-ms",
+            "--max-segment-s",
+            "--context-ms",
+            "--inner-vad-threshold",
+            "--inner-vad-model",
+            "--no-keep-pauses",
+            "--no-recovery",
+            "--no-normalize-gain",
         ],
     )?;
     for flag in [
@@ -363,6 +376,12 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
         "--profile",
         "--workers",
         "--engine-threads",
+        "--vad-threshold-factor",
+        "--vad-pad-ms",
+        "--vad-merge-gap-ms",
+        "--max-segment-s",
+        "--context-ms",
+        "--inner-vad-threshold",
     ] {
         if has_flag(args, flag) && flag_value(args, flag).is_none() {
             return Err(usage_err(format!("{flag} needs a value")));
@@ -377,6 +396,12 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             "--profile",
             "--workers",
             "--engine-threads",
+            "--vad-threshold-factor",
+            "--vad-pad-ms",
+            "--vad-merge-gap-ms",
+            "--max-segment-s",
+            "--context-ms",
+            "--inner-vad-threshold",
         ],
     )
     .ok_or_else(|| {
@@ -406,6 +431,17 @@ fn cmd_transcribe(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
         workers: parse_count("--workers")?,
         engine_threads: parse_count("--engine-threads")?,
         vad_skip_silence: !has_flag(args, "--no-vad"),
+        vad_threshold_factor: flag_value(args, "--vad-threshold-factor")
+            .and_then(|v| v.parse().ok()),
+        vad_pad_ms: flag_value(args, "--vad-pad-ms").and_then(|v| v.parse().ok()),
+        vad_merge_gap_ms: flag_value(args, "--vad-merge-gap-ms").and_then(|v| v.parse().ok()),
+        max_segment_s: flag_value(args, "--max-segment-s").and_then(|v| v.parse().ok()),
+        context_ms: flag_value(args, "--context-ms").and_then(|v| v.parse().ok()),
+        inner_vad_threshold: flag_value(args, "--inner-vad-threshold").and_then(|v| v.parse().ok()),
+        inner_vad_model: has_flag(args, "--inner-vad-model"),
+        keep_pauses: !has_flag(args, "--no-keep-pauses"),
+        recovery: !has_flag(args, "--no-recovery"),
+        normalize_gain: !has_flag(args, "--no-normalize-gain"),
         language: flag_value(args, "--lang").unwrap_or("auto").to_string(),
         pack_id: flag_value(args, "--pack").map(str::to_string),
         profile: flag_value(args, "--profile")

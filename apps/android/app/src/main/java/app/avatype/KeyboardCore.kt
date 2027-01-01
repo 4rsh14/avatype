@@ -52,6 +52,11 @@ enum class KeyboardLayoutId { ENGLISH, PERSIAN, SYMBOLS }
  * without squeezing the spacebar.
  */
 object KeyboardLayouts {
+    /**
+     * True for RTL-script layouts. This describes the script
+     * (for UI chrome/text), NOT key order: key rows are
+     * physical positions and always render left-to-right.
+     */
     fun isRtl(id: KeyboardLayoutId): Boolean =
         id == KeyboardLayoutId.PERSIAN
 
@@ -87,13 +92,24 @@ object KeyboardLayouts {
     )
 
     /**
-     * Standard Persian arrangement (the ض ص ث ق … order used by
-     * the Iranian standard / Gboard Persian). Shifted forms cover
-     * the letters Persian typing actually needs beyond the base
-     * layer: آ ژ ؤ ئ ة ي ك ى ء إ أ and the common vowel marks.
-     * ZWNJ (نیم‌فاصله, U+200C) gets its own key: it is essential
-     * for correct Persian (می‌خواهم، کتاب‌ها) and must not hide
-     * behind a long-press.
+     * Standard Persian arrangement (ISIRI / Gboard Persian),
+     * rows in VISUAL left-to-right order — physical key
+     * positions, ض leftmost, exactly as Arshia's Gboard
+     * screenshots show. The keyboard must never be mirrored
+     * for RTL: [KeyboardView] forces LTR layout direction
+     * for the key rows (0.5.8 fix; before that the RTL
+     * container reversed every row, so the top row appeared
+     * to start چ ح خ ه ع from the left).
+     *
+     * All 32 Persian letters are base keys: top row ends ج,
+     * third row is ظ ط ژ ز ر ذ د پ و چ — ژ is its own key
+     * (third from the left, its physical C position), not a
+     * shifted ز, and there is no shift key, as in Gboard.
+     * The shifted forms below are the long-press layer:
+     * آ ؤ ئ ة ي ك ى ء إ أ « » and the common vowel marks.
+     * ZWNJ (نیم‌فاصله, U+200C) gets its own key: it is
+     * essential for correct Persian (می‌خواهم، کتاب‌ها) and
+     * must not hide behind a long-press.
      */
     private fun persian(): List<List<KeyDef>> {
         fun fa(label: String, shifted: String? = null) = KeyDef(
@@ -101,11 +117,6 @@ object KeyboardLayouts {
             shiftedLabel = shifted,
             shiftedOutput = shifted,
         )
-        // 0.5.7: eleven keys per letter row (چ moves to the
-        // third row, as in the Iranian standard arrangement),
-        // so Persian keys are as wide as English ones instead
-        // of the cramped twelve-across rows before. Shift
-        // stays for the آ/ژ/ؤ layer; long-press does the same.
         return listOf(
             listOf(
                 fa("ض", "ّ"), fa("ص", "ً"), fa("ث", "ٌ"), fa("ق", "ٍ"),
@@ -117,12 +128,10 @@ object KeyboardLayouts {
                 fa("ل", "أ"), fa("ا", "آ"), fa("ت", "ـ"), fa("ن", "ى"),
                 fa("م", "ء"), fa("ک", "ك"), fa("گ"),
             ),
-            listOf(KeyDef("⇧", type = KeyType.SHIFT, weight = 1.3f)) +
-                listOf(
-                    fa("ظ"), fa("ط"), fa("ز", "ژ"), fa("ر"), fa("ذ"),
-                    fa("د"), fa("پ"), fa("و", "ؤ"), fa("چ", "«"),
-                ) +
-                KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.3f),
+            listOf(
+                fa("ظ"), fa("ط"), fa("ژ"), fa("ز"), fa("ر"),
+                fa("ذ"), fa("د"), fa("پ"), fa("و", "ؤ"), fa("چ", "«"),
+            ) + KeyDef("⌫", type = KeyType.BACKSPACE, weight = 1.3f),
             listOf(
                 KeyDef("۱۲۳", type = KeyType.SYMBOLS, weight = 1.3f),
                 KeyDef("🌐", type = KeyType.LANGUAGE, weight = 1.0f),

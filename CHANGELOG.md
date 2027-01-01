@@ -3,6 +3,63 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
+## [0.5.8] - 2027-01-01
+
+ASR speech-recall and keyboard uppercase fix release.
+Android versionCode 15 / iOS build 15.
+
+### Fixed (keyboard layout audit, RTL mirroring)
+- Persian/Arabic/Urdu/Kurdish/Hebrew key rows rendered
+  right-to-left, mirroring the standard order (Persian
+  appeared to start چ ح خ ه ع from the left). Rows are
+  physical positions and always render left-to-right now.
+  Persian matches ISIRI/Gboard exactly (ض leftmost, top row
+  ends ج, third row ظ ط ژ ز ر ذ د پ و چ, ژ its own key, no
+  shift key, آ/ؤ/ئ + vowel marks on long-press).
+- All 73 layouts audited against national standards:
+  QWERTZ (de/cs/sk/hr/bs/sl/hu), AZERTY (fr), Turkish Q,
+  Azerbaijani, Spanish ñ, Portuguese ç, Scandinavian/
+  Estonian/Icelandic rows and Uzbek oʻ/gʻ keys replace
+  generic QWERTY + long-press; Hindi/Marathi InScript;
+  Indic/SE-Asian grids gained dependent-sign rows; Korean
+  shifted tense jamo; Georgian/Macedonian/Serbian/
+  Bulgarian/Urdu/Kurdish/Greek shift-layer letters on
+  long-press. Broken rows fixed: Kazakh had lost
+  й ц у к е н г ш з х, Urdu/Kurdish had duplicate keys and
+  missing letters, Tajik duplicated ҷ, Bashkir crammed 15
+  keys into the bottom row. Caseless layouts no longer get
+  a dead shift key. Per-language basis and simplifications
+  in docs/en/keyboard-design.md (+ fa).
+- Desktop lockfile: zbus/zbus_macros 5.19.2 → 5.19.3
+  (RUSTSEC-2026-0752, D-Bus service deadlock; the Security
+  workflow audit job failure on this branch).
+
+### Fixed (Android keyboard uppercase, cased scripts)
+- Shift produced no uppercase in the generated Cyrillic
+  (ba be bg kk ky mk mn ru sr tg tt uk), Greek, Armenian and
+  Georgian layouts: their keys were built without a shifted
+  form, so those keyboards were effectively lowercase-only
+  in 0.5.7. Shifted label/output are now derived from the
+  Unicode uppercase mapping for cased letters (incl. Greek
+  final sigma and Georgian Mtavruli capitals); caseless
+  scripts are unchanged. Covered by unit tests over every
+  cased layout plus an invariant over all 71 generated
+  layouts.
+
+### Fixed (ASR speech recall, media/subtitles)
+- Double VAD filtering: TinyASR's inner VAD now matches the media
+  segmenter's threshold instead of re-filtering quiet dialogue at
+  the model's stricter hysteresis; pause compression no longer
+  deletes long "unvoiced" middles in the media path.
+- Suspicious-gap recovery pass (loud/uncertain unsegmented audio
+  re-decoded with gain + low threshold, cost-capped, hallucination
+  gated) and empty-segment retry.
+- Defaults from the synthetic labelled eval set: threshold factor
+  0.4, pad 1.0 s, split context 2.5 s, per-segment gain
+  normalization. All tunable via CLI/agent/MCP; unknown CLI flags
+  are errors. See docs/en/asr-recall.md for the audit, benchmark
+  table and honest limits.
+
 ## [0.5.7] - 2027-01-01
 
 Android keyboard redesign release. Android versionCode 14 /

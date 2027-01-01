@@ -269,6 +269,19 @@ impl Models {
         (self.asr.vad_on, self.asr.vad_off)
     }
 
+    /// Resolve a threshold override against the model defaults:
+    /// clamped to [0, 1], with `off <= on` enforced.
+    pub(crate) fn resolve_vad_thresholds(&self, over: Option<(f32, f32)>) -> (f32, f32) {
+        match over {
+            Some((on, off)) => {
+                let on = if on.is_finite() { on.clamp(0.0, 1.0) } else { self.asr.vad_on };
+                let off = if off.is_finite() { off.clamp(0.0, 1.0) } else { self.asr.vad_off };
+                (on, off.min(on))
+            }
+            None => self.vad_thresholds(),
+        }
+    }
+
     /// P(the speaker has finished) at the end of `turn` (the audio since the last sentence end, with the pause); None
     /// without the head or for a turn too short to decode.
     fn eou(&self, turn: &[f32], lang: usize) -> Option<f32> {
@@ -288,11 +301,17 @@ pub struct Options {
     /// Save CPU in live sessions (for low/mid-range devices): run the end-of-turn head once per pause on a shorter
     /// window, count its time against the re-decode budget, and space out periodic re-decodes.
     pub low_cpu: bool,
+    /// Override the model's VAD hysteresis thresholds `(on, off)`.
+    /// `None` keeps the per-model defaults from the .tzf. A host that
+    /// already segmented speech with its own (lower) threshold should
+    /// pass matching thresholds here, or quiet speech it deliberately
+    /// kept is re-filtered as silence inside the session.
+    pub vad_thresholds: Option<(f32, f32)>,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { clock: None, decode_rtf: 0.1, beam: DEFAULT_BEAM, low_cpu: false }
+        Options { clock: None, decode_rtf: 0.1, beam: DEFAULT_BEAM, low_cpu: false, vad_thresholds: None }
     }
 }
 
