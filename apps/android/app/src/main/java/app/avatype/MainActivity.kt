@@ -83,6 +83,9 @@ class MainActivity : AppCompatActivity() {
     private var lang: String? = null
 
     private var tab: Tab = Tab.HOME
+    private var translationStatus: TranslationStatus? = null
+    private var translationBusy: String? = null
+    private var translationError: Boolean = false
     private var onboardingStep: Int = -1 // -1 = not onboarding
     private var onboardingLang: String? = null
 
@@ -1288,6 +1291,139 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.settings_dictation_perf_note), 12f,
         ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(dictation)
+
+        // Offline speech translation (0.5.9): speak source, type
+        // target. Models are separate consent downloads; status is
+        // loaded off the main thread and cached for re-renders.
+        val translation = card()
+        translation.addView(body(getString(R.string.translation_section), 16f))
+        translation.addView(settingsSwitch(
+            R.string.translation_enable,
+            TranslationPrefs.enabled(this),
+        ) { TranslationPrefs.setEnabled(this, it) })
+        translation.addView(body(
+            getString(R.string.translation_source), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        for (code in listOf("fa", "en")) {
+            translation.addView(optionRow(
+                if (code == "fa") "فارسی (Persian)" else "English",
+                TranslationPrefs.source(this) == code,
+            ) {
+                TranslationPrefs.setPair(
+                    this, code, if (code == "fa") "en" else "fa",
+                )
+                render()
+            })
+        }
+        translation.addView(body(
+            getString(R.string.translation_target), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        for (code in listOf("en", "fa")) {
+            translation.addView(optionRow(
+                if (code == "fa") "فارسی (Persian)" else "English",
+                TranslationPrefs.target(this) == code,
+            ) {
+                TranslationPrefs.setPair(
+                    this, if (code == "fa") "en" else "fa", code,
+                )
+                render()
+            })
+        }
+        translation.addView(muted(getString(R.string.translation_hint), 12f)
+            .apply { setPadding(0, dp(6), 0, 0) })
+        val tStatus = translationStatus
+        if (tStatus == null) {
+            if (translationBusy == null) {
+                translationBusy = "status"
+                thread {
+                    val loaded = Translation.status(this@MainActivity)
+                    runOnUiThread {
+                        translationStatus = loaded
+                        translationBusy = null
+                        if (tab == Tab.SETTINGS) render()
+                    }
+                }
+            }
+        } else {
+            for (pair in tStatus.pairs) {
+                val label = "${pair.source} → ${pair.target} · " +
+                    if (pair.installed) {
+                        getString(
+                            R.string.translation_installed,
+                            ModelManagement.formatBytes(pair.onDiskBytes),
+                        )
+                    } else {
+                        getString(
+                            R.string.translation_not_downloaded,
+                            ModelManagement.formatBytes(pair.downloadBytes),
+                        )
+                    }
+                translation.addView(muted(label, 13f)
+                    .apply { setPadding(0, dp(8), 0, 0) })
+                val busy = translationBusy != null
+                if (pair.installed) {
+                    translation.addView(pillButton(
+                        getString(R.string.translation_delete), filled = false,
+                    ) {
+                        if (!busy) {
+                            translationBusy = pair.source
+                            thread {
+                                Translation.delete(
+                                    this@MainActivity, pair.source, pair.target,
+                                )
+                                val loaded = Translation.status(this@MainActivity)
+                                runOnUiThread {
+                                    translationStatus = loaded
+                                    translationBusy = null
+                                    if (tab == Tab.SETTINGS) render()
+                                }
+                            }
+                            render()
+                        }
+                    })
+                } else {
+                    translation.addView(pillButton(
+                        if (translationBusy == pair.source) {
+                            getString(R.string.translation_downloading)
+                        } else {
+                            getString(R.string.translation_download)
+                        },
+                        filled = false,
+                    ) {
+                        if (!busy) {
+                            translationBusy = pair.source
+                            translationError = false
+                            thread {
+                                val ok = Translation.download(
+                                    this@MainActivity, pair.source, pair.target,
+                                )
+                                val loaded = Translation.status(this@MainActivity)
+                                runOnUiThread {
+                                    translationStatus = loaded
+                                    translationBusy = null
+                                    translationError = !ok
+                                    if (tab == Tab.SETTINGS) render()
+                                }
+                            }
+                            render()
+                        }
+                    })
+                }
+            }
+            if (translationError) {
+                translation.addView(muted(
+                    getString(R.string.translation_download_failed), 12f,
+                ).apply { setPadding(0, dp(6), 0, 0) })
+            }
+            translation.addView(muted(
+                getString(
+                    R.string.translation_coverage,
+                    tStatus.upstreamDirections,
+                    tStatus.upstreamLanguages,
+                ), 12f,
+            ).apply { setPadding(0, dp(6), 0, 0) })
+        }
+        content.addView(translation)
 
         val keyboard = card()
         keyboard.addView(body(getString(R.string.card_keyboard), 16f))

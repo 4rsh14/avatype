@@ -320,4 +320,17 @@
     <string name="settings_haptics">الاهتزاز عند الضغط على المفاتيح</string>
     <string name="kb_choose_language">لغة لوحة المفاتيح</string>
     <string name="kb_language_fallback">تخطيط لاتيني مع حروف بالضغط المطول</string>
+    <string name="ime_translation_fallback">تعذرت الترجمة — أُدرج النص الأصلي</string>
+    <string name="translation_section">ترجمة الكلام (دون اتصال)</string>
+    <string name="translation_enable">ترجمة الإملاء تلقائيًا</string>
+    <string name="translation_hint">تحدث بلغة المصدر ويُكتب النص النهائي بلغة الهدف. تبقى المعاينة المباشرة بلغة المصدر؛ يُترجم النص النهائي فقط، وإذا تعذرت الترجمة يُدرج النص الأصلي بدلًا من ذلك. تُنزَّل النماذج بشكل منفصل بموافقتك (نحو 15 ميغابايت لكل اتجاه)؛ وبعد ذلك كل شيء دون اتصال.</string>
+    <string name="translation_source">لغة الكلام (المصدر)</string>
+    <string name="translation_target">لغة الكتابة (الهدف)</string>
+    <string name="translation_download">تنزيل</string>
+    <string name="translation_delete">حذف</string>
+    <string name="translation_installed">مثبت (%1$s على القرص)</string>
+    <string name="translation_not_downloaded">غير منزَّل (%1$s)</string>
+    <string name="translation_coverage">التغطية الحالية: الفارسية ↔ الإنجليزية. تنشر نماذج بيرغاموت من موزيلا %1$d اتجاهًا على محور الإنجليزية لـ%2$d لغة إجمالًا؛ الاتجاهات الأخرى غير مثبتة في AvaType بعد. تغطية الترجمة ليست تغطية الكلام (73 لغة).</string>
+    <string name="translation_downloading">جارٍ تنزيل نموذج الترجمة…</string>
+    <string name="translation_download_failed">فشل تنزيل نموذج الترجمة. تحقق من الاتصال وحاول مجددًا.</string>
 </resources>

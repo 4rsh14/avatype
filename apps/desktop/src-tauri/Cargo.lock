@@ -266,6 +266,7 @@ name = "avatype-core"
 version = "0.5.8"
 dependencies = [
  "flate2",
+ "fxtranslate",
  "native-tls",
  "serde",
  "serde_json",
@@ -1358,6 +1359,16 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "slab",
+]
+
+[[package]]
+name = "fxtranslate"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6685923b31c98917c0033e92a0a8f37bda5a7dfb8b55a6bf75e43f9bca044da8"
+dependencies = [
+ "cc",
+ "memmap2",
 ]
 
 [[package]]

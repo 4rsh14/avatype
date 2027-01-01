@@ -76,6 +76,9 @@ export const DEMO_SETTINGS: SettingsDto = {
   ],
   mic_device: null,
   dictation_perf: "auto",
+  translation_enabled: false,
+  translation_source: "fa",
+  translation_target: "en",
 };
 
 export const DEMO_STATUS: Status = {

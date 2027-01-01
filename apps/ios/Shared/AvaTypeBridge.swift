@@ -419,6 +419,50 @@ enum AvaTypeBridge {
         init(_ progress: ((UInt64, UInt64) -> Void)?) { self.progress = progress }
     }
 
+    // MARK: - Offline speech translation (0.5.9)
+
+    /// Pinned translation pairs + install state as JSON (see
+    /// `avatype_translation_status`). Blocking; call off the main
+    /// thread.
+    static func translationStatus() throws -> String {
+        let dir = try modelDir()
+        return try queue.sync {
+            guard let raw = avatype_translation_status(dir) else {
+                throw lastError(fallback: 12)
+            }
+            defer { avatype_string_free(raw) }
+            return String(cString: raw)
+        }
+    }
+
+    /// Download one pinned translation pair after explicit user
+    /// consent. Blocking; call off the main thread.
+    static func ensureTranslation(source: String, target: String) throws {
+        let dir = try modelDir()
+        try queue.sync {
+            let rc = avatype_translation_ensure(dir, source, target, nil, nil)
+            if rc != 0 {
+                throw lastError(fallback: 4)
+            }
+        }
+    }
+
+    /// Translate one finalized segment offline. Throws (including
+    /// model-not-downloaded, code 2) so the caller can commit the
+    /// original text instead. Blocking; call off the main thread.
+    static func translateText(
+        _ text: String, source: String, target: String
+    ) throws -> String {
+        let dir = try modelDir()
+        return try queue.sync {
+            guard let raw = avatype_translate_text(dir, text, source, target) else {
+                throw lastError(fallback: 12)
+            }
+            defer { avatype_string_free(raw) }
+            return String(cString: raw)
+        }
+    }
+
     // MARK: - Batch transcription
 
     /// Batch-transcribe a complete recording. `lang` must belong to

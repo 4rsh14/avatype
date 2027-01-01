@@ -188,6 +188,33 @@ object Native {
     /** Release a handle from [textSyncCreate]; call once. */
     external fun textSyncFree(sync: Long)
 
+    /**
+     * Offline Bergamot speech translation (0.5.9): pinned pair
+     * status as JSON ({pairs, upstream_directions,
+     * upstream_languages}); "" on failure.
+     */
+    external fun translationStatus(dir: String): String
+
+    /**
+     * Download + verify + install one pinned translation pair
+     * (~15 MB). Only after explicit user consent. 0 = success.
+     */
+    external fun ensureTranslation(dir: String, source: String, target: String): Int
+
+    /** Delete one installed translation pair; bytes freed or -1. */
+    external fun deleteTranslation(dir: String, source: String, target: String): Long
+
+    /**
+     * Translate one finalized segment offline. "" on failure
+     * (last error set) — the caller commits the original text.
+     */
+    external fun translateText(
+        dir: String,
+        text: String,
+        source: String,
+        target: String,
+    ): String
+
     /** FFI error code of the last failed call on this thread (0 = ok). */
     external fun lastErrorCode(): Int
 

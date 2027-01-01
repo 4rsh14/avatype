@@ -1292,6 +1292,216 @@ pub extern "C" fn avatype_text_sync_free(sync: *mut TextSync) {
     }
 }
 
+
+// ---------------------------------------------------------- translation
+//
+// Offline Bergamot speech translation (0.5.9). One translator (and
+// its lazily loaded per-direction engines) is cached per model
+// directory so the IME does not reload the model for every
+// finalized segment; the cache is keyed by directory and replaced
+// when a different directory is used.
+
+fn cached_translator(
+    dir: &str,
+) -> Option<Arc<avatype_core::translation::BergamotTranslator>> {
+    use std::sync::OnceLock;
+    static CACHE: OnceLock<
+        Mutex<Option<(PathBuf, Arc<avatype_core::translation::BergamotTranslator>)>>,
+    > = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    let mut guard = lock(cache)?;
+    let path = PathBuf::from(dir);
+    if let Some((cached_dir, translator)) = guard.as_ref() {
+        if *cached_dir == path {
+            return Some(translator.clone());
+        }
+    }
+    match avatype_core::translation::BergamotTranslator::new(&path) {
+        Ok(translator) => {
+            let translator = Arc::new(translator);
+            *guard = Some((path, translator.clone()));
+            Some(translator)
+        }
+        Err(e) => {
+            set_core_error(&e);
+            None
+        }
+    }
+}
+
+fn translation_args(
+    dir: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+) -> Option<(
+    Arc<avatype_core::translation::BergamotTranslator>,
+    String,
+    String,
+)> {
+    let Some(dir) = cstr_to_string(dir).filter(|d| !d.is_empty()) else {
+        set_error(1, "model directory is null, empty or not valid UTF-8");
+        return None;
+    };
+    let (Some(source), Some(target)) = (
+        cstr_to_string(source).filter(|s| !s.is_empty()),
+        cstr_to_string(target).filter(|s| !s.is_empty()),
+    ) else {
+        set_error(1, "translation source/target is null or empty");
+        return None;
+    };
+    Some((cached_translator(&dir)?, source, target))
+}
+
+/// Translation pair status as JSON:
+/// `{"pairs":[{id,source,target,download_bytes,installed_bytes,
+/// installed,on_disk_bytes}],"upstream_directions":118,
+/// "upstream_languages":61}`. Null on failure. Caller frees with
+/// `avatype_string_free`.
+#[no_mangle]
+pub extern "C" fn avatype_translation_status(dir: *const c_char) -> *mut c_char {
+    clear_error();
+    guard("avatype_translation_status", std::ptr::null_mut(), || {
+        let Some(dir) = cstr_to_string(dir).filter(|d| !d.is_empty()) else {
+            set_error(1, "model directory is null, empty or not valid UTF-8");
+            return std::ptr::null_mut();
+        };
+        let Some(translator) = cached_translator(&dir) else {
+            return std::ptr::null_mut();
+        };
+        let pairs: Vec<serde_json::Value> = translator
+            .status()
+            .iter()
+            .map(|st| {
+                serde_json::json!({
+                    "id": st.pair.id,
+                    "source": st.pair.source,
+                    "target": st.pair.target,
+                    "download_bytes": st.pair.download_bytes,
+                    "installed_bytes": st.pair.installed_bytes,
+                    "installed": st.installed,
+                    "on_disk_bytes": st.on_disk_bytes,
+                })
+            })
+            .collect();
+        string_to_c(
+            serde_json::json!({
+                "pairs": pairs,
+                "upstream_directions":
+                    avatype_core::translation::upstream_directions_count(),
+                "upstream_languages":
+                    avatype_core::translation::upstream_languages().len(),
+            })
+            .to_string(),
+        )
+    })
+}
+
+/// Download (if needed) and install one pinned translation pair
+/// into `<dir>/translation/`, SHA-256 verified like ASR packs.
+/// Only call after explicit user consent. `progress` may be null.
+/// Returns 0 on success, -1 on failure.
+#[no_mangle]
+pub extern "C" fn avatype_translation_ensure(
+    dir: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+) -> i32 {
+    clear_error();
+    guard("avatype_translation_ensure", -1, || {
+        let Some((translator, source, target)) = translation_args(dir, source, target)
+        else {
+            return -1;
+        };
+        let total = avatype_core::translation::pinned_pair(&source, &target)
+            .ok()
+            .flatten()
+            .map(|p| p.download_bytes)
+            .unwrap_or(0);
+        let mut per_file: std::collections::HashMap<String, u64> =
+            std::collections::HashMap::new();
+        let cancel = AtomicBool::new(false);
+        match translator.ensure_downloaded(&source, &target, &cancel, &mut |p| {
+            if let avatype_core::model_manager::Progress::Downloading {
+                file,
+                done,
+                ..
+            } = p
+            {
+                per_file.insert(file, done);
+                if let Some(cb) = progress {
+                    let done_total: u64 = per_file.values().sum();
+                    cb(done_total.min(total), total, ctx);
+                }
+            }
+        }) {
+            Ok(()) => 0,
+            Err(e) => {
+                set_core_error(&e);
+                -1
+            }
+        }
+    })
+}
+
+/// Delete one installed translation pair; returns bytes freed or
+/// -1 on failure. Idempotent for a pair that is not installed.
+#[no_mangle]
+pub extern "C" fn avatype_translation_delete(
+    dir: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+) -> i64 {
+    clear_error();
+    guard("avatype_translation_delete", -1, || {
+        let Some((translator, source, target)) = translation_args(dir, source, target)
+        else {
+            return -1;
+        };
+        match translator.delete(&source, &target) {
+            Ok(freed) => freed as i64,
+            Err(e) => {
+                set_core_error(&e);
+                -1
+            }
+        }
+    })
+}
+
+/// Translate one finalized text segment offline. Returns the
+/// translated text (caller frees), or null on failure — including
+/// "model not downloaded" (code 2) and unpinned directions
+/// (code 5) — so the shell can commit the original text instead.
+/// Never returns the input dressed up as a translation.
+#[no_mangle]
+pub extern "C" fn avatype_translate_text(
+    dir: *const c_char,
+    text: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+) -> *mut c_char {
+    clear_error();
+    guard("avatype_translate_text", std::ptr::null_mut(), || {
+        use avatype_core::translation::TextTranslator;
+        let Some(text) = cstr_to_string(text) else {
+            set_error(1, "text is null or not valid UTF-8");
+            return std::ptr::null_mut();
+        };
+        let Some((translator, source, target)) = translation_args(dir, source, target)
+        else {
+            return std::ptr::null_mut();
+        };
+        match translator.translate(&text, &source, &target) {
+            Ok(translated) => string_to_c(translated),
+            Err(e) => {
+                set_core_error(&e);
+                std::ptr::null_mut()
+            }
+        }
+    })
+}
+
 /// Free a string returned by this library. Null is a no-op.
 /// Does not touch last error.
 #[no_mangle]
@@ -1533,6 +1743,118 @@ mod jni_bindings {
                 s
             };
             Ok(to_jstring(env, text))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+
+    /// Kotlin: `external fun translationStatus(dir: String): String`
+    /// JSON pair status; empty string on failure.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_translationStatus<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+    ) -> jstring {
+        env.with_env(|env| -> JniResult<jstring> {
+            let dir = jstring_to_string(env, &dir);
+            let c = CString::new(dir).unwrap_or_default();
+            let out = avatype_translation_status(c.as_ptr());
+            let text = if out.is_null() {
+                String::new()
+            } else {
+                let s = unsafe { CStr::from_ptr(out) }
+                    .to_string_lossy()
+                    .into_owned();
+                avatype_string_free(out);
+                s
+            };
+            Ok(to_jstring(env, text))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun ensureTranslation(dir: String, source: String, target: String): Int`
+    /// 0 on success, -1 on failure (last error set).
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_ensureTranslation<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        source: JString<'caller>,
+        target: JString<'caller>,
+    ) -> jint {
+        env.with_env(|env| -> JniResult<jint> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let source = CString::new(jstring_to_string(env, &source)).unwrap_or_default();
+            let target = CString::new(jstring_to_string(env, &target)).unwrap_or_default();
+            Ok(avatype_translation_ensure(
+                dir.as_ptr(),
+                source.as_ptr(),
+                target.as_ptr(),
+                None,
+                std::ptr::null_mut(),
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun deleteTranslation(dir: String, source: String, target: String): Long`
+    /// Bytes freed, or -1 on failure.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_deleteTranslation<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        source: JString<'caller>,
+        target: JString<'caller>,
+    ) -> jlong {
+        env.with_env(|env| -> JniResult<jlong> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let source = CString::new(jstring_to_string(env, &source)).unwrap_or_default();
+            let target = CString::new(jstring_to_string(env, &target)).unwrap_or_default();
+            Ok(avatype_translation_delete(
+                dir.as_ptr(),
+                source.as_ptr(),
+                target.as_ptr(),
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun translateText(dir: String, text: String, source: String, target: String): String`
+    /// Translated text; empty string on failure (last error set),
+    /// so the IME commits the original finalized text instead.
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_translateText<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        text: JString<'caller>,
+        source: JString<'caller>,
+        target: JString<'caller>,
+    ) -> jstring {
+        env.with_env(|env| -> JniResult<jstring> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let text = CString::new(jstring_to_string(env, &text)).unwrap_or_default();
+            let source = CString::new(jstring_to_string(env, &source)).unwrap_or_default();
+            let target = CString::new(jstring_to_string(env, &target)).unwrap_or_default();
+            let out = avatype_translate_text(
+                dir.as_ptr(),
+                text.as_ptr(),
+                source.as_ptr(),
+                target.as_ptr(),
+            );
+            let translated = if out.is_null() {
+                String::new()
+            } else {
+                let s = unsafe { CStr::from_ptr(out) }
+                    .to_string_lossy()
+                    .into_owned();
+                avatype_string_free(out);
+                s
+            };
+            Ok(to_jstring(env, translated))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
     }
