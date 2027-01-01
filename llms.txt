@@ -1,0 +1,23 @@
+# AvaType · آواتایپ
+
+> AvaType is a free, open-source (Apache-2.0), offline-first voice-typing app in 73 languages, with Persian as a first-class language. Speech recognition runs entirely on-device: no account, no cloud, no telemetry, no API key. Current release: v0.5.9 for Linux, Windows, macOS, Android and iOS. It also ships avatype-agent, an MCP server so AI agents (Claude, Cursor, VS Code, any MCP client) can transcribe recordings, generate subtitles and translate speech locally.
+
+## Key facts
+
+- Voice typing in 73 languages, fully offline after a one-time model download (SHA-256 verified).
+- MCP server (avatype-agent, stdio): agents call AvaType tools themselves — transcription, subtitle generation, speech translation — with no API key.
+- Subtitle generation measured on a desktop CPU only, offline: a 2-hour-6-minute film subtitled in 30.7 s with v0.5.9, about 246× faster than realtime, 1,850 cues. Method, per-version tables (0.5.2–0.5.9) and caveats: https://4rsh14.github.io/avatype/articles/subtitle-benchmark.html
+- Persian ⇄ English speech translation on-device (optional Bergamot models, ~15 MB per direction), measured ~175 ms per sentence.
+- Free forever, no word cap, no subscription.
+
+## Links
+
+- Project page: https://4rsh14.github.io/avatype/
+- Markdown version of the project page: https://4rsh14.github.io/avatype/index.md
+- Articles: https://4rsh14.github.io/avatype/articles/
+- Subtitle benchmark article: https://4rsh14.github.io/avatype/articles/subtitle-benchmark.html
+- Benchmark source data (JSON): https://4rsh14.github.io/avatype/articles/subtitle-benchmark-data.json
+- Source code: https://github.com/4rsh14/avatype
+- Downloads / releases: https://github.com/4rsh14/avatype/releases
+- Agent integration guide (MCP setup): https://github.com/4rsh14/avatype/blob/main/docs/en/agent-integration/README.md
+- Author: Arshia (4rsh14) — https://4rsh14.github.io/ · https://x.com/qvkem

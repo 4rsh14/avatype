@@ -9,14 +9,92 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Articles · مقالات — AvaType · آواتایپ</title>
 <meta name="description" content="AvaType articles: benchmarks and measurements with method, tradeoffs and caveats — the citable source behind every number we post.">
+<link rel="canonical" href="https://4rsh14.github.io/avatype/articles/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="author" content="Arshia (4rsh14)">
+<link rel="alternate" type="text/markdown" href="https://4rsh14.github.io/avatype/index.md" title="AvaType in Markdown (for AI crawlers)">
+<meta property="og:title" content="Articles · مقالات — AvaType · آواتایپ">
+<meta property="og:description" content="AvaType articles: benchmarks and measurements with method, tradeoffs and caveats — the citable source behind every number we post.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://4rsh14.github.io/avatype/articles/">
+<meta property="og:site_name" content="AvaType · آواتایپ">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fa_IR">
+<meta property="og:image" content="https://4rsh14.github.io/avatype/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AvaType — offline voice typing in 73 languages">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@qvkem">
+<meta name="twitter:creator" content="@qvkem">
+<meta name="twitter:title" content="Articles · مقالات — AvaType · آواتایپ">
+<meta name="twitter:description" content="AvaType articles: benchmarks and measurements with method, tradeoffs and caveats — the citable source behind every number we post.">
+<meta name="twitter:image" content="https://4rsh14.github.io/avatype/og.png">
+<meta name="twitter:image:alt" content="AvaType — offline voice typing in 73 languages">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "url": "https://4rsh14.github.io/avatype/articles/",
+      "name": "AvaType articles · مقالات آواتایپ",
+      "inLanguage": [
+        "en",
+        "fa"
+      ],
+      "author": {
+        "@type": "Person",
+        "name": "Arshia",
+        "alternateName": "4rsh14",
+        "url": "https://4rsh14.github.io/",
+        "sameAs": [
+          "https://github.com/4rsh14",
+          "https://x.com/qvkem",
+          "https://t.me/qvkem"
+        ]
+      },
+      "mainEntity": {
+        "@type": "ItemList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "url": "https://4rsh14.github.io/avatype/articles/subtitle-benchmark.html",
+            "name": "Subtitling a 2h6m film through MCP: AvaType 0.5.2 → 0.5.9"
+          }
+        ]
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Arshia",
+          "item": "https://4rsh14.github.io/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "AvaType",
+          "item": "https://4rsh14.github.io/avatype/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Articles",
+          "item": "https://4rsh14.github.io/avatype/articles/"
+        }
+      ]
+    }
+  ]
+}
+</script>
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<meta property="og:title" content="Articles · مقالات — AvaType">
-<meta property="og:description" content="Benchmarks and measurements with method, tradeoffs and caveats — the citable source behind every number we post.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://4rsh14.github.io/avatype/og.png">
-<meta property="og:url" content="https://4rsh14.github.io/avatype/articles/">
 <style>
   :root{
     --bg:#000000; --surface:#0a0a0a; --card:#0a0a0a; --card2:#141414;
@@ -65,24 +143,24 @@
     <button class="ghost-btn" id="langToggle" type="button">فارسی</button>
   </div>
 
-  <h1 data-en="Articles" data-fa="مقالات"></h1>
+  <h1 data-en="Articles" data-fa="مقالات">Articles</h1>
   <p class="sub"
      data-en="Measurements with method, tradeoffs and caveats — the citable source behind every number we post. If a claim is not in here, we did not measure it."
-     data-fa="اندازه‌گیری‌ها با روش، بده‌بستان و محدودیت‌هایشان — منبع قابل استناد پشت هر عددی که منتشر می‌کنیم. ادعایی که اینجا نیست، اندازه‌گیری نشده است."></p>
+     data-fa="اندازه‌گیری‌ها با روش، بده‌بستان و محدودیت‌هایشان — منبع قابل استناد پشت هر عددی که منتشر می‌کنیم. ادعایی که اینجا نیست، اندازه‌گیری نشده است.">Measurements with method, tradeoffs and caveats — the citable source behind every number we post. If a claim is not in here, we did not measure it.</p>
 
   <a class="card" href="subtitle-benchmark.html">
-    <span class="date" data-en="2027-01-01 · Benchmark" data-fa="۲۰۲۷-۰۱-۰۱ · بنچمارک"></span>
+    <span class="date" data-en="2027-01-01 · Benchmark" data-fa="۲۰۲۷-۰۱-۰۱ · بنچمارک">2027-01-01 · Benchmark</span>
     <h2 data-en="Subtitling a 2h6m film through MCP: 0.5.2 → 0.5.9, speed and accuracy"
-        data-fa="زیرنویس فیلم ۲ ساعت و ۶ دقیقه‌ای از طریق MCP: از 0.5.2 تا 0.5.9، سرعت و دقت"></h2>
+        data-fa="زیرنویس فیلم ۲ ساعت و ۶ دقیقه‌ای از طریق MCP: از 0.5.2 تا 0.5.9، سرعت و دقت">Subtitling a 2h6m film through MCP: 0.5.2 → 0.5.9, speed and accuracy</h2>
     <p data-en="An AI agent subtitled the same 2h6m film with four AvaType versions on the same machine. 0.5.9 finished in 30.7 s (246× realtime, CPU only) with the best coverage and timestamp accuracy so far — and honestly, it is slower than 0.5.3 and 0.5.6. Full tables, method, caveats, and how to reproduce it."
-       data-fa="یک ایجنت هوش مصنوعی همان فیلم ۲ ساعت و ۶ دقیقه‌ای را با چهار نسخهٔ آواتایپ روی یک ماشین زیرنویس کرد. نسخهٔ 0.5.9 در ۳۰٫۷ ثانیه تمام شد (۲۴۶ برابر سریع‌تر از زمان واقعی، فقط با CPU) و بهترین پوشش و دقت زمان‌بندی تا امروز را داشت — و صادقانه، از 0.5.3 و 0.5.6 کندتر است. جدول کامل، روش، محدودیت‌ها و راه تکرار."></p>
-    <span class="more" data-en="Read the article →" data-fa="خواندن مقاله ←"></span>
+       data-fa="یک ایجنت هوش مصنوعی همان فیلم ۲ ساعت و ۶ دقیقه‌ای را با چهار نسخهٔ آواتایپ روی یک ماشین زیرنویس کرد. نسخهٔ 0.5.9 در ۳۰٫۷ ثانیه تمام شد (۲۴۶ برابر سریع‌تر از زمان واقعی، فقط با CPU) و بهترین پوشش و دقت زمان‌بندی تا امروز را داشت — و صادقانه، از 0.5.3 و 0.5.6 کندتر است. جدول کامل، روش، محدودیت‌ها و راه تکرار.">An AI agent subtitled the same 2h6m film with four AvaType versions on the same machine. 0.5.9 finished in 30.7 s (246× realtime, CPU only) with the best coverage and timestamp accuracy so far — and honestly, it is slower than 0.5.3 and 0.5.6. Full tables, method, caveats, and how to reproduce it.</p>
+    <span class="more" data-en="Read the article →" data-fa="خواندن مقاله ←">Read the article →</span>
   </a>
 
   <footer>
     <span data-en="AvaType · Open source · Apache-2.0 (v0.5.0 and earlier: GPL-3.0-or-later)"
-          data-fa="آواتایپ · متن‌باز · Apache-2.0 (نسخهٔ v0.5.0 و قبل‌تر: GPL-3.0-or-later)"></span>
-    <a href="../" data-en="Home" data-fa="خانه"></a>
+          data-fa="آواتایپ · متن‌باز · Apache-2.0 (نسخهٔ v0.5.0 و قبل‌تر: GPL-3.0-or-later)">AvaType · Open source · Apache-2.0 (v0.5.0 and earlier: GPL-3.0-or-later)</span>
+    <a href="../" data-en="Home" data-fa="خانه">Home</a>
     <a href="https://github.com/4rsh14/avatype">github.com/4rsh14/avatype</a>
   </footer>
 </div>
