@@ -210,6 +210,80 @@ class KeyboardCoreTest {
     }
 
     @Test
+    fun casedScriptLayoutsShiftToUppercase() {
+        // Regression (0.5.8): generated script keys were built
+        // as KeyDef(it) with no shifted form, so shift yielded
+        // no uppercase in the Cyrillic/Greek/Armenian/Georgian
+        // layouts. Every key in these layouts is a cased
+        // letter and must shift to a distinct uppercase label
+        // and output.
+        val cased = listOf(
+            // Cyrillic
+            "ba", "be", "bg", "kk", "ky", "mk", "mn", "ru",
+            "sr", "tg", "tt", "uk",
+            // Greek, Armenian, Georgian (Mtavruli capitals)
+            "el", "hy", "ka",
+        )
+        for (code in cased) {
+            val keys = KeyboardLayouts73.letterRows(code)!!.flatten()
+            assertTrue(code, keys.isNotEmpty())
+            for (key in keys) {
+                val upper = key.label.uppercase()
+                assertTrue(
+                    "$code: '${key.label}' should be cased",
+                    upper != key.label,
+                )
+                assertEquals(
+                    "$code: shifted label of '${key.label}'",
+                    upper, key.labelFor(shiftActive = true),
+                )
+                assertEquals(
+                    "$code: shifted output of '${key.label}'",
+                    upper, key.outputFor(shiftActive = true),
+                )
+                assertEquals(key.label, key.outputFor(false))
+            }
+        }
+        // Spot checks, incl. final sigma and extended Cyrillic.
+        fun shifted(code: String, label: String): String =
+            KeyboardLayouts73.letterRows(code)!!.flatten()
+                .first { it.label == label }.outputFor(true)
+        assertEquals("Ф", shifted("ru", "ф"))
+        assertEquals("Ї", shifted("uk", "ї"))
+        assertEquals("Ґ", shifted("uk", "ґ"))
+        assertEquals("Џ", shifted("mk", "џ"))
+        assertEquals("Ћ", shifted("sr", "ћ"))
+        assertEquals("Ҙ", shifted("ba", "ҙ"))
+        assertEquals("Σ", shifted("el", "σ"))
+        assertEquals("Σ", shifted("el", "ς"))
+        assertEquals("Ա", shifted("hy", "ա"))
+        assertEquals("\u1C90", shifted("ka", "ა"))
+    }
+
+    @Test
+    fun shiftUppercasesEveryCasedKeyInAllLayouts() {
+        // Invariant over all 71 generated layouts (Latin and
+        // script): a key whose label has an uppercase form
+        // shifts to it; a caseless key (Arabic, Indic, Hebrew,
+        // kana, jamo, ...) is unchanged by shift.
+        for (language in Languages.all) {
+            val rows = KeyboardLayouts73.letterRows(language.code)
+                ?: continue // fa/en are hand-tuned, tested above
+            for (key in rows.flatten()) {
+                val upper = key.label.uppercase()
+                assertEquals(
+                    "${language.code}: '${key.label}' shifted label",
+                    upper, key.labelFor(shiftActive = true),
+                )
+                assertEquals(
+                    "${language.code}: '${key.label}' shifted output",
+                    upper, key.outputFor(shiftActive = true),
+                )
+            }
+        }
+    }
+
+    @Test
     fun keyboardGeometryIsResponsive() {
         val phone = KeyboardGeometry.metrics(392f, 1.0f, false)
         // Compact total height, in line with mature keyboards.

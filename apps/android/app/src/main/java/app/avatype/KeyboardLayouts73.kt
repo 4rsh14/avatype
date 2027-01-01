@@ -103,6 +103,29 @@ object KeyboardLayouts73 {
             code in latinVariants || code in scriptRows
 
     /**
+     * One script key. Cased scripts (Cyrillic, Greek,
+     * Armenian, Georgian Mtavruli) get their uppercase
+     * form as the shifted label/output, derived from the
+     * Unicode case mapping; caseless scripts (Arabic,
+     * Indic, Hebrew, kana, ...) keep no shifted form,
+     * so shift leaves them unchanged. Without this the
+     * generated KeyDef(it) keys had no shifted form at
+     * all and shift produced no uppercase (0.5.8 fix).
+     */
+    private fun scriptKey(label: String): KeyDef {
+        val upper = label.uppercase()
+        return if (upper == label) {
+            KeyDef(label)
+        } else {
+            KeyDef(
+                label = label,
+                shiftedLabel = upper,
+                shiftedOutput = upper,
+            )
+        }
+    }
+
+    /**
      * Rows for [code], or null for fa/en (hand-tuned in
      * [KeyboardLayouts]). Bottom row is added by the view
      * so space/language/enter stay identical everywhere.
@@ -111,7 +134,7 @@ object KeyboardLayouts73 {
         scriptRows[code]?.let { rows ->
             return rows.map { row ->
                 row.split(" ").filter { it.isNotEmpty() }
-                    .map { KeyDef(it) }
+                    .map { scriptKey(it) }
             }
         }
         val variants = latinVariants[code] ?: return null
