@@ -99,6 +99,22 @@ struct SettingsDto {
     /// so a frontend that predates the field still saves.
     #[serde(default = "default_dictation_perf")]
     dictation_perf: String,
+    /// Offline speech translation (0.5.9): speak source, type
+    /// target. Defaults keep older frontends saving safely.
+    #[serde(default)]
+    translation_enabled: bool,
+    #[serde(default = "default_translation_source")]
+    translation_source: String,
+    #[serde(default = "default_translation_target")]
+    translation_target: String,
+}
+
+fn default_translation_source() -> String {
+    "fa".into()
+}
+
+fn default_translation_target() -> String {
+    "en".into()
 }
 
 fn default_dictation_perf() -> String {
@@ -201,6 +217,9 @@ fn current_settings_dto() -> SettingsDto {
         dictionary: s.dictionary.replacements,
         mic_device: ds.mic_device,
         dictation_perf,
+        translation_enabled: s.translation.enabled,
+        translation_source: s.translation.source.clone(),
+        translation_target: s.translation.target.clone(),
     }
 }
 
@@ -909,6 +928,25 @@ fn save_settings(
             settings.dictation_perf
         )
     })?;
+    // Translation may only be enabled for a pinned pair in this
+    // release; anything else is rejected before persisting, never
+    // silently stored as a setting that can never run.
+    let translation = avatype_core::translation::TranslationConfig {
+        enabled: settings.translation_enabled,
+        source: settings.translation_source.clone(),
+        target: settings.translation_target.clone(),
+    }
+    .sanitized();
+    if translation.enabled
+        && avatype_core::translation::pinned_pair(&translation.source, &translation.target)
+            .map_err(|e| e.to_string())?
+            .is_none()
+    {
+        return Err(format!(
+            "no pinned offline translation model for {} -> {} in this release (pinned: fa -> en, en -> fa)",
+            translation.source, translation.target
+        ));
+    }
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
     let packs = pack_langs(&mm);
     {
@@ -925,6 +963,9 @@ fn save_settings(
     let sel = state.selection.lock().unwrap().clone();
 
     let st = storage();
+    // Preserve fields this DTO does not carry (voice session
+    // config) instead of resetting them to defaults on every save.
+    let existing = st.settings();
     let core = Settings {
         ui_language: settings.ui_language.clone(),
         dictation_language: sel.lang.clone(),
@@ -943,6 +984,8 @@ fn save_settings(
                 .cloned()
                 .collect(),
         },
+        voice: existing.voice,
+        translation,
         ..Settings::default()
     };
     st.save_settings(&core).map_err(|e| e.to_string())?;
@@ -1066,6 +1109,94 @@ fn cancel_download(state: State<'_, AppState>) {
     if let Some(cancel) = state.download_cancel.lock().unwrap().as_ref() {
         cancel.store(true, Ordering::Relaxed);
     }
+}
+
+/// Offline translation pair status for the settings UI: pinned
+/// pairs with download/installed sizes and storage state, plus the
+/// honest upstream coverage numbers (speech coverage is wider).
+#[tauri::command]
+fn get_translation_status() -> Result<serde_json::Value, String> {
+    let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
+    let translator =
+        avatype_core::translation::BergamotTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
+    let pairs: Vec<serde_json::Value> = translator
+        .status()
+        .iter()
+        .map(|st| {
+            serde_json::json!({
+                "id": st.pair.id,
+                "source": st.pair.source,
+                "target": st.pair.target,
+                "download_bytes": st.pair.download_bytes,
+                "installed_bytes": st.pair.installed_bytes,
+                "installed": st.installed,
+                "on_disk_bytes": st.on_disk_bytes,
+            })
+        })
+        .collect();
+    Ok(serde_json::json!({
+        "pairs": pairs,
+        "upstream_directions": avatype_core::translation::upstream_directions_count(),
+        "upstream_languages": avatype_core::translation::upstream_languages().len(),
+    }))
+}
+
+/// Download one pinned translation pair after explicit user
+/// consent in the UI. Shares the single download slot (and its
+/// cancel token) with ASR pack downloads.
+#[tauri::command]
+async fn download_translation(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    source: String,
+    target: String,
+) -> Result<(), String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut slot = state.download_cancel.lock().unwrap();
+        if slot.is_some() {
+            return Err("a model download is already in progress".into());
+        }
+        *slot = Some(cancel.clone());
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
+        let translator = avatype_core::translation::BergamotTranslator::new(&mm.dir)
+            .map_err(|e| e.to_string())?;
+        translator
+            .ensure_downloaded(&source, &target, &cancel, &mut |p| {
+                let (phase, file, done, total) = match p {
+                    Progress::Downloading { file, done, total } => {
+                        ("downloading", file, done, total)
+                    }
+                    Progress::Verifying { file } => ("verifying", file, 0, 0),
+                    Progress::Installing { file } => ("installing", file, 0, 0),
+                    Progress::Done { file } | Progress::AlreadyInstalled { file } => {
+                        ("done", file, 0, 0)
+                    }
+                };
+                let _ = app.emit(
+                    "translation-progress",
+                    serde_json::json!({
+                        "phase": phase, "file": file, "done": done, "total": total,
+                    }),
+                );
+            })
+            .map_err(|e| e.to_string())
+    })
+    .await;
+    *state.download_cancel.lock().unwrap() = None;
+    result.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn delete_translation(source: String, target: String) -> Result<u64, String> {
+    let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
+    let translator =
+        avatype_core::translation::BergamotTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
+    translator
+        .delete(&source, &target)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2207,7 +2338,50 @@ fn run_dictation(
         );
     }
     let raw = words_to_text(&committed);
-    let text = avatype_core::text::normalize_spacing(&settings.dictionary.apply(&raw));
+    let recognized = avatype_core::text::normalize_spacing(&settings.dictionary.apply(&raw));
+    // Offline speech translation (0.5.9): only the finalized
+    // segment is translated, exactly once, before insertion.
+    // Streaming partials above stayed provisional source-language
+    // text and were never inserted. A language mismatch or any
+    // translation failure commits the recognized text untouched
+    // and surfaces the reason — committed text is never silently
+    // corrupted or swallowed.
+    let (text, text_language) = if settings.translation.applies_to(&lang) {
+        match avatype_core::translation::BergamotTranslator::new(&mm.dir) {
+            Ok(translator) => {
+                match avatype_core::translation::translate_finalized(
+                    &translator,
+                    &settings.translation,
+                    &lang,
+                    &recognized,
+                ) {
+                    avatype_core::translation::TranslationOutcome::Translated(t) => {
+                        (t, settings.translation.target.clone())
+                    }
+                    avatype_core::translation::TranslationOutcome::Fallback {
+                        original,
+                        reason,
+                    } => {
+                        let _ = app.emit(
+                            "dictation-warning",
+                            format!("translation failed ({reason}); inserted the original text"),
+                        );
+                        (original, lang.clone())
+                    }
+                    avatype_core::translation::TranslationOutcome::Original(t) => (t, lang.clone()),
+                }
+            }
+            Err(e) => {
+                let _ = app.emit(
+                    "dictation-warning",
+                    format!("translation unavailable ({e}); inserted the original text"),
+                );
+                (recognized, lang.clone())
+            }
+        }
+    } else {
+        (recognized, lang.clone())
+    };
     if !text.is_empty() {
         if settings.insert_text {
             let outcome = insert_text(&text, settings.clipboard_fallback);
@@ -2239,7 +2413,7 @@ fn run_dictation(
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_secs())
                     .unwrap_or(0),
-                language: lang.clone(),
+                language: text_language.clone(),
                 text: text.clone(),
                 duration_s: started.elapsed().as_secs_f32(),
             },
@@ -2956,6 +3130,9 @@ pub fn run() {
             list_microphones,
             download_model,
             cancel_download,
+            get_translation_status,
+            download_translation,
+            delete_translation,
             get_history,
             clear_history,
             start_dictation,

@@ -23,6 +23,16 @@ Third-party components:
   predates the relicense; repinning to a post-relicense revision
   still needs its file hashes verified against the manifest
   before the pin moves. Do not silently repin.
+- Bergamot translation models (Mozilla Firefox Translations,
+  fa->en and en->fa paired Marian models, downloaded at runtime
+  only with explicit user consent, not bundled) — MPL-2.0,
+  https://github.com/mozilla/translations. Pinned with SHA-256
+  in models/translation-manifest.json.
+- fxtranslate 0.5.1 (Rust reimplementation of the Firefox
+  Translations inference engine, statically linked into the
+  core) — MPL-2.0, https://github.com/gregtatum/translations.
+  AvaType builds its portable scalar configuration; the vendored
+  gemmology/xsimd headers in that crate are not compiled in.
 - Silero VAD model (downloaded at runtime) — MIT,
   https://github.com/snakers4/silero-vad
 - TinyASR models were trained primarily on YODAS v3 (ESPnet) — CC BY 3.0.

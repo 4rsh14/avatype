@@ -21,6 +21,7 @@ pub mod storage;
 pub mod text;
 pub mod text_sync;
 pub mod theme;
+pub mod translation;
 
 #[cfg(feature = "tinyasr")]
 pub mod engine;

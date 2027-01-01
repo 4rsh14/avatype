@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-agent"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "avatype-media",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-cli"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "avatype-media",
@@ -46,9 +46,10 @@ dependencies = [
 
 [[package]]
 name = "avatype-core"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "flate2",
+ "fxtranslate",
  "native-tls",
  "serde",
  "serde_json",
@@ -59,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-ffi"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "jni",
@@ -68,7 +69,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-media"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "serde",
@@ -78,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "avatype-update"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "avatype-core",
  "native-tls",
@@ -233,7 +234,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -370,6 +371,16 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "slab",
+]
+
+[[package]]
+name = "fxtranslate"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6685923b31c98917c0033e92a0a8f37bda5a7dfb8b55a6bf75e43f9bca044da8"
+dependencies = [
+ "cc",
+ "memmap2",
 ]
 
 [[package]]
@@ -657,6 +668,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -894,7 +914,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1187,7 +1207,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
