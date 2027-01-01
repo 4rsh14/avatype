@@ -3,7 +3,22 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
-## [Unreleased]
+## [0.5.8] - 2027-01-01
+
+ASR speech-recall and keyboard uppercase fix release.
+Android versionCode 15 / iOS build 15.
+
+### Fixed (Android keyboard uppercase, cased scripts)
+- Shift produced no uppercase in the generated Cyrillic
+  (ba be bg kk ky mk mn ru sr tg tt uk), Greek, Armenian and
+  Georgian layouts: their keys were built without a shifted
+  form, so those keyboards were effectively lowercase-only
+  in 0.5.7. Shifted label/output are now derived from the
+  Unicode uppercase mapping for cased letters (incl. Greek
+  final sigma and Georgian Mtavruli capitals); caseless
+  scripts are unchanged. Covered by unit tests over every
+  cased layout plus an invariant over all 71 generated
+  layouts.
 
 ### Fixed (ASR speech recall, media/subtitles)
 - Double VAD filtering: TinyASR's inner VAD now matches the media
