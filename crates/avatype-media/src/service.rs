@@ -852,14 +852,14 @@ impl AvaTypeService {
             if !chosen.is_empty() {
                 ctx.report("recovery", None);
                 let timeout = Duration::from_secs(600 + duration_ms / 1000);
-                if let Ok(segments) = extract_ranges(
+                if let Some(segments) = optional_recovery(extract_ranges(
                     &source,
                     &canonical,
                     &chosen,
                     seg_cfg.max_segment_samples,
                     timeout,
                     &cancel,
-                ) {
+                ))? {
                     recovery_gap_s = total as f64 / 16_000.0;
                     let (tx2, rx2) = crate::pipeline::segment_channel(budget.workers);
                     drop(tx2);
@@ -888,7 +888,7 @@ impl AvaTypeService {
                             ))
                         },
                     );
-                    if let Ok(recovered) = recovered {
+                    if let Some(recovered) = optional_recovery(recovered)? {
                         for word in recovered {
                             // Drop duplicates of words already found.
                             let norm = word
@@ -1696,6 +1696,18 @@ fn produce_segments(
     Ok((segmenter.stats(), segmenter.suspicious_gaps()))
 }
 
+/// Recovery is optional: its failures must not lose the main
+/// transcript, so they become `None`. Cancellation is not a
+/// recovery failure, though — propagate it so the job runner
+/// marks the job cancelled instead of succeeded.
+fn optional_recovery<T>(result: Result<T>) -> Result<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(MediaError::Cancelled) => Err(MediaError::Cancelled),
+        Err(_) => Ok(None),
+    }
+}
+
 /// Re-decode the source and collect only the given sample ranges
 /// (recovery pass). Ranges are split to at most `max_segment`
 /// samples each. Memory is bounded by the ranges' total length,
@@ -1778,6 +1790,20 @@ fn extract_ranges(
 mod tests {
     use super::*;
     use crate::subtitles::Cue;
+
+    /// Codex regression (PR #33): cancelling during the optional
+    /// recovery pass must propagate, not yield a successful
+    /// transcript; other recovery failures stay optional.
+    #[test]
+    fn optional_recovery_propagates_cancellation_only() {
+        assert_eq!(optional_recovery(Ok(7)).unwrap(), Some(7));
+        let err = optional_recovery::<i32>(Err(MediaError::Cancelled)).unwrap_err();
+        assert_eq!(err.kind(), "cancelled");
+        assert_eq!(
+            optional_recovery::<i32>(Err(MediaError::ProcessFailed("boom".into()))).unwrap(),
+            None
+        );
+    }
 
     /// Codex regression: under root restriction (MCP), neither
     /// subtitle export nor mux may write through a symlink leaf
