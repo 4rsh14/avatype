@@ -56,8 +56,9 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      # Vendored TinyASR (crates/tinyasr) is unmodified upstream and is
-      # excluded from fmt/clippy; it is still built and tested below.
+      # Vendored TinyASR + TinyTranslate (crates/tinyasr,
+      # crates/tinytranslate) are unmodified upstream and excluded
+      # from fmt/clippy; they are still built and tested below.
       - name: Format
         run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-agent -p avatype-update -- --check
       - name: Clippy
@@ -73,7 +74,7 @@ jobs:
       - name: Install FFmpeg (test dependency, Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Test workspace (core, CLI, FFI, media, agent/MCP, vendored TinyASR)
+      - name: Test workspace (core, CLI, FFI, media, agent/MCP, vendored engines)
         shell: bash
         run: |
           set -o pipefail

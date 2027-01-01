@@ -10,6 +10,10 @@ Rules:
   keep NOTICE attribution current. The vendored TinyASR is the
   post-relicense upstream commit c2e03f2 under Apache-2.0 (see
   crates/tinyasr/VENDORED.md); keep it on a post-relicense commit.
+  The vendored TinyTranslate (crates/tinytranslate, Apache-2.0
+  code+models, pinned commit in its VENDORED.md) is the primary
+  any-to-any translation engine; never ship its upstream web/
+  prebuilt wasm. Bergamot fa<->en stays the light/fast fallback.
 - Never claim a platform works without test evidence labelled
   compiled/unit/integration/emulator/physical.
 - Model downloads only from the pinned manifest with SHA-256; never

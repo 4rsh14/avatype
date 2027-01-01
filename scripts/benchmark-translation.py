@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Benchmark AvaType offline Bergamot translation (fa<->en).
+"""Benchmark AvaType offline translation (TinyTranslate / Bergamot).
 
-Runs the real `avatype-agent translate --stdin` path (pinned
-Mozilla Bergamot models, fxtranslate portable scalar kernel) over
+Runs the real `avatype-agent translate --stdin` path (engine
+selected with --engine, TinyTranslate beam with --beam) over
 a deterministic stride sample of FLORES-200 devtest sentences in
 both directions and reports chrF++ / BLEU against the FLORES
 references plus wall-clock latency.
@@ -21,8 +21,8 @@ Usage:
         --sentences 100 [--out results.json]
 
 The translation models must already be downloaded
-(`avatype-agent translate download --from fa --to en` and the
-reverse). Metrics: chrF++ (char n-grams 1..6 + word n-grams 1..2,
+(`avatype-agent translate download --from fa --to en --engine
+tinytranslate` and the reverse, likewise for bergamot). Metrics: chrF++ (char n-grams 1..6 + word n-grams 1..2,
 beta=2, corpus-level, whitespace kept) implemented here; BLEU-4
 corpus-level with simple regex tokenization (not sacrebleu's
 13a tokenizer — labelled as such wherever numbers are quoted).
@@ -98,11 +98,12 @@ def bleu4(hypotheses, references):
     return 100.0 * brevity * math.exp(log_avg)
 
 
-def translate(agent, model_dir, source, target, sentences):
+def translate(agent, model_dir, source, target, sentences, engine, beam):
     started = time.perf_counter()
     proc = subprocess.run(
         [agent, "--json", "--model-dir", model_dir, "translate",
-         "--from", source, "--to", target, "--stdin"],
+         "--from", source, "--to", target, "--engine", engine,
+         "--beam", str(beam), "--stdin"],
         input="\n".join(sentences) + "\n",
         capture_output=True, text=True, check=True,
     )
@@ -118,6 +119,9 @@ def main():
     parser.add_argument("--flores-dir", required=True,
                         help="directory holding pes_Arab.devtest + eng_Latn.devtest")
     parser.add_argument("--sentences", type=int, default=100)
+    parser.add_argument("--engine", default="tinytranslate",
+                        choices=("auto", "tinytranslate", "bergamot"))
+    parser.add_argument("--beam", type=int, default=1)
     parser.add_argument("--out", help="write full JSON results here")
     args = parser.parse_args()
 
@@ -133,13 +137,15 @@ def main():
     fa_sample = [fa[i] for i in idx]
     en_sample = [en[i] for i in idx]
 
-    results = {"sentences": len(idx), "indices": idx, "directions": {}}
+    results = {"sentences": len(idx), "indices": idx,
+               "engine": args.engine, "beam": args.beam, "directions": {}}
     for source, target, src, ref in (
         ("fa", "en", fa_sample, en_sample),
         ("en", "fa", en_sample, fa_sample),
     ):
         hyps, elapsed_ms, wall = translate(
-            args.agent, args.model_dir, source, target, src)
+            args.agent, args.model_dir, source, target, src,
+            args.engine, args.beam)
         empty = sum(1 for h in hyps if not h.strip())
         # Per-sentence chrF++ for qualitative worst-case reporting.
         per_sentence = [chrfpp([h], [r]) for h, r in zip(hyps, ref)]

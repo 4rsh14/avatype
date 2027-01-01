@@ -433,7 +433,22 @@ impl ModelManager {
         cancel: &AtomicBool,
         on_progress: &mut dyn FnMut(Progress),
     ) -> Result<()> {
-        self.ensure_pack_inner(pack, false, cancel, on_progress)
+        self.ensure_pack_inner(pack, false, cancel, on_progress, None)
+    }
+
+    /// Like [`Self::ensure_pack`], then run `after_install` while
+    /// the install locks are still held, so registration that must
+    /// be atomic with the install (TinyTranslate direction
+    /// registry vs. a concurrent delete's GC) cannot race another
+    /// process sharing the model directory.
+    pub fn ensure_pack_then(
+        &self,
+        pack: &Pack,
+        cancel: &AtomicBool,
+        on_progress: &mut dyn FnMut(Progress),
+        after_install: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<()> {
+        self.ensure_pack_inner(pack, false, cancel, on_progress, Some(after_install))
     }
 
     /// Like [`Self::ensure_pack`], optionally including optional files
@@ -445,7 +460,7 @@ impl ModelManager {
         cancel: &AtomicBool,
         on_progress: &mut dyn FnMut(Progress),
     ) -> Result<()> {
-        self.ensure_pack_inner(pack, include_optional, cancel, on_progress)
+        self.ensure_pack_inner(pack, include_optional, cancel, on_progress, None)
     }
 
     fn ensure_pack_inner(
@@ -454,6 +469,7 @@ impl ModelManager {
         include_optional: bool,
         cancel: &AtomicBool,
         on_progress: &mut dyn FnMut(Progress),
+        after_install: Option<&mut dyn FnMut() -> Result<()>>,
     ) -> Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         // Serialize installs into this directory (shared VAD/TinyLID
@@ -486,6 +502,9 @@ impl ModelManager {
         // sync_registry_file() rebuilds the index.
         if let Err(e) = self.register_pack_unlocked(pack) {
             eprintln!("avatype: could not update model registry: {e}");
+        }
+        if let Some(hook) = after_install {
+            hook()?;
         }
         Ok(())
     }

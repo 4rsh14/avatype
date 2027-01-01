@@ -1,17 +1,43 @@
-# Offline speech translation (0.5.9)
+# Offline speech translation (0.6.0)
 
-Speak Persian, type English — or speak English, type Persian —
-fully offline. AvaType translates the finalized dictation segment
-on-device with Mozilla's Bergamot paired models (the Firefox
-Translations models) before inserting it. No cloud, no account,
-no API key; after the optional model download nothing leaves the
-device.
+Speak one language, type another — direct any-to-any among all
+73 AvaType speech languages, fully offline. AvaType translates
+the finalized dictation segment on-device before inserting it.
+No cloud, no account, no API key; after the optional model
+download nothing leaves the device.
+
+Two local engines:
+
+- **TinyTranslate (primary)** — a vendored zero-dependency Rust
+  engine (`crates/tinytranslate`, Apache-2.0 code and models)
+  with modular packs: one shared core plus per-language
+  embedding/encoder/decoder files. It translates **directly**
+  between any two of its 82 languages (which include all 73
+  speech languages, plus ca, cy, gl, jv, mt, ne, ps, so, tl for
+  text) — no English pivot, so fa→de is one model pass, not two.
+- **Bergamot (light/fast fallback)** — Mozilla's paired Marian
+  models (Firefox Translations, MPL-2.0) via the `fxtranslate`
+  Rust engine, pinned for fa↔en only. On the same benchmark
+  sample it is ~5× faster than TinyTranslate at comparable
+  fa↔en quality and about a third of the first-download size,
+  so it stays as the low-latency option for that pair.
+
+Engine selection is **Auto** by default: TinyTranslate when its
+packs for the direction are installed, otherwise an installed
+Bergamot pair. Choosing an engine explicitly is honoured
+exactly — a missing model reports the reason and inserts your
+original text, it never silently switches engines.
 
 ## How it behaves
 
 - **Opt-in, off by default.** Enable it in desktop Settings →
   Speech translation, or Android Settings → Speech translation,
-  and pick the spoken (source) and typed (target) languages.
+  and pick any spoken (source) and typed (target) language,
+  the engine, and the TinyTranslate beam width.
+- **Beam 1 is the dictation default.** Greedy decoding measured
+  nearly identical quality to beam 2/4 (within ~0.2–0.4 chrF++)
+  at much lower latency; raise it in settings / `--beam` when
+  quality matters more than speed.
 - **Partials are provisional source text.** While you speak, the
   live preview/composing text stays in the language you are
   speaking. Only the finalized segment is translated, exactly
@@ -29,115 +55,159 @@ device.
   sentences, translated one by one, and reassembled, so nothing
   truncates at the model's length window. Persian output gets
   the same spacing normalization as dictation, plus ZWNJ
-  rejoining of «می»/«نمی» («می روم» → «می‌روم») and repair of
-  SentencePiece byte pieces (e.g. Persian digits).
+  rejoining of «می»/«نمی» («می روم» → «می‌روم»).
 
 ## Models: optional downloads, pinned hashes
 
-Models are **never bundled**. Each direction is a separate
-consent download, verified exactly like ASR packs: pinned
-compressed and extracted SHA-256 in
-`models/translation-manifest.json`, resumable download, atomic
+Models are **never bundled**. Every download is a separate
+consent action, verified exactly like ASR packs: pinned
+compressed and extracted SHA-256, resumable download, atomic
 install, storage size shown before and after, deletable from the
 same settings section. Files live in `<model-dir>/translation/`.
+
+TinyTranslate packs are modular and shared
+(`models/tinytranslate-manifest.json`, upstream commit
+`7a5531ca12c0712394664dd7dc9f94d888c9a6c5`, fetched from
+raw.githubusercontent.com at that pinned commit):
+
+| Piece | Download (gz) | Needed for |
+|---|---:|---|
+| Shared core | ~25 MB | every direction, downloaded once |
+| Per language: embedding | ~3.4 MB | that language as source or target |
+| Per language: encoder (`_in`) | ~7 MB | that language as source |
+| Per language: decoder (`_out`) | ~7.4 MB | that language as target |
+
+A direction src→tgt needs five files (core, src embedding,
+src encoder, tgt embedding, tgt decoder): the **first direction
+is ~47 MB**, each additional language adds ~10 MB, and the
+reverse direction reuses the embeddings. Deleting a direction
+or a language is reference-counted — shared core/language files
+another downloaded direction still needs are kept. The settings
+UI prices a direction by the files still missing, so the consent
+number is what will actually be fetched.
+
+Bergamot pairs (`models/translation-manifest.json`):
 
 | Direction | Download | Installed | Architecture | Licence |
 |---|---:|---:|---|---|
 | fa → en | 15.4 MB | 21.9 MB | Bergamot tiny (6-layer encoder, 2-layer SSRU decoder, int8) | MPL-2.0 |
 | en → fa | 15.2 MB | 21.6 MB | Bergamot tiny | MPL-2.0 |
 
-Source: Mozilla's public Firefox Translations model registry
-(`mozilla/translations`, registry pinned 2027-01-01). The engine
-is `fxtranslate` 0.5.1, a Rust reimplementation of the Firefox
-Translations inference engine (MPL-2.0), built in its portable
-scalar configuration: the SIMD kernel assumes i8mm/AVX2 with no
-runtime dispatch, which would crash on phones without i8mm, so
-AvaType deliberately trades some speed for a kernel that runs
-everywhere. Enabling SIMD safely needs upstream runtime dispatch
-(follow-up).
+Bergamot source: Mozilla's public Firefox Translations model
+registry (`mozilla/translations`, registry pinned 2027-01-01).
+The engine is `fxtranslate` 0.5.1, built in its portable scalar
+configuration: the SIMD kernel assumes i8mm/AVX2 with no runtime
+dispatch, which would crash on phones without i8mm, so AvaType
+deliberately trades some speed for a kernel that runs
+everywhere. TinyTranslate, by contrast, detects CPU features at
+runtime (including ARM dotprod on phones like the Galaxy A52s).
 
-## Coverage: speech ≠ translation
+TinyTranslate model provenance (upstream attribution): teacher
+models Tencent Hy-MT3 and Qwen3.8; training datasets FineWeb,
+FineWeb2, HPLT, Wikipedia, Aya and OpenAssistant. Code and
+models are Apache-2.0; see `crates/tinytranslate/VENDORED.md`,
+`NOTICE` and `THIRD_PARTY_LICENSES.md`. The upstream `web/`
+prebuilt wasm is deliberately not shipped.
 
-AvaType recognizes **73 languages** (38 TinyASR packs).
-Translation coverage is narrower and English-axis, because
-Bergamot models are *paired*: a direction exists only as
-`x → en` or `en → x`, never arbitrary any-to-any.
+## Coverage: speech = translation (73), plus 9 text-only
 
 | Coverage | Directions | Languages |
 |---|---:|---:|
-| Pinned and usable in AvaType 0.5.9 | 2 (fa→en, en→fa) | 2 |
-| Published upstream by Mozilla (not yet pinned here) | 118 | 61 |
+| Speech recognition (TinyASR) | — | 73 |
+| TinyTranslate (primary) | any-to-any direct (82×81) | 82, incl. all 73 speech languages |
+| Bergamot pinned in AvaType (fallback) | 2 (fa→en, en→fa) | 2 |
+| Bergamot published upstream (not pinned here) | 118 English-axis | 61 |
 
-Upstream directions cover af, ar, az, be, bg, bn, bs, ca, cs, da,
-de, el, en, es, et, eu, fa, fi, fr, gl, gu, hbs, he, hi, hr, hu,
-id, is, it, ja, kn, ko, lt, lv, ml, mr, ms, nb, nl, nn, no, pl,
-pt, ro, ru, sk, sl, sq, sr, sv, ta, te, th, tl, tr, ug, uk, ur,
-vi, zh, zh_hant — each to/from English (a few one-way). Pinning
-another pair is a registry entry plus hash verification; the
-architecture is already generic. Two-leg English-pivot
-translation (fa → en → de) is a planned follow-up, not silently
-implied: it would double latency and compound errors, so it will
-be labelled as pivoted when it ships. NLLB was evaluated and
-rejected: CC-BY-NC licence and ~1.8 GB distilled size contradict
-the lightweight, permissively-licensed product.
+So every language you can dictate in, you can also translate
+from and to, directly. The 9 extra TinyTranslate languages
+(ca, cy, gl, jv, mt, ne, ps, so, tl) have no speech pack, but
+work as translation source/target for text (CLI, subtitles).
+NLLB remains rejected: CC-BY-NC licence and ~1.8 GB distilled
+size contradict the lightweight, permissively-licensed product.
 
 ## Quality and latency (measured)
 
 Benchmark: 100 sentences stride-sampled across the FLORES-200
-devtest set (CC-BY-SA-4.0, not vendored; reproduce with
-`scripts/benchmark-translation.py`), translated through the real
-`avatype-agent translate` path on the build host (Linux x86_64,
-portable scalar kernel). chrF++ is corpus-level; BLEU-4 uses
-simple regex tokenization (not sacrebleu 13a), so compare chrF++
-against Mozilla's published FLORES numbers, not BLEU.
+devtest set (indices 0..990 step 10; CC-BY-SA-4.0, not
+vendored), same sample and scoring as the Bergamot benchmark,
+4 threads on the build host (Linux x86_64), peak RSS ~68 MB,
+model load 0.2–0.6 s, zero empty outputs. chrF++ is
+corpus-level; BLEU-4 uses simple regex tokenization (not
+sacrebleu 13a). Reproduce with `scripts/benchmark-translation.py
+--engine tinytranslate|bergamot --beam N`.
 
-| Direction | chrF++ | BLEU-4 (simple tok.) | Latency |
-|---|---:|---:|---:|
-| fa → en | 60.66 | 32.1 | 173 ms/sentence |
-| en → fa | 55.31 | 28.5 | 180 ms/sentence |
+| Engine / direction | Beam | chrF++ | BLEU-4 (simple tok.) | Latency |
+|---|---:|---:|---:|---:|
+| TinyTranslate fa → en | 1 | 59.68 | 30.65 | 836 ms/sentence |
+| TinyTranslate fa → en | 2 | 59.87 | 30.91 | 1059 ms/sentence |
+| TinyTranslate fa → en | 4 | 60.05 | 31.06 | 1642 ms/sentence |
+| TinyTranslate en → fa | 1 | 55.10 | 28.86 | 877 ms/sentence |
+| TinyTranslate en → fa | 2 | 55.38 | 29.20 | 1203 ms/sentence |
+| TinyTranslate en → fa | 4 | 55.16 | 29.18 | 2287 ms/sentence |
+| TinyTranslate fa → ar (direct) | 2 | 46.29 | 14.49 | 1397 ms/sentence |
+| TinyTranslate fa → tr (direct) | 2 | 49.27 | 18.29 | 1327 ms/sentence |
+| TinyTranslate de → fa (direct) | 2 | 49.74 | 21.56 | 1632 ms/sentence |
+| Bergamot fa → en | — | 60.66 | 32.1 | 173 ms/sentence |
+| Bergamot en → fa | — | 55.31 | 28.5 | 180 ms/sentence |
 
-Mozilla's own full-devtest FLORES metrics for these exact models:
-fa→en chrF++ 58.3 / BLEU 32.1; en→fa chrF++ 51.3 / BLEU 23.7.
-Our 100-sentence sample is noisier and FLORES is formal written
-text, not dictation speech — treat both as orientation, not a
-dictation-quality claim. Everyday sentences translate cleanly
-(«لطفاً این فایل را برای من بفرست» → "Please send me this
-file."); known weaknesses are the usual small-model ones:
-dropped discourse words in unpunctuated input, occasional
-literal idioms, and register shifts (formal/informal «شما/تو»).
+Single-threaded, TinyTranslate fa→en beam 2 measured
+1329 ms/sentence — the 4-thread budget is worth having, and
+beam 1 remains the dictation default.
+
+Honest reading: for fa↔en quality is comparable (TinyTranslate
+chrF++ slightly below fa→en, en→fa beam 2 slightly above;
+en→fa BLEU above Bergamot); Bergamot is ~5× faster and ~⅓ the
+first download,
+which is why it stays. TinyTranslate's value is direct
+any-to-any coverage, at roughly 0.9 s per sentence at beam 1 —
+noticeable after a finalized segment, acceptable for dictation,
+and the reason beam 1 is the default. FLORES is formal written
+text, not dictation speech — treat these as orientation, not a
+dictation-quality claim. Everyday sentences translate cleanly;
+known small-model weaknesses: dropped discourse words in
+unpunctuated input, occasional literal idioms, register shifts
+(formal/informal «شما/تو»), names/numbers in mixed-language
+speech.
 
 ## Where it is wired
 
 - **Desktop**: Settings → Speech translation (enable, source/
-  target, per-pair download/delete with sizes, coverage note);
-  dictation translates the finalized segment before insertion.
-- **Android keyboard**: same settings card in the app; the IME
-  translates the finalized segment on the finishing thread
-  before commit. Physical-device verification is pending, as
-  with the rest of the keyboard.
-- **CLI/agent**: `avatype-agent translate [--from fa] [--to en]
-  <text…>|--stdin`, `translate status|download|delete`.
-- **Media subtitles**: the existing translation-provider
-  abstraction gained a local `bergamot` provider (same models,
-  no text leaves the device); the optional user-configured
-  OpenAI-compatible provider is unchanged.
-- **iOS**: FFI/Swift bridge methods exist and compile; settings
-  UI wiring in the containing app is a follow-up, and the
-  keyboard extension still cannot access the microphone (Apple
+  target pickers over all 73 speech languages, engine, beam,
+  selected-direction + core + per-language download/delete with
+  sizes, Bergamot pairs, coverage note); dictation translates
+  the finalized segment before insertion.
+- **Android keyboard**: same settings card in the app (language
+  picker dialog over 73, engine, beam); the IME translates the
+  finalized segment on the finishing thread before commit.
+  Physical-device verification is pending, as with the rest of
+  the keyboard.
+- **CLI/agent**: `avatype-agent translate [--from X] [--to Y]
+  [--engine auto|tinytranslate|bergamot] [--beam 1..4]
+  <text…>|--stdin`, `translate status|download|delete` — any
+  pair, not just fa↔en.
+- **Media subtitles**: local providers `local` (auto),
+  `tinytranslate` and `bergamot` on the existing
+  translation-provider abstraction (same packs, no text leaves
+  the device); the optional user-configured OpenAI-compatible
+  provider is unchanged.
+- **iOS**: FFI/Swift bridge methods (status, engine-aware
+  ensure/delete/translate) exist and compile; settings UI
+  wiring in the containing app is a follow-up, and the keyboard
+  extension still cannot access the microphone (Apple
   restriction).
 
 ## Honest limits
 
-- Only fa↔en is pinned in 0.5.9. Selecting anything else is
-  rejected with the pinned list, never silently stored.
-- Translation quality is a 17M-parameter tiny model's, not a
-  cloud LLM's. Names, numbers and mixed-language speech can
-  mistranslate; the original is one fallback away only when
-  translation *fails*, not when it is merely wrong — review
-  important text.
+- Translation quality is a small on-device model's, not a cloud
+  LLM's. The original is one fallback away only when translation
+  *fails*, not when it is merely wrong — review important text.
 - Code-switching speech (fa/en mixed) is recognized as one
   language and translated as that language; mixed segments may
   lose the embedded other-language words.
-- Model hosting is Mozilla's public registry bucket. Mirroring
+- TinyTranslate latency on a phone is unmeasured until physical
+  testing; the numbers above are the build host. Bergamot
+  remains the safer choice for fa↔en speed on weak hardware.
+- Model hosting is upstream GitHub (TinyTranslate, pinned
+  commit) and Mozilla's registry bucket (Bergamot). Mirroring
   the pinned files to AvaType-controlled hosting is a release
   follow-up; hashes pin the content either way.

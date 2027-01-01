@@ -99,14 +99,29 @@ struct SettingsDto {
     /// so a frontend that predates the field still saves.
     #[serde(default = "default_dictation_perf")]
     dictation_perf: String,
-    /// Offline speech translation (0.5.9): speak source, type
-    /// target. Defaults keep older frontends saving safely.
+    /// Offline speech translation: speak source, type target.
+    /// Defaults keep older frontends saving safely.
     #[serde(default)]
     translation_enabled: bool,
     #[serde(default = "default_translation_source")]
     translation_source: String,
     #[serde(default = "default_translation_target")]
     translation_target: String,
+    /// Engine: "auto" (TinyTranslate primary, Bergamot fallback),
+    /// "tinytranslate" or "bergamot" (0.6.0).
+    #[serde(default = "default_translation_engine")]
+    translation_engine: String,
+    /// TinyTranslate beam width 1..=4 (1 = greedy/fastest).
+    #[serde(default = "default_translation_beam")]
+    translation_beam: u8,
+}
+
+fn default_translation_engine() -> String {
+    "auto".into()
+}
+
+fn default_translation_beam() -> u8 {
+    avatype_core::translation::DEFAULT_BEAM
 }
 
 fn default_translation_source() -> String {
@@ -220,6 +235,8 @@ fn current_settings_dto() -> SettingsDto {
         translation_enabled: s.translation.enabled,
         translation_source: s.translation.source.clone(),
         translation_target: s.translation.target.clone(),
+        translation_engine: s.translation.engine.as_str().to_string(),
+        translation_beam: s.translation.beam,
     }
 }
 
@@ -928,24 +945,46 @@ fn save_settings(
             settings.dictation_perf
         )
     })?;
-    // Translation may only be enabled for a pinned pair in this
-    // release; anything else is rejected before persisting, never
-    // silently stored as a setting that can never run.
+    // Translation may only be enabled for a direction the chosen
+    // engine can actually run; anything else is rejected before
+    // persisting, never silently stored as a setting that can
+    // never run. TinyTranslate/auto cover any-to-any among the 73
+    // speech languages (82 with packs); Bergamot is pinned fa<->en.
+    let engine = avatype_core::translation::TranslationEngine::parse(&settings.translation_engine)
+        .ok_or_else(|| {
+            format!(
+                "unsupported translation engine {:?} (auto, tinytranslate, bergamot)",
+                settings.translation_engine
+            )
+        })?;
     let translation = avatype_core::translation::TranslationConfig {
         enabled: settings.translation_enabled,
         source: settings.translation_source.clone(),
         target: settings.translation_target.clone(),
+        engine,
+        beam: settings.translation_beam,
     }
     .sanitized();
-    if translation.enabled
-        && avatype_core::translation::pinned_pair(&translation.source, &translation.target)
-            .map_err(|e| e.to_string())?
-            .is_none()
-    {
-        return Err(format!(
-            "no pinned offline translation model for {} -> {} in this release (pinned: fa -> en, en -> fa)",
-            translation.source, translation.target
-        ));
+    if translation.enabled && translation.source != translation.target {
+        let supported = match translation.engine {
+            avatype_core::translation::TranslationEngine::Bergamot => {
+                avatype_core::translation::pinned_pair(&translation.source, &translation.target)
+                    .map_err(|e| e.to_string())?
+                    .is_some()
+            }
+            _ => {
+                avatype_core::translation::tinytranslate_supports(&translation.source)
+                    && avatype_core::translation::tinytranslate_supports(&translation.target)
+            }
+        };
+        if !supported {
+            return Err(format!(
+                "no offline translation model for {} -> {} with engine {} (TinyTranslate: any-to-any among 82 languages incl. all 73 speech languages; Bergamot pinned: fa -> en, en -> fa)",
+                translation.source,
+                translation.target,
+                translation.engine.as_str()
+            ));
+        }
     }
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
     let packs = pack_langs(&mm);
@@ -1111,46 +1150,37 @@ fn cancel_download(state: State<'_, AppState>) {
     }
 }
 
-/// Offline translation pair status for the settings UI: pinned
-/// pairs with download/installed sizes and storage state, plus the
-/// honest upstream coverage numbers (speech coverage is wider).
+/// Offline translation status for the settings UI: Bergamot
+/// pinned pairs plus TinyTranslate core/language/direction state
+/// and honest coverage numbers (core `translation_status_json`).
 #[tauri::command]
 fn get_translation_status() -> Result<serde_json::Value, String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
     let translator =
-        avatype_core::translation::BergamotTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
-    let pairs: Vec<serde_json::Value> = translator
-        .status()
-        .iter()
-        .map(|st| {
-            serde_json::json!({
-                "id": st.pair.id,
-                "source": st.pair.source,
-                "target": st.pair.target,
-                "download_bytes": st.pair.download_bytes,
-                "installed_bytes": st.pair.installed_bytes,
-                "installed": st.installed,
-                "on_disk_bytes": st.on_disk_bytes,
-            })
-        })
-        .collect();
-    Ok(serde_json::json!({
-        "pairs": pairs,
-        "upstream_directions": avatype_core::translation::upstream_directions_count(),
-        "upstream_languages": avatype_core::translation::upstream_languages().len(),
-    }))
+        avatype_core::translation::LocalTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
+    Ok(avatype_core::translation::translation_status_json(
+        &translator,
+    ))
 }
 
-/// Download one pinned translation pair after explicit user
-/// consent in the UI. Shares the single download slot (and its
-/// cancel token) with ASR pack downloads.
+/// Download one translation direction after explicit user consent
+/// in the UI. `engine`: "auto" (TinyTranslate primary),
+/// "tinytranslate" (any-to-any) or "bergamot" (fa<->en fast
+/// fallback). Shares the single download slot (and its cancel
+/// token) with ASR pack downloads.
 #[tauri::command]
 async fn download_translation(
     app: AppHandle,
     state: State<'_, AppState>,
     source: String,
     target: String,
+    engine: Option<String>,
 ) -> Result<(), String> {
+    let engine = match engine.as_deref() {
+        Some(raw) => avatype_core::translation::TranslationEngine::parse(raw)
+            .ok_or_else(|| format!("unknown translation engine {raw:?}"))?,
+        None => avatype_core::translation::TranslationEngine::Auto,
+    };
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut slot = state.download_cancel.lock().unwrap();
@@ -1161,10 +1191,10 @@ async fn download_translation(
     }
     let result = tauri::async_runtime::spawn_blocking(move || {
         let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-        let translator = avatype_core::translation::BergamotTranslator::new(&mm.dir)
-            .map_err(|e| e.to_string())?;
+        let translator =
+            avatype_core::translation::LocalTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
         translator
-            .ensure_downloaded(&source, &target, &cancel, &mut |p| {
+            .ensure_downloaded(engine, &source, &target, &cancel, &mut |p| {
                 let (phase, file, done, total) = match p {
                     Progress::Downloading { file, done, total } => {
                         ("downloading", file, done, total)
@@ -1182,6 +1212,7 @@ async fn download_translation(
                     }),
                 );
             })
+            .map(|_| ())
             .map_err(|e| e.to_string())
     })
     .await;
@@ -1190,12 +1221,34 @@ async fn download_translation(
 }
 
 #[tauri::command]
-fn delete_translation(source: String, target: String) -> Result<u64, String> {
+fn delete_translation(
+    source: String,
+    target: String,
+    engine: Option<String>,
+) -> Result<u64, String> {
+    let engine = match engine.as_deref() {
+        Some(raw) => avatype_core::translation::TranslationEngine::parse(raw)
+            .ok_or_else(|| format!("unknown translation engine {raw:?}"))?,
+        None => avatype_core::translation::TranslationEngine::Auto,
+    };
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
     let translator =
-        avatype_core::translation::BergamotTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
+        avatype_core::translation::LocalTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
     translator
-        .delete(&source, &target)
+        .delete(engine, &source, &target)
+        .map_err(|e| e.to_string())
+}
+
+/// Delete every downloaded TinyTranslate direction involving one
+/// language (shared files other directions need survive).
+#[tauri::command]
+fn delete_translation_language(language: String) -> Result<u64, String> {
+    let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
+    let translator =
+        avatype_core::translation::LocalTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
+    translator
+        .tinytranslate()
+        .delete_language(&language)
         .map_err(|e| e.to_string())
 }
 
@@ -2339,7 +2392,7 @@ fn run_dictation(
     }
     let raw = words_to_text(&committed);
     let recognized = avatype_core::text::normalize_spacing(&settings.dictionary.apply(&raw));
-    // Offline speech translation (0.5.9): only the finalized
+    // Offline speech translation: only the finalized
     // segment is translated, exactly once, before insertion.
     // Streaming partials above stayed provisional source-language
     // text and were never inserted. A language mismatch or any
@@ -2347,7 +2400,10 @@ fn run_dictation(
     // and surfaces the reason — committed text is never silently
     // corrupted or swallowed.
     let (text, text_language) = if settings.translation.applies_to(&lang) {
-        match avatype_core::translation::BergamotTranslator::new(&mm.dir) {
+        match avatype_core::translation::LocalTranslator::from_translation_config(
+            &mm.dir,
+            &settings.translation,
+        ) {
             Ok(translator) => {
                 match avatype_core::translation::translate_finalized(
                     &translator,
@@ -3133,6 +3189,7 @@ pub fn run() {
             get_translation_status,
             download_translation,
             delete_translation,
+            delete_translation_language,
             get_history,
             clear_history,
             start_dictation,

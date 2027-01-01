@@ -654,6 +654,9 @@ export function MediaStudio({
             }}
           >
             <option value="none">{m.providerNone}</option>
+            <option value="local">{m.providerLocal}</option>
+            <option value="tinytranslate">{m.providerTiny}</option>
+            <option value="bergamot">{m.providerBergamot}</option>
             <option value="mock">{m.providerMock}</option>
             <option value="openai_compatible">{m.providerExternal}</option>
           </select>

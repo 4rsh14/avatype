@@ -97,11 +97,13 @@ default, per the offline-first rule:
 
 - A provider trait with a built-in **mock provider** (deterministic,
   for tests and UI development; its output is not real translation).
-- A local **Bergamot provider** (`bergamot`, 0.5.9): the same
-  pinned Mozilla paired models as dictation speech translation
-  (fa↔en), running on-device; the pair must be downloaded first
-  with explicit consent. No text leaves the device. See
-  [translation.md](translation.md).
+- Local **offline providers** (`local` auto, `tinytranslate`,
+  `bergamot`): the same engines/packs as dictation speech
+  translation — TinyTranslate direct any-to-any among 82
+  languages (incl. all 73 speech languages), Bergamot fa↔en
+  light/fast fallback — running on-device; the direction must
+  be downloaded first with explicit consent. No text leaves the
+  device. See [translation.md](translation.md).
 - An **OpenAI-compatible provider** that only runs when the user
   configures their own endpoint and key. AvaType ships no key, no
   default endpoint and no account.

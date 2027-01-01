@@ -59,10 +59,10 @@ avatype-agent [--json] [--config <path>] [--data-dir <dir>]
 | `models status <pack>` | Per-file integrity status of one pack |
 | `models download <pack>` | Download a pack (pinned manifest, SHA-256 verified) |
 | `models delete <pack> --confirm` | Remove an installed pack; shared assets kept. Refuses without `--confirm` |
-| `translate [--from fa] [--to en] [--stdin \| <text...>]` | Offline Bergamot translation of text (pinned Mozilla paired models, fa↔en in 0.5.9; `--stdin` = one segment per line). Never downloads implicitly |
-| `translate status` | Pinned translation pairs, install state, storage, upstream coverage (118 directions) |
-| `translate download [--from fa] [--to en]` | Download+verify one translation pair (~15 MB; this command is the consent) |
-| `translate delete [--from fa] [--to en] --confirm` | Remove one installed translation pair |
+| `translate [--from X] [--to Y] [--engine auto\|tinytranslate\|bergamot] [--beam 1..4] [--stdin \| <text...>]` | Offline translation of text, any pair among the 73 speech languages (TinyTranslate primary any-to-any, Bergamot fa↔en fallback; `--stdin` = one segment per line). Never downloads implicitly |
+| `translate status` | Engines, install state, storage, coverage (speech 73; TinyTranslate 82 any-to-any; Bergamot pinned fa↔en) |
+| `translate download [--from X] [--to Y] [--engine ...]` | Download+verify one direction (this command is the consent; shared TinyTranslate files fetched once) |
+| `translate delete [--from X] [--to Y] [--engine ...] --confirm` | Remove one downloaded direction (shared files other directions need stay) |
 | `status` / `doctor` | Version, config/data/model paths, FFmpeg preflight, installed packs |
 | `config show` | Effective configuration and where each value came from |
 | `config path` | Default config file path |
