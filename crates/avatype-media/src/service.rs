@@ -20,8 +20,8 @@ use crate::subtitles::{
     self, Cue, ExportOptions, Profile, SubtitleDocument, SubtitleFormat, TimedWord,
 };
 use crate::translation::{
-    translate_document, BergamotProvider, MockProvider, OpenAiCompatibleProvider,
-    TranslateOptions, TranslationProvider,
+    translate_document, BergamotProvider, MockProvider, OpenAiCompatibleProvider, TranslateOptions,
+    TranslationProvider,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -59,18 +59,123 @@ pub const EMBEDDED_TRANSLATION_MANIFEST: &str =
 /// AvaType" — only [`pinned_pairs`] can actually be downloaded and
 /// used in this release. Sorted; `zh_hant` is Traditional Chinese.
 pub const UPSTREAM_DIRECTIONS: &[&str] = &[
-    "af-en", "ar-en", "az-en", "be-en", "bg-en", "bn-en", "bs-en", "ca-en", "cs-en", "da-en",
-    "de-en", "el-en", "en-af", "en-ar", "en-az", "en-be", "en-bg", "en-bn", "en-bs", "en-ca",
-    "en-cs", "en-da", "en-de", "en-el", "en-es", "en-et", "en-eu", "en-fa", "en-fi", "en-fr",
-    "en-gl", "en-gu", "en-he", "en-hi", "en-hr", "en-hu", "en-id", "en-is", "en-it", "en-ja",
-    "en-kn", "en-ko", "en-lt", "en-lv", "en-ml", "en-mr", "en-ms", "en-nb", "en-nl", "en-no",
-    "en-pl", "en-pt", "en-ro", "en-ru", "en-sk", "en-sl", "en-sq", "en-sr", "en-sv", "en-ta",
-    "en-te", "en-th", "en-tl", "en-tr", "en-ug", "en-uk", "en-ur", "en-vi", "en-zh",
-    "en-zh_hant", "es-en", "et-en", "eu-en", "fa-en", "fi-en", "fr-en", "gl-en", "gu-en",
-    "hbs-en", "he-en", "hi-en", "hr-en", "hu-en", "id-en", "is-en", "it-en", "ja-en", "kn-en",
-    "ko-en", "lt-en", "lv-en", "ml-en", "mr-en", "ms-en", "nb-en", "nl-en", "nn-en", "no-en",
-    "pl-en", "pt-en", "ro-en", "ru-en", "sk-en", "sl-en", "sq-en", "sr-en", "sv-en", "ta-en",
-    "te-en", "th-en", "tl-en", "tr-en", "ug-en", "uk-en", "ur-en", "vi-en", "zh-en",
+    "af-en",
+    "ar-en",
+    "az-en",
+    "be-en",
+    "bg-en",
+    "bn-en",
+    "bs-en",
+    "ca-en",
+    "cs-en",
+    "da-en",
+    "de-en",
+    "el-en",
+    "en-af",
+    "en-ar",
+    "en-az",
+    "en-be",
+    "en-bg",
+    "en-bn",
+    "en-bs",
+    "en-ca",
+    "en-cs",
+    "en-da",
+    "en-de",
+    "en-el",
+    "en-es",
+    "en-et",
+    "en-eu",
+    "en-fa",
+    "en-fi",
+    "en-fr",
+    "en-gl",
+    "en-gu",
+    "en-he",
+    "en-hi",
+    "en-hr",
+    "en-hu",
+    "en-id",
+    "en-is",
+    "en-it",
+    "en-ja",
+    "en-kn",
+    "en-ko",
+    "en-lt",
+    "en-lv",
+    "en-ml",
+    "en-mr",
+    "en-ms",
+    "en-nb",
+    "en-nl",
+    "en-no",
+    "en-pl",
+    "en-pt",
+    "en-ro",
+    "en-ru",
+    "en-sk",
+    "en-sl",
+    "en-sq",
+    "en-sr",
+    "en-sv",
+    "en-ta",
+    "en-te",
+    "en-th",
+    "en-tl",
+    "en-tr",
+    "en-ug",
+    "en-uk",
+    "en-ur",
+    "en-vi",
+    "en-zh",
+    "en-zh_hant",
+    "es-en",
+    "et-en",
+    "eu-en",
+    "fa-en",
+    "fi-en",
+    "fr-en",
+    "gl-en",
+    "gu-en",
+    "hbs-en",
+    "he-en",
+    "hi-en",
+    "hr-en",
+    "hu-en",
+    "id-en",
+    "is-en",
+    "it-en",
+    "ja-en",
+    "kn-en",
+    "ko-en",
+    "lt-en",
+    "lv-en",
+    "ml-en",
+    "mr-en",
+    "ms-en",
+    "nb-en",
+    "nl-en",
+    "nn-en",
+    "no-en",
+    "pl-en",
+    "pt-en",
+    "ro-en",
+    "ru-en",
+    "sk-en",
+    "sl-en",
+    "sq-en",
+    "sr-en",
+    "sv-en",
+    "ta-en",
+    "te-en",
+    "th-en",
+    "tl-en",
+    "tr-en",
+    "ug-en",
+    "uk-en",
+    "ur-en",
+    "vi-en",
+    "zh-en",
     "zh_hant-en",
 ];
 
@@ -284,6 +389,11 @@ pub struct PairStatus {
     pub on_disk_bytes: u64,
 }
 
+/// One loaded Bergamot engine, shared behind a mutex (inference
+/// is serialized per direction; dictation segments are short).
+#[cfg(feature = "translation")]
+type SharedEngine = Arc<Mutex<fxtranslate::engine::Engine>>;
+
 /// Local Bergamot translator over the pinned packs.
 ///
 /// Models live in `<model_dir>/translation/` so storage accounting
@@ -295,7 +405,7 @@ pub struct BergamotTranslator {
     dir: PathBuf,
     manifest: Manifest,
     #[cfg(feature = "translation")]
-    engines: Mutex<HashMap<(String, String), Arc<Mutex<fxtranslate::engine::Engine>>>>,
+    engines: Mutex<HashMap<(String, String), SharedEngine>>,
 }
 
 impl BergamotTranslator {
@@ -412,11 +522,7 @@ impl BergamotTranslator {
     }
 
     #[cfg(feature = "translation")]
-    fn engine(
-        &self,
-        source: &str,
-        target: &str,
-    ) -> Result<Arc<Mutex<fxtranslate::engine::Engine>>> {
+    fn engine(&self, source: &str, target: &str) -> Result<SharedEngine> {
         let key = (source.to_string(), target.to_string());
         {
             let engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
@@ -567,10 +673,9 @@ pub fn fix_byte_pieces(text: &str) -> String {
     while let Some(start) = rest.find("<0x") {
         let (before, tail) = rest.split_at(start);
         // A byte piece is exactly `<0xHH>`.
-        let piece = tail.get(..6).filter(|p| {
-            p.ends_with('>')
-                && u8::from_str_radix(&p[3..5], 16).is_ok()
-        });
+        let piece = tail
+            .get(..6)
+            .filter(|p| p.ends_with('>') && u8::from_str_radix(&p[3..5], 16).is_ok());
         match piece {
             Some(p) => {
                 if !before.is_empty() {

@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Serialize};
 
 use crate::session_config::SessionConfig;
-use crate::translation::TranslationConfig;
 use crate::text::Dictionary;
+use crate::translation::TranslationConfig;
 use crate::Result;
 
 /// Current settings schema. 0 = pre-versioning files (migrated on

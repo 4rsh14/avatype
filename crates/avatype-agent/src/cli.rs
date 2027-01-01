@@ -708,8 +708,11 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
         .model_dir
         .clone()
         .unwrap_or_else(avatype_core::model_manager::default_model_dir);
-    let translator = BergamotTranslator::new(&model_dir)
-        .map_err(|e| AgentError { code: "translation".into(), message: e.to_string(), exit: 1 })?;
+    let translator = BergamotTranslator::new(&model_dir).map_err(|e| AgentError {
+        code: "translation".into(),
+        message: e.to_string(),
+        exit: 1,
+    })?;
     let sub = positional(args, &["--from", "--to"]);
     match sub {
         Some("status") => {
@@ -736,7 +739,10 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                     st.pair.target,
                     st.pair.download_bytes as f64 / 1e6,
                     if st.installed {
-                        format!("installed ({:.1} MB on disk)", st.on_disk_bytes as f64 / 1e6)
+                        format!(
+                            "installed ({:.1} MB on disk)",
+                            st.on_disk_bytes as f64 / 1e6
+                        )
                     } else {
                         "not downloaded".to_string()
                     }
@@ -747,7 +753,11 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                 upstream_directions_count(),
                 pinned_pairs().map(|p| p.len()).unwrap_or(0)
             ));
-            Output { json: parsed.json, command: "translate status" }.emit(
+            Output {
+                json: parsed.json,
+                command: "translate status",
+            }
+            .emit(
                 json!({
                     "pairs": pairs,
                     "upstream_directions": upstream_directions_count(),
@@ -771,7 +781,7 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                         total,
                     } = progress
                     {
-                        let pct = if total > 0 { (done * 100 / total) as u32 } else { 0 };
+                        let pct = (done * 100).checked_div(total).unwrap_or(0) as u32;
                         if pct != last_pct {
                             last_pct = pct;
                             eprint!("\r{file}: {pct}%");
@@ -786,7 +796,11 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
             if !parsed.json {
                 eprintln!();
             }
-            Output { json: parsed.json, command: "translate download" }.emit(
+            Output {
+                json: parsed.json,
+                command: "translate download",
+            }
+            .emit(
                 json!({"source": from, "target": to, "installed": true}),
                 format!("translation model {from} -> {to} ready (offline from here on)\n"),
             );
@@ -803,7 +817,11 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                 message: e.to_string(),
                 exit: 1,
             })?;
-            Output { json: parsed.json, command: "translate delete" }.emit(
+            Output {
+                json: parsed.json,
+                command: "translate delete",
+            }
+            .emit(
                 json!({"source": from, "target": to, "freed_bytes": freed}),
                 format!("removed translation model {from} -> {to} ({freed} bytes freed)\n"),
             );
@@ -837,16 +855,20 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                     outputs.push(String::new());
                     continue;
                 }
-                outputs.push(
-                    translator.translate(segment, &from, &to).map_err(|e| AgentError {
+                outputs.push(translator.translate(segment, &from, &to).map_err(|e| {
+                    AgentError {
                         code: "translation".into(),
                         message: e.to_string(),
                         exit: 1,
-                    })?,
-                );
+                    }
+                })?);
             }
             let elapsed_ms = started.elapsed().as_millis() as u64;
-            Output { json: parsed.json, command: "translate" }.emit(
+            Output {
+                json: parsed.json,
+                command: "translate",
+            }
+            .emit(
                 json!({
                     "source": from,
                     "target": to,

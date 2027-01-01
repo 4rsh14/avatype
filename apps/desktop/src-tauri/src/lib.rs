@@ -1117,8 +1117,8 @@ fn cancel_download(state: State<'_, AppState>) {
 #[tauri::command]
 fn get_translation_status() -> Result<serde_json::Value, String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-    let translator = avatype_core::translation::BergamotTranslator::new(&mm.dir)
-        .map_err(|e| e.to_string())?;
+    let translator =
+        avatype_core::translation::BergamotTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
     let pairs: Vec<serde_json::Value> = translator
         .status()
         .iter()
@@ -1192,9 +1192,11 @@ async fn download_translation(
 #[tauri::command]
 fn delete_translation(source: String, target: String) -> Result<u64, String> {
     let mm = ModelManager::with_default_dir().map_err(|e| e.to_string())?;
-    let translator = avatype_core::translation::BergamotTranslator::new(&mm.dir)
-        .map_err(|e| e.to_string())?;
-    translator.delete(&source, &target).map_err(|e| e.to_string())
+    let translator =
+        avatype_core::translation::BergamotTranslator::new(&mm.dir).map_err(|e| e.to_string())?;
+    translator
+        .delete(&source, &target)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2362,15 +2364,11 @@ fn run_dictation(
                     } => {
                         let _ = app.emit(
                             "dictation-warning",
-                            format!(
-                                "translation failed ({reason}); inserted the original text"
-                            ),
+                            format!("translation failed ({reason}); inserted the original text"),
                         );
                         (original, lang.clone())
                     }
-                    avatype_core::translation::TranslationOutcome::Original(t) => {
-                        (t, lang.clone())
-                    }
+                    avatype_core::translation::TranslationOutcome::Original(t) => (t, lang.clone()),
                 }
             }
             Err(e) => {

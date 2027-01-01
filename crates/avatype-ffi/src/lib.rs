@@ -1292,7 +1292,6 @@ pub extern "C" fn avatype_text_sync_free(sync: *mut TextSync) {
     }
 }
 
-
 // ---------------------------------------------------------- translation
 //
 // Offline Bergamot speech translation (0.5.9). One translator (and
@@ -1301,13 +1300,11 @@ pub extern "C" fn avatype_text_sync_free(sync: *mut TextSync) {
 // finalized segment; the cache is keyed by directory and replaced
 // when a different directory is used.
 
-fn cached_translator(
-    dir: &str,
-) -> Option<Arc<avatype_core::translation::BergamotTranslator>> {
+type TranslatorCache = Mutex<Option<(PathBuf, Arc<avatype_core::translation::BergamotTranslator>)>>;
+
+fn cached_translator(dir: &str) -> Option<Arc<avatype_core::translation::BergamotTranslator>> {
     use std::sync::OnceLock;
-    static CACHE: OnceLock<
-        Mutex<Option<(PathBuf, Arc<avatype_core::translation::BergamotTranslator>)>>,
-    > = OnceLock::new();
+    static CACHE: OnceLock<TranslatorCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(None));
     let mut guard = lock(cache)?;
     let path = PathBuf::from(dir);
@@ -1410,8 +1407,7 @@ pub extern "C" fn avatype_translation_ensure(
 ) -> i32 {
     clear_error();
     guard("avatype_translation_ensure", -1, || {
-        let Some((translator, source, target)) = translation_args(dir, source, target)
-        else {
+        let Some((translator, source, target)) = translation_args(dir, source, target) else {
             return -1;
         };
         let total = avatype_core::translation::pinned_pair(&source, &target)
@@ -1419,16 +1415,10 @@ pub extern "C" fn avatype_translation_ensure(
             .flatten()
             .map(|p| p.download_bytes)
             .unwrap_or(0);
-        let mut per_file: std::collections::HashMap<String, u64> =
-            std::collections::HashMap::new();
+        let mut per_file: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
         let cancel = AtomicBool::new(false);
         match translator.ensure_downloaded(&source, &target, &cancel, &mut |p| {
-            if let avatype_core::model_manager::Progress::Downloading {
-                file,
-                done,
-                ..
-            } = p
-            {
+            if let avatype_core::model_manager::Progress::Downloading { file, done, .. } = p {
                 per_file.insert(file, done);
                 if let Some(cb) = progress {
                     let done_total: u64 = per_file.values().sum();
@@ -1455,8 +1445,7 @@ pub extern "C" fn avatype_translation_delete(
 ) -> i64 {
     clear_error();
     guard("avatype_translation_delete", -1, || {
-        let Some((translator, source, target)) = translation_args(dir, source, target)
-        else {
+        let Some((translator, source, target)) = translation_args(dir, source, target) else {
             return -1;
         };
         match translator.delete(&source, &target) {
@@ -1488,8 +1477,7 @@ pub extern "C" fn avatype_translate_text(
             set_error(1, "text is null or not valid UTF-8");
             return std::ptr::null_mut();
         };
-        let Some((translator, source, target)) = translation_args(dir, source, target)
-        else {
+        let Some((translator, source, target)) = translation_args(dir, source, target) else {
             return std::ptr::null_mut();
         };
         match translator.translate(&text, &source, &target) {
@@ -1746,7 +1734,6 @@ mod jni_bindings {
         })
         .resolve::<ThrowRuntimeExAndDefault>()
     }
-
 
     /// Kotlin: `external fun translationStatus(dir: String): String`
     /// JSON pair status; empty string on failure.

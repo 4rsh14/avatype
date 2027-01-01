@@ -148,9 +148,7 @@ impl Manifest {
                 }
                 let rev = &self.source.revision;
                 if rev.len() != 10
-                    || !rev
-                        .bytes()
-                        .all(|b| b.is_ascii_digit() || b == b'-')
+                    || !rev.bytes().all(|b| b.is_ascii_digit() || b == b'-')
                     || rev.as_bytes()[4] != b'-'
                     || rev.as_bytes()[7] != b'-'
                 {
