@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "generated_at_unix": 1798755456,
+  "generated_at_unix": 1798803637,
   "releases": [
     {
-      "version": "0.5.7",
+      "version": "0.5.8",
       "channel": "stable",
-      "notes": "",
-      "notes_url": "https://github.com/4rsh14/avatype/blob/main/docs/en/release-notes-0.5.7.md",
-      "published_at_unix": 1798755456,
+      "notes": "AvaType 0.5.8: keyboard uppercase fix, standard national layouts for all 73 languages, ASR speech-recall improvements.",
+      "notes_url": "https://github.com/4rsh14/avatype/blob/main/docs/en/release-notes-0.5.8.md",
+      "published_at_unix": 1798799140,
       "rollout_percent": 100,
       "withdrawn": false,
       "rollback": null,
@@ -18,100 +18,100 @@
           "platform": "linux",
           "arch": "x86_64",
           "format": "app_image",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-linux-x86_64.AppImage",
-          "size_bytes": 91302392,
-          "sha256": "7e4e4eef561cd9c4139f3ba94198257f2bfb9f7095e83e7688e79f0bf3d3a5ea"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-linux-x86_64.AppImage",
+          "size_bytes": 91376120,
+          "sha256": "b1de388f99a0a24e405fbdd5e388c9bb9283063b42c6d525e90381a992418e13"
         },
         {
           "platform": "linux",
           "arch": "x86_64",
           "format": "deb",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-linux-x86_64.deb",
-          "size_bytes": 8249208,
-          "sha256": "d2ccb37f426e65c8a9403e7a471ae3baf63cf94ec64f1556bbef349d459eebdb"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-linux-x86_64.deb",
+          "size_bytes": 8336572,
+          "sha256": "981f92a40fb2d9d40623d04688169b8f6a335dffd4d9ff92b3c18a1ec1099858"
         },
         {
           "platform": "linux",
           "arch": "x86_64",
           "format": "rpm",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-linux-x86_64.rpm",
-          "size_bytes": 8255368,
-          "sha256": "bb10559490178707644de6b5af876f0bbea4a65e039ee9cd954119de75c7d41b"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-linux-x86_64.rpm",
+          "size_bytes": 8342547,
+          "sha256": "2a5511ae2c4168ba49007e3c9999f9e45157b87361ca0876bd8db0394014cd4a"
         },
         {
           "platform": "windows",
           "arch": "x86_64",
           "format": "nsis",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-windows-x86_64-setup.exe",
-          "size_bytes": 4326532,
-          "sha256": "3160116046411950b1b74e197736aa23905a71fdff6055b0dd50e2331a7f0493"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-windows-x86_64-setup.exe",
+          "size_bytes": 4340294,
+          "sha256": "4ff19d51100aad8ea5e79ff07a85b2cd92d1e8b3e7f57b528aa251ac2fa6e0a9"
         },
         {
           "platform": "windows",
           "arch": "x86_64",
           "format": "msi",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-windows-x86_64.msi",
-          "size_bytes": 6197248,
-          "sha256": "7de470597dd3a9cde03fc59932a7d243dcead6a1b52deeb29cb95721aa3e22eb"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-windows-x86_64.msi",
+          "size_bytes": 6221824,
+          "sha256": "92250e9378511192cbcfce07c4700eee936293e8b3413a73e4b26c19213cec7f"
         },
         {
           "platform": "macos",
           "arch": "aarch64",
           "format": "dmg",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-macos-arm64.dmg",
-          "size_bytes": 6239622,
-          "sha256": "9d1e078949a5b6347d10143e28c91ce03aecdd14c7bc38125030894f9ff8148b"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-macos-arm64.dmg",
+          "size_bytes": 6267960,
+          "sha256": "a1cb3fdc77bc91b040b9bb6290e8541ef7638f45e914071c68a138cc44017b90"
         },
         {
           "platform": "macos",
           "arch": "x86_64",
           "format": "dmg",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-0.5.7-macos-x86_64.dmg",
-          "size_bytes": 6660146,
-          "sha256": "0b7729f5f27d2887e4fbf826c8cf6dfd0b33662a056de6089dd4d76d13b68b4e"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-0.5.8-macos-x86_64.dmg",
+          "size_bytes": 6690493,
+          "sha256": "53613a17d8a2d5f85b7d854bf2a0d535131c37f6ec7d6b0bd2755174c7fb985a"
         },
         {
           "platform": "linux",
           "arch": "x86_64",
           "format": "archive",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-Agent-0.5.7-linux-x86_64.tar.gz",
-          "size_bytes": 6460178,
-          "sha256": "e66a383674b811ab3b086567a1181b47bc9497b41ac5b8d6173936c7f200f4de"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-Agent-0.5.8-linux-x86_64.tar.gz",
+          "size_bytes": 6541867,
+          "sha256": "894ca26a6213b750992fedde2f6aadcf6950c476b0a786ae59a71ba7bb5a51ef"
         },
         {
           "platform": "windows",
           "arch": "x86_64",
           "format": "archive",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-Agent-0.5.7-windows-x86_64.zip",
-          "size_bytes": 6484191,
-          "sha256": "0d69bde3abfd82ed128210a1cb5e687509f5b5451752592201c861d75402576f"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-Agent-0.5.8-windows-x86_64.zip",
+          "size_bytes": 6570906,
+          "sha256": "48454f1b4d0ab1757db0bcbd127fe8573fdfc4d93c7005cf5f634932a50c6c50"
         },
         {
           "platform": "macos",
           "arch": "aarch64",
           "format": "archive",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-Agent-0.5.7-macos-arm64.tar.gz",
-          "size_bytes": 5709098,
-          "sha256": "96605af4215724e35909130e5c6621480aef1500236f6180b0ff307cf5849939"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-Agent-0.5.8-macos-arm64.tar.gz",
+          "size_bytes": 5780438,
+          "sha256": "812b1dcf1ac51b0489ba60dab70866a00cdc981d581fcd04c81544219ad08a20"
         },
         {
           "platform": "macos",
           "arch": "x86_64",
           "format": "archive",
-          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.7/AvaType-Agent-0.5.7-macos-x86_64.tar.gz",
-          "size_bytes": 6285419,
-          "sha256": "3ae8f527f076f2e2c8ff549c295588ca16636909f5d15d320a8d5d71fc92965e"
+          "url": "https://github.com/4rsh14/avatype/releases/download/v0.5.8/AvaType-Agent-0.5.8-macos-x86_64.tar.gz",
+          "size_bytes": 6370905,
+          "sha256": "32495194001c837e5fbf18f7a3808767297aab337c87ad0b7af24f0dbcaebb84"
         },
         {
           "platform": "android",
           "arch": "universal",
           "format": "apk",
-          "url": "https://4rsh14.github.io/avatype/AvaType-0.5.7-android.apk",
+          "url": "https://4rsh14.github.io/avatype/AvaType-0.5.8-android.apk",
           "size_bytes": 13031196,
-          "sha256": "cbbadc033f7d29bc6a36f060ed31556ed6cf92cc15111760e7575fde693ae2c6",
+          "sha256": "3a340adca702ba54a6423aa89fa49a393733821aec28e9a607567d391277a3a3",
           "package_id": "app.avatype",
           "signing_cert_sha256": "775d4726737bbe1adb89e470739a3fefceae6d05154f76ab646f8a3b2d1edb50",
-          "version_code": 14
+          "version_code": 15
         }
       ]
     }
