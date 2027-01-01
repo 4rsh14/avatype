@@ -305,11 +305,11 @@ function MainApp() {
   }, [demo]);
 
   const downloadTranslation = useCallback(
-    async (source: string, target: string) => {
+    async (source: string, target: string, engine: string) => {
       setTranslationBusy(true);
       setError(null);
       try {
-        await invoke("download_translation", { source, target });
+        await invoke("download_translation", { source, target, engine });
         await loadTranslationStatus();
       } catch (e) {
         setError(String(e));
@@ -321,10 +321,25 @@ function MainApp() {
   );
 
   const deleteTranslation = useCallback(
-    async (source: string, target: string) => {
+    async (source: string, target: string, engine: string) => {
       setTranslationBusy(true);
       try {
-        await invoke("delete_translation", { source, target });
+        await invoke("delete_translation", { source, target, engine });
+        await loadTranslationStatus();
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setTranslationBusy(false);
+      }
+    },
+    [loadTranslationStatus],
+  );
+
+  const deleteTranslationLanguage = useCallback(
+    async (language: string) => {
+      setTranslationBusy(true);
+      try {
+        await invoke("delete_translation_language", { language });
         await loadTranslationStatus();
       } catch (e) {
         setError(String(e));
@@ -1514,8 +1529,11 @@ function MainApp() {
                   value={settings.translation_source}
                   onChange={(e) => patch({ translation_source: e.target.value })}
                 >
-                  <option value="fa">فارسی (Persian)</option>
-                  <option value="en">English</option>
+                  {DICTATION_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native} ({l.english})
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="field">
@@ -1524,15 +1542,159 @@ function MainApp() {
                   value={settings.translation_target}
                   onChange={(e) => patch({ translation_target: e.target.value })}
                 >
-                  <option value="en">English</option>
-                  <option value="fa">فارسی (Persian)</option>
+                  {DICTATION_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native} ({l.english})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                {t.translationEngine}
+                <select
+                  value={settings.translation_engine}
+                  onChange={(e) => patch({ translation_engine: e.target.value })}
+                >
+                  <option value="auto">{t.translationEngineAuto}</option>
+                  <option value="tinytranslate">{t.translationEngineTiny}</option>
+                  <option value="bergamot">{t.translationEngineBergamot}</option>
+                </select>
+              </label>
+              <label className="field">
+                {t.translationBeam}
+                <select
+                  value={settings.translation_beam}
+                  onChange={(e) =>
+                    patch({ translation_beam: Number(e.target.value) })
+                  }
+                >
+                  <option value={1}>{t.translationBeam1}</option>
+                  <option value={2}>{t.translationBeam2}</option>
+                  <option value={4}>{t.translationBeam4}</option>
                 </select>
               </label>
               <p className="hint">{t.translationHint}</p>
+              {translationStatus &&
+                (() => {
+                  const tt = translationStatus.tinytranslate;
+                  const src = tt.languages.find(
+                    (l) => l.language === settings.translation_source,
+                  );
+                  const tgt = tt.languages.find(
+                    (l) => l.language === settings.translation_target,
+                  );
+                  const ttInstalled =
+                    tt.core_installed &&
+                    !!src?.emb_installed &&
+                    !!src?.in_installed &&
+                    !!tgt?.emb_installed &&
+                    !!tgt?.out_installed;
+                  const ttDownload =
+                    (tt.core_installed ? 0 : tt.core_download_bytes) +
+                    (src && !src.emb_installed ? src.emb_download_bytes : 0) +
+                    (src && !src.in_installed ? src.in_download_bytes : 0) +
+                    (tgt && !tgt.emb_installed ? tgt.emb_download_bytes : 0) +
+                    (tgt && !tgt.out_installed ? tgt.out_download_bytes : 0);
+                  const ttOnDisk =
+                    tt.core_on_disk_bytes +
+                    (src?.on_disk_bytes ?? 0) +
+                    (tgt?.on_disk_bytes ?? 0);
+                  return (
+                    <>
+                      <p className="hint" dir="auto">
+                        <span dir="ltr">
+                          TinyTranslate {settings.translation_source} →{" "}
+                          {settings.translation_target}
+                        </span>{" "}
+                        ·{" "}
+                        {ttInstalled
+                          ? fill(t.translationInstalled, {
+                              mb: (ttOnDisk / 1e6).toFixed(1),
+                            })
+                          : fill(t.translationNotDownloaded, {
+                              mb: (ttDownload / 1e6).toFixed(1),
+                            })}{" "}
+                        {ttInstalled ? (
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            disabled={translationBusy}
+                            onClick={() =>
+                              deleteTranslation(
+                                settings.translation_source,
+                                settings.translation_target,
+                                "tinytranslate",
+                              )
+                            }
+                          >
+                            {t.translationDelete}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            disabled={
+                              translationBusy ||
+                              settings.translation_source ===
+                                settings.translation_target
+                            }
+                            onClick={() =>
+                              downloadTranslation(
+                                settings.translation_source,
+                                settings.translation_target,
+                                "tinytranslate",
+                              )
+                            }
+                          >
+                            {t.translationDownload}
+                          </button>
+                        )}
+                      </p>
+                      <p className="hint" dir="auto">
+                        {t.translationCore} ·{" "}
+                        {tt.core_installed
+                          ? fill(t.translationInstalled, {
+                              mb: (tt.core_on_disk_bytes / 1e6).toFixed(1),
+                            })
+                          : fill(t.translationNotDownloaded, {
+                              mb: (tt.core_download_bytes / 1e6).toFixed(1),
+                            })}
+                      </p>
+                      {[src, tgt]
+                        .filter(
+                          (l, i, arr) =>
+                            !!l && arr.findIndex((x) => x?.language === l.language) === i,
+                        )
+                        .map(
+                          (l) =>
+                            l && (
+                              <p key={l.language} className="hint" dir="auto">
+                                <span dir="ltr">{l.language}</span> ·{" "}
+                                {fill(t.translationInstalled, {
+                                  mb: (l.on_disk_bytes / 1e6).toFixed(1),
+                                })}{" "}
+                                {l.on_disk_bytes > 0 && (
+                                  <button
+                                    type="button"
+                                    className="btn ghost"
+                                    disabled={translationBusy}
+                                    onClick={() =>
+                                      deleteTranslationLanguage(l.language)
+                                    }
+                                  >
+                                    {t.translationDeleteLanguage}
+                                  </button>
+                                )}
+                              </p>
+                            ),
+                        )}
+                    </>
+                  );
+                })()}
               {translationStatus?.pairs.map((pair) => (
                 <p key={pair.id} className="hint" dir="auto">
                   <span dir="ltr">
-                    {pair.source} → {pair.target}
+                    Bergamot {pair.source} → {pair.target}
                   </span>{" "}
                   ·{" "}
                   {pair.installed
@@ -1547,7 +1709,9 @@ function MainApp() {
                       type="button"
                       className="btn ghost"
                       disabled={translationBusy}
-                      onClick={() => deleteTranslation(pair.source, pair.target)}
+                      onClick={() =>
+                        deleteTranslation(pair.source, pair.target, "bergamot")
+                      }
                     >
                       {t.translationDelete}
                     </button>
@@ -1556,7 +1720,9 @@ function MainApp() {
                       type="button"
                       className="btn ghost"
                       disabled={translationBusy}
-                      onClick={() => downloadTranslation(pair.source, pair.target)}
+                      onClick={() =>
+                        downloadTranslation(pair.source, pair.target, "bergamot")
+                      }
                     >
                       {t.translationDownload}
                     </button>

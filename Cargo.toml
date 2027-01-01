@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/avatype-core", "crates/avatype-cli", "crates/tinyasr", "crates/avatype-ffi", "crates/avatype-media", "crates/avatype-agent", "crates/avatype-update"]
+members = ["crates/avatype-core", "crates/avatype-cli", "crates/tinyasr", "crates/tinytranslate", "crates/avatype-ffi", "crates/avatype-media", "crates/avatype-agent", "crates/avatype-update"]
 exclude = ["apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.5.9"
+version = "0.6.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/4rsh14/avatype"

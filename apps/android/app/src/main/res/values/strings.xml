@@ -311,14 +311,25 @@
     <string name="ime_translation_fallback">Translation unavailable — original text inserted</string>
     <string name="translation_section">Speech translation (offline)</string>
     <string name="translation_enable">Translate dictation automatically</string>
-    <string name="translation_hint">Speak the source language and the finalized text is typed in the target language. The live preview stays in the source language; only finalized text is translated, and if translation is unavailable the original text is inserted instead. Models download separately with your consent (about 15 MB per direction); after that everything is offline.</string>
+    <string name="translation_hint">Speak the source language and the finalized text is typed in the target language, direct any-to-any among all 73 speech languages (TinyTranslate). The live preview stays in the source language; only finalized text is translated, and if translation is unavailable the original text is inserted instead. Models download separately with your consent — first TinyTranslate direction about 47 MB (shared core + two languages), each extra language about 10 MB, Bergamot fa↔en about 15 MB and faster; after that everything is offline.</string>
     <string name="translation_source">Spoken language (source)</string>
     <string name="translation_target">Typed language (target)</string>
     <string name="translation_download">Download</string>
     <string name="translation_delete">Delete</string>
     <string name="translation_installed">Installed (%1$s on disk)</string>
     <string name="translation_not_downloaded">Not downloaded (%1$s)</string>
-    <string name="translation_coverage">Current coverage: Persian ↔ English. Mozilla Bergamot models publish %1$d English-axis directions for %2$d languages in total; other directions are not pinned in AvaType yet. Translation coverage is not speech coverage (73 languages).</string>
+    <string name="translation_coverage">Coverage: speech 73 languages; translation direct any-to-any among those 73 via TinyTranslate (82 languages with packs). Bergamot fa↔en is the light/fast fallback (Mozilla publishes %1$d English-axis directions for %2$d languages; only fa↔en pinned here).</string>
+    <string name="translation_engine">Translation engine</string>
+    <string name="translation_engine_auto">Auto (TinyTranslate, Bergamot fallback)</string>
+    <string name="translation_engine_tiny">TinyTranslate (any-to-any)</string>
+    <string name="translation_engine_bergamot">Bergamot (fa↔en, light/fast)</string>
+    <string name="translation_beam">TinyTranslate quality (beam)</string>
+    <string name="translation_beam_1">1 — fastest (dictation default)</string>
+    <string name="translation_beam_2">2 — balanced</string>
+    <string name="translation_beam_4">4 — best quality, slowest</string>
+    <string name="translation_core">TinyTranslate shared core</string>
+    <string name="translation_delete_language">Delete language packs</string>
+    <string name="translation_pick_language">Choose language</string>
     <string name="translation_downloading">Downloading translation model…</string>
     <string name="translation_download_failed">Translation model download failed. Check your connection and try again.</string>
 </resources>

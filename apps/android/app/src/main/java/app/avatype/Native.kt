@@ -189,30 +189,67 @@ object Native {
     external fun textSyncFree(sync: Long)
 
     /**
-     * Offline Bergamot speech translation (0.5.9): pinned pair
-     * status as JSON ({pairs, upstream_directions,
-     * upstream_languages}); "" on failure.
+     * Offline speech translation status as JSON: Bergamot pairs,
+     * coverage numbers and the tinytranslate object (core /
+     * language / downloaded-direction state); "" on failure.
      */
     external fun translationStatus(dir: String): String
 
     /**
-     * Download + verify + install one pinned translation pair
+     * Download + verify + install one pinned Bergamot pair
      * (~15 MB). Only after explicit user consent. 0 = success.
      */
     external fun ensureTranslation(dir: String, source: String, target: String): Int
 
-    /** Delete one installed translation pair; bytes freed or -1. */
+    /** Delete one installed Bergamot pair; bytes freed or -1. */
     external fun deleteTranslation(dir: String, source: String, target: String): Long
 
     /**
-     * Translate one finalized segment offline. "" on failure
-     * (last error set) — the caller commits the original text.
+     * Download one direction with an explicit engine ("auto" =
+     * TinyTranslate primary any-to-any, "tinytranslate",
+     * "bergamot"). Only after explicit user consent. 0 = success.
+     */
+    external fun ensureTranslationEngine(
+        dir: String,
+        engine: String,
+        source: String,
+        target: String,
+    ): Int
+
+    /**
+     * Delete one downloaded direction from an engine ("auto" =
+     * both; TinyTranslate shared files other directions need
+     * survive). Bytes freed or -1.
+     */
+    external fun deleteTranslationEngine(
+        dir: String,
+        engine: String,
+        source: String,
+        target: String,
+    ): Long
+
+    /** Delete all TinyTranslate directions involving [language]. */
+    external fun deleteTranslationLanguage(dir: String, language: String): Long
+
+    /**
+     * Translate one finalized segment offline (auto engine).
+     * "" on failure (last error set) — caller commits original.
      */
     external fun translateText(
         dir: String,
         text: String,
         source: String,
         target: String,
+    ): String
+
+    /** Like [translateText] with explicit engine + beam (1..4). */
+    external fun translateTextEngine(
+        dir: String,
+        text: String,
+        source: String,
+        target: String,
+        engine: String,
+        beam: Int,
     ): String
 
     /** FFI error code of the last failed call on this thread (0 = ok). */

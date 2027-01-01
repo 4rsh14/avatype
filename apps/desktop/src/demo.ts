@@ -79,6 +79,8 @@ export const DEMO_SETTINGS: SettingsDto = {
   translation_enabled: false,
   translation_source: "fa",
   translation_target: "en",
+  translation_engine: "auto",
+  translation_beam: 1,
 };
 
 export const DEMO_STATUS: Status = {

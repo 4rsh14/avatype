@@ -25,7 +25,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      # Vendored TinyASR is unmodified upstream: excluded from fmt/clippy.
+      # Vendored TinyASR + TinyTranslate are unmodified upstream:
+      # excluded from fmt/clippy.
       - name: Format (our crates)
         run: cargo fmt -p avatype-core -p avatype-cli -p avatype-ffi -p avatype-media -p avatype-agent -p avatype-update -- --check
       - name: Clippy (our crates)

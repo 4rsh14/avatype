@@ -20,8 +20,8 @@ use crate::subtitles::{
     self, Cue, ExportOptions, Profile, SubtitleDocument, SubtitleFormat, TimedWord,
 };
 use crate::translation::{
-    translate_document, BergamotProvider, MockProvider, OpenAiCompatibleProvider, TranslateOptions,
-    TranslationProvider,
+    translate_document, LocalTranslationProvider, MockProvider, OpenAiCompatibleProvider,
+    TranslateOptions, TranslationProvider,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -528,15 +528,25 @@ impl AvaTypeService {
                 Ok(None)
             }
             "mock" => Ok(Some(Box::new(MockProvider))),
-            // Local offline Bergamot (0.5.9): pinned Mozilla paired
-            // models, downloaded only with explicit user consent.
-            "bergamot" => {
+            // Local offline engines (0.6.0): TinyTranslate primary
+            // any-to-any, Bergamot fa<->en light/fast fallback,
+            // "local" = auto. Models are downloaded only with
+            // explicit user consent; no text leaves the device.
+            "local" | "tinytranslate" | "bergamot" => {
+                use avatype_core::translation::TranslationEngine;
+                let engine = match request.translation_provider.as_str() {
+                    "tinytranslate" => TranslationEngine::TinyTranslate,
+                    "bergamot" => TranslationEngine::Bergamot,
+                    _ => TranslationEngine::Auto,
+                };
                 let model_dir = self
                     .config
                     .model_dir
                     .clone()
                     .unwrap_or_else(avatype_core::model_manager::default_model_dir);
-                Ok(Some(Box::new(BergamotProvider::new(&model_dir)?)))
+                Ok(Some(Box::new(LocalTranslationProvider::new(
+                    &model_dir, engine,
+                )?)))
             }
             "openai_compatible" => {
                 let endpoint = request.translation_endpoint.as_deref().ok_or_else(|| {
@@ -562,7 +572,7 @@ impl AvaTypeService {
                 Ok(Some(Box::new(provider)))
             }
             other => Err(MediaError::InvalidArgument(format!(
-                "unknown translation provider {other:?} (none|bergamot|mock|openai_compatible)"
+                "unknown translation provider {other:?} (none|local|tinytranslate|bergamot|mock|openai_compatible)"
             ))),
         }
     }

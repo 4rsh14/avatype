@@ -48,7 +48,8 @@ jobs:
       # MPL-2.0 is file-level copyleft: allowed, but its source/
       # notice obligations are tracked in THIRD_PARTY_LICENSES.md.
       # crates/tinyasr is the post-relicense upstream snapshot
-      # @c2e03f2 (Apache-2.0), so this gate passes on it; it
+      # @c2e03f2 (Apache-2.0) and crates/tinytranslate is
+      # Apache-2.0 @7a5531c, so this gate passes on both; it
       # failed on the old pre-relicense GPL snapshot by design.
       - name: Licence check (Apache-2.0 distribution compatibility)
         run: |

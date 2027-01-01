@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Update every translated README's status note to AvaType 0.5.9.
+"""Update every translated README's status note to AvaType 0.6.0.
 
 The 71 preliminary/machine-translated READMEs under docs/<lang>/
 carry a translated body that may lag, plus an English status note
 at the end that is kept current per release. This script replaces
-that note (whatever version it currently names) with the 0.5.9
+that note (whatever version it currently names) with the 0.6.0
 note below, in every docs/<lang>/README.md except en/ (index page)
 and fa/ (fully maintained). Idempotent: running it again replaces
-the 0.5.9 note with itself.
+the 0.6.0 note with itself.
 
 The root README.md (English) and docs/fa/README.md (Persian) are
 maintained by hand and are not touched here.
@@ -28,19 +28,21 @@ NOTE_RE = re.compile(
 NOTE = """
 ---
 
-> **AvaType 0.5.9 status note (English; this translation is
+> **AvaType 0.6.0 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
-> and Persian docs):** **v0.5.7 is the current published release**
+> and Persian docs):** **v0.5.9 is the current published release**
 > (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.9 is in
-> development** (not yet published): offline speech translation
-> — speak Persian, type English (or the reverse) with Mozilla
-> Bergamot paired models running on-device, optional ~15 MB
-> download per direction with pinned SHA-256, finalized
-> segments only, original text as fallback (docs/en/translation.md;
-> translation coverage fa<->en is narrower than the 73-language
-> speech coverage). 0.5.8: shift types uppercase again in the
+> page <https://4rsh14.github.io/avatype/>. **0.6.0 is in
+> development** (not yet published): TinyTranslate any-to-any
+> offline speech translation — speak one language, type another,
+> direct among all 73 speech languages (82 languages with modular
+> shared packs; first direction ~47 MB, each extra language
+> ~10 MB, pinned SHA-256, finalized segments only, original text
+> as fallback), with Mozilla Bergamot fa<->en kept as the
+> light/fast fallback (~15 MB per direction)
+> (docs/en/translation.md). 0.5.9: offline speech translation
+> fa<->en with Bergamot. 0.5.8: shift types uppercase again in the
 > Cyrillic/Greek/Armenian/Georgian keyboards (effectively
 > lowercase-only in 0.5.7), and media/subtitle transcription
 > misses less speech (inner/outer VAD match, gain
@@ -125,7 +127,7 @@ def main(argv):
                 NOTE_RE.sub("\n" + NOTE, text), encoding="utf-8"
             )
         changed.append(str(readme.relative_to(ROOT)))
-    print(f"readmes with current 0.5.9 note: "
+    print(f"readmes with current 0.6.0 note: "
           f"{len(list(targets())) - len(changed) - len(missing)}"
           f"/{len(list(targets()))}")
     if changed:

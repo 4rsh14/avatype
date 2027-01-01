@@ -8,9 +8,10 @@ Usage:
 
 Exits non-zero and prints every mismatch if anything disagrees.
 
-Explicit exclusion: crates/tinyasr is vendored upstream TinyASR; its
-crate version (0.1.0) is upstream's, not AvaType's, and must NOT be
-bumped with AvaType releases. It is reported for visibility only.
+Explicit exclusions: crates/tinyasr (vendored upstream TinyASR,
+0.1.0) and crates/tinytranslate (vendored upstream TinyTranslate,
+0.2.0); their crate versions are upstream's, not AvaType's, and
+must NOT be bumped with AvaType releases. Reported for visibility.
 Third-party dependency versions are likewise not checked.
 """
 import json
@@ -87,11 +88,12 @@ def main(argv):
             check(f"{rel} version (must inherit workspace)", found, expected)
 
     # Vendored upstream: excluded on purpose, see module docstring.
-    tinyasr = toml_package_version(read("crates/tinyasr/Cargo.toml"))
-    notes.append(
-        f"skip crates/tinyasr/Cargo.toml: vendored upstream version "
-        f"{tinyasr!r} (not AvaType's; do not bump)"
-    )
+    for vendored in ("tinyasr", "tinytranslate"):
+        version = toml_package_version(read(f"crates/{vendored}/Cargo.toml"))
+        notes.append(
+            f"skip crates/{vendored}/Cargo.toml: vendored upstream "
+            f"version {version!r} (not AvaType's; do not bump)"
+        )
 
     # Desktop (Tauri) fields.
     try:
@@ -144,7 +146,7 @@ def main(argv):
         notes.append(f"ok  apps/ios CURRENT_PROJECT_VERSION: {builds[0]} "
                      f"({len(builds)} target(s); must increase every release)")
 
-    # Cargo.lock entries for our own crates (tinyasr excluded, see
+    # Cargo.lock entries for our own crates (vendored excluded, see
     # above). Required per lockfile: a missing entry is an error, not
     # a silent skip (a renamed crate would otherwise drop coverage).
     required_lock_packages = {

@@ -102,11 +102,12 @@ impl Manifest {
                 self.manifest_version
             )));
         }
-        // Two pinned sources exist: TinyASR packs on Hugging Face and
-        // Bergamot translation packs in Mozilla's public Firefox
-        // Translations registry bucket. The download host is fixed in
-        // code per provider (see `file_url`); a manifest can never
-        // point downloads at an arbitrary host.
+        // Pinned sources: TinyASR packs on Hugging Face, Bergamot
+        // translation packs in Mozilla's public Firefox Translations
+        // registry bucket, and TinyTranslate packs in its GitHub repo
+        // at a pinned commit. The download host is fixed in code per
+        // provider (see `file_url`); a manifest can never point
+        // downloads at an arbitrary host.
         match self.source.provider.as_str() {
             "huggingface" => {
                 // Repo must look like "owner/name" with safe characters only.
@@ -125,6 +126,25 @@ impl Manifest {
                 }
                 // Pinned revision: a full 40-hex commit SHA, never a
                 // branch/tag that could move under us.
+                if self.source.revision.len() != 40
+                    || !self.source.revision.bytes().all(|b| b.is_ascii_hexdigit())
+                {
+                    return Err(bad(format!(
+                        "revision {:?} is not a pinned 40-hex commit",
+                        self.source.revision
+                    )));
+                }
+            }
+            "github-raw" => {
+                // TinyTranslate packs (0.6.0): raw files from the
+                // upstream GitHub repo at a pinned 40-hex commit,
+                // never a moving branch. Host is fixed in file_url.
+                if self.source.repo != "dkaraush/tinytranslate" {
+                    return Err(bad(format!(
+                        "unsafe github-raw repo {:?}",
+                        self.source.repo
+                    )));
+                }
                 if self.source.revision.len() != 40
                     || !self.source.revision.bytes().all(|b| b.is_ascii_hexdigit())
                 {
@@ -311,6 +331,10 @@ impl Manifest {
                 "https://storage.googleapis.com/\
                  moz-fx-translations-data--303e-prod-translations-data/{}",
                 file.path
+            )),
+            "github-raw" => Ok(format!(
+                "https://raw.githubusercontent.com/{}/{}/{}",
+                self.source.repo, self.source.revision, file.path
             )),
             other => Err(bad(format!("unknown provider {other:?}"))),
         }

@@ -419,9 +419,16 @@ enum AvaTypeBridge {
         init(_ progress: ((UInt64, UInt64) -> Void)?) { self.progress = progress }
     }
 
-    // MARK: - Offline speech translation (0.5.9)
+    // MARK: - Offline speech translation
+    //
+    // TinyTranslate primary any-to-any (82 languages incl. all 73
+    // speech languages), Bergamot fa<->en light/fast fallback.
+    // FFI/bridge compile in CI; a settings UI in the containing
+    // app is still a follow-up (as in 0.5.9), and the keyboard
+    // extension cannot access the microphone (Apple restriction).
 
-    /// Pinned translation pairs + install state as JSON (see
+    /// Translation status as JSON: Bergamot pairs + tinytranslate
+    /// core/language/direction state (see
     /// `avatype_translation_status`). Blocking; call off the main
     /// thread.
     static func translationStatus() throws -> String {
@@ -435,27 +442,68 @@ enum AvaTypeBridge {
         }
     }
 
-    /// Download one pinned translation pair after explicit user
+    /// Download one pinned Bergamot pair after explicit user
     /// consent. Blocking; call off the main thread.
     static func ensureTranslation(source: String, target: String) throws {
+        try ensureTranslation(
+            engine: "bergamot", source: source, target: target)
+    }
+
+    /// Download one direction with an explicit engine ("auto" =
+    /// TinyTranslate primary, "tinytranslate", "bergamot") after
+    /// explicit user consent. Blocking; call off the main thread.
+    static func ensureTranslation(
+        engine: String, source: String, target: String
+    ) throws {
         let dir = try modelDir()
         try queue.sync {
-            let rc = avatype_translation_ensure(dir, source, target, nil, nil)
+            let rc = avatype_translation_ensure_engine(
+                dir, engine, source, target, nil, nil)
             if rc != 0 {
                 throw lastError(fallback: 4)
             }
         }
     }
 
-    /// Translate one finalized segment offline. Throws (including
-    /// model-not-downloaded, code 2) so the caller can commit the
-    /// original text instead. Blocking; call off the main thread.
+    /// Delete one downloaded direction from an engine
+    /// (TinyTranslate shared files other directions need survive).
+    /// Returns bytes freed. Blocking; call off the main thread.
+    static func deleteTranslation(
+        engine: String, source: String, target: String
+    ) throws -> Int64 {
+        let dir = try modelDir()
+        return try queue.sync {
+            let freed = avatype_translation_delete_engine(
+                dir, engine, source, target)
+            if freed < 0 {
+                throw lastError(fallback: 12)
+            }
+            return freed
+        }
+    }
+
+    /// Translate one finalized segment offline (auto engine).
+    /// Throws (including model-not-downloaded, code 2) so the
+    /// caller can commit the original text instead. Blocking;
+    /// call off the main thread.
     static func translateText(
         _ text: String, source: String, target: String
     ) throws -> String {
+        try translateText(
+            text, source: source, target: target,
+            engine: "auto", beam: 1)
+    }
+
+    /// Like `translateText` with explicit engine + beam (1..4).
+    static func translateText(
+        _ text: String, source: String, target: String,
+        engine: String, beam: UInt8
+    ) throws -> String {
         let dir = try modelDir()
         return try queue.sync {
-            guard let raw = avatype_translate_text(dir, text, source, target) else {
+            guard let raw = avatype_translate_text_engine(
+                dir, text, source, target, engine, beam
+            ) else {
                 throw lastError(fallback: 12)
             }
             defer { avatype_string_free(raw) }

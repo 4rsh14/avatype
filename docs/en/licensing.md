@@ -73,6 +73,8 @@ copyleft-only Rust dependencies.
 | iOS dependencies | Apple system frameworks only | No third-party Swift dependencies |
 | FFmpeg / FFprobe (media features) | Depends on your build — see below | External system programs; not bundled with AvaType |
 | MCP server SDK (`rmcp`) | Apache-2.0 | Optional STDIO MCP server, off by default |
+| TinyTranslate engine (`crates/tinytranslate`, vendored) + model packs (core + 82 languages) | Apache-2.0 (code+models, vendored snapshot @ `7a5531c`) | Upstream: dkaraush/tinytranslate; packs not bundled, optional consent downloads from the pinned commit, SHA-256 verified; provenance Hy-MT3/Qwen3.8 teachers, FineWeb/HPLT/Wikipedia/Aya datasets; upstream `web/` wasm not shipped |
+| Bergamot translation models (fa↔en) + `fxtranslate` engine | MPL-2.0 | Models not bundled; optional consent downloads from Mozilla's registry, pinned SHA-256; engine statically linked, unmodified |
 | Optional translation providers | The provider's terms | Off by default; you configure the endpoint and any key; no keys ship with AvaType |
 
 The shared model files (`tinylid.bin`, `tinypar.tpar`) arrive with

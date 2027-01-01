@@ -1292,40 +1292,87 @@ class MainActivity : AppCompatActivity() {
         ).apply { setPadding(0, dp(6), 0, 0) })
         content.addView(dictation)
 
-        // Offline speech translation (0.5.9): speak source, type
-        // target. Models are separate consent downloads; status is
-        // loaded off the main thread and cached for re-renders.
+        // Offline speech translation: speak source, type target,
+        // direct any-to-any among the 73 speech languages via
+        // TinyTranslate (Bergamot fa<->en light/fast fallback).
+        // Models are separate consent downloads; status is loaded
+        // off the main thread and cached for re-renders.
         val translation = card()
         translation.addView(body(getString(R.string.translation_section), 16f))
         translation.addView(settingsSwitch(
             R.string.translation_enable,
             TranslationPrefs.enabled(this),
         ) { TranslationPrefs.setEnabled(this, it) })
+        fun languageLabel(code: String): String =
+            Languages.byCode(code)?.let { "${it.native} (${it.english})" } ?: code
+        fun pickTranslationLanguage(isSource: Boolean) {
+            val labels = Languages.all
+                .map { "${it.native} (${it.english})" }.toTypedArray()
+            val current = if (isSource) {
+                TranslationPrefs.source(this)
+            } else {
+                TranslationPrefs.target(this)
+            }
+            val checked = Languages.all.indexOfFirst { it.code == current }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.translation_pick_language)
+                .setSingleChoiceItems(labels, checked) { dialog, which ->
+                    val code = Languages.all[which].code
+                    if (isSource) {
+                        TranslationPrefs.setPair(
+                            this, code, TranslationPrefs.target(this),
+                        )
+                    } else {
+                        TranslationPrefs.setPair(
+                            this, TranslationPrefs.source(this), code,
+                        )
+                    }
+                    dialog.dismiss()
+                    render()
+                }
+                .show()
+        }
         translation.addView(body(
             getString(R.string.translation_source), 15f,
         ).apply { setPadding(0, dp(12), 0, 0) })
-        for (code in listOf("fa", "en")) {
+        translation.addView(optionRow(
+            languageLabel(TranslationPrefs.source(this)), true,
+        ) { pickTranslationLanguage(isSource = true) })
+        translation.addView(body(
+            getString(R.string.translation_target), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        translation.addView(optionRow(
+            languageLabel(TranslationPrefs.target(this)), true,
+        ) { pickTranslationLanguage(isSource = false) })
+        translation.addView(body(
+            getString(R.string.translation_engine), 15f,
+        ).apply { setPadding(0, dp(12), 0, 0) })
+        for ((engine, labelRes) in listOf(
+            "auto" to R.string.translation_engine_auto,
+            "tinytranslate" to R.string.translation_engine_tiny,
+            "bergamot" to R.string.translation_engine_bergamot,
+        )) {
             translation.addView(optionRow(
-                if (code == "fa") "فارسی (Persian)" else "English",
-                TranslationPrefs.source(this) == code,
+                getString(labelRes),
+                TranslationPrefs.engine(this) == engine,
             ) {
-                TranslationPrefs.setPair(
-                    this, code, if (code == "fa") "en" else "fa",
-                )
+                TranslationPrefs.setEngine(this, engine)
                 render()
             })
         }
         translation.addView(body(
-            getString(R.string.translation_target), 15f,
+            getString(R.string.translation_beam), 15f,
         ).apply { setPadding(0, dp(12), 0, 0) })
-        for (code in listOf("en", "fa")) {
+        for ((beam, labelRes) in listOf(
+            1 to R.string.translation_beam_1,
+            2 to R.string.translation_beam_2,
+            4 to R.string.translation_beam_4,
+        )) {
             translation.addView(optionRow(
-                if (code == "fa") "فارسی (Persian)" else "English",
-                TranslationPrefs.target(this) == code,
+                getString(labelRes),
+                TranslationPrefs.beam(this) == beam,
             ) {
-                TranslationPrefs.setPair(
-                    this, if (code == "fa") "en" else "fa", code,
-                )
+                TranslationPrefs.setBeam(this, beam)
                 render()
             })
         }
@@ -1345,8 +1392,129 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } else {
+            val srcCode = TranslationPrefs.source(this)
+            val tgtCode = TranslationPrefs.target(this)
+            val busy = translationBusy != null
+            fun refreshTranslation() {
+                val loaded = Translation.status(this@MainActivity)
+                runOnUiThread {
+                    translationStatus = loaded
+                    translationBusy = null
+                    if (tab == Tab.SETTINGS) render()
+                }
+            }
+            // Selected TinyTranslate direction: shared-file aware
+            // download size (core/languages already present are
+            // not fetched again), refcounted delete.
+            val ttInstalled = tStatus.ttDirectionInstalled(srcCode, tgtCode)
+            val ttLabel = "TinyTranslate $srcCode → $tgtCode · " +
+                if (ttInstalled) {
+                    getString(
+                        R.string.translation_installed,
+                        ModelManagement.formatBytes(
+                            tStatus.ttCoreOnDiskBytes +
+                                tStatus.ttLanguageOnDisk(srcCode) +
+                                tStatus.ttLanguageOnDisk(tgtCode),
+                        ),
+                    )
+                } else {
+                    getString(
+                        R.string.translation_not_downloaded,
+                        ModelManagement.formatBytes(
+                            tStatus.ttDirectionDownloadBytes(srcCode, tgtCode),
+                        ),
+                    )
+                }
+            translation.addView(muted(ttLabel, 13f)
+                .apply { setPadding(0, dp(8), 0, 0) })
+            if (ttInstalled) {
+                translation.addView(pillButton(
+                    getString(R.string.translation_delete), filled = false,
+                ) {
+                    if (!busy) {
+                        translationBusy = "tt-delete"
+                        thread {
+                            Translation.delete(
+                                this@MainActivity, srcCode, tgtCode,
+                                "tinytranslate",
+                            )
+                            refreshTranslation()
+                        }
+                        render()
+                    }
+                })
+            } else {
+                translation.addView(pillButton(
+                    if (translationBusy == "tt-download") {
+                        getString(R.string.translation_downloading)
+                    } else {
+                        getString(R.string.translation_download)
+                    },
+                    filled = false,
+                ) {
+                    if (!busy && srcCode != tgtCode) {
+                        translationBusy = "tt-download"
+                        translationError = false
+                        thread {
+                            val ok = Translation.download(
+                                this@MainActivity, srcCode, tgtCode,
+                                "tinytranslate",
+                            )
+                            runOnUiThread { translationError = !ok }
+                            refreshTranslation()
+                        }
+                        render()
+                    }
+                })
+            }
+            translation.addView(muted(
+                getString(R.string.translation_core) + " · " +
+                    if (tStatus.ttCoreInstalled) {
+                        getString(
+                            R.string.translation_installed,
+                            ModelManagement.formatBytes(
+                                tStatus.ttCoreOnDiskBytes,
+                            ),
+                        )
+                    } else {
+                        getString(
+                            R.string.translation_not_downloaded,
+                            ModelManagement.formatBytes(
+                                tStatus.ttCoreDownloadBytes,
+                            ),
+                        )
+                    },
+                13f,
+            ).apply { setPadding(0, dp(8), 0, 0) })
+            for (code in listOf(srcCode, tgtCode).distinct()) {
+                val onDisk = tStatus.ttLanguageOnDisk(code)
+                if (onDisk > 0) {
+                    translation.addView(muted(
+                        "$code · " + getString(
+                            R.string.translation_installed,
+                            ModelManagement.formatBytes(onDisk),
+                        ),
+                        13f,
+                    ).apply { setPadding(0, dp(8), 0, 0) })
+                    translation.addView(pillButton(
+                        getString(R.string.translation_delete_language),
+                        filled = false,
+                    ) {
+                        if (!busy) {
+                            translationBusy = "tt-lang-$code"
+                            thread {
+                                Translation.deleteLanguage(
+                                    this@MainActivity, code,
+                                )
+                                refreshTranslation()
+                            }
+                            render()
+                        }
+                    })
+                }
+            }
             for (pair in tStatus.pairs) {
-                val label = "${pair.source} → ${pair.target} · " +
+                val label = "Bergamot ${pair.source} → ${pair.target} · " +
                     if (pair.installed) {
                         getString(
                             R.string.translation_installed,
@@ -1360,7 +1528,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 translation.addView(muted(label, 13f)
                     .apply { setPadding(0, dp(8), 0, 0) })
-                val busy = translationBusy != null
                 if (pair.installed) {
                     translation.addView(pillButton(
                         getString(R.string.translation_delete), filled = false,
@@ -1369,14 +1536,10 @@ class MainActivity : AppCompatActivity() {
                             translationBusy = pair.source
                             thread {
                                 Translation.delete(
-                                    this@MainActivity, pair.source, pair.target,
+                                    this@MainActivity, pair.source,
+                                    pair.target, "bergamot",
                                 )
-                                val loaded = Translation.status(this@MainActivity)
-                                runOnUiThread {
-                                    translationStatus = loaded
-                                    translationBusy = null
-                                    if (tab == Tab.SETTINGS) render()
-                                }
+                                refreshTranslation()
                             }
                             render()
                         }
@@ -1395,15 +1558,11 @@ class MainActivity : AppCompatActivity() {
                             translationError = false
                             thread {
                                 val ok = Translation.download(
-                                    this@MainActivity, pair.source, pair.target,
+                                    this@MainActivity, pair.source,
+                                    pair.target, "bergamot",
                                 )
-                                val loaded = Translation.status(this@MainActivity)
-                                runOnUiThread {
-                                    translationStatus = loaded
-                                    translationBusy = null
-                                    translationError = !ok
-                                    if (tab == Tab.SETTINGS) render()
-                                }
+                                runOnUiThread { translationError = !ok }
+                                refreshTranslation()
                             }
                             render()
                         }
