@@ -13,6 +13,8 @@ The main English README lives at the repository root:
 - [Media processing](media-processing.md)
 - [Dictation performance](dictation-performance.md)
 - [Benchmarks](benchmarks.md)
+- [Offline speech translation (0.5.9)](translation.md)
+- [0.5.9 release notes](release-notes-0.5.9.md)
 - [0.5.4 release notes](release-notes-0.5.4.md)
 - [0.5.3 release notes](release-notes-0.5.3.md)
 - [Subtitle engine](subtitle-engine.md)

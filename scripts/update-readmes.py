@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Update every translated README's status note to AvaType 0.5.8.
+"""Update every translated README's status note to AvaType 0.5.9.
 
 The 71 preliminary/machine-translated READMEs under docs/<lang>/
 carry a translated body that may lag, plus an English status note
 at the end that is kept current per release. This script replaces
-that note (whatever version it currently names) with the 0.5.8
+that note (whatever version it currently names) with the 0.5.9
 note below, in every docs/<lang>/README.md except en/ (index page)
 and fa/ (fully maintained). Idempotent: running it again replaces
-the 0.5.8 note with itself.
+the 0.5.9 note with itself.
 
 The root README.md (English) and docs/fa/README.md (Persian) are
 maintained by hand and are not touched here.
@@ -28,17 +28,23 @@ NOTE_RE = re.compile(
 NOTE = """
 ---
 
-> **AvaType 0.5.8 status note (English; this translation is
+> **AvaType 0.5.9 status note (English; this translation is
 > preliminary/machine-translated and may lag the maintained English
 > and Persian docs):** **v0.5.7 is the current published release**
 > (Apache-2.0) — download it from
 > <https://github.com/4rsh14/avatype/releases> or the project
-> page <https://4rsh14.github.io/avatype/>. **0.5.8 is in
-> development** (not yet published): shift types uppercase
-> again in the Cyrillic/Greek/Armenian/Georgian keyboards
-> (effectively lowercase-only in 0.5.7), and media/subtitle
-> transcription misses less speech (inner/outer VAD match,
-> gain normalization, suspicious-gap recovery). AvaType is
+> page <https://4rsh14.github.io/avatype/>. **0.5.9 is in
+> development** (not yet published): offline speech translation
+> — speak Persian, type English (or the reverse) with Mozilla
+> Bergamot paired models running on-device, optional ~15 MB
+> download per direction with pinned SHA-256, finalized
+> segments only, original text as fallback (docs/en/translation.md;
+> translation coverage fa<->en is narrower than the 73-language
+> speech coverage). 0.5.8: shift types uppercase again in the
+> Cyrillic/Greek/Armenian/Georgian keyboards (effectively
+> lowercase-only in 0.5.7), and media/subtitle transcription
+> misses less speech (inner/outer VAD match, gain
+> normalization, suspicious-gap recovery). AvaType is
 > not Persian-specific; Persian is a strength, not the
 > boundary. 0.5.7: Android keyboard redesign — mic in the
 > toolbar instead of oversized voice bars, rebuilt Persian
@@ -119,7 +125,7 @@ def main(argv):
                 NOTE_RE.sub("\n" + NOTE, text), encoding="utf-8"
             )
         changed.append(str(readme.relative_to(ROOT)))
-    print(f"readmes with current 0.5.8 note: "
+    print(f"readmes with current 0.5.9 note: "
           f"{len(list(targets())) - len(changed) - len(missing)}"
           f"/{len(list(targets()))}")
     if changed:

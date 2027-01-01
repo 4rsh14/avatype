@@ -47,6 +47,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CARGO_LOCKS = ("Cargo.lock", "apps/desktop/src-tauri/Cargo.lock")
 NPM_LOCK = "apps/desktop/package-lock.json"
 MODEL_MANIFEST = "models/manifest.json"
+TRANSLATION_MANIFEST = "models/translation-manifest.json"
 
 # Local/path crates have no registry source in Cargo.lock. Their licences
 # are known from this repository itself (workspace Cargo.toml, NOTICE,
@@ -199,7 +200,23 @@ def model_components(root, manifest_rel, warnings):
         languages = ",".join(pack.get("languages", []))
         for f in pack.get("files", []):
             install_as = f.get("install_as", f.get("path", ""))
-            if install_as.endswith(".tzf"):
+            if src.get("provider") == "mozilla-translations":
+                # Bergamot paired translation models (0.5.9):
+                # MPL-2.0, optional consent download, not bundled.
+                if install_as.endswith("-model.bin"):
+                    out.append(component(
+                        f"bergamot-model-{pack.get('id', '?')}",
+                        revision, "model-weights", origin,
+                        "MPL-2.0",
+                        "NOTICE (Mozilla Firefox Translations models, "
+                        "downloaded at runtime with user consent, "
+                        "not bundled)",
+                        lockfile=manifest_rel,
+                        languages=languages,
+                        file=f.get("path"),
+                        checksumSha256=f.get("sha256"),
+                        bytes=f.get("bytes")))
+            elif install_as.endswith(".tzf"):
                 out.append(component(
                     f"tinyasr-model-{pack.get('id', '?')}",
                     revision, "model-weights", origin,
@@ -290,6 +307,7 @@ def build_inventory(root):
         components.extend(cargo_components(root, lock_rel, warnings))
     components.extend(npm_components(root, NPM_LOCK, warnings))
     components.extend(model_components(root, MODEL_MANIFEST, warnings))
+    components.extend(model_components(root, TRANSLATION_MANIFEST, warnings))
     components.extend(external_components())
     components.sort(key=lambda c: (c["ecosystem"], c["name"].lower(),
                                    str(c["version"]), c.get("lockfile", "")))
@@ -304,7 +322,8 @@ def build_inventory(root):
             "the post-relicense upstream commit c2e03f2 (Apache-2.0). "
             "See LICENSE_COMPATIBILITY_REPORT.md and "
             "THIRD_PARTY_LICENSES.md."),
-        "inputs": list(CARGO_LOCKS) + [NPM_LOCK, MODEL_MANIFEST],
+        "inputs": list(CARGO_LOCKS) + [NPM_LOCK, MODEL_MANIFEST,
+                                      TRANSLATION_MANIFEST],
         "warnings": warnings,
         "componentCount": len(components),
         "components": components,

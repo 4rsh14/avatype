@@ -3,6 +3,46 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
+## [0.5.9] - 2027-01-01
+
+Offline speech translation release (in development; not yet
+published). Android versionCode 16 / iOS build 16.
+
+### Added (speech translation, Bergamot fa<->en)
+- Speak Persian, type English (or the reverse), fully offline:
+  Mozilla Bergamot paired models (Firefox Translations,
+  MPL-2.0) run on-device via the fxtranslate 0.5.1 Rust engine
+  in its portable scalar configuration (SIMD kernel assumes
+  i8mm/AVX2 without runtime dispatch; scalar runs everywhere).
+- Optional consent downloads only, never bundled: fa->en
+  15.4 MB / en->fa 15.2 MB, pinned compressed+extracted
+  SHA-256 in models/translation-manifest.json, resumable
+  verified install, storage visibility, deletion — same
+  pattern as ASR packs. Download host fixed in code per
+  manifest provider.
+- Pipeline contract: streaming partials stay provisional
+  source-language text; only finalized segments are translated,
+  once, before commit; recognized-language mismatch or any
+  failure inserts the original text with the reason shown.
+  Sentence-wise translation, Persian ZWNJ/spacing post-process,
+  SentencePiece byte-piece repair.
+- Coverage honesty: speech 73 languages, translation pinned
+  fa<->en only in 0.5.9 (upstream Bergamot: 118 English-axis
+  directions / 61 languages; English pivot is a labelled
+  follow-up; NLLB rejected for CC-BY-NC + ~1.8 GB).
+- Wired into desktop settings + dictation, Android settings +
+  IME, `avatype-agent translate` CLI, media subtitles via a
+  local `bergamot` provider on the existing provider
+  abstraction, and FFI/JNI/Swift bridge methods (iOS settings
+  UI follow-up). Benchmark: 100 FLORES-200 devtest sentences
+  per direction, scripts/benchmark-translation.py;
+  docs/en/translation.md (+ fa).
+
+### Fixed
+- Desktop settings saves no longer reset the voice session
+  config to defaults (fields the DTO does not carry are
+  preserved).
+
 ## [0.5.8] - 2027-01-01
 
 ASR speech-recall and keyboard uppercase fix release.

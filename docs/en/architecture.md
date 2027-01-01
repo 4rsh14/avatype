@@ -109,3 +109,21 @@ headless shell over the same core — no duplicated logic, no GUI
 or media weight in the voice core, FFmpeg still an optional
 system dependency. See [agent-integration/](agent-integration/README.md)
 and [release-notes-0.5.0.md](release-notes-0.5.0.md).
+
+## 0.5.9 offline speech translation
+
+`avatype-core::translation` adds Bergamot paired-model
+translation (Mozilla Firefox Translations models, MPL-2.0) via
+the `fxtranslate` Rust engine in its portable scalar
+configuration (the SIMD kernel assumes i8mm/AVX2 without runtime
+dispatch). Pinned pairs (fa↔en in 0.5.9) are optional consent
+downloads through the same verified model-manager path as ASR
+packs, from a separate embedded manifest
+(`models/translation-manifest.json`) whose download host is
+fixed in code per provider. The dictation pipeline translates
+only finalized segments, only when the recognized language
+matches the configured source, and falls back to the original
+text with the reason surfaced. `avatype-media` reuses the same
+engine through its existing provider trait (`bergamot`
+provider); no second translation stack exists. See
+[translation.md](translation.md).
