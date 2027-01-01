@@ -107,19 +107,27 @@ media-processing.md، mcp-integration.md و dependency-diet.md.
 از یک بررسی دانلود یا نصب نمی‌شود. [updates.md](updates.md) و
 [engineering-report-0.4.0.md](engineering-report-0.4.0.md) را ببینید.
 
-## ترجمهٔ گفتار آفلاین 0.5.9
+## ترجمهٔ گفتار آفلاین (برگاموت 0.5.9، TinyTranslate ‏0.6.0)
 
-`avatype-core::translation` ترجمه با مدل‌های جفتی برگاموت
-(مدل‌های Firefox Translations موزیلا، MPL-2.0) را از راه
-موتور Rust ‏`fxtranslate` در پیکربندی scalar قابل‌حمل اضافه
-می‌کند (کرنل SIMD بدون dispatch زمان اجرا فرض i8mm/AVX2
-می‌کند). جفت‌های پین‌شده (fa↔en در 0.5.9) دانلود اختیاری با
-رضایت کاربر از همان مسیر تأییدشدهٔ مدیر مدل پک‌های ASR
-هستند، از مانیفست جاسازی‌شدهٔ جدا
-(`models/translation-manifest.json`) که هاست دانلودش برای هر
-provider در کد ثابت است. پایپلاین دیکته فقط بخش‌های نهایی را،
-فقط وقتی زبان تشخیص‌داده‌شده با مبدأ تنظیم‌شده یکی باشد،
+`avatype-core::translation` دو موتور محلی را پشت یک trait
+‏`TextTranslator` و انتخاب‌گر `LocalTranslator`
+(auto/tinytranslate/bergamot) اجرا می‌کند: ‏TinyTranslate
+(‏0.6.0، Rust بدون وابستگی وندورشده در
+`crates/tinytranslate`، کد+مدل Apache-2.0، پک‌های ماژولار
+مشترک، مستقیم هر-به-هر بین ۸۲ زبان شامل هر ۷۳ زبان گفتار)
+به‌عنوان اصلی، و مدل‌های جفتی برگاموت (0.5.9، Firefox
+Translations موزیلا، MPL-2.0) از راه موتور Rust
+‏`fxtranslate` در پیکربندی scalar قابل‌حمل (کرنل SIMD بدون
+dispatch زمان اجرا فرض i8mm/AVX2 می‌کند) به‌عنوان جایگزین
+سبک/سریع fa↔en. همهٔ پک‌ها دانلود اختیاری با رضایت کاربر از
+همان مسیر تأییدشدهٔ مدیر مدل پک‌های ASR هستند، از
+مانیفست‌های جاسازی‌شده (`models/tinytranslate-manifest.json`،
+‏`models/translation-manifest.json`) که هاست دانلودشان برای هر
+provider در کد ثابت است؛ حذف TinyTranslate روی جهت‌های
+دانلودشده شمارش مرجع دارد. پایپلاین دیکته فقط بخش‌های نهایی
+را، فقط وقتی زبان تشخیص‌داده‌شده با مبدأ تنظیم‌شده یکی باشد،
 ترجمه می‌کند و در خطا با نشان دادن دلیل به متن اصلی برمی‌گردد.
-`avatype-media` همان موتور را از راه trait provider موجودش
-(provider ‏`bergamot`) استفاده می‌کند؛ پشتهٔ ترجمهٔ دومی وجود
-ندارد. [translation.md](translation.md) را ببینید.
+`avatype-media` همان موتورها را از راه trait provider موجودش
+(providerهای `local`/`tinytranslate`/`bergamot`) استفاده
+می‌کند؛ پشتهٔ ترجمهٔ دومی وجود ندارد.
+[translation.md](translation.md) را ببینید.

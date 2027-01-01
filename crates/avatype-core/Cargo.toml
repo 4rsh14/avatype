@@ -14,14 +14,16 @@ native-tls = ["dep:native-tls", "ureq/native-tls"]
 # GPU detection/backend selection (docs/en/gpu.md). Off by default:
 # only avatype-agent enables it, so core/mobile/APK carry no GPU code.
 gpu-probe = []
-# Offline Bergamot speech translation (0.5.9). On by default so every
-# shell gets it; the engine is the fxtranslate Rust reimplementation
+# Offline speech translation. On by default so every shell gets
+# it: TinyTranslate (0.6.0, vendored, primary any-to-any) plus
+# Bergamot (0.5.9, light/fast fa<->en fallback) via the fxtranslate
+# Rust reimplementation
 # of the Firefox Translations inference engine (MPL-2.0), built in its
 # portable scalar configuration: the SIMD kernel assumes i8mm/AVX2
 # with no runtime dispatch, which would SIGILL on phones without
 # i8mm, and portable needs no C++ toolchain on any CI target. Models
 # are optional downloads, never bundled.
-translation = ["dep:fxtranslate"]
+translation = ["dep:fxtranslate", "dep:tinytranslate"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -35,3 +37,6 @@ ureq = { version = "2", features = ["tls", "proxy-from-env"], default-features =
 native-tls = { version = "0.2", optional = true }
 tinyasr = { path = "../tinyasr", optional = true }
 fxtranslate = { version = "=0.5.1", optional = true, default-features = false, features = ["portable", "mmap"] }
+# TinyTranslate (0.6.0): vendored zero-dependency any-to-any engine
+# (crates/tinytranslate, Apache-2.0); models are optional downloads.
+tinytranslate = { path = "../tinytranslate", optional = true }

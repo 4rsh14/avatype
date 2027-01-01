@@ -311,14 +311,25 @@
     <string name="ime_translation_fallback">ترجمه ممکن نشد — متن اصلی درج شد</string>
     <string name="translation_section">ترجمهٔ گفتار (آفلاین)</string>
     <string name="translation_enable">ترجمهٔ خودکار گفتار هنگام تایپ</string>
-    <string name="translation_hint">به زبان مبدأ حرف بزنید، متن نهایی به زبان مقصد تایپ می‌شود. پیش‌نمایش زنده به زبان مبدأ می‌ماند و فقط متن نهایی ترجمه می‌شود؛ اگر ترجمه ممکن نباشد متن اصلی درج می‌شود. مدل‌ها جدا و با رضایت شما دانلود می‌شوند (هر جهت حدود ۱۵ مگابایت) و بعد از آن همه‌چیز آفلاین است.</string>
+    <string name="translation_hint">به زبان مبدأ حرف بزنید، متن نهایی مستقیم بین هر دو زبان از ۷۳ زبان گفتار به زبان مقصد تایپ می‌شود (TinyTranslate). پیش‌نمایش زنده به زبان مبدأ می‌ماند و فقط متن نهایی ترجمه می‌شود؛ اگر ترجمه ممکن نباشد متن اصلی درج می‌شود. مدل‌ها جدا و با رضایت شما دانلود می‌شوند — اولین جهت TinyTranslate حدود ۴۷ مگابایت (هستهٔ مشترک + دو زبان)، هر زبان اضافه حدود ۱۰ مگابایت، برگاموت فارسی↔انگلیسی حدود ۱۵ مگابایت و سریع‌تر؛ بعد از آن همه‌چیز آفلاین است.</string>
     <string name="translation_source">زبان گفتار (مبدأ)</string>
     <string name="translation_target">زبان تایپ (مقصد)</string>
     <string name="translation_download">دانلود</string>
     <string name="translation_delete">حذف</string>
     <string name="translation_installed">نصب شده (%1$s روی دیسک)</string>
     <string name="translation_not_downloaded">دانلود نشده (%1$s)</string>
-    <string name="translation_coverage">پوشش فعلی: فارسی ↔ انگلیسی. مدل‌های برگاموت موزیلا در مجموع %1$d جهت روی محور انگلیسی برای %2$d زبان دارند؛ جهت‌های دیگر هنوز در آواتایپ پین نشده‌اند. پوشش ترجمه با پوشش گفتار (۷۳ زبان) یکی نیست.</string>
+    <string name="translation_coverage">پوشش: گفتار ۷۳ زبان؛ ترجمه مستقیم بین هر دو زبان از همان ۷۳ زبان با TinyTranslate (۸۲ زبان پک دارند). برگاموت فارسی↔انگلیسی گزینهٔ سبک/سریع است (موزیلا %1$d جهت روی محور انگلیسی برای %2$d زبان دارد؛ اینجا فقط فارسی↔انگلیسی پین شده).</string>
+    <string name="translation_engine">موتور ترجمه</string>
+    <string name="translation_engine_auto">خودکار (TinyTranslate، جایگزین برگاموت)</string>
+    <string name="translation_engine_tiny">TinyTranslate (هر زبان به هر زبان)</string>
+    <string name="translation_engine_bergamot">برگاموت (فارسی↔انگلیسی، سبک/سریع)</string>
+    <string name="translation_beam">کیفیت TinyTranslate (beam)</string>
+    <string name="translation_beam_1">۱ — سریع‌ترین (پیش‌فرض دیکته)</string>
+    <string name="translation_beam_2">۲ — متعادل</string>
+    <string name="translation_beam_4">۴ — بهترین کیفیت، کندترین</string>
+    <string name="translation_core">هستهٔ مشترک TinyTranslate</string>
+    <string name="translation_delete_language">حذف پک‌های زبان</string>
+    <string name="translation_pick_language">انتخاب زبان</string>
     <string name="translation_downloading">در حال دانلود مدل ترجمه…</string>
     <string name="translation_download_failed">دانلود مدل ترجمه ناموفق بود. اتصال را بررسی و دوباره تلاش کنید.</string>
 </resources>

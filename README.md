@@ -96,13 +96,15 @@ More: [History](docs/assets/screenshots/06-history-fa.png) ·
   app and IME (batch fallback); iOS is batch mode.
 - **Private by architecture** — no telemetry, no analytics, no audio
   upload, no persistent recordings by default.
-- **Offline speech translation (0.5.9)** — speak Persian, type
-  English (or the reverse) with Mozilla Bergamot paired models
-  running on-device; optional ~15 MB download per direction,
+- **Offline speech translation (0.6.0)** — speak one language,
+  type another, direct any-to-any among all 73 speech languages
+  with the vendored TinyTranslate engine (82 languages with
+  packs, modular shared downloads: first direction ~47 MB, each
+  extra language ~10 MB); Mozilla Bergamot fa↔en stays as the
+  light/fast fallback (~15 MB per direction, ~5× faster at
+  comparable fa↔en quality). Optional consent downloads only,
   pinned SHA-256, finalized segments only, original text as
-  fallback. Translation coverage (fa↔en pinned; 118 English-axis
-  directions upstream) is narrower than speech coverage — see
-  [docs/en/translation.md](docs/en/translation.md).
+  fallback — see [docs/en/translation.md](docs/en/translation.md).
 - **Media + subtitles (0.3.0, desktop/CLI)** — transcribe audio/video
   files, generate/edit/export SRT/WebVTT subtitles, optional
   translation via a provider *you* configure (disabled by default).
@@ -202,10 +204,11 @@ English FLEURS WER 7.8. Details:
 
 ## 🖥️ Platforms & status
 
-Version 0.5.9, in development: offline speech translation
-(speak Persian, type English — and the reverse — with Mozilla
-Bergamot models, optional ~15 MB download per direction), on
-top of 0.5.8 (ASR speech-recall fixes, keyboard uppercase fix),
+Version 0.6.0, in development: TinyTranslate any-to-any offline
+speech translation (direct among all 73 speech languages,
+Bergamot fa↔en light/fast fallback), on top of 0.5.9 (Bergamot
+fa↔en speech translation), 0.5.8 (ASR speech-recall fixes,
+keyboard uppercase fix),
 0.5.7 (keyboard redesign) and 0.5.6 (in-app updater). Test evidence is
 labelled honestly — compiled is not the same as physically tested.
 

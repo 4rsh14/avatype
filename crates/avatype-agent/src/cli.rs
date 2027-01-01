@@ -86,17 +86,23 @@ COMMANDS:
   models download <pack>   Download a pack (pinned manifest, SHA-256 verified)
   models delete <pack> --confirm
                            Remove an installed pack (shared assets kept)
-  translate [--from fa] [--to en] [--stdin | <text...>]
-                           Offline Bergamot translation of text
-                           (pinned Mozilla paired models; P0 fa<->en).
-                           --stdin translates one segment per line.
-  translate status         Pinned pairs, install state, storage,
-                           upstream coverage (118 directions)
-  translate download [--from fa] [--to en]
-                           Download+verify one pair (~15 MB, consent
-                           is this command; SHA-256 pinned)
-  translate delete [--from fa] [--to en] --confirm
-                           Remove one installed pair
+  translate [--from fa] [--to en] [--engine auto|tinytranslate|bergamot]
+            [--beam 1..4] [--stdin | <text...>]
+                           Offline translation of text, any pair among
+                           the 73 speech languages (TinyTranslate
+                           primary any-to-any; Bergamot fa<->en is the
+                           light/fast fallback; auto prefers installed
+                           TinyTranslate). --stdin: one segment/line.
+  translate status         Engines, install state, storage, coverage
+                           (speech 73; TinyTranslate 82 any-to-any;
+                           Bergamot pinned fa<->en)
+  translate download [--from fa] [--to en] [--engine ...]
+                           Download+verify one direction (consent is
+                           this command; SHA-256 pinned; shared
+                           TinyTranslate files are fetched once)
+  translate delete [--from fa] [--to en] [--engine ...] --confirm
+                           Remove one downloaded direction
+                           (shared files other directions need stay)
   status | doctor          Version, config paths, FFmpeg preflight, models
   gpu [--backend auto|cpu|gpu]
                            Detected GPUs, Vulkan loader, chosen ASR backend
@@ -690,51 +696,102 @@ fn cmd_languages(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
     Ok(0)
 }
 
-/// Offline Bergamot translation commands (0.5.9). The model dir is
-/// the resolved ASR model dir; pairs install under its
-/// `translation/` subdirectory. Downloading is the consent act —
-/// nothing here fetches a model implicitly during translation.
+/// Offline translation commands (TinyTranslate primary
+/// any-to-any, Bergamot fa<->en fallback, 0.6.0). The model dir is the
+/// resolved ASR model dir; packs install under its `translation/`
+/// subdirectory. Downloading is the consent act — nothing here
+/// fetches a model implicitly during translation.
 fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
     use avatype_core::translation::{
-        pinned_pairs, upstream_directions_count, BergamotTranslator, TextTranslator,
+        pinned_pairs, translation_status_json, upstream_directions_count, LocalTranslator,
+        TextTranslator, TranslationEngine, TINYTRANSLATE_LANGUAGES,
     };
     let args = &parsed.command[1..];
-    reject_unknown_flags(args, &["--from", "--to", "--stdin", "--confirm"])?;
+    reject_unknown_flags(
+        args,
+        &[
+            "--from",
+            "--to",
+            "--engine",
+            "--beam",
+            "--stdin",
+            "--confirm",
+        ],
+    )?;
     let from = flag_value(args, "--from").unwrap_or("fa").to_string();
     let to = flag_value(args, "--to").unwrap_or("en").to_string();
+    let engine = match flag_value(args, "--engine") {
+        Some(raw) => TranslationEngine::parse(raw).ok_or_else(|| {
+            usage_err(format!(
+                "unknown --engine {raw:?} (auto, tinytranslate, bergamot)"
+            ))
+        })?,
+        None => TranslationEngine::Auto,
+    };
+    let beam: u8 = match flag_value(args, "--beam") {
+        Some(raw) => raw
+            .parse::<u8>()
+            .ok()
+            .filter(|b| (1..=4).contains(b))
+            .ok_or_else(|| usage_err(format!("--beam must be 1..4, got {raw:?}")))?,
+        None => avatype_core::translation::DEFAULT_BEAM,
+    };
     let resolved = resolve(mode, parsed, false)?;
     let model_dir = resolved
         .service
         .model_dir
         .clone()
         .unwrap_or_else(avatype_core::model_manager::default_model_dir);
-    let translator = BergamotTranslator::new(&model_dir).map_err(|e| AgentError {
-        code: "translation".into(),
-        message: e.to_string(),
-        exit: 1,
-    })?;
-    let sub = positional(args, &["--from", "--to"]);
+    let translator =
+        LocalTranslator::with_config(&model_dir, engine, beam).map_err(|e| AgentError {
+            code: "translation".into(),
+            message: e.to_string(),
+            exit: 1,
+        })?;
+    let sub = positional(args, &["--from", "--to", "--engine", "--beam"]);
     match sub {
         Some("status") => {
-            let pairs: Vec<Value> = translator
-                .status()
-                .iter()
-                .map(|st| {
-                    json!({
-                        "id": st.pair.id,
-                        "source": st.pair.source,
-                        "target": st.pair.target,
-                        "download_bytes": st.pair.download_bytes,
-                        "installed_bytes": st.pair.installed_bytes,
-                        "installed": st.installed,
-                        "on_disk_bytes": st.on_disk_bytes,
-                    })
-                })
-                .collect();
+            let status = translation_status_json(&translator);
             let mut human = String::new();
-            for st in translator.status() {
+            human.push_str(&format!(
+                "coverage: speech 73 languages; TinyTranslate {} languages direct any-to-any (incl. all 73); Bergamot pinned fa<->en (light/fast fallback)\n",
+                TINYTRANSLATE_LANGUAGES.len()
+            ));
+            let tt = translator.tinytranslate();
+            let (core_installed, core_bytes, core_disk) = tt.core_status();
+            human.push_str(&format!(
+                "tinytranslate core: {} ({:.1} MB download)\n",
+                if core_installed {
+                    format!("installed ({:.1} MB on disk)", core_disk as f64 / 1e6)
+                } else {
+                    "not downloaded".to_string()
+                },
+                core_bytes as f64 / 1e6
+            ));
+            for (src, tgt) in tt.downloaded_directions() {
+                let st = tt.direction_status(&src, &tgt).ok();
                 human.push_str(&format!(
-                    "{} -> {}  {:>5.1} MB download  {}\n",
+                    "tinytranslate {src} -> {tgt}: {}\n",
+                    match &st {
+                        Some(st) if st.installed => format!(
+                            "installed ({:.1} MB on disk incl. shared)",
+                            st.on_disk_bytes as f64 / 1e6
+                        ),
+                        _ => "registered but files missing/corrupt".to_string(),
+                    }
+                ));
+            }
+            if let Ok(st) = tt.direction_status(&from, &to) {
+                human.push_str(&format!(
+                    "tinytranslate {from} -> {to}: {} ({:.1} MB still to download, {:.1} MB total)\n",
+                    if st.installed { "installed" } else { "not downloaded" },
+                    st.download_bytes as f64 / 1e6,
+                    st.total_download_bytes as f64 / 1e6
+                ));
+            }
+            for st in translator.bergamot().status() {
+                human.push_str(&format!(
+                    "bergamot {} -> {}  {:>5.1} MB download  {}\n",
                     st.pair.source,
                     st.pair.target,
                     st.pair.download_bytes as f64 / 1e6,
@@ -757,21 +814,14 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                 json: parsed.json,
                 command: "translate status",
             }
-            .emit(
-                json!({
-                    "pairs": pairs,
-                    "upstream_directions": upstream_directions_count(),
-                    "engine": "bergamot (fxtranslate, portable scalar)",
-                }),
-                human,
-            );
+            .emit(status, human);
             Ok(0)
         }
         Some("download") => {
             let cancel = std::sync::atomic::AtomicBool::new(false);
             let mut last_pct = u32::MAX;
-            translator
-                .ensure_downloaded(&from, &to, &cancel, &mut |progress| {
+            let concrete = translator
+                .ensure_downloaded(engine, &from, &to, &cancel, &mut |progress| {
                     if parsed.json {
                         return;
                     }
@@ -801,8 +851,11 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                 command: "translate download",
             }
             .emit(
-                json!({"source": from, "target": to, "installed": true}),
-                format!("translation model {from} -> {to} ready (offline from here on)\n"),
+                json!({"source": from, "target": to, "engine": concrete.as_str(), "installed": true}),
+                format!(
+                    "translation model {from} -> {to} ({}) ready (offline from here on)\n",
+                    concrete.as_str()
+                ),
             );
             Ok(0)
         }
@@ -812,17 +865,19 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                     "refusing to delete translation model {from} -> {to} without --confirm (destructive)"
                 )));
             }
-            let freed = translator.delete(&from, &to).map_err(|e| AgentError {
-                code: "translation".into(),
-                message: e.to_string(),
-                exit: 1,
-            })?;
+            let freed = translator
+                .delete(engine, &from, &to)
+                .map_err(|e| AgentError {
+                    code: "translation".into(),
+                    message: e.to_string(),
+                    exit: 1,
+                })?;
             Output {
                 json: parsed.json,
                 command: "translate delete",
             }
             .emit(
-                json!({"source": from, "target": to, "freed_bytes": freed}),
+                json!({"source": from, "target": to, "engine": engine.as_str(), "freed_bytes": freed}),
                 format!("removed translation model {from} -> {to} ({freed} bytes freed)\n"),
             );
             Ok(0)
@@ -840,10 +895,10 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                     .map(|l| l.unwrap_or_default())
                     .collect()
             } else {
-                let words = positionals(args, &["--from", "--to"]);
+                let words = positionals(args, &["--from", "--to", "--engine", "--beam"]);
                 if words.is_empty() {
                     return Err(usage_err(
-                        "usage: avatype-agent translate [--from fa] [--to en] [--stdin | <text...>]",
+                        "usage: avatype-agent translate [--from fa] [--to en] [--engine auto|tinytranslate|bergamot] [--beam 1..4] [--stdin | <text...>]",
                     ));
                 }
                 vec![words.join(" ")]
@@ -872,6 +927,11 @@ fn cmd_translate(mode: Mode, parsed: &Parsed) -> AgentResult<i32> {
                 json!({
                     "source": from,
                     "target": to,
+                    "engine": engine.as_str(),
+                    "resolved_engine": translator
+                        .resolved_engine(&from, &to)
+                        .map(|e| e.as_str()),
+                    "beam": beam,
                     "segments": segments.len(),
                     "translations": outputs,
                     "elapsed_ms": elapsed_ms,

@@ -110,20 +110,28 @@ or media weight in the voice core, FFmpeg still an optional
 system dependency. See [agent-integration/](agent-integration/README.md)
 and [release-notes-0.5.0.md](release-notes-0.5.0.md).
 
-## 0.5.9 offline speech translation
+## Offline speech translation (0.5.9 Bergamot, 0.6.0 TinyTranslate)
 
-`avatype-core::translation` adds Bergamot paired-model
-translation (Mozilla Firefox Translations models, MPL-2.0) via
-the `fxtranslate` Rust engine in its portable scalar
-configuration (the SIMD kernel assumes i8mm/AVX2 without runtime
-dispatch). Pinned pairs (fa↔en in 0.5.9) are optional consent
-downloads through the same verified model-manager path as ASR
-packs, from a separate embedded manifest
-(`models/translation-manifest.json`) whose download host is
-fixed in code per provider. The dictation pipeline translates
-only finalized segments, only when the recognized language
-matches the configured source, and falls back to the original
-text with the reason surfaced. `avatype-media` reuses the same
-engine through its existing provider trait (`bergamot`
-provider); no second translation stack exists. See
+`avatype-core::translation` runs two local engines behind one
+`TextTranslator` trait and a `LocalTranslator` selector
+(auto/tinytranslate/bergamot): TinyTranslate (0.6.0, vendored
+zero-dependency Rust in `crates/tinytranslate`, Apache-2.0
+code+models, modular shared packs, direct any-to-any among 82
+languages incl. all 73 speech languages) as primary, and
+Bergamot paired models (0.5.9, Mozilla Firefox Translations,
+MPL-2.0) via the `fxtranslate` Rust engine in its portable
+scalar configuration (the SIMD kernel assumes i8mm/AVX2 without
+runtime dispatch) as the light/fast fa↔en fallback. All packs
+are optional consent downloads through the same verified
+model-manager path as ASR packs, from embedded manifests
+(`models/tinytranslate-manifest.json`,
+`models/translation-manifest.json`) whose download hosts are
+fixed in code per provider; TinyTranslate deletion is
+reference-counted over downloaded directions. The dictation
+pipeline translates only finalized segments, only when the
+recognized language matches the configured source, and falls
+back to the original text with the reason surfaced.
+`avatype-media` reuses the same engines through its existing
+provider trait (`local`/`tinytranslate`/`bergamot` providers);
+no second translation stack exists. See
 [translation.md](translation.md).

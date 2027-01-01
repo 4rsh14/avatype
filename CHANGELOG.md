@@ -3,10 +3,47 @@
 All notable changes to AvaType are documented here.
 Format follows Keep a Changelog; versions follow SemVer.
 
+## [0.6.0] - Unreleased
+
+TinyTranslate any-to-any translation release (in development; not
+yet published). Android versionCode 17 / iOS build 17.
+
+### Added (TinyTranslate primary, Bergamot fallback)
+- Direct any-to-any offline translation among all 73 speech
+  languages (82 TinyTranslate languages with packs, incl. 9
+  text-only): vendored zero-dependency TinyTranslate engine
+  (`crates/tinytranslate`, Apache-2.0 code+models, pinned commit
+  7a5531c; upstream web/ prebuilt wasm deliberately not shipped)
+  with modular shared packs — core ~25 MB once, per language
+  embedding ~3.4 MB + encoder ~7 MB + decoder ~7.4 MB; first
+  direction ~47 MB, each extra language ~10 MB. Pinned
+  compressed+extracted SHA-256 for all 247 files in
+  models/tinytranslate-manifest.json; optional consent downloads
+  only, resumable verified install, reference-counted deletion
+  (shared core/language files other directions need survive).
+- Bergamot fa<->en kept as the light/fast fallback (~15 MB per
+  direction, ~5x faster at comparable fa<->en quality on the
+  FLORES sample). Engine selection auto (TinyTranslate when
+  installed, else Bergamot) / tinytranslate / bergamot; explicit
+  choices never silently switch. Beam 1 (greedy) is the
+  dictation default; beam 2/4 available in settings / `--beam`.
+- Same pipeline contract as 0.5.9: partials stay source text,
+  only finalized segments translate once before commit, language
+  mismatch or failure inserts the original with the reason.
+- Wired into desktop settings (73-language pickers, engine,
+  beam, per-direction/core/language storage) + dictation,
+  Android settings + IME, `avatype-agent translate --from X
+  --to Y --engine ... --beam ...` for any pair, media subtitle
+  local/tinytranslate/bergamot providers, and FFI/JNI/Swift
+  bridge methods (iOS settings UI still a follow-up).
+  Benchmark table + coverage matrix: docs/en/translation.md
+  (+ fa) with the final benchmark table (direct fa->ar/fa->tr/
+  de->fa rows included).
+
 ## [0.5.9] - 2027-01-01
 
-Offline speech translation release (in development; not yet
-published). Android versionCode 16 / iOS build 16.
+Offline speech translation release. Android versionCode 16 /
+iOS build 16.
 
 ### Added (speech translation, Bergamot fa<->en)
 - Speak Persian, type English (or the reverse), fully offline:

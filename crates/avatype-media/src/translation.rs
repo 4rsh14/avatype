@@ -68,30 +68,46 @@ impl TranslationProvider for MockProvider {
     }
 }
 
-/// Local offline Bergamot provider (0.5.9): the same pinned
-/// Mozilla paired models and engine as dictation speech
-/// translation (`avatype_core::translation`), adapted to the
-/// subtitle provider trait. No text leaves the device; the pair's
-/// model must already be downloaded (explicit user consent in the
-/// shells / `avatype-agent translate download`), otherwise every
-/// cue fails with the model-missing reason instead of silently
-/// passing source text through as a "translation".
-pub struct BergamotProvider {
-    translator: avatype_core::translation::BergamotTranslator,
+/// Local offline translation provider (0.6.0): TinyTranslate
+/// primary any-to-any with Bergamot fa<->en as light/fast
+/// fallback, the same engines/packs as dictation speech
+/// translation (`avatype_core::translation::LocalTranslator`),
+/// adapted to the subtitle provider trait. No text leaves the
+/// device; the direction's model must already be downloaded
+/// (explicit user consent in the shells /
+/// `avatype-agent translate download`), otherwise every cue fails
+/// with the model-missing reason instead of silently passing
+/// source text through as a "translation".
+pub struct LocalTranslationProvider {
+    translator: avatype_core::translation::LocalTranslator,
+    name: &'static str,
 }
 
-impl BergamotProvider {
-    pub fn new(model_dir: &std::path::Path) -> Result<Self> {
+impl LocalTranslationProvider {
+    pub fn new(
+        model_dir: &std::path::Path,
+        engine: avatype_core::translation::TranslationEngine,
+    ) -> Result<Self> {
+        use avatype_core::translation::TranslationEngine;
         Ok(Self {
-            translator: avatype_core::translation::BergamotTranslator::new(model_dir)
-                .map_err(|e| MediaError::Translation(e.to_string()))?,
+            translator: avatype_core::translation::LocalTranslator::with_config(
+                model_dir,
+                engine,
+                avatype_core::translation::DEFAULT_BEAM,
+            )
+            .map_err(|e| MediaError::Translation(e.to_string()))?,
+            name: match engine {
+                TranslationEngine::Auto => "local",
+                TranslationEngine::TinyTranslate => "tinytranslate",
+                TranslationEngine::Bergamot => "bergamot",
+            },
         })
     }
 }
 
-impl TranslationProvider for BergamotProvider {
+impl TranslationProvider for LocalTranslationProvider {
     fn name(&self) -> &str {
-        "bergamot"
+        self.name
     }
     fn is_external(&self) -> bool {
         false
@@ -109,6 +125,9 @@ impl TranslationProvider for BergamotProvider {
         Ok(TranslationResponse { cues })
     }
 }
+
+/// Backwards-compatible name for the Bergamot-only provider.
+pub type BergamotProvider = LocalTranslationProvider;
 
 /// User-configured OpenAI-compatible chat-completions provider.
 /// Constructed only from explicit user configuration; the API key is

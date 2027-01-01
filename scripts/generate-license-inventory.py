@@ -48,6 +48,7 @@ CARGO_LOCKS = ("Cargo.lock", "apps/desktop/src-tauri/Cargo.lock")
 NPM_LOCK = "apps/desktop/package-lock.json"
 MODEL_MANIFEST = "models/manifest.json"
 TRANSLATION_MANIFEST = "models/translation-manifest.json"
+TINYTRANSLATE_MANIFEST = "models/tinytranslate-manifest.json"
 
 # Local/path crates have no registry source in Cargo.lock. Their licences
 # are known from this repository itself (workspace Cargo.toml, NOTICE,
@@ -68,6 +69,10 @@ LOCAL_CRATE_LICENSES = {
                 "vendored post-relicense snapshot @c2e03f2, "
                 "crates/tinyasr/VENDORED.md, crates/tinyasr/LICENSE "
                 "and NOTICE"),
+    "tinytranslate": ("Apache-2.0",
+                      "vendored snapshot @7a5531c, "
+                      "crates/tinytranslate/VENDORED.md, "
+                      "crates/tinytranslate/LICENSE and NOTICE"),
 }
 
 UNKNOWN_CARGO = "see crate metadata (not recorded in Cargo.lock)"
@@ -200,7 +205,26 @@ def model_components(root, manifest_rel, warnings):
         languages = ",".join(pack.get("languages", []))
         for f in pack.get("files", []):
             install_as = f.get("install_as", f.get("path", ""))
-            if src.get("provider") == "mozilla-translations":
+            if src.get("provider") == "github-raw":
+                # TinyTranslate modular packs (0.6.0): Apache-2.0
+                # code+models, optional consent download, not
+                # bundled. One component per language pack.
+                if install_as.endswith(".ttpack") and "_in" not in install_as \
+                        and "-in." not in install_as and "-out." not in install_as:
+                    out.append(component(
+                        f"tinytranslate-model-{pack.get('id', '?')}",
+                        revision, "model-weights", origin,
+                        "Apache-2.0",
+                        "NOTICE (TinyTranslate models, downloaded at "
+                        "runtime with user consent, not bundled; "
+                        "provenance: Hy-MT3/Qwen3.8 teachers, "
+                        "FineWeb/HPLT/Wikipedia/Aya datasets)",
+                        lockfile=manifest_rel,
+                        languages=languages,
+                        file=f.get("path"),
+                        checksumSha256=f.get("sha256"),
+                        bytes=f.get("bytes")))
+            elif src.get("provider") == "mozilla-translations":
                 # Bergamot paired translation models (0.5.9):
                 # MPL-2.0, optional consent download, not bundled.
                 if install_as.endswith("-model.bin"):
@@ -308,6 +332,7 @@ def build_inventory(root):
     components.extend(npm_components(root, NPM_LOCK, warnings))
     components.extend(model_components(root, MODEL_MANIFEST, warnings))
     components.extend(model_components(root, TRANSLATION_MANIFEST, warnings))
+    components.extend(model_components(root, TINYTRANSLATE_MANIFEST, warnings))
     components.extend(external_components())
     components.sort(key=lambda c: (c["ecosystem"], c["name"].lower(),
                                    str(c["version"]), c.get("lockfile", "")))
@@ -323,7 +348,8 @@ def build_inventory(root):
             "See LICENSE_COMPATIBILITY_REPORT.md and "
             "THIRD_PARTY_LICENSES.md."),
         "inputs": list(CARGO_LOCKS) + [NPM_LOCK, MODEL_MANIFEST,
-                                      TRANSLATION_MANIFEST],
+                                      TRANSLATION_MANIFEST,
+                                      TINYTRANSLATE_MANIFEST],
         "warnings": warnings,
         "componentCount": len(components),
         "components": components,

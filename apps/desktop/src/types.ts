@@ -39,10 +39,14 @@ export interface SettingsDto {
   mic_device: string | null;
   /** Dictation performance preference: "auto" | "low" | "balanced" | "max". */
   dictation_perf: string;
-  /** Offline speech translation (0.5.9): speak source, type target. */
+  /** Offline speech translation: speak source, type target. */
   translation_enabled: boolean;
   translation_source: string;
   translation_target: string;
+  /** "auto" | "tinytranslate" | "bergamot" (0.6.0). */
+  translation_engine: string;
+  /** TinyTranslate beam width 1..4 (1 = greedy/fastest). */
+  translation_beam: number;
 }
 
 export interface TranslationPairStatus {
@@ -55,10 +59,33 @@ export interface TranslationPairStatus {
   on_disk_bytes: number;
 }
 
+export interface TinyTranslateLanguageStatus {
+  language: string;
+  speech_language: boolean;
+  emb_installed: boolean;
+  in_installed: boolean;
+  out_installed: boolean;
+  on_disk_bytes: number;
+  download_bytes: number;
+  emb_download_bytes: number;
+  in_download_bytes: number;
+  out_download_bytes: number;
+}
+
 export interface TranslationStatus {
   pairs: TranslationPairStatus[];
   upstream_directions: number;
   upstream_languages: number;
+  speech_languages: number;
+  tinytranslate: {
+    languages: TinyTranslateLanguageStatus[];
+    language_count: number;
+    core_installed: boolean;
+    core_download_bytes: number;
+    core_on_disk_bytes: number;
+    downloaded_directions: { source: string; target: string }[];
+    pinned_commit: string;
+  };
 }
 
 export interface ProgressPayload {

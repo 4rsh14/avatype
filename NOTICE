@@ -23,6 +23,17 @@ Third-party components:
   predates the relicense; repinning to a post-relicense revision
   still needs its file hashes verified against the manifest
   before the pin moves. Do not silently repin.
+- TinyTranslate (crates/tinytranslate, vendored from
+  https://github.com/dkaraush/tinytranslate at commit
+  7a5531ca12c0712394664dd7dc9f94d888c9a6c5) — Apache-2.0 for
+  code and models (see crates/tinytranslate/VENDORED.md and
+  crates/tinytranslate/LICENSE). Model packs are downloaded at
+  runtime only with explicit user consent, not bundled, pinned
+  with SHA-256 in models/tinytranslate-manifest.json. Model
+  provenance (upstream attribution): teacher models Tencent
+  Hy-MT3 and Qwen3.8; training datasets FineWeb, FineWeb2, HPLT,
+  Wikipedia, Aya and OpenAssistant. The upstream web/ prebuilt
+  wasm is not shipped.
 - Bergamot translation models (Mozilla Firefox Translations,
   fa->en and en->fa paired Marian models, downloaded at runtime
   only with explicit user consent, not bundled) — MPL-2.0,

@@ -1294,33 +1294,54 @@ pub extern "C" fn avatype_text_sync_free(sync: *mut TextSync) {
 
 // ---------------------------------------------------------- translation
 //
-// Offline Bergamot speech translation (0.5.9). One translator (and
-// its lazily loaded per-direction engines) is cached per model
-// directory so the IME does not reload the model for every
-// finalized segment; the cache is keyed by directory and replaced
-// when a different directory is used.
+// Offline speech translation: TinyTranslate primary any-to-any
+// (0.6.0) with Bergamot fa<->en as light/fast fallback. One
+// translator (and its lazily loaded per-direction engines) is
+// cached per (model directory, engine, beam) so the IME does not
+// reload models for every finalized segment.
 
-type TranslatorCache = Mutex<Option<(PathBuf, Arc<avatype_core::translation::BergamotTranslator>)>>;
+type TranslatorCache = Mutex<
+    std::collections::HashMap<
+        (PathBuf, String, u8),
+        Arc<avatype_core::translation::LocalTranslator>,
+    >,
+>;
 
-fn cached_translator(dir: &str) -> Option<Arc<avatype_core::translation::BergamotTranslator>> {
+fn cached_translator(
+    dir: &str,
+    engine: avatype_core::translation::TranslationEngine,
+    beam: u8,
+) -> Option<Arc<avatype_core::translation::LocalTranslator>> {
     use std::sync::OnceLock;
     static CACHE: OnceLock<TranslatorCache> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
     let mut guard = lock(cache)?;
-    let path = PathBuf::from(dir);
-    if let Some((cached_dir, translator)) = guard.as_ref() {
-        if *cached_dir == path {
-            return Some(translator.clone());
-        }
+    let key = (PathBuf::from(dir), engine.as_str().to_string(), beam);
+    if let Some(translator) = guard.get(&key) {
+        return Some(translator.clone());
     }
-    match avatype_core::translation::BergamotTranslator::new(&path) {
+    match avatype_core::translation::LocalTranslator::with_config(&key.0, engine, beam) {
         Ok(translator) => {
             let translator = Arc::new(translator);
-            *guard = Some((path, translator.clone()));
+            guard.insert(key, translator.clone());
             Some(translator)
         }
         Err(e) => {
             set_core_error(&e);
+            None
+        }
+    }
+}
+
+fn parse_engine(engine: *const c_char) -> Option<avatype_core::translation::TranslationEngine> {
+    let raw = cstr_to_string(engine).filter(|e| !e.is_empty())?;
+    match avatype_core::translation::TranslationEngine::parse(&raw) {
+        Some(parsed) => Some(parsed),
+        None => {
+            set_error(
+                1,
+                format!("unknown translation engine {raw:?} (auto, tinytranslate, bergamot)"),
+            );
             None
         }
     }
@@ -1331,7 +1352,7 @@ fn translation_args(
     source: *const c_char,
     target: *const c_char,
 ) -> Option<(
-    Arc<avatype_core::translation::BergamotTranslator>,
+    Arc<avatype_core::translation::LocalTranslator>,
     String,
     String,
 )> {
@@ -1346,14 +1367,21 @@ fn translation_args(
         set_error(1, "translation source/target is null or empty");
         return None;
     };
-    Some((cached_translator(&dir)?, source, target))
+    Some((
+        cached_translator(
+            &dir,
+            avatype_core::translation::TranslationEngine::Auto,
+            avatype_core::translation::DEFAULT_BEAM,
+        )?,
+        source,
+        target,
+    ))
 }
 
-/// Translation pair status as JSON:
-/// `{"pairs":[{id,source,target,download_bytes,installed_bytes,
-/// installed,on_disk_bytes}],"upstream_directions":118,
-/// "upstream_languages":61}`. Null on failure. Caller frees with
-/// `avatype_string_free`.
+/// Translation status as JSON: Bergamot `pairs`, coverage numbers
+/// and the `tinytranslate` object (core/language/direction state;
+/// see core `translation_status_json`). Null on failure. Caller
+/// frees with `avatype_string_free`.
 #[no_mangle]
 pub extern "C" fn avatype_translation_status(dir: *const c_char) -> *mut c_char {
     clear_error();
@@ -1362,41 +1390,52 @@ pub extern "C" fn avatype_translation_status(dir: *const c_char) -> *mut c_char 
             set_error(1, "model directory is null, empty or not valid UTF-8");
             return std::ptr::null_mut();
         };
-        let Some(translator) = cached_translator(&dir) else {
+        let Some(translator) = cached_translator(
+            &dir,
+            avatype_core::translation::TranslationEngine::Auto,
+            avatype_core::translation::DEFAULT_BEAM,
+        ) else {
             return std::ptr::null_mut();
         };
-        let pairs: Vec<serde_json::Value> = translator
-            .status()
-            .iter()
-            .map(|st| {
-                serde_json::json!({
-                    "id": st.pair.id,
-                    "source": st.pair.source,
-                    "target": st.pair.target,
-                    "download_bytes": st.pair.download_bytes,
-                    "installed_bytes": st.pair.installed_bytes,
-                    "installed": st.installed,
-                    "on_disk_bytes": st.on_disk_bytes,
-                })
-            })
-            .collect();
-        string_to_c(
-            serde_json::json!({
-                "pairs": pairs,
-                "upstream_directions":
-                    avatype_core::translation::upstream_directions_count(),
-                "upstream_languages":
-                    avatype_core::translation::upstream_languages().len(),
-            })
-            .to_string(),
-        )
+        string_to_c(avatype_core::translation::translation_status_json(&translator).to_string())
     })
 }
 
-/// Download (if needed) and install one pinned translation pair
-/// into `<dir>/translation/`, SHA-256 verified like ASR packs.
-/// Only call after explicit user consent. `progress` may be null.
-/// Returns 0 on success, -1 on failure.
+fn translation_ensure_impl(
+    dir: *const c_char,
+    engine: avatype_core::translation::TranslationEngine,
+    source: *const c_char,
+    target: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+) -> i32 {
+    let Some((translator, source, target)) = translation_args(dir, source, target) else {
+        return -1;
+    };
+    let mut per_file: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+    let cancel = AtomicBool::new(false);
+    match translator.ensure_downloaded(engine, &source, &target, &cancel, &mut |p| {
+        if let avatype_core::model_manager::Progress::Downloading { file, done, total } = p {
+            per_file.insert(file, done);
+            if let Some(cb) = progress {
+                let done_total: u64 = per_file.values().sum();
+                cb(done_total, total, ctx);
+            }
+        }
+    }) {
+        Ok(_) => 0,
+        Err(e) => {
+            set_core_error(&e);
+            -1
+        }
+    }
+}
+
+/// Download (if needed) and install one pinned Bergamot pair into
+/// `<dir>/translation/`, SHA-256 verified like ASR packs. Only
+/// call after explicit user consent. `progress` may be null.
+/// Returns 0 on success, -1 on failure. Kept for compatibility;
+/// new shells use `avatype_translation_ensure_engine`.
 #[no_mangle]
 pub extern "C" fn avatype_translation_ensure(
     dir: *const c_char,
@@ -1407,36 +1446,43 @@ pub extern "C" fn avatype_translation_ensure(
 ) -> i32 {
     clear_error();
     guard("avatype_translation_ensure", -1, || {
-        let Some((translator, source, target)) = translation_args(dir, source, target) else {
-            return -1;
-        };
-        let total = avatype_core::translation::pinned_pair(&source, &target)
-            .ok()
-            .flatten()
-            .map(|p| p.download_bytes)
-            .unwrap_or(0);
-        let mut per_file: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
-        let cancel = AtomicBool::new(false);
-        match translator.ensure_downloaded(&source, &target, &cancel, &mut |p| {
-            if let avatype_core::model_manager::Progress::Downloading { file, done, .. } = p {
-                per_file.insert(file, done);
-                if let Some(cb) = progress {
-                    let done_total: u64 = per_file.values().sum();
-                    cb(done_total.min(total), total, ctx);
-                }
-            }
-        }) {
-            Ok(()) => 0,
-            Err(e) => {
-                set_core_error(&e);
-                -1
-            }
-        }
+        translation_ensure_impl(
+            dir,
+            avatype_core::translation::TranslationEngine::Bergamot,
+            source,
+            target,
+            progress,
+            ctx,
+        )
     })
 }
 
-/// Delete one installed translation pair; returns bytes freed or
-/// -1 on failure. Idempotent for a pair that is not installed.
+/// Download one translation direction with an explicit engine
+/// ("auto" = TinyTranslate primary, "tinytranslate", "bergamot").
+/// TinyTranslate directions are any-to-any among its 82 languages
+/// and install only the shared files still missing. Only call
+/// after explicit user consent. Returns 0 / -1.
+#[no_mangle]
+pub extern "C" fn avatype_translation_ensure_engine(
+    dir: *const c_char,
+    engine: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+    progress: Option<extern "C" fn(u64, u64, *mut c_void)>,
+    ctx: *mut c_void,
+) -> i32 {
+    clear_error();
+    guard("avatype_translation_ensure_engine", -1, || {
+        let Some(engine) = parse_engine(engine) else {
+            return -1;
+        };
+        translation_ensure_impl(dir, engine, source, target, progress, ctx)
+    })
+}
+
+/// Delete one installed Bergamot pair; returns bytes freed or -1.
+/// Idempotent. Kept for compatibility; see
+/// `avatype_translation_delete_engine`.
 #[no_mangle]
 pub extern "C" fn avatype_translation_delete(
     dir: *const c_char,
@@ -1448,7 +1494,11 @@ pub extern "C" fn avatype_translation_delete(
         let Some((translator, source, target)) = translation_args(dir, source, target) else {
             return -1;
         };
-        match translator.delete(&source, &target) {
+        match translator.delete(
+            avatype_core::translation::TranslationEngine::Bergamot,
+            &source,
+            &target,
+        ) {
             Ok(freed) => freed as i64,
             Err(e) => {
                 set_core_error(&e);
@@ -1458,11 +1508,112 @@ pub extern "C" fn avatype_translation_delete(
     })
 }
 
-/// Translate one finalized text segment offline. Returns the
-/// translated text (caller frees), or null on failure — including
-/// "model not downloaded" (code 2) and unpinned directions
-/// (code 5) — so the shell can commit the original text instead.
-/// Never returns the input dressed up as a translation.
+/// Delete one downloaded direction from an explicit engine
+/// ("auto" deletes from both). TinyTranslate deletion is
+/// reference-counted: shared core/language files other downloaded
+/// directions still need survive. Returns bytes freed or -1.
+#[no_mangle]
+pub extern "C" fn avatype_translation_delete_engine(
+    dir: *const c_char,
+    engine: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+) -> i64 {
+    clear_error();
+    guard("avatype_translation_delete_engine", -1, || {
+        let Some(engine) = parse_engine(engine) else {
+            return -1;
+        };
+        let Some((translator, source, target)) = translation_args(dir, source, target) else {
+            return -1;
+        };
+        match translator.delete(engine, &source, &target) {
+            Ok(freed) => freed as i64,
+            Err(e) => {
+                set_core_error(&e);
+                -1
+            }
+        }
+    })
+}
+
+/// Delete every downloaded TinyTranslate direction involving
+/// `language`, freeing files no remaining direction needs (the
+/// shared core survives while any direction remains). Returns
+/// bytes freed or -1.
+#[no_mangle]
+pub extern "C" fn avatype_translation_delete_language(
+    dir: *const c_char,
+    language: *const c_char,
+) -> i64 {
+    clear_error();
+    guard("avatype_translation_delete_language", -1, || {
+        let Some(dir) = cstr_to_string(dir).filter(|d| !d.is_empty()) else {
+            set_error(1, "model directory is null, empty or not valid UTF-8");
+            return -1;
+        };
+        let Some(language) = cstr_to_string(language).filter(|l| !l.is_empty()) else {
+            set_error(1, "language is null or empty");
+            return -1;
+        };
+        let Some(translator) = cached_translator(
+            &dir,
+            avatype_core::translation::TranslationEngine::Auto,
+            avatype_core::translation::DEFAULT_BEAM,
+        ) else {
+            return -1;
+        };
+        match translator.tinytranslate().delete_language(&language) {
+            Ok(freed) => freed as i64,
+            Err(e) => {
+                set_core_error(&e);
+                -1
+            }
+        }
+    })
+}
+
+fn translate_text_impl(
+    dir: *const c_char,
+    text: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+    engine: avatype_core::translation::TranslationEngine,
+    beam: u8,
+) -> *mut c_char {
+    use avatype_core::translation::TextTranslator;
+    let Some(text) = cstr_to_string(text) else {
+        set_error(1, "text is null or not valid UTF-8");
+        return std::ptr::null_mut();
+    };
+    let Some(dir) = cstr_to_string(dir).filter(|d| !d.is_empty()) else {
+        set_error(1, "model directory is null, empty or not valid UTF-8");
+        return std::ptr::null_mut();
+    };
+    let (Some(source), Some(target)) = (
+        cstr_to_string(source).filter(|s| !s.is_empty()),
+        cstr_to_string(target).filter(|s| !s.is_empty()),
+    ) else {
+        set_error(1, "translation source/target is null or empty");
+        return std::ptr::null_mut();
+    };
+    let Some(translator) = cached_translator(&dir, engine, beam.clamp(1, 4)) else {
+        return std::ptr::null_mut();
+    };
+    match translator.translate(&text, &source, &target) {
+        Ok(translated) => string_to_c(translated),
+        Err(e) => {
+            set_core_error(&e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// Translate one finalized text segment offline (auto engine,
+/// beam 1). Returns the translated text (caller frees), or null
+/// on failure — including "model not downloaded" (code 2) — so
+/// the shell can commit the original text instead. Never returns
+/// the input dressed up as a translation.
 #[no_mangle]
 pub extern "C" fn avatype_translate_text(
     dir: *const c_char,
@@ -1472,22 +1623,40 @@ pub extern "C" fn avatype_translate_text(
 ) -> *mut c_char {
     clear_error();
     guard("avatype_translate_text", std::ptr::null_mut(), || {
-        use avatype_core::translation::TextTranslator;
-        let Some(text) = cstr_to_string(text) else {
-            set_error(1, "text is null or not valid UTF-8");
-            return std::ptr::null_mut();
-        };
-        let Some((translator, source, target)) = translation_args(dir, source, target) else {
-            return std::ptr::null_mut();
-        };
-        match translator.translate(&text, &source, &target) {
-            Ok(translated) => string_to_c(translated),
-            Err(e) => {
-                set_core_error(&e);
-                std::ptr::null_mut()
-            }
-        }
+        translate_text_impl(
+            dir,
+            text,
+            source,
+            target,
+            avatype_core::translation::TranslationEngine::Auto,
+            avatype_core::translation::DEFAULT_BEAM,
+        )
     })
+}
+
+/// Like `avatype_translate_text` with an explicit engine
+/// ("auto"/"tinytranslate"/"bergamot") and TinyTranslate beam
+/// width (1 = greedy/fastest, up to 4).
+#[no_mangle]
+pub extern "C" fn avatype_translate_text_engine(
+    dir: *const c_char,
+    text: *const c_char,
+    source: *const c_char,
+    target: *const c_char,
+    engine: *const c_char,
+    beam: u8,
+) -> *mut c_char {
+    clear_error();
+    guard(
+        "avatype_translate_text_engine",
+        std::ptr::null_mut(),
+        || {
+            let Some(engine) = parse_engine(engine) else {
+                return std::ptr::null_mut();
+            };
+            translate_text_impl(dir, text, source, target, engine, beam)
+        },
+    )
 }
 
 /// Free a string returned by this library. Null is a no-op.
@@ -1831,6 +2000,117 @@ mod jni_bindings {
                 text.as_ptr(),
                 source.as_ptr(),
                 target.as_ptr(),
+            );
+            let translated = if out.is_null() {
+                String::new()
+            } else {
+                let s = unsafe { CStr::from_ptr(out) }
+                    .to_string_lossy()
+                    .into_owned();
+                avatype_string_free(out);
+                s
+            };
+            Ok(to_jstring(env, translated))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun ensureTranslationEngine(dir: String, engine: String, source: String, target: String): Int`
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_ensureTranslationEngine<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        engine: JString<'caller>,
+        source: JString<'caller>,
+        target: JString<'caller>,
+    ) -> jint {
+        env.with_env(|env| -> JniResult<jint> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let engine = CString::new(jstring_to_string(env, &engine)).unwrap_or_default();
+            let source = CString::new(jstring_to_string(env, &source)).unwrap_or_default();
+            let target = CString::new(jstring_to_string(env, &target)).unwrap_or_default();
+            Ok(avatype_translation_ensure_engine(
+                dir.as_ptr(),
+                engine.as_ptr(),
+                source.as_ptr(),
+                target.as_ptr(),
+                None,
+                std::ptr::null_mut(),
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun deleteTranslationEngine(dir: String, engine: String, source: String, target: String): Long`
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_deleteTranslationEngine<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        engine: JString<'caller>,
+        source: JString<'caller>,
+        target: JString<'caller>,
+    ) -> jlong {
+        env.with_env(|env| -> JniResult<jlong> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let engine = CString::new(jstring_to_string(env, &engine)).unwrap_or_default();
+            let source = CString::new(jstring_to_string(env, &source)).unwrap_or_default();
+            let target = CString::new(jstring_to_string(env, &target)).unwrap_or_default();
+            Ok(avatype_translation_delete_engine(
+                dir.as_ptr(),
+                engine.as_ptr(),
+                source.as_ptr(),
+                target.as_ptr(),
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun deleteTranslationLanguage(dir: String, language: String): Long`
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_deleteTranslationLanguage<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        language: JString<'caller>,
+    ) -> jlong {
+        env.with_env(|env| -> JniResult<jlong> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let language = CString::new(jstring_to_string(env, &language)).unwrap_or_default();
+            Ok(avatype_translation_delete_language(
+                dir.as_ptr(),
+                language.as_ptr(),
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+    }
+
+    /// Kotlin: `external fun translateTextEngine(dir: String, text: String, source: String, target: String, engine: String, beam: Int): String`
+    #[no_mangle]
+    pub extern "system" fn Java_app_avatype_Native_translateTextEngine<'caller>(
+        mut env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        dir: JString<'caller>,
+        text: JString<'caller>,
+        source: JString<'caller>,
+        target: JString<'caller>,
+        engine: JString<'caller>,
+        beam: jint,
+    ) -> jstring {
+        env.with_env(|env| -> JniResult<jstring> {
+            let dir = CString::new(jstring_to_string(env, &dir)).unwrap_or_default();
+            let text = CString::new(jstring_to_string(env, &text)).unwrap_or_default();
+            let source = CString::new(jstring_to_string(env, &source)).unwrap_or_default();
+            let target = CString::new(jstring_to_string(env, &target)).unwrap_or_default();
+            let engine = CString::new(jstring_to_string(env, &engine)).unwrap_or_default();
+            let out = avatype_translate_text_engine(
+                dir.as_ptr(),
+                text.as_ptr(),
+                source.as_ptr(),
+                target.as_ptr(),
+                engine.as_ptr(),
+                beam.clamp(1, 4) as u8,
             );
             let translated = if out.is_null() {
                 String::new()
