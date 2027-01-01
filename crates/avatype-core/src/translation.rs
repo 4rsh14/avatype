@@ -501,6 +501,15 @@ impl BergamotTranslator {
     /// error: deletion is idempotent like ASR pack deletion.
     pub fn delete(&self, source: &str, target: &str) -> Result<u64> {
         let pack = self.pack(source, target)?.clone();
+        // Serialize with installs (same per-directory + cross-process
+        // locks as ensure_pack): a concurrent download in another
+        // process must not have its files removed mid-install or
+        // after verification.
+        std::fs::create_dir_all(&self.dir)?;
+        let lock = crate::model_manager::dir_lock(&self.dir);
+        let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _file_lock =
+            crate::model_manager::acquire_install_lock(&self.dir, &AtomicBool::new(false))?;
         #[cfg(feature = "translation")]
         {
             let mut engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
