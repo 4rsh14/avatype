@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<!--
+  AvaType article: subtitle benchmark 0.5.2 -> 0.5.9.
+  Pure-black, bilingual EN/FA. Hand-written, no CDN, no webfont.
+  Source data: subtitle-benchmark-data.json (same folder).
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subtitling a 2h6m film through MCP: AvaType 0.5.2 → 0.5.9 · زیرنویس فیلم از طریق MCP — AvaType</title>
+<meta name="description" content="An AI agent subtitled the same 2h6m film with AvaType 0.5.2, 0.5.3, 0.5.6 and 0.5.9 through MCP on one machine: speed, CPU, memory, temperature, accuracy vs a Persian reference, translation benchmark, method and honest caveats.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:title" content="Subtitling a 2h6m film through MCP: AvaType 0.5.2 → 0.5.9">
+<meta property="og:description" content="246× realtime, CPU only, offline — and honestly slower than 0.5.3. Full tables, method, accuracy and caveats.">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://4rsh14.github.io/avatype/og.png">
+<meta property="og:url" content="https://4rsh14.github.io/avatype/articles/subtitle-benchmark.html">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root{
+    --bg:#000000; --surface:#0a0a0a; --card:#0a0a0a; --card2:#141414;
+    --border:#262626; --border2:#333333; --text:#ffffff; --muted:#b8b8b8;
+    --faint:#8a8a8a; --mint:#2dd4bf; --warn:#fbbf24; --radius:24px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Vazirmatn",Tahoma,sans-serif;
+    line-height:1.65;-webkit-font-smoothing:antialiased}
+  [dir="rtl"] body{line-height:1.95}
+  a{color:var(--mint)}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px 72px}
+  :focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:8px}
+  .topbar{display:flex;align-items:center;gap:12px;padding:20px 0 8px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem;color:var(--text);text-decoration:none}
+  .brand svg{width:34px;height:34px;border-radius:9px}
+  .topbar .spacer{flex:1}
+  .ghost-btn{background:var(--card);color:var(--text);border:1px solid var(--border);
+    border-radius:999px;padding:8px 18px;cursor:pointer;font:inherit;font-weight:600;min-height:44px}
+  .ghost-btn:hover{border-color:var(--border2);background:var(--card2)}
+  .crumb{color:var(--faint);margin:36px 0 0;font-size:.95rem}
+  .crumb a{text-decoration:none}
+  h1{font-size:clamp(1.9rem,7vw,3rem);line-height:1.2;margin:14px 0 14px;font-weight:800;letter-spacing:-.02em}
+  [dir="rtl"] h1{letter-spacing:0;line-height:1.55}
+  .meta{color:var(--faint);margin:0 0 28px}
+  .lede{color:var(--muted);font-size:1.12rem;max-width:68ch}
+  .lede strong{color:var(--text)}
+  h2{font-size:1.55rem;margin:52px 0 14px;line-height:1.4}
+  h3{font-size:1.15rem;margin:34px 0 10px}
+  p{color:var(--muted);max-width:72ch}
+  p strong,li strong{color:var(--text)}
+  ul{color:var(--muted);max-width:72ch;padding-inline-start:22px}
+  li{margin:7px 0}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:30px 0 8px}
+  @media(min-width:680px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px}
+  .stat .n{font-size:1.65rem;font-weight:800;color:var(--mint);line-height:1.2;direction:ltr;text-align:start}
+  [dir="rtl"] .stat .n{text-align:end}
+  .stat .l{color:var(--faint);font-size:.9rem;margin-top:4px}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;
+    border:1px solid var(--border);border-radius:18px;margin:18px 0 10px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;min-width:560px;font-size:.96rem}
+  th,td{padding:12px 16px;text-align:start;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{color:var(--text);font-weight:700;background:var(--card2)}
+  td{color:var(--muted)}
+  td.num,th.num{direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:0}
+  .note{color:var(--faint);font-size:.93rem}
+  .callout{background:var(--card);border:1px solid var(--border);
+    border-inline-start:4px solid var(--warn);border-radius:16px;padding:18px 20px;margin:24px 0}
+  .callout p{margin:0}
+  pre{background:#000;border:1px solid var(--border);border-radius:14px;
+    padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left;
+    font-size:.85rem;line-height:1.65;color:#e5e5e5}
+  code{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:.92em}
+  footer{margin-top:64px;padding-top:28px;border-top:1px solid var(--border);
+    color:var(--faint);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;font-size:.92rem}
+  footer a{color:var(--muted);text-decoration:none}
+  footer a:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="../" aria-label="AvaType">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0a0a0a"/><rect x="87" y="162" width="58" height="132" rx="29" fill="#ffffff"/><rect x="157" y="118" width="58" height="220" rx="29" fill="#ffffff"/><rect x="227" y="70" width="58" height="316" rx="29" fill="#2dd4bf"/><rect x="297" y="118" width="58" height="220" rx="29" fill="#ffffff"/><rect x="367" y="162" width="58" height="132" rx="29" fill="#ffffff"/><rect x="88" y="412" width="216" height="34" rx="17" fill="#8a8a8a"/><circle cx="350" cy="429" r="20" fill="#2dd4bf"/></svg>
+      AvaType
+    </a>
+    <span class="spacer"></span>
+    <button class="ghost-btn" id="langToggle" type="button">فارسی</button>
+  </div>
+
+  <p class="crumb"><a href="./" data-en="← Articles" data-fa="مقالات →"></a></p>
+
+  <h1 data-en="Subtitling a 2h6m film through MCP: 0.5.2 → 0.5.9"
+      data-fa="زیرنویس فیلم ۲ ساعت و ۶ دقیقه‌ای از طریق MCP: از 0.5.2 تا 0.5.9"></h1>
+  <p class="meta" data-en="2027-01-01 · Benchmark · Same film, same machine, four versions, one agent"
+     data-fa="۲۰۲۷-۰۱-۰۱ · بنچمارک · همان فیلم، همان ماشین، چهار نسخه، یک ایجنت"></p>
+
+  <p class="lede"
+     data-en="An AI agent, driving AvaType through its MCP server, subtitled the same 2-hour-6-minute film with four versions of AvaType on the maintainer's own machine. The newest, 0.5.9, produced 1,850 subtitle cues in 30.7 seconds — 246× realtime, fully offline, CPU only — with the best coverage and timestamp accuracy we have measured. It is also, honestly, slower than 0.5.3 and 0.5.6. This page is the full record: method, every number, and the caveats, so any claim we post can be checked here."
+     data-fa="یک ایجنت هوش مصنوعی، از طریق سرور MCP آواتایپ، همان فیلم ۲ ساعت و ۶ دقیقه‌ای را با چهار نسخهٔ آواتایپ روی ماشین خود نگه‌دارنده زیرنویس کرد. تازه‌ترین نسخه، 0.5.9، در ۳۰٫۷ ثانیه ۱٬۸۵۰ خط زیرنویس ساخت — ۲۴۶ برابر سریع‌تر از زمان واقعی، کاملاً آفلاین و فقط با CPU — با بهترین پوشش و دقت زمان‌بندی‌ای که تا امروز اندازه گرفته‌ایم. و صادقانه، از 0.5.3 و 0.5.6 کندتر هم هست. این صفحه رکورد کامل است: روش، همهٔ عددها و محدودیت‌ها، تا هر ادعایی که منتشر می‌کنیم اینجا قابل بررسی باشد."></p>
+
+  <div class="stats">
+    <div class="stat"><div class="n">246×</div>
+      <div class="l" data-en="realtime, 0.5.9 (30.733 s for 7,560 s of film)" data-fa="برابر زمان واقعی در 0.5.9 (۳۰٫۷۳۳ ثانیه برای ۷٬۵۶۰ ثانیه فیلم)"></div></div>
+    <div class="stat"><div class="n">1,850</div>
+      <div class="l" data-en="subtitle cues generated by the agent job" data-fa="خط زیرنویس ساخته‌شده در جاب ایجنت"></div></div>
+    <div class="stat"><div class="n">75.79%</div>
+      <div class="l" data-en="timestamp F1 vs the Persian reference (best so far)" data-fa="F1 زمان‌بندی در برابر مرجع فارسی (بهترین تا امروز)"></div></div>
+    <div class="stat"><div class="n">~175 ms</div>
+      <div class="l" data-en="per sentence, FA ⇄ EN speech translation (0.5.9)" data-fa="به‌ازای هر جمله، ترجمهٔ گفتاری فارسی ⇄ انگلیسی (0.5.9)"></div></div>
+  </div>
+
+  <h2 data-en="How it was measured" data-fa="چطور اندازه‌گیری شد"></h2>
+  <ul>
+    <li data-en="Film: the maintainer's local copy of a 2h6m feature (7,560.033 s, 1080p MKV), audio track 1, English dialogue. The file is not distributed with AvaType; it is simply a long, real, noisy input."
+        data-fa="فیلم: نسخهٔ محلی نگه‌دارنده از یک فیلم بلند ۲ ساعت و ۶ دقیقه‌ای (۷٬۵۶۰٫۰۳۳ ثانیه، MKV با کیفیت 1080p)، ترک صوتی ۱، دیالوگ انگلیسی. این فایل همراه آواتایپ توزیع نمی‌شود؛ فقط یک ورودی بلند، واقعی و پرنویز است."></li>
+    <li data-en="Machine: Intel i7-11700 (8 cores / 16 threads), 46 GB RAM, NVMe, NVIDIA GTX 1050 Ti — GPU not used. AvaType transcription is CPU-only today; no GPU speed is claimed anywhere on this page."
+        data-fa="ماشین: Intel i7-11700 (۸ هسته / ۱۶ ترد)، ۴۶ گیگ رم، NVMe و کارت NVIDIA GTX 1050 Ti — GPU استفاده نشد. ترنسکرایب آواتایپ امروز فقط CPU است و هیچ ادعای سرعت GPU در این صفحه نیست."></li>
+    <li data-en="Path: the agent called AvaType through MCP (avatype-agent) with the same job contract every time: language en, model pack en-fa already installed (model download excluded from every number), create_subtitles, movie profile."
+        data-fa="مسیر: ایجنت هر بار با همان قرارداد جاب، آواتایپ را از طریق MCP (یعنی avatype-agent) صدا زد: زبان en، بستهٔ مدل en-fa از قبل نصب (دانلود مدل در هیچ عددی حساب نشده)، ساخت زیرنویس، پروفایل فیلم."></li>
+    <li data-en="One run per version, on a desktop that was in use. The 0.5.9 run had a cold page cache, the 0.5.6 run a warm one. Treat the second decimal as noise; treat the direction and rough size of differences as real."
+        data-fa="هر نسخه یک اجرا، روی دسکتاپی که در حال استفاده بود. اجرای 0.5.9 کش صفحهٔ سرد داشت و اجرای 0.5.6 کش گرم. رقم دوم اعشار را نویز بدانید؛ جهت و اندازهٔ تقریبی تفاوت‌ها واقعی‌اند."></li>
+    <li data-en="Accuracy reference: an existing Persian subtitle file for the same film (1,472 cues; 1,391 fall inside the film and were compared, 81 after the end excluded). It is a human translation, not a word-for-word transcript, so lexical scores are a floor, not a ceiling."
+        data-fa="مرجع دقت: فایل زیرنویس فارسی موجود برای همان فیلم (۱٬۴۷۲ خط؛ ۱٬۳۹۱ خط داخل بازهٔ فیلم مقایسه شد و ۸۱ خط بعد از پایان فیلم کنار گذاشته شد). این مرجع ترجمهٔ انسانی است، نه رونویسی کلمه‌به‌کلمه، پس نمره‌های واژگانی کف‌اند، نه سقف."></li>
+  </ul>
+
+  <h2 data-en="Speed and resources, four versions" data-fa="سرعت و منابع، چهار نسخه"></h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th data-en="Metric" data-fa="معیار"></th>
+      <th class="num">0.5.2</th><th class="num">0.5.3</th><th class="num">0.5.6</th><th class="num">0.5.9</th>
+    </tr></thead>
+    <tbody>
+      <tr><td data-en="Wall time" data-fa="زمان دیواری"></td><td class="num">44.78 s</td><td class="num">23.49 s</td><td class="num">25.46 s</td><td class="num">30.733 s</td></tr>
+      <tr><td data-en="Speed vs realtime" data-fa="سرعت نسبت به زمان واقعی"></td><td class="num">~169×</td><td class="num">~322×</td><td class="num">296.9×</td><td class="num">245.99×</td></tr>
+      <tr><td data-en="Subtitle cues" data-fa="خط‌های زیرنویس"></td><td class="num">1,802</td><td class="num">1,833</td><td class="num">1,830</td><td class="num">1,850</td></tr>
+      <tr><td data-en="English words" data-fa="کلمه‌های انگلیسی"></td><td class="num">6,575</td><td class="num">6,826</td><td class="num">6,809</td><td class="num">6,957</td></tr>
+      <tr><td data-en="Average CPU" data-fa="میانگین CPU"></td><td class="num">2.67 cores</td><td class="num">7.84 cores</td><td class="num">~6.93 cores</td><td class="num">~5.98 cores</td></tr>
+      <tr><td data-en="Peak CPU" data-fa="پیک CPU"></td><td class="num">3.15 cores</td><td class="num">9.35 cores</td><td class="num">~8.37 cores</td><td class="num">~7.65 cores</td></tr>
+      <tr><td data-en="Total CPU time" data-fa="مجموع زمان CPU"></td><td class="num">119.4 CPU-s</td><td class="num">184.2 CPU-s</td><td class="num">~176.4 CPU-s</td><td class="num">183.6 CPU-s</td></tr>
+      <tr><td data-en="Peak memory (RSS)" data-fa="پیک رم (RSS)"></td><td class="num">680.7 MB</td><td class="num">437.6 MB</td><td class="num">440.0 MB</td><td class="num">447.8 MB</td></tr>
+      <tr><td data-en="Peak CPU temperature" data-fa="دمای پیک CPU"></td><td class="num">80 °C</td><td class="num">85 °C</td><td class="num">87 °C</td><td class="num">93 °C</td></tr>
+      <tr><td data-en="Segments" data-fa="قطعه‌ها"></td><td class="num">—</td><td class="num">570</td><td class="num">478</td><td class="num">393</td></tr>
+      <tr><td data-en="decoded_ratio (share of audio decoded)" data-fa="decoded_ratio (سهم صدای دیکدشده)"></td><td class="num">—</td><td class="num">0.538</td><td class="num">0.611</td><td class="num">0.709</td></tr>
+      <tr><td data-en="speech_ratio (share detected as speech)" data-fa="speech_ratio (سهم تشخیص‌داده‌شده به‌عنوان گفتار)"></td><td class="num">—</td><td class="num">0.335</td><td class="num">0.362</td><td class="num">0.406</td></tr>
+      <tr><td data-en="Subtitle export" data-fa="خروجی گرفتن زیرنویس"></td><td class="num">—</td><td class="num">—</td><td class="num">6 ms</td><td class="num">4 ms</td></tr>
+      <tr><td data-en="Page cache" data-fa="کش صفحه"></td><td class="num">—</td><td class="num">—</td><td class="num" data-en="warm" data-fa="گرم"></td><td class="num" data-en="cold" data-fa="سرد"></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" data-en="0.5.2 → 0.5.3 was measured 2026-12-31; 0.5.6 and 0.5.9 on 2027-01-01, same film and machine. Average/peak CPU for 0.5.6 and 0.5.9 were recorded as percentages (692.7%/837.0% and 597.5%/765.4%) and are shown here as approximate cores."
+     data-fa="اندازه‌گیری 0.5.2 تا 0.5.3 در ۲۰۲۶-۱۲-۳۱ و 0.5.6 و 0.5.9 در ۲۰۲۷-۰۱-۰۱ انجام شد؛ همان فیلم و همان ماشین. میانگین و پیک CPU در 0.5.6 و 0.5.9 به‌صورت درصد ثبت شده بود (692.7٪/837.0٪ و 597.5٪/765.4٪) و اینجا به‌صورت هستهٔ تقریبی آمده است."></p>
+
+  <div class="callout">
+    <p data-en="Honest headline: 0.5.9 is not a speed improvement. Its throughput is about 17% lower than 0.5.6 (245.99× vs 296.9× realtime) and it is slower than 0.5.3 (23.49 s), still the fastest version measured. Cold cache alone does not explain it — 0.5.3 previously ran cold in 23.49 s. What changed is the work itself: 0.5.9 decoded substantially more of the film (decoded_ratio 0.709 vs 0.611 in 0.5.6), and that extra decoding tracks with the coverage and accuracy gains below. Peak temperature also rose to 93 °C. Judge it as a trade, not a free win."
+       data-fa="تیتر صادقانه: 0.5.9 بهبود سرعت نیست. توان عملیاتی‌اش حدود ۱۷٪ از 0.5.6 کمتر است (245.99 برابر در برابر 296.9 برابر زمان واقعی) و از 0.5.3 (با 23.49 ثانیه) که هنوز سریع‌ترین نسخهٔ اندازه‌گیری‌شده است، کندتر است. کش سرد به‌تنهایی توضیحش نمی‌دهد — 0.5.3 قبلاً با کش سرد در 23.49 ثانیه اجرا شده بود. چیزی که عوض شده خودِ کار است: 0.5.9 سهم بسیار بیشتری از فیلم را دیکد کرد (decoded_ratio برابر 0.709 در برابر 0.611 در 0.5.6) و همین دیکد اضافه با بهبود پوشش و دقت در ادامه هم‌خوان است. دمای پیک هم به 93 درجه رسید. آن را یک بده‌بستان بدانید، نه یک برد رایگان."></p>
+  </div>
+
+  <p data-en="The longer arc matters too. 0.5.2 → 0.5.3 nearly halved wall time (44.78 s → 23.49 s) by parallelising, at the cost of 54% more total CPU time (119.4 → 184.2 CPU-s) and a 5 °C higher peak temperature, while peak memory fell 35.7%. Since then, versions have spent some of that speed on hearing more of the film: decoded_ratio climbed 0.538 → 0.611 → 0.709 across 0.5.3, 0.5.6 and 0.5.9, cues and words rose with it, and total CPU time stayed roughly flat (~176–184 CPU-s). On a battery laptop or a thermally limited machine that trade may not be worth it, which is why efficiency budgets exist alongside the fast path."
+     data-fa="قوس بلندتر هم مهم است. از 0.5.2 تا 0.5.3 زمان دیواری تقریباً نصف شد (44.78 ثانیه تا 23.49 ثانیه) با موازی‌سازی، به قیمت ۵۴٪ مجموع زمان CPU بیشتر (119.4 تا 184.2 CPU-s) و ۵ درجه دمای پیک بالاتر، در حالی که پیک رم 35.7٪ کم شد. از آن به بعد، نسخه‌ها بخشی از آن سرعت را صرف شنیدن سهم بیشتری از فیلم کرده‌اند: decoded_ratio در 0.5.3 و 0.5.6 و 0.5.9 از 0.538 به 0.611 و 0.709 رسید، خط‌ها و کلمه‌ها همراهش بالا رفتند و مجموع زمان CPU تقریباً ثابت ماند (حدود 176 تا 184 CPU-s). روی لپ‌تاپ باتری‌دار یا ماشین محدود از نظر دما شاید این معامله نیرزد؛ برای همین بودجه‌های بهره‌وری کنار مسیر سریع وجود دارند."></p>
+
+  <h2 data-en="Accuracy against the Persian reference" data-fa="دقت در برابر مرجع فارسی"></h2>
+  <p data-en="Full-reference automated comparison, 0.5.6 vs 0.5.9 (1,391 in-range reference cues). Overlap metrics ask whether generated cues land where the reference says speech is; lexical metrics compare words, knowing the reference is a translation, so they understate true transcript quality."
+     data-fa="مقایسهٔ خودکار روی کل مرجع، 0.5.6 در برابر 0.5.9 (۱٬۳۹۱ خط مرجع داخل بازه). معیارهای هم‌پوشانی می‌پرسند خط‌های ساخته‌شده همان‌جا می‌نشینند که مرجع می‌گوید گفتار هست یا نه؛ معیارهای واژگانی کلمه‌ها را مقایسه می‌کنند، با این دانسته که مرجع ترجمه است، پس کیفیت واقعی رونویسی را کمتر از واقع نشان می‌دهند."></p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th data-en="Metric" data-fa="معیار"></th>
+      <th class="num">0.5.6</th><th class="num">0.5.9</th>
+      <th class="num" data-en="Change" data-fa="تغییر"></th>
+    </tr></thead>
+    <tbody>
+      <tr><td data-en="Timestamp F1" data-fa="F1 زمان‌بندی"></td><td class="num">74.34%</td><td class="num">75.79%</td><td class="num">+1.45 pp</td></tr>
+      <tr><td data-en="Overlap precision" data-fa="دقت هم‌پوشانی (precision)"></td><td class="num">95.01%</td><td class="num">95.23%</td><td class="num">+0.22 pp</td></tr>
+      <tr><td data-en="Overlap recall" data-fa="بازیابی هم‌پوشانی (recall)"></td><td class="num">61.06%</td><td class="num">62.95%</td><td class="num">+1.89 pp</td></tr>
+      <tr><td data-en="Reference cues ≥50% covered" data-fa="خط‌های مرجع با پوشش حداقل ۵۰٪"></td><td class="num">69.16%</td><td class="num">71.03%</td><td class="num">+1.87 pp</td></tr>
+      <tr><td data-en="Reference cues with zero coverage" data-fa="خط‌های مرجع بدون هیچ پوشش"></td><td class="num">26.82%</td><td class="num">25.16%</td><td class="num">−1.65 pp</td></tr>
+      <tr><td data-en="Reference words covered (global)" data-fa="کلمه‌های مرجع پوشش‌داده‌شده (سراسری)"></td><td class="num">78.27%</td><td class="num">79.82%</td><td class="num">+1.55 pp</td></tr>
+      <tr><td data-en="English lexical token F1" data-fa="F1 توکن واژگانی انگلیسی"></td><td class="num">33.92%</td><td class="num">34.36%</td><td class="num">+0.45 pp</td></tr>
+      <tr><td data-en="English token-set ratio" data-fa="نسبت مجموعهٔ توکن انگلیسی"></td><td class="num">53.39%</td><td class="num">54.36%</td><td class="num">+0.96 pp</td></tr>
+      <tr><td data-en="Persian MT token F1" data-fa="F1 توکن ترجمهٔ ماشینی فارسی"></td><td class="num">27.48%</td><td class="num">27.77%</td><td class="num">+0.29 pp</td></tr>
+      <tr><td data-en="Persian MT character F1" data-fa="F1 نویسهٔ ترجمهٔ ماشینی فارسی"></td><td class="num">36.59%</td><td class="num">37.23%</td><td class="num">+0.64 pp</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" data-en="pp = percentage points. Globally, 0.5.9 covers 1,037 of 1,391 reference cues (74.6%) vs 1,013 (72.8%) for 0.5.6. The Persian MT rows machine-translated the English output with Google Translate before comparing, so they measure transcript + an external MT system together and are indicative only — they are not AvaType's own translation quality (that is benchmarked separately below)."
+     data-fa="pp یعنی واحد درصد. در مقیاس سراسری، 0.5.9 تعداد ۱٬۰۳۷ خط از ۱٬۳۹۱ خط مرجع (74.6٪) را پوشش می‌دهد، در برابر ۱٬۰۱۳ خط (72.8٪) برای 0.5.6. ردیف‌های ترجمهٔ ماشینی فارسی، خروجی انگلیسی را پیش از مقایسه با Google Translate ترجمه کرده‌اند، پس رونویسی + یک سامانهٔ ترجمهٔ بیرونی را با هم می‌سنجند و فقط نشانگرند — کیفیت ترجمهٔ خود آواتایپ نیستند (آن جداگانه در ادامه بنچمارک شده است)."></p>
+
+  <h3 data-en="Seeded 100-cue manual sample" data-fa="نمونهٔ دستی ۱۰۰ خطی با بذر ثابت"></h3>
+  <p data-en="The same fixed 100-cue sample, graded by meaning and timing, across all four versions. Read the caveat under the table before quoting the 0.5.9 row."
+     data-fa="همان نمونهٔ ثابت ۱۰۰ خطی، نمره‌داده‌شده بر اساس معنا و زمان‌بندی، در هر چهار نسخه. پیش از نقل ردیف 0.5.9، محدودیت زیر جدول را بخوانید."></p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th data-en="Metric" data-fa="معیار"></th>
+      <th class="num">0.5.2</th><th class="num">0.5.3</th><th class="num">0.5.6</th><th class="num">0.5.9</th>
+    </tr></thead>
+    <tbody>
+      <tr><td data-en="Meaning accuracy (fixed sample)" data-fa="دقت معنا (نمونهٔ ثابت)"></td><td class="num">54.95%</td><td class="num">54.95%</td><td class="num">55.41%</td><td class="num">52.33%</td></tr>
+      <tr><td data-en="Timestamp F1" data-fa="F1 زمان‌بندی"></td><td class="num">73.17%</td><td class="num">74.87%</td><td class="num">74.34%</td><td class="num">75.79%</td></tr>
+      <tr><td data-en="Overall (50/50 meaning + timing)" data-fa="کلی (۵۰/۵۰ معنا + زمان‌بندی)"></td><td class="num">64.06%</td><td class="num">64.91%</td><td class="num">64.88%</td><td class="num">64.06%</td></tr>
+      <tr><td data-en="Coverage-adjusted overall" data-fa="کلیِ تعدیل‌شده با پوشش"></td><td class="num">62.35%</td><td class="num">65.19%</td><td class="num">63.48%</td><td class="num">65.00%</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" data-en="Sample bias, stated plainly: the fixed sample was drawn from the union of cues present in 0.5.2/0.5.3/0.5.6, so it over-penalises 0.5.9 for dropping some old-sample cues while ignoring 22 new cues only 0.5.9 covers. The coverage-adjusted row (conditional manual quality × actual global reference-word coverage) corrects for that. On that fairer measure 0.5.9 improves over 0.5.6 (63.48% → 65.00%) and essentially ties the best prior version, 0.5.3 (65.19%)."
+     data-fa="سوگیری نمونه، روشن و صریح: نمونهٔ ثابت از اجتماع خط‌های موجود در 0.5.2 و 0.5.3 و 0.5.6 برداشته شده بود، پس 0.5.9 را برای حذف چند خط نمونهٔ قدیمی بیش از حد جریمه می‌کند و ۲۲ خط تازه‌ای را که فقط 0.5.9 پوشش می‌دهد نادیده می‌گیرد. ردیف تعدیل‌شده با پوشش (کیفیت دستی شرطی × پوشش واقعی سراسری کلمه‌های مرجع) این را اصلاح می‌کند. با آن معیار منصفانه‌تر، 0.5.9 از 0.5.6 بهتر است (63.48٪ تا 65.00٪) و عملاً با بهترین نسخهٔ قبلی، 0.5.3 (با 65.19٪)، مساوی است."></p>
+
+  <h2 data-en="Speech translation (new in 0.5.9)" data-fa="ترجمهٔ گفتاری (تازه در 0.5.9)"></h2>
+  <p data-en="0.5.9 adds offline Persian ⇄ English speech translation (Bergamot models, optional ~15 MB download per direction, never bundled). Benchmarked through the real CLI on FLORES-200 devtest, 100 sentences per direction, zero empty outputs:"
+     data-fa="نسخهٔ 0.5.9 ترجمهٔ گفتاری آفلاین فارسی ⇄ انگلیسی را اضافه می‌کند (مدل‌های Bergamot، دانلود اختیاری حدود ۱۵ مگابایت برای هر جهت، هرگز داخل برنامه نیست). بنچمارک از طریق CLI واقعی روی FLORES-200 devtest، با ۱۰۰ جمله در هر جهت و صفر خروجی خالی:"></p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th data-en="Direction" data-fa="جهت"></th>
+      <th class="num">chrF++</th><th class="num">BLEU</th>
+      <th class="num" data-en="Latency / sentence" data-fa="تأخیر هر جمله"></th>
+    </tr></thead>
+    <tbody>
+      <tr><td data-en="Persian → English" data-fa="فارسی ← انگلیسی"></td><td class="num">60.66</td><td class="num">32.1</td><td class="num">~173 ms</td></tr>
+      <tr><td data-en="English → Persian" data-fa="انگلیسی ← فارسی"></td><td class="num">55.31</td><td class="num">28.5</td><td class="num">~180 ms</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" data-en="Only the final segment is translated, once, before it is committed; live partials stay in the source language, and any translation error falls back to the original text. Other language pairs are not in 0.5.9 — English-pivot coverage is planned, not shipped, and is not claimed here."
+     data-fa="فقط قطعهٔ نهایی، یک بار و پیش از ثبت، ترجمه می‌شود؛ پیش‌نمایش زنده به زبان مبدأ می‌ماند و هر خطای ترجمه به متن اصلی برمی‌گردد. جفت‌زبان‌های دیگر در 0.5.9 نیستند — پوشش از مسیر انگلیسی برنامه‌ریزی شده، منتشر نشده و اینجا ادعا نمی‌شود."></p>
+
+  <h2 data-en="Caveats, in one place" data-fa="محدودیت‌ها، در یک جا"></h2>
+  <ul>
+    <li data-en="0.5.9 is slower than 0.5.6 (~17% lower throughput) and slower than 0.5.3, the fastest version measured. Its gains are coverage and timestamp accuracy, bought by decoding more audio and running hotter (93 °C peak)."
+        data-fa="نسخهٔ 0.5.9 از 0.5.6 کندتر است (حدود ۱۷٪ توان عملیاتی کمتر) و از 0.5.3، سریع‌ترین نسخهٔ اندازه‌گیری‌شده، هم کندتر است. دستاوردش پوشش و دقت زمان‌بندی است، خریده‌شده با دیکد صدای بیشتر و دمای بالاتر (پیک 93 درجه)."></li>
+    <li data-en="One run per version, desktop in use, cache state differed (0.5.9 cold, 0.5.6 warm). Small differences are noise; the second decimal always is."
+        data-fa="هر نسخه یک اجرا، دسکتاپ در حال استفاده و وضعیت کش متفاوت (0.5.9 سرد، 0.5.6 گرم). تفاوت‌های کوچک نویزند؛ رقم دوم اعشار همیشه نویز است."></li>
+    <li data-en="CPU only. The GTX 1050 Ti in the machine was idle; there is no GPU claim."
+        data-fa="فقط CPU. کارت GTX 1050 Ti ماشین بیکار بود؛ ادعای GPU در کار نیست."></li>
+    <li data-en="One film, one machine, English dialogue, en-fa pack preinstalled (download excluded). Your mileage on other content, languages and hardware will differ — that is why the reproduce steps are below."
+        data-fa="یک فیلم، یک ماشین، دیالوگ انگلیسی و بستهٔ en-fa از پیش نصب‌شده (دانلود حساب نشده). نتیجهٔ شما روی محتوای دیگر، زبان‌های دیگر و سخت‌افزار دیگر فرق می‌کند — برای همین قدم‌های تکرار در ادامه آمده است."></li>
+    <li data-en="The Persian reference is a human translation, not a verbatim transcript, and the Persian MT rows used Google Translate for the MT step. Both make lexical scores indicative, not absolute."
+        data-fa="مرجع فارسی ترجمهٔ انسانی است، نه رونویسی لفظ‌به‌لفظ، و ردیف‌های ترجمهٔ ماشینی فارسی برای گام ترجمه از Google Translate استفاده کردند. هر دو، نمره‌های واژگانی را نشانگر می‌کنند، نه مطلق."></li>
+    <li data-en="The film file is the maintainer's local copy and is not distributed with AvaType, so the exact input cannot be re-downloaded; the method and contract can be re-run on any long file."
+        data-fa="فایل فیلم نسخهٔ محلی نگه‌دارنده است و همراه آواتایپ توزیع نمی‌شود، پس ورودی دقیق قابل دانلود دوباره نیست؛ روش و قرارداد را می‌شود روی هر فایل بلندی دوباره اجرا کرد."></li>
+  </ul>
+
+  <h2 data-en="Reproduce it" data-fa="خودتان تکرار کنید"></h2>
+  <p data-en="The agent path is the point of the benchmark: with AvaType's MCP server connected, ask your agent in plain words —"
+     data-fa="مسیر ایجنت اصلِ این بنچمارک است: با سرور MCP آواتایپ وصل‌شده، با زبان ساده از ایجنتتان بخواهید —"></p>
+  <pre>Subtitle this film with AvaType: /path/to/film.mkv
+(language en, create subtitles, movie profile).
+Report wall time, cues, CPU and memory when done.</pre>
+  <p data-en="Or measure the media pipeline directly with the script from the repository (model pack must already be installed; benchmarks download nothing). Adjust the file and language to your input:"
+     data-fa="یا پایپ‌لاین مدیا را مستقیم با اسکریپت مخزن اندازه بگیرید (بستهٔ مدل باید از قبل نصب باشد؛ بنچمارک‌ها چیزی دانلود نمی‌کنند). فایل و زبان را با ورودی خودتان تنظیم کنید:"></p>
+  <pre>python3 scripts/benchmark-media.py --file ~/video.mkv \
+    --binary avatype-agent --lang fa \
+    --extra-args "--subtitles"</pre>
+  <p><span data-en="Machine-readable source data for every table on this page: " data-fa="دادهٔ منبع ماشین‌خوان همهٔ جدول‌های این صفحه: "></span><a href="subtitle-benchmark-data.json">subtitle-benchmark-data.json</a><span data-en=". Earlier 0.5.2 → 0.5.3 detail also lives in the repository docs: " data-fa=". جزئیات قدیمی‌تر 0.5.2 تا 0.5.3 هم در مستندات مخزن هست: "></span><a href="https://github.com/4rsh14/avatype/blob/main/docs/en/benchmarks.md">docs/en/benchmarks.md</a><span data-en=" / " data-fa=" / "></span><a href="https://github.com/4rsh14/avatype/blob/main/docs/fa/benchmarks.md">docs/fa/benchmarks.md</a>.</p>
+
+  <footer>
+    <span data-en="AvaType · Open source · Apache-2.0 (v0.5.0 and earlier: GPL-3.0-or-later)"
+          data-fa="آواتایپ · متن‌باز · Apache-2.0 (نسخهٔ v0.5.0 و قبل‌تر: GPL-3.0-or-later)"></span>
+    <a href="../" data-en="Home" data-fa="خانه"></a>
+    <a href="./" data-en="Articles" data-fa="مقالات"></a>
+    <a href="https://github.com/4rsh14/avatype">github.com/4rsh14/avatype</a>
+  </footer>
+</div>
+
+<script>
+let lang = (navigator.language || '').toLowerCase().startsWith('fa') ? 'fa' : 'en';
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-en]').forEach(el => {
+    el.textContent = el.dataset[lang];
+  });
+  document.getElementById('langToggle').textContent =
+    lang === 'fa' ? 'English' : 'فارسی';
+}
+document.getElementById('langToggle').addEventListener('click', () => {
+  lang = lang === 'fa' ? 'en' : 'fa';
+  applyLang();
+});
+applyLang();
+</script>
+</body>
+</html>

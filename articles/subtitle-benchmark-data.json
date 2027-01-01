@@ -1,0 +1,177 @@
+{
+  "accuracy_vs_persian_reference": {
+    "0.5.6": {
+      "english_lexical_token_f1_pct": 33.92,
+      "english_token_set_ratio_pct": 53.39,
+      "overlap_precision_pct": 95.01,
+      "overlap_recall_pct": 61.06,
+      "persian_mt_char_f1_pct": 36.59,
+      "persian_mt_token_f1_pct": 27.48,
+      "ref_cues_50pct_covered_pct": 69.16,
+      "ref_cues_covered": 1013,
+      "ref_cues_zero_coverage_pct": 26.82,
+      "ref_words_covered_pct": 78.27,
+      "timestamp_f1_pct": 74.34
+    },
+    "0.5.9": {
+      "english_lexical_token_f1_pct": 34.36,
+      "english_token_set_ratio_pct": 54.36,
+      "overlap_precision_pct": 95.23,
+      "overlap_recall_pct": 62.95,
+      "persian_mt_char_f1_pct": 37.23,
+      "persian_mt_token_f1_pct": 27.77,
+      "ref_cues_50pct_covered_pct": 71.03,
+      "ref_cues_covered": 1037,
+      "ref_cues_zero_coverage_pct": 25.16,
+      "ref_words_covered_pct": 79.82,
+      "timestamp_f1_pct": 75.79
+    },
+    "note": "Reference is a human Persian translation, not a verbatim transcript. Persian MT rows used Google Translate for the MT step; indicative only.",
+    "reference_cues_compared_in_range": 1391,
+    "reference_cues_excluded_after_end": 81,
+    "reference_cues_total": 1472
+  },
+  "article": "subtitle-benchmark",
+  "caveats": [
+    "0.5.9 throughput is ~17% lower than 0.5.6 and it is slower than 0.5.3 (fastest measured); gains are coverage/accuracy from decoding more audio, at higher peak temperature (93 C).",
+    "Single run per version; desktop in use; cold vs warm page cache differs; second decimal is noise.",
+    "CPU only; GPU unused, no GPU claim.",
+    "One film, one machine, English dialogue, en-fa pack preinstalled.",
+    "Persian reference is a human translation; Persian MT metrics used Google Translate and are indicative."
+  ],
+  "date": "2027-01-01",
+  "manual_sample_100_cues": {
+    "0.5.2": {
+      "coverage_adjusted_overall_pct": 62.35,
+      "meaning_pct": 54.95,
+      "overall_50_50_pct": 64.06,
+      "timestamp_f1_pct": 73.17
+    },
+    "0.5.3": {
+      "coverage_adjusted_overall_pct": 65.19,
+      "meaning_pct": 54.95,
+      "overall_50_50_pct": 64.91,
+      "timestamp_f1_pct": 74.87
+    },
+    "0.5.6": {
+      "coverage_adjusted_overall_pct": 63.48,
+      "meaning_pct": 55.41,
+      "overall_50_50_pct": 64.88,
+      "timestamp_f1_pct": 74.34
+    },
+    "0.5.9": {
+      "coverage_adjusted_overall_pct": 65.0,
+      "meaning_pct": 52.33,
+      "overall_50_50_pct": 64.06,
+      "timestamp_f1_pct": 75.79
+    },
+    "note": "Fixed seeded sample drawn from the union of cues in 0.5.2/0.5.3/0.5.6; over-penalises 0.5.9 and ignores 22 cues only 0.5.9 covers. Coverage-adjusted = conditional manual quality x global reference-word coverage."
+  },
+  "method": {
+    "audio_track": 1,
+    "duration_s": 7560.033,
+    "film": "Maintainer's local copy of a 2h6m feature, 1080p MKV, not distributed with AvaType",
+    "job": "MCP via avatype-agent, create_subtitles, profile movie",
+    "language": "en",
+    "machine": {
+      "cpu": "Intel i7-11700 (8 cores / 16 threads)",
+      "gpu": "NVIDIA GTX 1050 Ti (not used; CPU-only transcription)",
+      "ram_gb": 46,
+      "storage": "NVMe"
+    },
+    "model_pack": "en-fa (preinstalled; model download excluded)",
+    "notes": "Desktop in use during runs; 0.5.9 cold page cache, 0.5.6 warm. 0.5.2/0.5.3 measured 2026-12-31; 0.5.6/0.5.9 measured 2027-01-01.",
+    "runs_per_version": 1
+  },
+  "speech_translation_0.5.9": {
+    "benchmark": "FLORES-200 devtest, 100 sentences per direction, real CLI, zero empty outputs",
+    "en_to_fa": {
+      "bleu": 28.5,
+      "chrf_pp": 55.31,
+      "ms_per_sentence": 180
+    },
+    "engine": "Bergamot, optional ~15 MB model per direction, never bundled",
+    "fa_to_en": {
+      "bleu": 32.1,
+      "chrf_pp": 60.66,
+      "ms_per_sentence": 173
+    }
+  },
+  "speed_resources": {
+    "0.5.2": {
+      "avg_cpu_cores": 2.67,
+      "cpu_time_s": 119.4,
+      "cues": 1802,
+      "decoded_ratio": null,
+      "english_words": 6575,
+      "export_ms": null,
+      "page_cache": null,
+      "peak_cpu_cores": 3.15,
+      "peak_rss_mb": 680.7,
+      "peak_temp_c": 80,
+      "realtime_approx": true,
+      "realtime_factor": 169,
+      "segments": null,
+      "speech_ratio": null,
+      "wall_time_s": 44.78
+    },
+    "0.5.3": {
+      "avg_cpu_cores": 7.84,
+      "cpu_time_s": 184.2,
+      "cues": 1833,
+      "decoded_ratio": 0.538,
+      "english_words": 6826,
+      "export_ms": null,
+      "page_cache": null,
+      "peak_cpu_cores": 9.35,
+      "peak_rss_mb": 437.6,
+      "peak_temp_c": 85,
+      "realtime_approx": true,
+      "realtime_factor": 322,
+      "segments": 570,
+      "speech_ratio": 0.335,
+      "wall_time_s": 23.49
+    },
+    "0.5.6": {
+      "avg_cpu_cores": 6.93,
+      "avg_cpu_percent": 692.7,
+      "cpu_time_derived": true,
+      "cpu_time_s": 176.4,
+      "cues": 1830,
+      "decoded_ratio": 0.611,
+      "english_words": 6809,
+      "export_ms": 6,
+      "page_cache": "warm",
+      "peak_cpu_cores": 8.37,
+      "peak_cpu_percent": 837.0,
+      "peak_rss_mb": 440.0,
+      "peak_temp_c": 87,
+      "realtime_approx": false,
+      "realtime_factor": 296.9,
+      "segments": 478,
+      "speech_ratio": 0.362,
+      "wall_time_s": 25.46
+    },
+    "0.5.9": {
+      "avg_cpu_cores": 5.98,
+      "avg_cpu_percent": 597.5,
+      "cpu_time_s": 183.6,
+      "cues": 1850,
+      "decoded_ratio": 0.709,
+      "english_words": 6957,
+      "export_ms": 4,
+      "page_cache": "cold",
+      "peak_cpu_cores": 7.65,
+      "peak_cpu_percent": 765.4,
+      "peak_rss_mb": 447.8,
+      "peak_temp_c": 93,
+      "realtime_approx": false,
+      "realtime_factor": 245.99,
+      "segments": 393,
+      "speech_ratio": 0.406,
+      "wall_time_s": 30.733
+    }
+  },
+  "title_en": "Subtitling a 2h6m film through MCP: AvaType 0.5.2 -> 0.5.9",
+  "url": "https://4rsh14.github.io/avatype/articles/subtitle-benchmark.html"
+}

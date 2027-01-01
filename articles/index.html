@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!--
+  AvaType articles index — pure-black, bilingual EN/FA.
+  Hand-written HTML/CSS/JS, no framework, no CDN, no webfont.
+-->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Articles · مقالات — AvaType · آواتایپ</title>
+<meta name="description" content="AvaType articles: benchmarks and measurements with method, tradeoffs and caveats — the citable source behind every number we post.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:title" content="Articles · مقالات — AvaType">
+<meta property="og:description" content="Benchmarks and measurements with method, tradeoffs and caveats — the citable source behind every number we post.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://4rsh14.github.io/avatype/og.png">
+<meta property="og:url" content="https://4rsh14.github.io/avatype/articles/">
+<style>
+  :root{
+    --bg:#000000; --surface:#0a0a0a; --card:#0a0a0a; --card2:#141414;
+    --border:#262626; --border2:#333333; --text:#ffffff; --muted:#b8b8b8;
+    --faint:#8a8a8a; --mint:#2dd4bf; --radius:24px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Vazirmatn",Tahoma,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  [dir="rtl"] body{line-height:1.9}
+  a{color:var(--mint)}
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px 72px}
+  :focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:8px}
+  .topbar{display:flex;align-items:center;gap:12px;padding:20px 0 8px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem;color:var(--text);text-decoration:none}
+  .brand svg{width:34px;height:34px;border-radius:9px}
+  .topbar .spacer{flex:1}
+  .ghost-btn{background:var(--card);color:var(--text);border:1px solid var(--border);
+    border-radius:999px;padding:8px 18px;cursor:pointer;font:inherit;font-weight:600;min-height:44px}
+  .ghost-btn:hover{border-color:var(--border2);background:var(--card2)}
+  h1{font-size:clamp(2.2rem,8vw,3.4rem);line-height:1.15;margin:44px 0 12px;font-weight:800;letter-spacing:-.02em}
+  [dir="rtl"] h1{letter-spacing:0;line-height:1.45}
+  .sub{color:var(--muted);font-size:1.08rem;max-width:62ch;margin:0 0 40px}
+  .card{display:block;background:var(--card);border:1px solid var(--border);
+    border-radius:var(--radius);padding:28px;text-decoration:none;color:var(--text)}
+  .card:hover{border-color:var(--mint)}
+  .card .date{color:var(--mint);font-weight:650;font-size:.92rem}
+  .card h2{margin:8px 0 10px;font-size:1.55rem;line-height:1.35}
+  .card p{color:var(--muted);margin:0 0 16px}
+  .card .more{font-weight:700;color:var(--mint)}
+  footer{margin-top:56px;padding-top:28px;border-top:1px solid var(--border);
+    color:var(--faint);display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;font-size:.92rem}
+  footer a{color:var(--muted);text-decoration:none}
+  footer a:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="brand" href="../" aria-label="AvaType">
+      <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0a0a0a"/><rect x="87" y="162" width="58" height="132" rx="29" fill="#ffffff"/><rect x="157" y="118" width="58" height="220" rx="29" fill="#ffffff"/><rect x="227" y="70" width="58" height="316" rx="29" fill="#2dd4bf"/><rect x="297" y="118" width="58" height="220" rx="29" fill="#ffffff"/><rect x="367" y="162" width="58" height="132" rx="29" fill="#ffffff"/><rect x="88" y="412" width="216" height="34" rx="17" fill="#8a8a8a"/><circle cx="350" cy="429" r="20" fill="#2dd4bf"/></svg>
+      AvaType
+    </a>
+    <span class="spacer"></span>
+    <button class="ghost-btn" id="langToggle" type="button">فارسی</button>
+  </div>
+
+  <h1 data-en="Articles" data-fa="مقالات"></h1>
+  <p class="sub"
+     data-en="Measurements with method, tradeoffs and caveats — the citable source behind every number we post. If a claim is not in here, we did not measure it."
+     data-fa="اندازه‌گیری‌ها با روش، بده‌بستان و محدودیت‌هایشان — منبع قابل استناد پشت هر عددی که منتشر می‌کنیم. ادعایی که اینجا نیست، اندازه‌گیری نشده است."></p>
+
+  <a class="card" href="subtitle-benchmark.html">
+    <span class="date" data-en="2027-01-01 · Benchmark" data-fa="۲۰۲۷-۰۱-۰۱ · بنچمارک"></span>
+    <h2 data-en="Subtitling a 2h6m film through MCP: 0.5.2 → 0.5.9, speed and accuracy"
+        data-fa="زیرنویس فیلم ۲ ساعت و ۶ دقیقه‌ای از طریق MCP: از 0.5.2 تا 0.5.9، سرعت و دقت"></h2>
+    <p data-en="An AI agent subtitled the same 2h6m film with four AvaType versions on the same machine. 0.5.9 finished in 30.7 s (246× realtime, CPU only) with the best coverage and timestamp accuracy so far — and honestly, it is slower than 0.5.3 and 0.5.6. Full tables, method, caveats, and how to reproduce it."
+       data-fa="یک ایجنت هوش مصنوعی همان فیلم ۲ ساعت و ۶ دقیقه‌ای را با چهار نسخهٔ آواتایپ روی یک ماشین زیرنویس کرد. نسخهٔ 0.5.9 در ۳۰٫۷ ثانیه تمام شد (۲۴۶ برابر سریع‌تر از زمان واقعی، فقط با CPU) و بهترین پوشش و دقت زمان‌بندی تا امروز را داشت — و صادقانه، از 0.5.3 و 0.5.6 کندتر است. جدول کامل، روش، محدودیت‌ها و راه تکرار."></p>
+    <span class="more" data-en="Read the article →" data-fa="خواندن مقاله ←"></span>
+  </a>
+
+  <footer>
+    <span data-en="AvaType · Open source · Apache-2.0 (v0.5.0 and earlier: GPL-3.0-or-later)"
+          data-fa="آواتایپ · متن‌باز · Apache-2.0 (نسخهٔ v0.5.0 و قبل‌تر: GPL-3.0-or-later)"></span>
+    <a href="../" data-en="Home" data-fa="خانه"></a>
+    <a href="https://github.com/4rsh14/avatype">github.com/4rsh14/avatype</a>
+  </footer>
+</div>
+
+<script>
+let lang = (navigator.language || '').toLowerCase().startsWith('fa') ? 'fa' : 'en';
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-en]').forEach(el => {
+    el.textContent = el.dataset[lang];
+  });
+  document.getElementById('langToggle').textContent =
+    lang === 'fa' ? 'English' : 'فارسی';
+}
+document.getElementById('langToggle').addEventListener('click', () => {
+  lang = lang === 'fa' ? 'en' : 'fa';
+  applyLang();
+});
+applyLang();
+</script>
+</body>
+</html>
