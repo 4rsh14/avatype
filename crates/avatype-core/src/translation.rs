@@ -466,6 +466,9 @@ pub struct BergamotTranslator {
     manifest: Manifest,
     #[cfg(feature = "translation")]
     engines: Mutex<HashMap<(String, String), SharedEngine>>,
+    /// Verified-file cache, same rationale as TinyTranslate's:
+    /// no per-segment rehashing of installed packs.
+    verified_files: Mutex<HashMap<String, (u64, std::time::SystemTime)>>,
 }
 
 impl BergamotTranslator {
@@ -477,6 +480,7 @@ impl BergamotTranslator {
             manifest: translation_manifest()?,
             #[cfg(feature = "translation")]
             engines: Mutex::new(HashMap::new()),
+            verified_files: Mutex::new(HashMap::new()),
         })
     }
 
@@ -486,6 +490,40 @@ impl BergamotTranslator {
 
     fn manager(&self) -> ModelManager {
         ModelManager::new(self.dir.clone(), self.manifest.clone())
+    }
+
+    /// Installed check with the verified-file cache: full SHA-256
+    /// verification the first time (and whenever size/mtime
+    /// changed), metadata-only afterwards.
+    fn file_installed(&self, mm: &ModelManager, file: &crate::manifest::PackFile) -> bool {
+        let path = mm.installed_path(file);
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if let Ok(mtime) = meta.modified() {
+                let cache = self
+                    .verified_files
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                if cache.get(&file.install_as) == Some(&(meta.len(), mtime)) {
+                    return true;
+                }
+            }
+        }
+        if !mm.verify_file(file).is_installed() {
+            self.verified_files
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&file.install_as);
+            return false;
+        }
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if let Ok(mtime) = meta.modified() {
+                self.verified_files
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(file.install_as.clone(), (meta.len(), mtime));
+            }
+        }
+        true
     }
 
     fn pack(&self, source: &str, target: &str) -> Result<&Pack> {
@@ -512,7 +550,11 @@ impl BergamotTranslator {
             .iter()
             .filter_map(|pack| {
                 let pair = pair_info(pack)?;
-                let installed = mm.is_installed(pack);
+                let installed = pack
+                    .files
+                    .iter()
+                    .filter(|f| !f.optional)
+                    .all(|f| self.file_installed(&mm, f));
                 let on_disk_bytes = if installed {
                     pack.files
                         .iter()
@@ -537,7 +579,13 @@ impl BergamotTranslator {
 
     pub fn is_installed(&self, source: &str, target: &str) -> bool {
         match self.pack(source, target) {
-            Ok(pack) => self.manager().is_installed(pack),
+            Ok(pack) => {
+                let mm = self.manager();
+                pack.files
+                    .iter()
+                    .filter(|f| !f.optional)
+                    .all(|f| self.file_installed(&mm, f))
+            }
             Err(_) => false,
         }
     }
@@ -553,7 +601,12 @@ impl BergamotTranslator {
         on_progress: &mut dyn FnMut(Progress),
     ) -> Result<()> {
         let pack = self.pack(source, target)?.clone();
-        self.manager().ensure_pack(&pack, cancel, on_progress)
+        let result = self.manager().ensure_pack(&pack, cancel, on_progress);
+        self.verified_files
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        result
     }
 
     /// Remove one pair's installed files (and drop its cached
@@ -575,6 +628,10 @@ impl BergamotTranslator {
             let mut engines = self.engines.lock().unwrap_or_else(|e| e.into_inner());
             engines.remove(&(source.to_string(), target.to_string()));
         }
+        self.verified_files
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         let mm = self.manager();
         let mut freed = 0u64;
         for file in &pack.files {
@@ -601,7 +658,12 @@ impl BergamotTranslator {
         }
         let pack = self.pack(source, target)?.clone();
         let mm = self.manager();
-        if !mm.is_installed(&pack) {
+        if !pack
+            .files
+            .iter()
+            .filter(|f| !f.optional)
+            .all(|f| self.file_installed(&mm, f))
+        {
             return Err(Error::ModelMissing(format!(
                 "translation model {source} -> {target} is not downloaded; \
                  download it first ({} bytes)",
@@ -867,6 +929,12 @@ pub struct TinyTranslateTranslator {
     core: Mutex<Option<Arc<tinytranslate::SharedCore>>>,
     #[cfg(feature = "translation")]
     engines: Mutex<HashMap<(String, String), SharedTtEngine>>,
+    /// Files already SHA-256-verified by this translator, keyed by
+    /// install name with (size, mtime) at verification time, so
+    /// steady-state dictation/status does not rehash ~50 MB of
+    /// packs per finalized segment. Any size/mtime change (or a
+    /// delete/GC through this translator) forces re-verification.
+    verified_files: Mutex<HashMap<String, (u64, std::time::SystemTime)>>,
 }
 
 impl TinyTranslateTranslator {
@@ -884,6 +952,7 @@ impl TinyTranslateTranslator {
             core: Mutex::new(None),
             #[cfg(feature = "translation")]
             engines: Mutex::new(HashMap::new()),
+            verified_files: Mutex::new(HashMap::new()),
         })
     }
 
@@ -893,6 +962,40 @@ impl TinyTranslateTranslator {
 
     fn manager(&self) -> ModelManager {
         ModelManager::new(self.dir.clone(), self.manifest.clone())
+    }
+
+    /// Installed check with the verified-file cache: full SHA-256
+    /// verification the first time (and whenever size/mtime
+    /// changed), metadata-only afterwards.
+    fn file_installed(&self, mm: &ModelManager, file: &crate::manifest::PackFile) -> bool {
+        let path = mm.installed_path(file);
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if let Ok(mtime) = meta.modified() {
+                let cache = self
+                    .verified_files
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                if cache.get(&file.install_as) == Some(&(meta.len(), mtime)) {
+                    return true;
+                }
+            }
+        }
+        if !mm.verify_file(file).is_installed() {
+            self.verified_files
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&file.install_as);
+            return false;
+        }
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if let Ok(mtime) = meta.modified() {
+                self.verified_files
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(file.install_as.clone(), (meta.len(), mtime));
+            }
+        }
+        true
     }
 
     fn validate_direction(source: &str, target: &str) -> Result<()> {
@@ -926,7 +1029,7 @@ impl TinyTranslateTranslator {
         let mut on_disk_bytes = 0u64;
         let mut installed = true;
         for file in &pack.files {
-            if mm.verify_file(file).is_installed() {
+            if self.file_installed(&mm, file) {
                 on_disk_bytes += std::fs::metadata(mm.installed_path(file))
                     .map(|m| m.len())
                     .unwrap_or(0);
@@ -963,7 +1066,7 @@ impl TinyTranslateTranslator {
             Ok(files) => {
                 let core = &files[0];
                 (
-                    mm.verify_file(core).is_installed(),
+                    self.file_installed(&mm, core),
                     core.bytes,
                     std::fs::metadata(mm.installed_path(core))
                         .map(|m| m.len())
@@ -995,7 +1098,7 @@ impl TinyTranslateTranslator {
                     if let Some(file) = file_for(&tt_install_as(lang, role)) {
                         download_bytes += file.bytes;
                         role_bytes[i] = file.bytes;
-                        flags[i] = mm.verify_file(file).is_installed();
+                        flags[i] = self.file_installed(&mm, file);
                         if flags[i] {
                             on_disk_bytes += std::fs::metadata(mm.installed_path(file))
                                 .map(|m| m.len())
@@ -1059,21 +1162,28 @@ impl TinyTranslateTranslator {
     ) -> Result<()> {
         Self::validate_direction(source, target)?;
         let pack = tt_direction_pack(&self.manifest, source, target)?;
-        self.manager().ensure_pack(&pack, cancel, on_progress)?;
-        // Register under the install locks so a concurrent delete
-        // in another process cannot GC files this direction needs
-        // between install and registration.
-        let lock = crate::model_manager::dir_lock(&self.dir);
-        let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-        let _file_lock =
-            crate::model_manager::acquire_install_lock(&self.dir, &AtomicBool::new(false))?;
-        let mut directions = self.downloaded_directions();
-        let entry = (source.to_string(), target.to_string());
-        if !directions.contains(&entry) {
-            directions.push(entry);
-            directions.sort();
-            self.write_directions(&directions)?;
-        }
+        // Register while the install locks are still held, so a
+        // concurrent delete in another process cannot GC the
+        // newly installed shared files before this direction is
+        // registered (leaving a registry entry without packs).
+        self.manager()
+            .ensure_pack_then(&pack, cancel, on_progress, &mut || {
+                let mut directions = self.downloaded_directions();
+                let entry = (source.to_string(), target.to_string());
+                if !directions.contains(&entry) {
+                    directions.push(entry);
+                    directions.sort();
+                    self.write_directions(&directions)?;
+                }
+                Ok(())
+            })?;
+        // Files may have been (re)installed; force re-verification
+        // on next status instead of trusting a stale cache entry
+        // with a recycled size/mtime.
+        self.verified_files
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         Ok(())
     }
 
@@ -1081,6 +1191,10 @@ impl TinyTranslateTranslator {
     /// Caller holds the install locks and has already updated the
     /// registry. Returns bytes freed.
     fn gc_unneeded(&self, remaining: &[(String, String)]) -> Result<u64> {
+        self.verified_files
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         let needed = tinytranslate_needed_files(remaining);
         let mm = self.manager();
         let mut freed = 0u64;
@@ -1894,6 +2008,39 @@ mod tests {
             local.delete(TranslationEngine::Auto, "fa", "en").unwrap(),
             0
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verified_file_cache_avoids_rehash_and_clears_on_delete() {
+        let dir = std::env::temp_dir().join(format!("avatype-tt-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let tt = TinyTranslateTranslator::new(&dir).unwrap();
+        std::fs::create_dir_all(tt.dir()).unwrap();
+        // A pack file whose extracted hash matches planted content.
+        let content = b"tinytranslate-cache-test";
+        std::fs::write(tt.dir().join("tt-fa.ttpack"), content).unwrap();
+        let file = crate::manifest::PackFile {
+            path: "models/fa.ttpack.gz".into(),
+            bytes: 1,
+            sha256: "0".repeat(64),
+            install_as: "tt-fa.ttpack".into(),
+            optional: false,
+            extracted_bytes: Some(content.len() as u64),
+            extracted_sha256: Some(
+                "f2a4841e6a902f7c7cf42d56ff78aabf1107dcd4d53091aa809aa6cce126ac01".into(),
+            ), // sha256 of content above
+        };
+        let mm = tt.manager();
+        assert!(tt.file_installed(&mm, &file));
+        assert_eq!(tt.verified_files.lock().unwrap().len(), 1);
+        // Second check is metadata-only (cache hit).
+        assert!(tt.file_installed(&mm, &file));
+        // Delete/GC clears the cache so stale entries never vouch
+        // for files that were removed or replaced.
+        tt.delete_language("fa").unwrap();
+        assert!(tt.verified_files.lock().unwrap().is_empty());
+        assert!(!tt.file_installed(&mm, &file));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -1295,16 +1295,19 @@ pub extern "C" fn avatype_text_sync_free(sync: *mut TextSync) {
 // ---------------------------------------------------------- translation
 //
 // Offline speech translation: TinyTranslate primary any-to-any
-// (0.6.0) with Bergamot fa<->en as light/fast fallback. One
-// translator (and its lazily loaded per-direction engines) is
-// cached per (model directory, engine, beam) so the IME does not
-// reload models for every finalized segment.
+// (0.6.0) with Bergamot fa<->en as light/fast fallback. The most
+// recent translator (and its lazily loaded per-direction engines)
+// is cached so the IME does not reload models for every finalized
+// segment. Only one configuration is retained: switching engine,
+// beam or model directory evicts the previous translator, so
+// duplicate model weights cannot accumulate for the process
+// lifetime.
 
 type TranslatorCache = Mutex<
-    std::collections::HashMap<
+    Option<(
         (PathBuf, String, u8),
         Arc<avatype_core::translation::LocalTranslator>,
-    >,
+    )>,
 >;
 
 fn cached_translator(
@@ -1314,16 +1317,18 @@ fn cached_translator(
 ) -> Option<Arc<avatype_core::translation::LocalTranslator>> {
     use std::sync::OnceLock;
     static CACHE: OnceLock<TranslatorCache> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
     let mut guard = lock(cache)?;
     let key = (PathBuf::from(dir), engine.as_str().to_string(), beam);
-    if let Some(translator) = guard.get(&key) {
-        return Some(translator.clone());
+    if let Some((cached_key, translator)) = guard.as_ref() {
+        if *cached_key == key {
+            return Some(translator.clone());
+        }
     }
     match avatype_core::translation::LocalTranslator::with_config(&key.0, engine, beam) {
         Ok(translator) => {
             let translator = Arc::new(translator);
-            guard.insert(key, translator.clone());
+            *guard = Some((key, translator.clone()));
             Some(translator)
         }
         Err(e) => {
